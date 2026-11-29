@@ -110,14 +110,19 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
     const folderImg = findImageInDir(`../Artifacts/${artifactFolder}`, data.previewGraphic || "preview.png") 
       || FALLBACK_IMAGE;
 
+    const isComing = data.status === "coming_soon" || Boolean(data.isComingSoon) || Boolean(data.comingSoon);
     const artifactId = data.id || `art_${artifactFolder.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-    const artifactName = data.name || artifactFolder.toUpperCase().replace(/[-_]/g, ' ');
+    const artifactName = isComing
+      ? (data.name || "")
+      : (data.name || artifactFolder.toUpperCase().replace(/[-_]/g, ' '));
 
     const artifact: Artifact = {
       id: artifactId,
       artifactId: data.artifactId || `SYM-${artifactFolder.toUpperCase()}`,
       name: artifactName,
-      shortDescription: data.shortDescription || `${artifactName} symbolic artifact.`,
+      shortDescription: isComing
+        ? (data.shortDescription || "")
+        : (data.shortDescription || `${artifactName} symbolic artifact.`),
       description: data.description || data.shortDescription || "",
       concept: data.concept || "",
       graphic: folderImg,
@@ -131,11 +136,15 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       pillar3Communicates: data.pillar3Communicates || "",
       pillar4WearerCarries: data.pillar4WearerCarries || "",
       symbolicTagline: data.symbolicTagline || "",
-      collectionName: data.collectionName || "Be Symbolic",
-      tags: Array.isArray(data.tags) ? data.tags : ["Series 01"],
-      releaseInfo: data.releaseInfo || "Series 01 // Archival Witness",
+      collectionName: isComing ? (data.collectionName || "") : (data.collectionName || "Be Symbolic"),
+      tags: Array.isArray(data.tags) ? data.tags : (isComing ? [] : ["Series 01"]),
+      releaseInfo: isComing ? (data.releaseInfo || "") : (data.releaseInfo || "Series 01 // Archival Witness"),
       internalNotes: data.internalNotes || "",
-      status: data.status || "published",
+      status: data.status || (isComing ? "coming_soon" : "published"),
+      isComingSoon: isComing,
+      comingSoon: isComing,
+      launchDate: data.launchDate || "",
+      launchAnnouncement: data.launchAnnouncement || "",
       specimenIds: [],
       setDiscountPercentage: typeof data.setDiscountPercentage === 'number' ? data.setDiscountPercentage : 10,
       completeSetDiscountPercent: typeof data.setDiscountPercentage === 'number' ? data.setDiscountPercentage : 10,

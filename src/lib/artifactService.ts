@@ -768,14 +768,53 @@ function cleanUndefined(obj: any): any {
 }
 
 /**
+ * Determines whether an Artifact (or projected entity) is in the pre-launch Coming Soon stage
+ */
+export function isArtifactComingSoon(entity: Partial<Artifact> | Partial<Product> | null | undefined): boolean {
+  if (!entity) return false;
+  const anyEnt = entity as any;
+  const st = String(anyEnt.status || "").toLowerCase();
+  return st === "coming_soon" || st === "coming-soon" || Boolean(anyEnt.isComingSoon) || Boolean(anyEnt.comingSoon);
+}
+
+/**
+ * Formats the zero-padded sequence label for an artifact cover (e.g. "Artifact 001", "Artifact 002")
+ */
+export function formatArtifactSequenceLabel(
+  artifact: Partial<Artifact> | Partial<Product> | null | undefined,
+  fallbackIndex: number = 0
+): string {
+  const anyArt = artifact as any;
+  let seqNum = fallbackIndex + 1;
+
+  if (typeof anyArt?.order === "number" && anyArt.order > 0 && anyArt.order < 999) {
+    seqNum = anyArt.order;
+  } else {
+    const codeStr = String(anyArt?.artifactId || anyArt?.productId || "");
+    const digitMatch = codeStr.match(/(\d+)/);
+    if (digitMatch) {
+      const parsed = parseInt(digitMatch[1], 10);
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        seqNum = parsed;
+      }
+    }
+  }
+
+  return `ARTIFACT ${String(seqNum).padStart(3, "0")}`;
+}
+
+/**
  * Normalizes an Artifact record
  */
 export function normalizeArtifact(rawArt: any): Artifact {
   const art = rawArt && typeof rawArt === "object" ? rawArt : {};
+  const statusVal = (art.status as ArtifactStatus) || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
+  const comingSoonFlag = statusVal === "coming_soon" || String(statusVal) === "coming-soon" || Boolean(art.isComingSoon) || Boolean(art.comingSoon);
+
   return {
     id: art.id || `art_${Date.now()}`,
     artifactId: art.artifactId || art.id || "SYM-ART",
-    name: art.name || "UNTITLED ARTIFACT",
+    name: comingSoonFlag && !art.name ? "" : (art.name || "UNTITLED ARTIFACT"),
     shortDescription: art.shortDescription || art.description?.slice(0, 120) || "",
     description: art.description || "",
     concept: art.concept || art.thesis || art.statement || "",
@@ -788,11 +827,15 @@ export function normalizeArtifact(rawArt: any): Artifact {
     pillar3Communicates: art.pillar3Communicates || art.wearingCommunicates || "",
     pillar4WearerCarries: art.pillar4WearerCarries || art.statement || "",
     symbolicTagline: art.symbolicTagline || "",
-    collectionName: art.collectionName || "Be Symbolic",
+    collectionName: comingSoonFlag && !art.collectionName ? "" : (art.collectionName || "Be Symbolic"),
     tags: Array.isArray(art.tags) ? art.tags : [],
     releaseInfo: art.releaseInfo || "",
     internalNotes: art.internalNotes || "",
-    status: (art.status as ArtifactStatus) || "published",
+    status: comingSoonFlag && statusVal !== "published" && statusVal !== "active" ? "coming_soon" : statusVal,
+    isComingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
+    comingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
+    launchDate: art.launchDate || "",
+    launchAnnouncement: art.launchAnnouncement || "",
     specimenIds: Array.isArray(art.specimenIds) ? art.specimenIds : [],
     setPriceOverride: typeof art.setPriceOverride === "number" ? art.setPriceOverride : null,
     setDiscountPercentage: typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 10,
@@ -868,10 +911,16 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          const overrideMap = new Map<string, Artifact>(parsed.map((p: Artifact) => [p.id, p]));
           const codeIds = new Set(codeList.map(a => a.id));
+          const mergedCode = codeList.map(c => {
+            const ov = overrideMap.get(c.id);
+            if (!ov) return c;
+            // Apply owner session overrides (e.g. launching coming_soon -> published or vice-versa)
+            return normalizeArtifact({ ...c, ...ov, graphic: ov.graphic || c.graphic, images: (ov.images?.length ? ov.images : c.images) });
+          });
           const localOnly = parsed.filter((p: Artifact) => !codeIds.has(p.id));
-          // If codeList has the artifact, keep code definition unless user customized in session
-          artifacts = [...codeList, ...localOnly];
+          artifacts = [...mergedCode, ...localOnly];
         }
       }
     } catch {}
@@ -988,6 +1037,9 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
     ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
     : [...current, normalized];
   saveArtifactsToCache(updated);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
+  }
 
   // If quota is exceeded, update local cache and skip remote Firestore write
   if (isFirestoreQuotaExceeded()) {
@@ -1260,6 +1312,7 @@ export function projectArtifactToProduct(artifact: Artifact, specimens: Specimen
   const minPrice = specimens.length > 0 
     ? Math.min(...specimens.map(s => s.price))
     : 4200;
+  const comingSoon = isArtifactComingSoon(artifact);
 
   return {
     id: artifact.id,
@@ -1282,9 +1335,11 @@ export function projectArtifactToProduct(artifact: Artifact, specimens: Specimen
     pillar2WhyChosen: artifact.pillar2WhyChosen,
     pillar3Communicates: artifact.pillar3Communicates,
     pillar4WearerCarries: artifact.pillar4WearerCarries,
-    inventory: specimens.reduce((sum, s) => sum + s.inventory, 0),
-    availability: specimens.some(s => s.availability),
-    status: artifact.status === "published" ? "available" : artifact.status,
+    inventory: comingSoon ? 0 : specimens.reduce((sum, s) => sum + s.inventory, 0),
+    availability: !comingSoon && artifact.status !== "draft" && specimens.some(s => s.availability),
+    isComingSoon: comingSoon || artifact.status === "draft",
+    comingSoon,
+    status: comingSoon ? "coming-soon" : (artifact.status === "published" ? "available" : artifact.status),
     artifactTags: artifact.tags
   };
 }
@@ -1415,9 +1470,9 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
     artifactTags: parentArtifact?.tags || [],
     
     inventory: typeof specimen.inventory === "number" ? specimen.inventory : 50,
-    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft",
-    isComingSoon: specimen.status === "draft" || parentArtifact?.status === "draft",
-    status: specimen.status,
+    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft" && !isArtifactComingSoon(parentArtifact),
+    isComingSoon: specimen.status === "draft" || parentArtifact?.status === "draft" || isArtifactComingSoon(parentArtifact),
+    status: isArtifactComingSoon(parentArtifact) ? "coming-soon" : specimen.status,
     
     collectionName: parentArtifact?.collectionName || "Be Symbolic",
     symbolicTagline: parentArtifact?.symbolicTagline || parentArtifact?.pillar3Communicates || parentArtifact?.shortDescription
@@ -1431,6 +1486,7 @@ export function artifactToProduct(artifact: Artifact): Product {
   const images = (Array.isArray(artifact.images) && artifact.images.length > 0)
     ? artifact.images
     : [artifact.graphic || "/Logo_NoName.jpg"];
+  const comingSoon = isArtifactComingSoon(artifact);
 
   return {
     id: artifact.id,
@@ -1461,10 +1517,11 @@ export function artifactToProduct(artifact: Artifact): Product {
     statementMeaning: artifact.pillar1Represents,
     
     artifactTags: artifact.tags || [],
-    inventory: 10,
-    availability: artifact.status !== "draft",
-    isComingSoon: artifact.status === "draft",
-    status: artifact.status === "draft" ? "draft" : "published",
+    inventory: comingSoon ? 0 : 10,
+    availability: artifact.status !== "draft" && !comingSoon,
+    isComingSoon: artifact.status === "draft" || comingSoon,
+    comingSoon,
+    status: comingSoon ? "coming-soon" : (artifact.status === "draft" ? "draft" : "published"),
     
     collectionName: artifact.collectionName || "Be Symbolic",
     symbolicTagline: artifact.symbolicTagline || artifact.pillar3Communicates || artifact.shortDescription

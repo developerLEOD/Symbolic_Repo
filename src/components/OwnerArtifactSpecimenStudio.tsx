@@ -14,7 +14,8 @@ import {
   deleteArtifact, 
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
-  FIRESTORE_DATABASE_ID
+  FIRESTORE_DATABASE_ID,
+  isArtifactComingSoon
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 import { 
@@ -35,7 +36,9 @@ import {
   RefreshCw,
   Database,
   Copy,
-  FileCode
+  FileCode,
+  Clock,
+  Rocket
 } from "lucide-react";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import LiquidCarveButton from "./LiquidCarveButton";
@@ -128,7 +131,10 @@ export default function OwnerArtifactSpecimenStudio({
       symbolicTagline: art.symbolicTagline || "",
       collectionName: art.collectionName || "Be Palestine",
       tags: art.tags || ["Series 01"],
-      status: art.status || "published",
+      status: art.status || "coming_soon",
+      isComingSoon: art.status === "coming_soon" || Boolean(art.isComingSoon),
+      launchDate: art.launchDate || "",
+      launchAnnouncement: art.launchAnnouncement || "",
       order: art.order || 1,
       setDiscountPercentage: art.setDiscountPercentage || 10
     };
@@ -181,23 +187,57 @@ export default function OwnerArtifactSpecimenStudio({
       pillar4WearerCarries: "",
       collectionName: "Be Symbolic",
       tags: ["Series 01"],
-      status: "published",
+      status: "coming_soon",
+      isComingSoon: true,
+      comingSoon: true,
+      launchDate: "SERIES 01 // RELEASING SOON",
+      launchAnnouncement: "",
       specimenIds: [],
       completeSetDiscountPercent: 10
     });
   };
 
+  const handleToggleComingSoonLaunch = async (artifact: Artifact) => {
+    const currentlyComingSoon = isArtifactComingSoon(artifact);
+    soundManager.playClick(0.14);
+    try {
+      await saveArtifact({
+        ...artifact,
+        status: currentlyComingSoon ? "published" : "coming_soon",
+        isComingSoon: !currentlyComingSoon,
+        comingSoon: !currentlyComingSoon
+      });
+      showNotification(
+        "success",
+        currentlyComingSoon
+          ? `LAUNCHED LIVE: "${artifact.name}" IS NOW PUBLISHED.`
+          : `PRE-LAUNCH ACTIVE: "${artifact.name}" SET TO COMING SOON.`
+      );
+      await loadData();
+      if (onDataChanged) onDataChanged();
+    } catch (err: any) {
+      showNotification("error", "Failed to update launch status: " + (err.message || "Unknown error"));
+    }
+  };
+
   const handleSaveArtifact = async () => {
-    if (!editingArtifact || !editingArtifact.name) {
-      showNotification("error", "Artifact name is required.");
+    const normalizedStatus: ArtifactStatus = editingArtifact?.status || "coming_soon";
+    const isComing = normalizedStatus === "coming_soon";
+    if (!editingArtifact || (!isComing && !editingArtifact.name)) {
+      showNotification("error", "Artifact name is required once published.");
       return;
     }
 
     setSaving(true);
     soundManager.playClick(0.16);
     try {
-      await saveArtifact(editingArtifact as Artifact);
-      showNotification("success", `Artifact "${editingArtifact.name}" saved successfully.`);
+      await saveArtifact({
+        ...(editingArtifact as Artifact),
+        status: normalizedStatus,
+        isComingSoon: isComing,
+        comingSoon: isComing
+      });
+      showNotification("success", `Artifact "${editingArtifact.name || editingArtifact.artifactId || "COMING SOON"}" saved (${isComing ? "COMING SOON" : normalizedStatus.toUpperCase()}).`);
       setEditingArtifact(null);
       await loadData();
       if (onDataChanged) onDataChanged();
@@ -424,7 +464,7 @@ export default function OwnerArtifactSpecimenStudio({
                           {artifact.artifactId || "SYM"}
                         </span>
                         <h3 className="font-mono text-lg font-black text-brand-text uppercase">
-                          {artifact.name}
+                          {artifact.name || (isArtifactComingSoon(artifact) ? "COMING SOON ARTIFACT" : "UNNAMED ARTIFACT")}
                         </h3>
                         {artifact.inscription && (
                           <span className="font-serif text-sm font-bold text-brand-text/80 px-2 py-0.5 bg-brand-bg border border-brand-text/20">
@@ -434,17 +474,37 @@ export default function OwnerArtifactSpecimenStudio({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-brand-text/60 mt-1">
-                        <span>COLLECTION: {artifact.collectionName}</span>
+                        <span>COLLECTION: {artifact.collectionName || "UNASSIGNED"}</span>
                         <span>•</span>
                         <span>{artifact.specimens?.length || 0} PHYSICAL SPECIMENS</span>
                         <span>•</span>
-                        <span className="uppercase text-green-500 font-black">{artifact.status}</span>
+                        {isArtifactComingSoon(artifact) ? (
+                          <span className="uppercase px-1.5 py-0.5 bg-[#ff4500] text-white font-black inline-flex items-center gap-1">
+                            <Clock size={10} />
+                            <span>COMING SOON!</span>
+                          </span>
+                        ) : (
+                          <span className="uppercase text-green-500 font-black">{artifact.status}</span>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 self-end md:self-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex flex-wrap items-center gap-2 self-end md:self-auto" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleComingSoonLaunch(artifact)}
+                      className={`px-2.5 py-1.5 border font-mono text-[10px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        isArtifactComingSoon(artifact)
+                          ? "border-green-600 bg-green-600 text-white hover:bg-green-700"
+                          : "border-[#ff4500] text-[#ff4500] hover:bg-[#ff4500] hover:text-white"
+                      }`}
+                      title={isArtifactComingSoon(artifact) ? "Publish & launch artifact live" : "Move artifact back to Coming Soon announcement"}
+                    >
+                      {isArtifactComingSoon(artifact) ? <Rocket size={12} /> : <Clock size={12} />}
+                      <span>{isArtifactComingSoon(artifact) ? "LAUNCH LIVE" : "SET COMING SOON"}</span>
+                    </button>
                     {onViewArtifactInStore && (
                       <button
                         type="button"
@@ -667,6 +727,66 @@ export default function OwnerArtifactSpecimenStudio({
                     onChange={(e) => setEditingArtifact({ ...editingArtifact, collectionName: e.target.value })}
                     className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
                     placeholder="e.g. Be Palestine"
+                  />
+                </div>
+              </div>
+
+              {/* Pre-Launch Announcement & Lifecycle Status */}
+              <div className="p-4 bg-brand-bg border border-[#ff4500]/50 space-y-3">
+                <span className="font-black text-[#ff4500] uppercase block">
+                  // PRE-LAUNCH LIFECYCLE &amp; COMING SOON ANNOUNCEMENT
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                      Lifecycle Stage *
+                    </label>
+                    <select
+                      value={editingArtifact.status || "coming_soon"}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as ArtifactStatus;
+                        const isComing = nextStatus === "coming_soon";
+                        setEditingArtifact({
+                          ...editingArtifact,
+                          status: nextStatus,
+                          isComingSoon: isComing,
+                          comingSoon: isComing
+                        });
+                      }}
+                      className="w-full bg-brand-surface border border-brand-text p-2 font-mono font-bold text-xs"
+                    >
+                      <option value="coming_soon">COMING SOON (Pre-Launch Announcement)</option>
+                      <option value="published">PUBLISHED (Live Launch)</option>
+                      <option value="draft">DRAFT (Hidden)</option>
+                      <option value="archived">ARCHIVED</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                      Launch Timing / Date Label
+                    </label>
+                    <input
+                      type="text"
+                      value={editingArtifact.launchDate || ""}
+                      onChange={(e) => setEditingArtifact({ ...editingArtifact, launchDate: e.target.value })}
+                      className="w-full bg-brand-surface border border-brand-text p-2 font-mono text-xs"
+                      placeholder="e.g. SERIES 01 // RELEASING SOON"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                    Hero Launch Ribbon &amp; Pre-Launch Announcement Copy
+                  </label>
+                  <input
+                    type="text"
+                    value={editingArtifact.launchAnnouncement || ""}
+                    onChange={(e) => setEditingArtifact({ ...editingArtifact, launchAnnouncement: e.target.value })}
+                    className="w-full bg-brand-surface border border-brand-text p-2 font-mono text-xs"
+                    placeholder="e.g. ARTIFACT 002 // UPCOMING ARCHIVAL LAUNCH"
                   />
                 </div>
               </div>

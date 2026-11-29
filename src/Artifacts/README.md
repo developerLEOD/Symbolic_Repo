@@ -126,11 +126,14 @@ Placed at the root of each artifact folder to define the philosophical concept a
   "symbolicTagline": "A symbol of rooted resilience and steadfast posture.",
   "collectionName": "Be Palestine",
   "tags": ["Series 01", "Steadfastness", "Heavyweight"],
-  "status": "published",
+  "status": "coming_soon",
+  "launchDate": "SERIES 01 // RELEASING SOON",
+  "launchAnnouncement": "ARTIFACT 002 // SUMUD — UPCOMING ARCHIVAL LAUNCH",
   "order": 1,
   "setDiscountPercentage": 10
 }
 ```
+> Every artifact starts with a `"status": "coming_soon"` pre-launch announcement before moving to `"published"` upon launch.
 
 ---
 

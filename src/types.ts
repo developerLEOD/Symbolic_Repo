@@ -61,7 +61,7 @@ export interface ProductColorConfig {
   hex: string;  // e.g. "#1C1C1C", "#F4F1EA", "#555A4C"
 }
 
-export type ArtifactStatus = "draft" | "published" | "active" | "archived";
+export type ArtifactStatus = "draft" | "coming_soon" | "published" | "active" | "archived";
 export type SpecimenStatus = "draft" | "available" | "active" | "sold_out" | "discontinued";
 
 export interface SpecimenMediumConfig {
@@ -141,6 +141,10 @@ export interface Artifact {
   releaseInfo?: string; // e.g. "Series 01 // Steadfast Foundation"
   internalNotes?: string;
   status: ArtifactStatus;
+  isComingSoon?: boolean;
+  comingSoon?: boolean;
+  launchDate?: string;
+  launchAnnouncement?: string;
   
   specimenIds: string[]; // List of attached specimen IDs
   

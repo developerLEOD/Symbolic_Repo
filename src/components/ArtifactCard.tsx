@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen } from "../types";
-import { ArrowUpRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag } from "lucide-react";
-import { calculateArtifactSetPrice } from "../lib/artifactService";
+import { ArrowUpRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag, Clock } from "lucide-react";
+import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
 import { motion, AnimatePresence } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
+import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -54,6 +55,8 @@ export default function ArtifactCard({
   }, []);
 
   const artifactNum = String(index + 1).padStart(2, '0');
+  const isComingSoon = isArtifactComingSoon(artifact);
+  const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
   const childSpecimens = useMemo(() => {
     return specimens.filter(s => 
       s.parentArtifactId === artifact.id || 
@@ -63,12 +66,13 @@ export default function ArtifactCard({
 
   // Build full multi-angle sequential list across all specimens attached to artifact
   const angleSequence = useMemo(() => {
+    if (isComingSoon) return [];
     return buildSpecimenAngleSequence(childSpecimens, artifact.graphic);
-  }, [childSpecimens, artifact.graphic]);
+  }, [childSpecimens, artifact.graphic, isComingSoon]);
 
   // Interval-driven clean cycling on hover through all specimen angles (desktop only)
   useEffect(() => {
-    if (!isHovered || angleSequence.length === 0 || selectedSpecimenId !== null || (typeof window !== "undefined" && window.innerWidth < 768)) {
+    if (isComingSoon || !isHovered || angleSequence.length === 0 || selectedSpecimenId !== null || (typeof window !== "undefined" && window.innerWidth < 768)) {
       setHoverCycleIndex(0);
       return;
     }
@@ -81,11 +85,11 @@ export default function ArtifactCard({
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [isHovered, angleSequence.length, selectedSpecimenId]);
+  }, [isHovered, angleSequence.length, selectedSpecimenId, isComingSoon]);
 
   // Pre-fetch all angle images on hover so perspective cycling is completely seamless
   useEffect(() => {
-    if (isHovered && angleSequence.length > 0) {
+    if (!isComingSoon && isHovered && angleSequence.length > 0) {
       angleSequence.forEach(item => {
         if (item.image) {
           const img = new Image();
@@ -93,19 +97,21 @@ export default function ArtifactCard({
         }
       });
     }
-  }, [isHovered, angleSequence]);
+  }, [isHovered, angleSequence, isComingSoon]);
 
   // Determine active display item
-  const isAutoCycling = isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
+  const isAutoCycling = !isComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
   const currentAngleItem: SpecimenAngleSequenceItem | null = isAutoCycling
     ? angleSequence[hoverCycleIndex % angleSequence.length]
     : null;
 
-  const activeSpecimen = selectedSpecimenId
-    ? childSpecimens.find(s => s.id === selectedSpecimenId) || null
-    : currentAngleItem
-      ? childSpecimens.find(s => s.id === currentAngleItem.specimenId) || null
-      : null;
+  const activeSpecimen = isComingSoon
+    ? null
+    : selectedSpecimenId
+      ? childSpecimens.find(s => s.id === selectedSpecimenId) || null
+      : currentAngleItem
+        ? childSpecimens.find(s => s.id === currentAngleItem.specimenId) || null
+        : null;
 
   const specimenCount = childSpecimens.length;
   const availableCount = childSpecimens.filter(s => s.availability && s.status !== "sold_out").length;
@@ -190,25 +196,49 @@ export default function ArtifactCard({
       <div className="flex items-center justify-between border-b-2 border-brand-text pb-2 mb-3">
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text bg-brand-text/10 px-2.5 py-0.5 rounded-none border border-brand-text/40">
-            ARTIFACT {artifactNum}
+            {artifactSequenceLabel}
           </span>
-          <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5 rounded-none">
-            {artifact.collectionName?.toUpperCase() || "CANONICAL"}
-          </span>
+          {!isComingSoon && (
+            <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5 rounded-none">
+              {artifact.collectionName?.toUpperCase() || "CANONICAL"}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1 font-mono text-[8.5px] font-black uppercase bg-brand-accent/10 text-brand-accent px-2.5 py-0.5 rounded-none border border-brand-accent/30">
-          <Layers size={10} />
-          <span>{specimenCount} {specimenCount === 1 ? "SPECIMEN" : "SPECIMENS"}</span>
+          {isComingSoon ? (
+            <>
+              <Clock size={10} />
+              <span>COMING SOON!</span>
+            </>
+          ) : (
+            <>
+              <Layers size={10} />
+              <span>{specimenCount} {specimenCount === 1 ? "SPECIMEN" : "SPECIMENS"}</span>
+            </>
+          )}
         </div>
       </div>
 
       {/* Central Visual Graphic / Artwork */}
-      <div data-preview-canvas="true" data-specimen-preview="true" className="relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none bg-brand-bg border-2 border-brand-text group/canvas mb-3">
-        <motion.img 
-          key={displayImage}
-          src={displayImage} 
-          alt={activeSpecimen ? `${artifact.name} — ${activeSpecimen.medium}` : artifact.name}
+      <div
+        data-preview-canvas="true"
+        data-specimen-preview="true"
+        className={`relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none ${
+          isComingSoon ? "bg-white" : "bg-brand-bg"
+        } border-2 border-brand-text group/canvas mb-3`}
+      >
+        {isComingSoon ? (
+          <ComingSoonArtifactCover
+            artifactCode={artifactSequenceLabel}
+            variant="card"
+          />
+        ) : (
+          <>
+            <motion.img 
+              key={displayImage}
+              src={displayImage} 
+              alt={activeSpecimen ? `${artifact.name} — ${activeSpecimen.medium}` : artifact.name}
           referrerPolicy="no-referrer"
           loading={index < 3 ? "eager" : "lazy"}
           decoding="async"
@@ -311,16 +341,18 @@ export default function ArtifactCard({
 
         {/* Central Graphic Reset Button if a specimen is currently pinned manually */}
         {selectedSpecimenId && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedSpecimenId(null);
-            }}
-            className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
-          >
-            VIEW ARTWORK
-          </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedSpecimenId(null);
+              }}
+              className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
+            >
+              VIEW ARTWORK
+            </button>
+          )}
+        </>
         )}
       </div>
 
@@ -329,20 +361,22 @@ export default function ArtifactCard({
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-base sm:text-lg font-mono font-black uppercase text-brand-text tracking-tight group-hover:text-brand-accent transition-colors truncate">
-              {artifact.name}
+              {isComingSoon ? artifactSequenceLabel : artifact.name}
             </h3>
             <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
-              {activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
+              {isComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
             </span>
           </div>
           
-          <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
-            {artifact.shortDescription || artifact.concept || artifact.symbolicTagline || "Steadfast conviction materialized across multiple physical media."}
-          </p>
+          {!isComingSoon && (
+            <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
+              {artifact.shortDescription || artifact.concept || artifact.symbolicTagline || "Steadfast conviction materialized across multiple physical media."}
+            </p>
+          )}
         </div>
 
         {/* Inside Specimen Selector: Shown IFF side-specimens-preview is null AND screen resolution is mobile phone size */}
-        {isMobile && childSpecimens.length > 0 && (
+        {isMobile && !isComingSoon && childSpecimens.length > 0 && (
           <div className="border-t-2 border-brand-text/30 pt-2 space-y-1.5 bg-brand-text/5 p-2 border border-brand-text/20">
             <div className="flex items-center justify-between text-[8px] font-mono font-black uppercase text-brand-text/80">
               <span className="flex items-center gap-1">
@@ -413,7 +447,7 @@ export default function ArtifactCard({
         )}
 
         {/* Complete Set Acquisition Teaser (No price in previews) */}
-        {setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
+        {!isComingSoon && setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
           <div className="bg-brand-accent/5 border border-brand-accent/30 p-1.5 flex items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent" />
@@ -433,35 +467,46 @@ export default function ArtifactCard({
             onClick={(e) => {
               e.stopPropagation();
               soundManager.playClick();
-              onClick(selectedSpecimenId || activeSpecimen?.id || undefined);
+              onClick(isComingSoon ? undefined : (selectedSpecimenId || activeSpecimen?.id || undefined));
             }}
             className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
           >
             <span className="truncate">
-              {activeSpecimen ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}` : "EXPLORE ARTIFACT & SPECIMENS"}
+              {isComingSoon
+                ? "EXPLORE ANNOUNCEMENT"
+                : activeSpecimen
+                  ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+                  : "EXPLORE ARTIFACT & SPECIMENS"}
             </span>
             <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
           </button>
 
-          <button
-            type="button"
-            data-action="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundManager.playClick(0.14);
-              const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
-              if (onAcquireClick) {
-                onAcquireClick(specId);
-              } else {
-                const identifier = artifact.artifactId || artifact.id;
-                navigate(specId ? `/acquisitions/${identifier}?specimen=${specId}` : `/acquisitions/${identifier}`);
-              }
-            }}
-            className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
-          >
-            <ShoppingBag size={11} className="shrink-0" />
-            <span>ACQUIRE</span>
-          </button>
+          {!isComingSoon ? (
+            <button
+              type="button"
+              data-action="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundManager.playClick(0.14);
+                const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
+                if (onAcquireClick) {
+                  onAcquireClick(specId);
+                } else {
+                  const identifier = artifact.artifactId || artifact.id;
+                  navigate(specId ? `/acquisitions/${identifier}?specimen=${specId}` : `/acquisitions/${identifier}`);
+                }
+              }}
+              className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
+            >
+              <ShoppingBag size={11} className="shrink-0" />
+              <span>ACQUIRE</span>
+            </button>
+          ) : (
+            <span className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-white text-[#ff4500] border border-brand-text font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] whitespace-nowrap">
+              <Clock size={10} className="shrink-0" />
+              <span>SOON!</span>
+            </span>
+          )}
         </div>
       </div>
     </motion.div>

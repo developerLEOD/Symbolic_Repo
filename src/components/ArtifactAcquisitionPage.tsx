@@ -18,10 +18,16 @@ import {
   MessageCircle
 } from "lucide-react";
 import { Artifact, Specimen, CartItem, Product, ProductVariant } from "../types";
-import { calculateArtifactSetPrice, getSpecimenArchitectureSpecs } from "../lib/artifactService";
+import {
+  calculateArtifactSetPrice,
+  getSpecimenArchitectureSpecs,
+  isArtifactComingSoon,
+  formatArtifactSequenceLabel
+} from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
 import ArtifactWatermark from "./ArtifactWatermark";
+import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 
 interface ArtifactAcquisitionPageProps {
   artifact?: Artifact | null;
@@ -328,6 +334,60 @@ export default function ArtifactAcquisitionPage({
 
   if (!artifact) {
     return null;
+  }
+
+  if (isArtifactComingSoon(artifact)) {
+    const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
+    return (
+      <div className="min-h-screen bg-transparent text-brand-text font-mono pb-24">
+        <div className="sticky top-14 sm:top-16 z-40 bg-brand-surface/95 backdrop-blur-md border-b-2 border-brand-text px-4 py-3 flex items-center justify-between shadow-[0_2px_0px_#050505]">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playClick();
+              onBackToSpec();
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-xs font-black uppercase shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            <span>RETURN TO ANNOUNCEMENT</span>
+          </button>
+          <span className="bg-[#ff4500] text-white px-2.5 py-0.5 text-[10px] font-black uppercase">
+            COMING SOON!
+          </span>
+        </div>
+
+        <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
+          <div className="border-2 border-brand-text bg-white aspect-[4/5] max-w-md mx-auto shadow-[8px_8px_0px_#050505]">
+            <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="detail" />
+          </div>
+
+          <div className="border-2 border-brand-text bg-brand-surface p-6 shadow-[6px_6px_0px_#050505] space-y-3 text-center">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#ff4500] block">
+              {artifactSequenceLabel.toUpperCase()} // COMING SOON!
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black uppercase text-brand-text">
+              UPCOMING RELEASE
+            </h1>
+            <p className="text-xs font-bold uppercase text-brand-text/80 max-w-xl mx-auto">
+              DETAILS, SPECIFICATIONS &amp; ACQUISITION WILL UNLOCK AT LAUNCH.
+            </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playClick();
+                  onBackToSpec();
+                }}
+                className="px-6 py-3 bg-brand-text text-brand-bg hover:bg-[#ff4500] hover:text-white text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer transition-colors"
+              >
+                BACK TO COLLECTION
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const activeTotal = (activeSpecimen?.price || 0) * quantity;
