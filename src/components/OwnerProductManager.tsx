@@ -43,6 +43,7 @@ import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
+import OwnerSpecimenEditorTab from "./OwnerSpecimenEditorTab";
 import VariantMatrixManager, { 
   DEFAULT_GARMENT_TYPES, 
   PRESET_COLORS, 
@@ -125,6 +126,7 @@ export default function OwnerProductManager({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productToDelete, setProductToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
+  const [selectedStudioArtifactId, setSelectedStudioArtifactId] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState("");
@@ -872,17 +874,8 @@ export default function OwnerProductManager({
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
-            {editingProductId ? (
-              <>
-                <Edit3 size={12} className="shrink-0 hidden xs:inline" />
-                <span>EDIT SPECIMEN</span>
-              </>
-            ) : (
-              <>
-                <Plus size={12} className="shrink-0 hidden xs:inline" />
-                <span>NEW SPECIMEN</span>
-              </>
-            )}
+            <Edit3 size={12} className="shrink-0 hidden xs:inline text-brand-accent" />
+            <span>{editingProductId ? "EDIT LEGACY OBJECT" : "SPECIMENS EDITOR"}</span>
           </button>
           <button
             type="button"
@@ -937,51 +930,53 @@ export default function OwnerProductManager({
         {/* Right: Action Buttons */}
         <div className="flex items-center gap-2 shrink-0">
           {activeTab === "upload" ? (
-            <>
-              {editingProductId && (
-                <>
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0"
-                    title="Start a new blank product"
-                  >
-                    <Plus size={12} className="shrink-0" />
-                    <span>NEW</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const prod = existingProducts.find(p => p.id === editingProductId);
-                      if (prod) handleDeleteProduct(prod.id, prod.name);
-                    }}
-                    className="flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:border-red-700 transition-all whitespace-nowrap shrink-0"
-                    title="Delete product"
-                  >
-                    <Trash2 size={12} className="shrink-0" />
-                    <span className="hidden sm:inline">DELETE</span>
-                  </button>
-                </>
-              )}
-              <button
-                type="submit"
-                form="owner-product-form"
-                disabled={isSubmitting}
-                className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
-              >
-                {isSubmitting ? (
-                  <>
-                    <RefreshCw size={12} className="animate-spin shrink-0" />
-                    <span>SAVING...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check size={13} className="shrink-0" />
-                    <span>{editingProductId ? "SAVE CHANGES" : "PUBLISH LIVE"}</span>
-                  </>
-                )}
-              </button>
-            </>
+            editingProductId ? (
+              <>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0"
+                  title="Switch to Artifact Specimen Editor"
+                >
+                  <Plus size={12} className="shrink-0" />
+                  <span>SPECIMEN STUDIO</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prod = existingProducts.find(p => p.id === editingProductId);
+                    if (prod) handleDeleteProduct(prod.id, prod.name);
+                  }}
+                  className="flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:border-red-700 transition-all whitespace-nowrap shrink-0"
+                  title="Delete product"
+                >
+                  <Trash2 size={12} className="shrink-0" />
+                  <span className="hidden sm:inline">DELETE</span>
+                </button>
+                <button
+                  type="submit"
+                  form="owner-product-form"
+                  disabled={isSubmitting}
+                  className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw size={12} className="animate-spin shrink-0" />
+                      <span>SAVING...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={13} className="shrink-0" />
+                      <span>SAVE CHANGES</span>
+                    </>
+                  )}
+                </button>
+              </>
+            ) : (
+              <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2.5 py-1 border border-brand-accent/40 whitespace-nowrap">
+                SPECIMENS ONLY // ARTIFACT LOCKED
+              </span>
+            )
           ) : activeTab === "catalog" ? (
             <>
               <button
@@ -1038,6 +1033,14 @@ export default function OwnerProductManager({
               onDataChanged={() => {
                 loadExistingProducts();
                 onProductPublished();
+              }}
+              onArtifactSaved={(savedArt) => {
+                setSelectedStudioArtifactId(savedArt.id);
+              }}
+              onEditSpecimensInTab={(artId) => {
+                setSelectedStudioArtifactId(artId);
+                resetForm();
+                setActiveTab("upload");
               }}
               onViewArtifactInStore={(artId) => {
                 if (onViewProductInStore) {
@@ -1483,8 +1486,18 @@ export default function OwnerProductManager({
               </div>
             )}
           </div>
+        ) : !editingProductId ? (
+          <OwnerSpecimenEditorTab
+            initialArtifactId={selectedStudioArtifactId}
+            onDataChanged={() => {
+              loadExistingProducts();
+              onProductPublished();
+            }}
+            onNotify={(type, message) => showNotification(type, message)}
+            onJumpToArtifacts={() => setActiveTab("artifacts")}
+          />
         ) : (
-          /* Upload Form + Live Preview Split Layout */
+          /* Legacy Single Object Edit Form (when editing a standalone legacy item from Catalog) */
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
             {editingProductId && (
               <div className="flex items-center justify-between p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505]">

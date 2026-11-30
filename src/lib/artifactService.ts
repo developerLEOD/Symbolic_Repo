@@ -16,8 +16,11 @@ import {
   getDocs, 
   getDocsFromServer,
   getDoc, 
-  setDoc, 
+  setDoc,
+  updateDoc,
   deleteDoc, 
+  arrayUnion,
+  arrayRemove,
   query, 
   where 
 } from "firebase/firestore";
@@ -1353,7 +1356,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     : [...currentSpecimens, normalized];
   saveSpecimensToCache(updatedSpecimens);
 
-  // Update parent Artifact's specimenIds list if not present
+  // Link new specimen ID to parent Artifact's specimenIds array WITHOUT altering any main Artifact settings
   if (normalized.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
     const parent = currentArtifacts.find(a => a.id === normalized.parentArtifactId);
@@ -1361,9 +1364,22 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
       const updatedParent: Artifact = {
         ...parent,
         specimenIds: [...parent.specimenIds, normalized.id],
-        updatedAt: Date.now()
       };
-      await saveArtifact(updatedParent);
+      saveArtifactsToCache(
+        currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
+      );
+      if (!isFirestoreQuotaExceeded()) {
+        try {
+          await updateDoc(doc(db, "artifacts", normalized.parentArtifactId), {
+            specimenIds: arrayUnion(normalized.id)
+          });
+        } catch (err: any) {
+          if (isPermissionDeniedError(err)) {
+            handleFirestoreError(err, OperationType.UPDATE, `artifacts/${normalized.parentArtifactId}`);
+          }
+          // Safe no-op if parent exists only in /src/Artifacts GitHub code repo
+        }
+      }
     }
   }
 
@@ -1375,7 +1391,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
 }
 
 /**
- * Delete a Specimen from Firestore
+ * Delete a Specimen from Firestore without altering parent Artifact settings
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
@@ -1385,13 +1401,19 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
       await deleteDoc(doc(db, "artifacts", spec.parentArtifactId, "specimens", specimenId)).catch(() => {});
     }
   } catch (err) {
-    console.error("Error deleting specimen from Firestore:", err);
+    if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.DELETE, `specimens/${specimenId}`);
+    } else {
+      console.error("Error deleting specimen from Firestore:", err);
+      throw err;
+    }
   }
 
+  inFlightSpecimensFetch = null;
   const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
 
-  // Remove from parent artifact's specimenIds
+  // Unlink specimenId from parent artifact's specimenIds array without altering other Artifact settings
   if (spec?.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
     const parent = currentArtifacts.find(a => a.id === spec.parentArtifactId);
@@ -1399,10 +1421,26 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
       const updatedParent: Artifact = {
         ...parent,
         specimenIds: parent.specimenIds.filter(id => id !== specimenId),
-        updatedAt: Date.now()
       };
-      await saveArtifact(updatedParent);
+      saveArtifactsToCache(
+        currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
+      );
+      if (!isFirestoreQuotaExceeded()) {
+        try {
+          await updateDoc(doc(db, "artifacts", spec.parentArtifactId), {
+            specimenIds: arrayRemove(specimenId)
+          });
+        } catch (err: any) {
+          if (isPermissionDeniedError(err)) {
+            handleFirestoreError(err, OperationType.UPDATE, `artifacts/${spec.parentArtifactId}`);
+          }
+        }
+      }
     }
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
   }
 }
 

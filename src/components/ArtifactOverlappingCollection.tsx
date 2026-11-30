@@ -244,8 +244,10 @@ export default function ArtifactOverlappingCollection({
     [imageAspectMap, viewportWidth, baseDesktopWidth]
   );
 
-  // Track active specimen preview per artifact card
+  // Track active specimen preview & pinned specimen per artifact card
   const [selectedSpecimenMap, setSelectedSpecimenMap] = useState<Record<string, string | null>>({});
+  const [pinnedSpecimenMap, setPinnedSpecimenMap] = useState<Record<string, string | null>>({});
+  const pinnedSpecimenMapRef = useRef<Record<string, string | null>>({});
   const [desktopHoverCycleIndex, setDesktopHoverCycleIndex] = useState(0);
 
   // Desktop state
@@ -399,14 +401,33 @@ export default function ArtifactOverlappingCollection({
   }, [cancelWheelAnimation, updateScrollBounds]);
 
   // Clear timers on unmount
+  const revertTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const satelliteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelRevertTimer = useCallback(() => {
+    if (revertTimeoutRef.current) {
+      clearTimeout(revertTimeoutRef.current);
+      revertTimeoutRef.current = null;
+    }
+  }, []);
+
+  const cancelSatelliteTimer = useCallback(() => {
+    if (satelliteTimeoutRef.current) {
+      clearTimeout(satelliteTimeoutRef.current);
+      satelliteTimeoutRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
       }
+      cancelRevertTimer();
+      cancelSatelliteTimer();
       cancelWheelAnimation();
     };
-  }, [cancelWheelAnimation]);
+  }, [cancelWheelAnimation, cancelRevertTimer, cancelSatelliteTimer]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -430,6 +451,7 @@ export default function ArtifactOverlappingCollection({
         const targetScroll = cardCenter - desktopContainer.clientWidth / 2;
 
         if (activatePreview) {
+          cancelRevertTimer();
           setActiveIdx(targetIdx);
           setScatterVisibleIdx(targetIdx);
         }
@@ -437,14 +459,45 @@ export default function ArtifactOverlappingCollection({
         lerpScrollTo(targetScroll);
       }
     }
-  }, [displayItems.length, lerpScrollTo, markScrollActive]);
+  }, [displayItems.length, lerpScrollTo, markScrollActive, cancelRevertTimer]);
 
-  // Revert back to default layout immediately with zero delay (no forced container re-centering)
+  // Revert back to default layout (no forced container re-centering)
   const revertToDefault = useCallback(() => {
+    cancelRevertTimer();
+    cancelSatelliteTimer();
+    pinnedSpecimenMapRef.current = {};
     setActiveIdx(null);
     setScatterVisibleIdx(null);
     setSelectedSpecimenMap({});
-  }, []);
+    setPinnedSpecimenMap({});
+  }, [cancelRevertTimer, cancelSatelliteTimer]);
+
+  // Delay 0.7s after cursor leaves artifact preview before collapsing back to default layout
+  const scheduleRevert = useCallback(() => {
+    cancelRevertTimer();
+    revertTimeoutRef.current = setTimeout(() => {
+      revertTimeoutRef.current = null;
+      cancelSatelliteTimer();
+      pinnedSpecimenMapRef.current = {};
+      setActiveIdx(null);
+      setScatterVisibleIdx(null);
+      setSelectedSpecimenMap({});
+      setPinnedSpecimenMap({});
+    }, 700);
+  }, [cancelRevertTimer, cancelSatelliteTimer]);
+
+  // Delay 0.7s after cursor leaves an orbiting specimen satellite before reverting to default (or pinned specimen)
+  const scheduleSatelliteDefault = useCallback((artifactId: string) => {
+    cancelSatelliteTimer();
+    satelliteTimeoutRef.current = setTimeout(() => {
+      satelliteTimeoutRef.current = null;
+      const fallbackPinned = pinnedSpecimenMapRef.current[artifactId] || null;
+      setSelectedSpecimenMap((prev) => ({
+        ...prev,
+        [artifactId]: fallbackPinned,
+      }));
+    }, 700);
+  }, [cancelSatelliteTimer]);
 
   // Initial mount & resize centering for default state (centers entire cluster in middle of screen)
   useEffect(() => {
@@ -631,13 +684,34 @@ export default function ArtifactOverlappingCollection({
     setIsDragging(false);
   };
 
-  // Specimen switching handlers on the centered artifact
+  // Specimen hover preview & click-pin handlers on the centered artifact
+  const handleHoverSpecimen = useCallback((artifactId: string, specimenId: string) => {
+    cancelRevertTimer();
+    cancelSatelliteTimer();
+    setSelectedSpecimenMap((prev) => {
+      if (prev[artifactId] === specimenId) return prev;
+      soundManager.playToggle(0.06);
+      return {
+        ...prev,
+        [artifactId]: specimenId,
+      };
+    });
+  }, [cancelRevertTimer, cancelSatelliteTimer]);
+
   const handleSelectSpecimen = (artifactId: string, specimenId: string | null, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    cancelSatelliteTimer();
     soundManager.playToggle(0.08);
+    const currentPinned = pinnedSpecimenMapRef.current[artifactId] || null;
+    const nextSpecId = specimenId === null ? null : (currentPinned === specimenId ? null : specimenId);
+    pinnedSpecimenMapRef.current = {
+      ...pinnedSpecimenMapRef.current,
+      [artifactId]: nextSpecId,
+    };
+    setPinnedSpecimenMap(pinnedSpecimenMapRef.current);
     setSelectedSpecimenMap((prev) => ({
       ...prev,
-      [artifactId]: prev[artifactId] === specimenId ? null : specimenId,
+      [artifactId]: nextSpecId,
     }));
   };
 
@@ -1023,7 +1097,7 @@ export default function ArtifactOverlappingCollection({
   return (
     <div
       ref={sectionRef}
-      onMouseLeave={revertToDefault}
+      onMouseLeave={scheduleRevert}
       className="relative w-full overflow-hidden select-none py-4"
     >
       {/* Desktop Exhibition Controls */}
@@ -1161,6 +1235,7 @@ export default function ArtifactOverlappingCollection({
                   itemRefs.current[idx] = el;
                 }}
                 onMouseEnter={() => {
+                  cancelRevertTimer();
                   // If user is actively dragging or scrolling, ignore hover
                   if (isDragging || isScrollingRef.current) {
                     return;
@@ -1182,8 +1257,8 @@ export default function ArtifactOverlappingCollection({
                   if (relatedEl && relatedEl instanceof Element && (relatedEl.closest(".artifact-card") || relatedEl.closest(".specimen-card"))) {
                     return;
                   }
-                  // Immediately revert to default layout with zero delay
-                  revertToDefault();
+                  // Wait 0.7s after cursor moves away before reverting preview
+                  scheduleRevert();
                 }}
                 onClick={() => {
                   if (isCentered) {
@@ -1316,7 +1391,7 @@ export default function ArtifactOverlappingCollection({
                               ? "bg-brand-accent text-white border-brand-text"
                               : "bg-brand-surface/95 text-brand-text/80 border-brand-text"
                           }`}>
-                            {activeSpecimen ? "SPECIMEN PINNED" : "ARTWORK"}
+                            {pinnedSpecimenMap[item.id] ? "SPECIMEN PINNED" : activeSpecimen ? "SPECIMEN PREVIEW" : "ARTWORK"}
                           </span>
                         )}
                       </div>
@@ -1493,7 +1568,7 @@ export default function ArtifactOverlappingCollection({
                             SPECIMEN SATELLITES ({childSpecimens.length})
                           </span>
                         </div>
-                        {selectedSpecId && (
+                        {pinnedSpecimenMap[item.id] && (
                           <button
                             type="button"
                             onClick={(e) => handleSelectSpecimen(item.id, null, e)}
@@ -1526,10 +1601,15 @@ export default function ArtifactOverlappingCollection({
                             whileHover={{ scale: 1.04, zIndex: 60, transition: { duration: 0.12 } }}
                             whileTap={{ scale: 0.98 }}
                             onMouseEnter={() => {
+                              cancelRevertTimer();
+                              cancelSatelliteTimer();
                               if (isDragging || isScrollingRef.current) {
                                 return;
                               }
-                              handleSelectSpecimen(item.id, spec.id);
+                              handleHoverSpecimen(item.id, spec.id);
+                            }}
+                            onMouseLeave={() => {
+                              scheduleSatelliteDefault(item.id);
                             }}
                             onClick={(e) => {
                               handleSelectSpecimen(item.id, spec.id, e);

@@ -48,11 +48,15 @@ import LiquidCarveButton from "./LiquidCarveButton";
 interface OwnerArtifactSpecimenStudioProps {
   onDataChanged?: () => void;
   onViewArtifactInStore?: (artifactId: string) => void;
+  onArtifactSaved?: (artifact: Artifact) => void;
+  onEditSpecimensInTab?: (artifactId: string) => void;
 }
 
 export default function OwnerArtifactSpecimenStudio({
   onDataChanged,
-  onViewArtifactInStore
+  onViewArtifactInStore,
+  onArtifactSaved,
+  onEditSpecimensInTab
 }: OwnerArtifactSpecimenStudioProps) {
   const [artifactsWithSpecs, setArtifactsWithSpecs] = useState<ArtifactWithSpecimens[]>([]);
   const [loading, setLoading] = useState(true);
@@ -271,6 +275,8 @@ export default function OwnerArtifactSpecimenStudio({
         comingSoon: isComing
       });
       showNotification("success", `Artifact "${saved.name || saved.artifactId || "ARTIFACT"}" saved (${saved.status.toUpperCase()}).`);
+      setActiveArtifactId(saved.id);
+      if (onArtifactSaved) onArtifactSaved(saved);
       setEditingArtifact(null);
       setModalError(null);
       await loadData(true);
@@ -564,11 +570,18 @@ export default function OwnerArtifactSpecimenStudio({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleCreateNewSpecimen(artifact)}
+                      onClick={() => {
+                        if (onEditSpecimensInTab) {
+                          soundManager.playClick(0.12);
+                          onEditSpecimensInTab(artifact.id);
+                        } else {
+                          handleCreateNewSpecimen(artifact);
+                        }
+                      }}
                       className="px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-[10px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1.5"
                     >
-                      <Plus size={12} />
-                      <span>ATTACH SPECIMEN</span>
+                      <Layers size={12} />
+                      <span>SPECIMENS TAB</span>
                     </button>
                     <button
                       type="button"
