@@ -2,9 +2,10 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen } from "../types";
 import { ArrowUpRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag, Clock } from "lucide-react";
-import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
+import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel, getArtifactVisibilityTag } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
+import { useAuth } from "../lib/AuthContext";
 import { motion, AnimatePresence } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
@@ -25,6 +26,7 @@ export default function ArtifactCard({
   onAcquireClick,
   index = 0 
 }: ArtifactCardProps) {
+  const { isOwner } = useAuth();
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
   const [hoverCycleIndex, setHoverCycleIndex] = useState(0);
@@ -55,7 +57,9 @@ export default function ArtifactCard({
   }, []);
 
   const artifactNum = String(index + 1).padStart(2, '0');
-  const isComingSoon = isArtifactComingSoon(artifact);
+  const rawComingSoon = isArtifactComingSoon(artifact);
+  const isComingSoon = !isOwner && rawComingSoon;
+  const statusTag = getArtifactVisibilityTag(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
   const childSpecimens = useMemo(() => {
     return specimens.filter(s => 
@@ -287,8 +291,13 @@ export default function ArtifactCard({
           )}
         </div>
 
-        {/* Top Right Specimen & Angle Tag */}
-        <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+        {/* Top Right Status & Specimen Tag */}
+        <div className="absolute top-2 right-2 z-20 flex flex-col items-end gap-1">
+          {isOwner && statusTag && (
+            <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border-2 shadow-[2px_2px_0px_#050505] ${statusTag.badgeClass}`}>
+              {statusTag.label}
+            </span>
+          )}
           {currentAngleItem ? (
             <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
               <Camera size={9} className="text-brand-accent" />
@@ -361,7 +370,7 @@ export default function ArtifactCard({
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-base sm:text-lg font-mono font-black uppercase text-brand-text tracking-tight group-hover:text-brand-accent transition-colors truncate">
-              {isComingSoon ? artifactSequenceLabel : artifact.name}
+              {isComingSoon ? artifactSequenceLabel : (artifact.name || artifactSequenceLabel)}
             </h3>
             <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
               {isComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}

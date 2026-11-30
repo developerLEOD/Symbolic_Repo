@@ -21,7 +21,8 @@ import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
   isArtifactComingSoon,
-  formatArtifactSequenceLabel
+  formatArtifactSequenceLabel,
+  getArtifactVisibilityTag
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
@@ -57,7 +58,9 @@ export default function ArtifactDetail({
   const { isOwner } = useAuth();
   const navigate = useNavigate();
   
-  const isComingSoon = isArtifactComingSoon(artifact);
+  const rawComingSoon = isArtifactComingSoon(artifact);
+  const isComingSoon = !isOwner && rawComingSoon;
+  const statusTag = getArtifactVisibilityTag(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
 
   // Available child specimens (held back while pre-launch Coming Soon)
@@ -262,9 +265,14 @@ export default function ArtifactDetail({
                     <span className="font-mono text-[9.5px] font-black uppercase text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
                       {`${childSpecimens.length} SPECIMENS`}
                     </span>
+                    {isOwner && statusTag && (
+                      <span className={`font-mono text-[9.5px] font-black uppercase px-2 py-0.5 border-2 shadow-[2px_2px_0px_#050505] ${statusTag.badgeClass}`}>
+                        {statusTag.label}
+                      </span>
+                    )}
                   </div>
                   <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                    {artifact.name}
+                    {artifact.name || artifactSequenceLabel}
                   </h1>
                 </div>
 
@@ -516,15 +524,22 @@ export default function ArtifactDetail({
                       ) : null}
                     </div>
 
-                    {/* Fullscreen Button */}
-                    <button
-                      type="button"
-                      onClick={() => setShowFullscreenImage(true)}
-                      className="absolute top-3 right-3 z-20 p-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-                      title="View High Resolution"
-                    >
-                      <Maximize2 size={16} />
-                    </button>
+                    {/* Owner Status Tag + Fullscreen Button in Top Corner */}
+                    <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
+                      {isOwner && statusTag && (
+                        <span className={`text-[9.5px] font-mono font-black uppercase px-2.5 py-1 border-2 shadow-[2px_2px_0px_#050505] ${statusTag.badgeClass}`}>
+                          {statusTag.label}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowFullscreenImage(true)}
+                        className="p-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
+                        title="View High Resolution"
+                      >
+                        <Maximize2 size={16} />
+                      </button>
+                    </div>
                   </>
                 )}
 

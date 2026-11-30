@@ -14,6 +14,7 @@ import {
   collection, 
   doc, 
   getDocs, 
+  getDocsFromServer,
   getDoc, 
   setDoc, 
   deleteDoc, 
@@ -21,6 +22,7 @@ import {
   where 
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { handleFirestoreError, OperationType } from "./firestoreErrors";
 import { 
   Artifact, 
   Specimen, 
@@ -45,7 +47,7 @@ export const FIRESTORE_PROJECT_ID = firebaseConfig.projectId || "gen-lang-client
 
 export interface ArtifactFetchDiagnostic {
   timestamp: number;
-  source: "code_repository" | "firestore_live" | "in_memory_cache" | "local_storage" | "seed_fallback";
+  source: "code_repository" | "firestore_live" | "in_memory_cache" | "seed_fallback";
   count: number;
   databaseId: string;
   projectId: string;
@@ -683,70 +685,50 @@ export const SEED_SPECIMENS: Specimen[] = [
   }
 ];
 
-// Memory Caches
+// In-memory session state only (never read from or written to localStorage)
 let memoryArtifacts: Artifact[] | null = null;
 let memorySpecimens: Specimen[] | null = null;
+let inFlightArtifactsFetch: Promise<Artifact[]> | null = null;
+let inFlightSpecimensFetch: Promise<Specimen[]> | null = null;
+
+function purgeLegacyLocalArtifactCache(): void {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(ARTIFACTS_CACHE_KEY);
+    window.localStorage.removeItem(SPECIMENS_CACHE_KEY);
+    window.localStorage.removeItem(`sym_products_${FIRESTORE_DATABASE_ID}`);
+    window.localStorage.removeItem("sym_products_cache_v2");
+  } catch {}
+}
+
+purgeLegacyLocalArtifactCache();
 
 export function getCachedArtifacts(): Artifact[] {
   if (memoryArtifacts !== null && memoryArtifacts.length > 0) return memoryArtifacts;
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          memoryArtifacts = parsed;
-          return parsed;
-        }
-      }
-    } catch {}
-  }
   const codeArts = getCodeArtifacts();
   if (codeArts && codeArts.length > 0) {
     return codeArts;
   }
-  return SEED_ARTIFACTS;
+  return [];
 }
 
 export function getCachedSpecimens(): Specimen[] {
   if (memorySpecimens !== null && memorySpecimens.length > 0) return memorySpecimens;
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          memorySpecimens = parsed;
-          return parsed;
-        }
-      }
-    } catch {}
-  }
   const codeSpecs = getCodeSpecimens();
   if (codeSpecs && codeSpecs.length > 0) {
     return codeSpecs;
   }
-  return SEED_SPECIMENS;
+  return [];
 }
 
 export function saveArtifactsToCache(artifacts: Artifact[]) {
   memoryArtifacts = Array.isArray(artifacts) ? artifacts : [];
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      localStorage.setItem(ARTIFACTS_CACHE_KEY, JSON.stringify(memoryArtifacts));
-      localStorage.removeItem("sym_products_cache_v2");
-    } catch {}
-  }
+  purgeLegacyLocalArtifactCache();
 }
 
 export function saveSpecimensToCache(specimens: Specimen[]) {
   memorySpecimens = Array.isArray(specimens) ? specimens : [];
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      localStorage.setItem(SPECIMENS_CACHE_KEY, JSON.stringify(memorySpecimens));
-      localStorage.removeItem("sym_products_cache_v2");
-    } catch {}
-  }
+  purgeLegacyLocalArtifactCache();
 }
 
 /**
@@ -775,6 +757,49 @@ export function isArtifactComingSoon(entity: Partial<Artifact> | Partial<Product
   const anyEnt = entity as any;
   const st = String(anyEnt.status || "").toLowerCase();
   return st === "coming_soon" || st === "coming-soon" || Boolean(anyEnt.isComingSoon) || Boolean(anyEnt.comingSoon);
+}
+
+export interface ArtifactVisibilityTag {
+  label: string;
+  badgeClass: string;
+}
+
+/**
+ * Returns a status badge tag for non-public / pre-launch / studio-only artifacts
+ * (e.g., DRAFT, ARCHIVED, COMING SOON, etc.) to display in the top corner for studio owners.
+ */
+export function getArtifactVisibilityTag(
+  entity: Partial<Artifact> | Partial<Product> | null | undefined
+): ArtifactVisibilityTag | null {
+  if (!entity) return null;
+  const st = String((entity as any).status || "").toLowerCase().trim();
+
+  if (st === "draft") {
+    return {
+      label: "DRAFT",
+      badgeClass: "bg-amber-400 text-black border-brand-text",
+    };
+  }
+  if (st === "archived") {
+    return {
+      label: "ARCHIVED",
+      badgeClass: "bg-neutral-900 text-white border-brand-text",
+    };
+  }
+  if (isArtifactComingSoon(entity)) {
+    return {
+      label: "COMING SOON",
+      badgeClass: "bg-[#ff4500] text-white border-brand-text",
+    };
+  }
+  if (st && st !== "published" && st !== "active" && st !== "available") {
+    return {
+      label: st.toUpperCase().replace(/[_-]+/g, " "),
+      badgeClass: "bg-indigo-600 text-white border-brand-text",
+    };
+  }
+
+  return null;
 }
 
 /**
@@ -887,119 +912,218 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
   };
 }
 
-/**
- * Fetch all Artifacts directly from the Code Repository (/src/Artifacts)
- * Loads instant code-defined artifacts and merges any local storage customisations.
- * Pass forceServer = true to re-parse the code catalog.
- */
-export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
-  const startTime = performance.now();
-  const now = Date.now();
+function isPermissionDeniedError(err: any): boolean {
+  const code = String(err?.code || "").toLowerCase();
+  const msg = String(err?.message || "");
+  return code === "permission-denied" || msg.includes("Missing or insufficient permissions");
+}
 
-  if (forceServer) {
-    refreshCodeCatalog();
-  }
+function mergeArtifactRecords(codeArt: Artifact, dbArt: Artifact): Artifact {
+  const hasRealDbGraphic = Boolean(dbArt.graphic && dbArt.graphic !== heroImage);
+  const hasRealDbThumb = Boolean(dbArt.thumbnailImage && dbArt.thumbnailImage !== heroImage);
+  const hasRealDbImages = Array.isArray(dbArt.images) && dbArt.images.some(img => Boolean(img) && img !== heroImage);
 
-  // 1. Primary source: Code repository (/src/Artifacts/)
-  const codeList = getCodeArtifacts();
-  let artifacts = [...codeList];
+  return normalizeArtifact({
+    ...codeArt,
+    ...dbArt,
+    id: codeArt.id,
+    graphic: hasRealDbGraphic ? dbArt.graphic : codeArt.graphic,
+    thumbnailImage: hasRealDbThumb ? dbArt.thumbnailImage : codeArt.thumbnailImage,
+    images: hasRealDbImages ? dbArt.images : codeArt.images,
+    specimenIds: Array.from(new Set([...(codeArt.specimenIds || []), ...(dbArt.specimenIds || [])])),
+  });
+}
 
-  // 2. Check local storage for any owner studio overrides or edits
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const overrideMap = new Map<string, Artifact>(parsed.map((p: Artifact) => [p.id, p]));
-          const codeIds = new Set(codeList.map(a => a.id));
-          const mergedCode = codeList.map(c => {
-            const ov = overrideMap.get(c.id);
-            if (!ov) return c;
-            // Apply owner session overrides (e.g. launching coming_soon -> published or vice-versa)
-            return normalizeArtifact({ ...c, ...ov, graphic: ov.graphic || c.graphic, images: (ov.images?.length ? ov.images : c.images) });
-          });
-          const localOnly = parsed.filter((p: Artifact) => !codeIds.has(p.id));
-          artifacts = [...mergedCode, ...localOnly];
-        }
-      }
-    } catch {}
-  }
+function mergeSpecimenRecords(codeSpec: Specimen, dbSpec: Specimen): Specimen {
+  const hasRealDbImages = Array.isArray(dbSpec.images) && dbSpec.images.some(img => Boolean(img) && img !== heroImage);
+  const hasRealDbThumb = Boolean(dbSpec.thumbnailImage && dbSpec.thumbnailImage !== heroImage);
 
-  artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-  saveArtifactsToCache(artifacts);
-  lastArtifactsFetchTime = now;
-
-  const durationMs = Math.round(performance.now() - startTime);
-  const diag: ArtifactFetchDiagnostic = {
-    timestamp: now,
-    source: "code_repository",
-    count: artifacts.length,
-    databaseId: FIRESTORE_DATABASE_ID,
-    projectId: FIRESTORE_PROJECT_ID,
-    isQuotaExceeded: false,
-    docIds: artifacts.map(a => a.id),
-    docNames: artifacts.map(a => a.name),
-    durationMs,
-    artifacts
-  };
-  broadcastDiagnostic(diag);
-
-  console.group(`🏛️ [artifactService] fetchArtifacts() -> CODE REPOSITORY (${artifacts.length} artifacts in ${durationMs}ms)`);
-  console.log(`Source: /src/Artifacts/ (zero database reads, zero quota consumed)`);
-  console.table(artifacts.map(a => ({
-    id: a.id,
-    artifactId: a.artifactId,
-    name: a.name,
-    collection: a.collectionName,
-    specimens: a.specimenIds?.length || 0,
-    status: a.status
-  })));
-  console.groupEnd();
-
-  return artifacts;
+  return normalizeSpecimen({
+    ...codeSpec,
+    ...dbSpec,
+    id: codeSpec.id,
+    images: hasRealDbImages ? dbSpec.images : codeSpec.images,
+    thumbnailImage: hasRealDbThumb ? dbSpec.thumbnailImage : codeSpec.thumbnailImage,
+  });
 }
 
 /**
- * Fetch all Specimens directly from the Code Repository (/src/Artifacts)
- * Loads instant code-defined specimens and merges any local storage customisations.
- * Pass forceServer = true to re-parse the code catalog.
+ * Fetch all Artifacts directly from Firestore Database merged with the GitHub Code Repository (/src/Artifacts/).
+ * Never reads from or falls back to local browser cache (localStorage).
  */
-export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
-  const now = Date.now();
-
-  if (forceServer) {
-    refreshCodeCatalog();
+export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
+  if (!forceServer && inFlightArtifactsFetch) {
+    return inFlightArtifactsFetch;
   }
 
-  // 1. Primary source: Code repository (/src/Artifacts/)
-  const codeSpecs = getCodeSpecimens(parentArtifactId);
-  let specimens = [...codeSpecs];
+  const runFetch = async (): Promise<Artifact[]> => {
+    const startTime = performance.now();
+    const now = Date.now();
+    purgeLegacyLocalArtifactCache();
 
-  // 2. Merge any local studio additions
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const codeIds = new Set(codeSpecs.map(s => s.id));
-          const localOnly = parsed.filter((p: Specimen) => !codeIds.has(p.id));
-          specimens = [...codeSpecs, ...localOnly];
-          if (parentArtifactId) {
-            specimens = specimens.filter(s => s.parentArtifactId === parentArtifactId);
-          }
+    if (forceServer) {
+      refreshCodeCatalog();
+    }
+
+    // 1. GitHub Code Repository baseline (/src/Artifacts/)
+    const codeList = getCodeArtifacts();
+    let artifacts = [...codeList];
+    let source: ArtifactFetchDiagnostic["source"] = "code_repository";
+    let fetchError: string | null = null;
+
+    // 2. Query Firestore Database directly (bypassing local cache via getDocsFromServer)
+    if (!isFirestoreQuotaExceeded()) {
+      try {
+        const snap = await getDocsFromServer(collection(db, "artifacts"));
+        const dbArtifacts = snap.docs.map(d => normalizeArtifact({ ...d.data(), id: d.id }));
+
+        if (dbArtifacts.length > 0) {
+          const dbById = new Map<string, Artifact>(dbArtifacts.map(a => [a.id, a]));
+          const dbByCode = new Map<string, Artifact>(
+            dbArtifacts.filter(a => a.artifactId).map(a => [a.artifactId.toUpperCase(), a])
+          );
+          const matchedDbIds = new Set<string>();
+
+          const mergedCode = codeList.map(codeArt => {
+            const dbArt = dbById.get(codeArt.id) || (codeArt.artifactId ? dbByCode.get(codeArt.artifactId.toUpperCase()) : undefined);
+            if (!dbArt) return codeArt;
+            matchedDbIds.add(dbArt.id);
+            return mergeArtifactRecords(codeArt, dbArt);
+          });
+
+          const dbOnly = dbArtifacts.filter(a => !matchedDbIds.has(a.id));
+          artifacts = [...mergedCode, ...dbOnly];
+          source = "firestore_live";
+        }
+      } catch (err: any) {
+        if (isPermissionDeniedError(err)) {
+          handleFirestoreError(err, OperationType.LIST, "artifacts");
+        } else if (isQuotaError(err)) {
+          markFirestoreQuotaExceeded();
+          fetchError = "Firestore daily read quota reached; loaded directly from GitHub repository (/src/Artifacts/).";
+          console.warn(fetchError);
+        } else {
+          fetchError = err?.message || String(err);
+          console.warn("Firestore artifacts unavailable; loaded directly from GitHub repository (/src/Artifacts/):", fetchError);
         }
       }
-    } catch {}
-  }
+    } else {
+      fetchError = "Firestore quota circuit active; loaded directly from GitHub repository (/src/Artifacts/).";
+    }
 
-  if (!parentArtifactId) {
-    saveSpecimensToCache(specimens);
+    artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    saveArtifactsToCache(artifacts);
+    lastArtifactsFetchTime = now;
+
+    const durationMs = Math.round(performance.now() - startTime);
+    const diag: ArtifactFetchDiagnostic = {
+      timestamp: now,
+      source,
+      count: artifacts.length,
+      databaseId: FIRESTORE_DATABASE_ID,
+      projectId: FIRESTORE_PROJECT_ID,
+      isQuotaExceeded: isFirestoreQuotaExceeded(),
+      docIds: artifacts.map(a => a.id),
+      docNames: artifacts.map(a => a.name),
+      error: fetchError,
+      durationMs,
+      artifacts
+    };
+    broadcastDiagnostic(diag);
+
+    console.group(`🏛️ [artifactService] fetchArtifacts() -> ${source.toUpperCase()} (${artifacts.length} artifacts in ${durationMs}ms)`);
+    console.log("Sources: Firestore Database + /src/Artifacts/ GitHub Repo (localStorage cache disabled)");
+    console.table(artifacts.map(a => ({
+      id: a.id,
+      artifactId: a.artifactId,
+      name: a.name,
+      collection: a.collectionName,
+      specimens: a.specimenIds?.length || 0,
+      status: a.status
+    })));
+    console.groupEnd();
+
+    return artifacts;
+  };
+
+  inFlightArtifactsFetch = runFetch().finally(() => {
+    inFlightArtifactsFetch = null;
+  });
+
+  return inFlightArtifactsFetch;
+}
+
+/**
+ * Fetch all Specimens directly from Firestore Database merged with the GitHub Code Repository (/src/Artifacts/).
+ * Never reads from or falls back to local browser cache (localStorage).
+ */
+export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
+  const runFetch = async (): Promise<Specimen[]> => {
+    const now = Date.now();
+    purgeLegacyLocalArtifactCache();
+
+    if (forceServer) {
+      refreshCodeCatalog();
+    }
+
+    // 1. GitHub Code Repository baseline (/src/Artifacts/)
+    const allCodeSpecs = getCodeSpecimens();
+    let allSpecimens = [...allCodeSpecs];
+
+    // 2. Query Firestore Database directly (bypassing local cache via getDocsFromServer)
+    if (!isFirestoreQuotaExceeded()) {
+      try {
+        const snap = await getDocsFromServer(collection(db, "specimens"));
+        const dbSpecimens = snap.docs.map(d => normalizeSpecimen({ ...d.data(), id: d.id }));
+
+        if (dbSpecimens.length > 0) {
+          const dbById = new Map<string, Specimen>(dbSpecimens.map(s => [s.id, s]));
+          const matchedDbIds = new Set<string>();
+
+          const mergedCode = allCodeSpecs.map(codeSpec => {
+            const dbSpec = dbById.get(codeSpec.id);
+            if (!dbSpec) return codeSpec;
+            matchedDbIds.add(dbSpec.id);
+            return mergeSpecimenRecords(codeSpec, dbSpec);
+          });
+
+          const dbOnly = dbSpecimens.filter(s => !matchedDbIds.has(s.id));
+          allSpecimens = [...mergedCode, ...dbOnly];
+        }
+      } catch (err: any) {
+        if (isPermissionDeniedError(err)) {
+          handleFirestoreError(err, OperationType.LIST, "specimens");
+        } else if (isQuotaError(err)) {
+          markFirestoreQuotaExceeded();
+          console.warn("Firestore daily read quota reached during fetchSpecimens; loaded directly from GitHub repository.");
+        } else {
+          console.warn("Firestore specimens unavailable; loaded directly from GitHub repository:", err?.message || err);
+        }
+      }
+    }
+
+    saveSpecimensToCache(allSpecimens);
     lastSpecimensFetchTime = now;
+
+    if (parentArtifactId) {
+      return allSpecimens.filter(s => s.parentArtifactId === parentArtifactId);
+    }
+    return allSpecimens;
+  };
+
+  if (!parentArtifactId && !forceServer && inFlightSpecimensFetch) {
+    return inFlightSpecimensFetch;
   }
 
-  return specimens;
+  const promise = runFetch();
+  if (!parentArtifactId) {
+    inFlightSpecimensFetch = promise.finally(() => {
+      inFlightSpecimensFetch = null;
+    });
+    return inFlightSpecimensFetch;
+  }
+
+  return promise;
 }
 
 /**
@@ -1025,12 +1149,12 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 }
 
 /**
- * Save an Artifact to Firestore and update cache
+ * Save an Artifact to Firestore Database and update active in-memory session state
  */
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   const normalized = normalizeArtifact({ ...artifact, updatedAt: Date.now() });
-  
-  // Update in-memory and local storage immediately for responsive UI
+
+  // Update in-memory session list immediately for responsive UI (no localStorage)
   const current = getCachedArtifacts();
   const index = current.findIndex(a => a.id === normalized.id);
   const updated = index >= 0 
@@ -1041,10 +1165,8 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
   }
 
-  // If quota is exceeded, update local cache and skip remote Firestore write
   if (isFirestoreQuotaExceeded()) {
-    console.warn("Firestore daily write quota reached. Artifact saved in local browser storage.");
-    return normalized;
+    throw new Error("Firestore daily write quota reached. Please retry after quota reset or push changes directly to /src/Artifacts/ in the GitHub repository.");
   }
 
   try {
@@ -1055,9 +1177,12 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   } catch (err) {
     if (isQuotaError(err)) {
       markFirestoreQuotaExceeded();
-      console.warn("Firestore daily write quota reached during artifact save. Saved locally.");
+      throw new Error("Firestore daily write quota reached during artifact save.");
+    } else if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.WRITE, `artifacts/${normalized.id}`);
     } else {
       console.error("Error saving artifact to Firestore:", err);
+      throw err;
     }
   }
 
@@ -1065,7 +1190,7 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
 }
 
 /**
- * Delete an Artifact and optionally cascade delete its child Specimens
+ * Delete an Artifact from Firestore Database and optionally cascade delete its child Specimens
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
   try {
@@ -1085,7 +1210,11 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
       }
     }
   } catch (err) {
-    console.error("Error deleting artifact from Firestore:", err);
+    if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.DELETE, `artifacts/${artifactId}`);
+    } else {
+      console.error("Error deleting artifact from Firestore:", err);
+    }
   }
 
   const currentArts = getCachedArtifacts();
@@ -1100,12 +1229,12 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 }
 
 /**
- * Save a Specimen to Firestore and link it to its parent Artifact
+ * Save a Specimen to Firestore Database and link it to its parent Artifact
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
 
-  // Update specimen cache immediately for responsive UI
+  // Update in-memory session list immediately for responsive UI (no localStorage)
   const currentSpecimens = getCachedSpecimens();
   const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
   const updatedSpecimens = specIndex >= 0
@@ -1114,7 +1243,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   saveSpecimensToCache(updatedSpecimens);
 
   if (isFirestoreQuotaExceeded()) {
-    console.warn("Firestore daily write quota reached. Specimen saved in local browser storage.");
+    throw new Error("Firestore daily write quota reached during specimen save.");
   } else {
     try {
       const sanitized = await sanitizeSpecimenForFirestore(normalized);
@@ -1133,9 +1262,12 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     } catch (err) {
       if (isQuotaError(err)) {
         markFirestoreQuotaExceeded();
-        console.warn("Firestore daily write quota reached during specimen save. Saved locally.");
+        throw new Error("Firestore daily write quota reached during specimen save.");
+      } else if (isPermissionDeniedError(err)) {
+        handleFirestoreError(err, OperationType.WRITE, `specimens/${normalized.id}`);
       } else {
         console.error("Error saving specimen to Firestore:", err);
+        throw err;
       }
     }
   }
@@ -1336,8 +1468,8 @@ export function projectArtifactToProduct(artifact: Artifact, specimens: Specimen
     pillar3Communicates: artifact.pillar3Communicates,
     pillar4WearerCarries: artifact.pillar4WearerCarries,
     inventory: comingSoon ? 0 : specimens.reduce((sum, s) => sum + s.inventory, 0),
-    availability: !comingSoon && artifact.status !== "draft" && specimens.some(s => s.availability),
-    isComingSoon: comingSoon || artifact.status === "draft",
+    availability: !comingSoon && artifact.status !== "draft" && artifact.status !== "archived" && specimens.some(s => s.availability),
+    isComingSoon: comingSoon,
     comingSoon,
     status: comingSoon ? "coming-soon" : (artifact.status === "published" ? "available" : artifact.status),
     artifactTags: artifact.tags
@@ -1470,8 +1602,8 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
     artifactTags: parentArtifact?.tags || [],
     
     inventory: typeof specimen.inventory === "number" ? specimen.inventory : 50,
-    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft" && !isArtifactComingSoon(parentArtifact),
-    isComingSoon: specimen.status === "draft" || parentArtifact?.status === "draft" || isArtifactComingSoon(parentArtifact),
+    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft" && parentArtifact?.status !== "archived" && !isArtifactComingSoon(parentArtifact),
+    isComingSoon: isArtifactComingSoon(parentArtifact),
     status: isArtifactComingSoon(parentArtifact) ? "coming-soon" : specimen.status,
     
     collectionName: parentArtifact?.collectionName || "Be Symbolic",
@@ -1518,10 +1650,10 @@ export function artifactToProduct(artifact: Artifact): Product {
     
     artifactTags: artifact.tags || [],
     inventory: comingSoon ? 0 : 10,
-    availability: artifact.status !== "draft" && !comingSoon,
-    isComingSoon: artifact.status === "draft" || comingSoon,
+    availability: artifact.status !== "draft" && artifact.status !== "archived" && !comingSoon,
+    isComingSoon: comingSoon,
     comingSoon,
-    status: comingSoon ? "coming-soon" : (artifact.status === "draft" ? "draft" : "published"),
+    status: comingSoon ? "coming-soon" : (artifact.status === "draft" || artifact.status === "archived" ? artifact.status : "published"),
     
     collectionName: artifact.collectionName || "Be Symbolic",
     symbolicTagline: artifact.symbolicTagline || artifact.pillar3Communicates || artifact.shortDescription

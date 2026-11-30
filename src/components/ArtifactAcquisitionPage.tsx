@@ -22,8 +22,10 @@ import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
   isArtifactComingSoon,
-  formatArtifactSequenceLabel
+  formatArtifactSequenceLabel,
+  getArtifactVisibilityTag
 } from "../lib/artifactService";
+import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
 import ArtifactWatermark from "./ArtifactWatermark";
@@ -48,6 +50,7 @@ export default function ArtifactAcquisitionPage({
   onAddToCart,
   onOpenLedger
 }: ArtifactAcquisitionPageProps) {
+  const { isOwner } = useAuth();
   const [searchParams] = useSearchParams();
   const queryMode = searchParams.get("mode");
   const querySpecimen = searchParams.get("specimen") || searchParams.get("specimenId") || initialSpecimenId;
@@ -336,7 +339,7 @@ export default function ArtifactAcquisitionPage({
     return null;
   }
 
-  if (isArtifactComingSoon(artifact)) {
+  if (!isOwner && isArtifactComingSoon(artifact)) {
     const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
     return (
       <div className="min-h-screen bg-transparent text-brand-text font-mono pb-24">
@@ -417,7 +420,7 @@ export default function ArtifactAcquisitionPage({
             <span>//</span>
             <span className="text-brand-text font-bold uppercase">{artifact.collectionName}</span>
             <span>//</span>
-            <span className="text-brand-accent font-black uppercase">{artifact.name}</span>
+            <span className="text-brand-accent font-black uppercase">{artifact.name || formatArtifactSequenceLabel(artifact)}</span>
             <span>//</span>
             <span className="bg-brand-accent text-white px-1.5 py-0.2 font-black uppercase text-[9px]">
               ACQUISITION SUITE
@@ -426,6 +429,14 @@ export default function ArtifactAcquisitionPage({
         </div>
 
         <div className="flex items-center gap-2">
+          {isOwner && (() => {
+            const tag = getArtifactVisibilityTag(artifact);
+            return tag ? (
+              <span className={`px-2.5 py-1 text-[10px] font-black uppercase border-2 shadow-[2px_2px_0px_#050505] ${tag.badgeClass}`}>
+                {tag.label}
+              </span>
+            ) : null;
+          })()}
           {onOpenLedger && (
             <button
               type="button"
@@ -470,7 +481,7 @@ export default function ArtifactAcquisitionPage({
                 </span>
               </div>
               <h1 className="text-2xl sm:text-4xl md:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                ACQUIRE {artifact.name}
+                ACQUIRE {artifact.name || formatArtifactSequenceLabel(artifact)}
               </h1>
             </div>
 

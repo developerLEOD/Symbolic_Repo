@@ -150,7 +150,7 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       completeSetDiscountPercent: typeof data.setDiscountPercentage === 'number' ? data.setDiscountPercentage : 10,
       order: typeof data.order === 'number' ? data.order : 10,
       createdAt: data.createdAt || 1710000000000,
-      updatedAt: data.updatedAt || Date.now()
+      updatedAt: data.updatedAt || data.createdAt || 1710000000000
     };
 
     artifactRecords.set(artifactFolder, { folder: artifactFolder, artifact });
@@ -256,7 +256,7 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       capacity: data.capacity || "",
       
       createdAt: data.createdAt || 1710000000000,
-      updatedAt: data.updatedAt || Date.now()
+      updatedAt: data.updatedAt || data.createdAt || 1710000000000
     };
 
     specimenRecords.push({ artifactFolder, specimenFolder, specimen });

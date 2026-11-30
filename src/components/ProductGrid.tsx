@@ -21,8 +21,10 @@ import {
   getCachedArtifacts, 
   getCachedSpecimens,
   isArtifactComingSoon,
-  formatArtifactSequenceLabel
+  formatArtifactSequenceLabel,
+  getArtifactVisibilityTag
 } from "../lib/artifactService";
+import { useAuth } from "../lib/AuthContext";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { soundManager } from "../lib/soundEffects";
 
@@ -44,6 +46,7 @@ export default function ProductGrid({
   refreshKey = 0, 
   onCategoriesLoaded 
 }: ProductGridProps) {
+  const { isOwner } = useAuth();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
@@ -178,12 +181,12 @@ export default function ProductGrid({
         if (!hasStock) return false;
       }
 
-      // Skip hidden drafts/archived artifacts from public collection
-      if (art.status === "draft" || art.status === "archived") return false;
+      // Skip hidden drafts/archived artifacts from public collection (studio owners always see all statuses)
+      if (!isOwner && (art.status === "draft" || art.status === "archived")) return false;
 
       return true;
     });
-  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly]);
+  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, isOwner]);
 
   // Mediums (Categories)
   const mediums: { id: string | null; label: string }[] = [
@@ -508,14 +511,16 @@ export default function ProductGrid({
             <tbody className="divide-y-2 divide-brand-text text-xs">
               {filteredArtifacts.map((art, idx) => {
                 const artifactNum = String(idx + 1).padStart(2, "0");
-                const isComingSoon = isArtifactComingSoon(art);
+                const rawComingSoon = isArtifactComingSoon(art);
+                const showAsComingSoon = !isOwner && rawComingSoon;
+                const statusTag = getArtifactVisibilityTag(art);
                 const artifactSequenceLabel = formatArtifactSequenceLabel(art, idx);
-                const childSpecs = isComingSoon
+                const childSpecs = showAsComingSoon
                   ? []
                   : specimens.filter(
                       (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
                     );
-                const isExpanded = !isComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
+                const isExpanded = !showAsComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
 
                 return (
                   <React.Fragment key={art.id}>
@@ -523,7 +528,7 @@ export default function ProductGrid({
                     <tr 
                       className="bg-brand-surface hover:bg-brand-bg/80 transition-colors cursor-pointer group"
                       onClick={() => {
-                        if (isComingSoon) {
+                        if (showAsComingSoon) {
                           soundManager.playClick(0.12);
                           onProductClick(art);
                         } else {
@@ -538,18 +543,18 @@ export default function ProductGrid({
                             className="text-brand-accent p-0.5 hover:bg-brand-text/10"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!isComingSoon) toggleLedgerExpand(art.id);
+                              if (!showAsComingSoon) toggleLedgerExpand(art.id);
                             }}
                           >
-                            {isComingSoon ? <ChevronRight size={14} className="opacity-40" /> : isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            {showAsComingSoon ? <ChevronRight size={14} className="opacity-40" /> : isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
-                          <div className={`w-10 h-10 ${isComingSoon ? "bg-white p-0.5" : "bg-brand-bg p-1"} border border-brand-text flex items-center justify-center shrink-0`}>
-                            {isComingSoon ? (
+                          <div className={`w-10 h-10 ${showAsComingSoon ? "bg-white p-0.5" : "bg-brand-bg p-1"} border border-brand-text flex items-center justify-center shrink-0`}>
+                            {showAsComingSoon ? (
                               <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
                             ) : (
                               <img
                                 src={art.graphic || "/Logo_NoName.jpg"}
-                                alt={art.name}
+                                alt={art.name || artifactSequenceLabel}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain"
                               />
@@ -557,19 +562,23 @@ export default function ProductGrid({
                           </div>
                           <div>
                             <div className="font-black uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors flex items-center gap-2">
-                              <span>{isComingSoon ? artifactSequenceLabel : art.name}</span>
-                              {!isComingSoon && (
+                              <span>{showAsComingSoon ? artifactSequenceLabel : (art.name || artifactSequenceLabel)}</span>
+                              {!showAsComingSoon && (
                                 <span className="text-[8.5px] font-bold text-brand-text/60">
                                   [{art.artifactId || `ART-${artifactNum}`}]
                                 </span>
                               )}
-                              {isComingSoon && (
+                              {isOwner && statusTag ? (
+                                <span className={`px-1.5 py-0.5 border text-[8px] font-black uppercase ${statusTag.badgeClass}`}>
+                                  {statusTag.label}
+                                </span>
+                              ) : showAsComingSoon ? (
                                 <span className="px-1.5 py-0.5 bg-white text-[#ff4500] border border-brand-text text-[8px] font-black uppercase">
                                   COMING SOON!
                                 </span>
-                              )}
+                              ) : null}
                             </div>
-                            {!isComingSoon && (
+                            {!showAsComingSoon && (
                               <div className="text-[9px] text-brand-text/70 uppercase line-clamp-1 max-w-xs">
                                 {art.concept || art.symbolicTagline || "Canonical Artifact"}
                               </div>
@@ -578,7 +587,7 @@ export default function ProductGrid({
                         </div>
                       </td>
                       <td className="p-3.5">
-                        {!isComingSoon && art.inscription ? (
+                        {!showAsComingSoon && art.inscription ? (
                           <span className="font-serif text-base font-black text-brand-accent" dir="rtl">
                             {art.inscription.startsWith("#") ? art.inscription : `# ${art.inscription}`}
                           </span>
@@ -587,7 +596,7 @@ export default function ProductGrid({
                         )}
                       </td>
                       <td className="p-3.5">
-                        {isComingSoon ? (
+                        {showAsComingSoon ? (
                           <span className="text-brand-text/40">—</span>
                         ) : (
                           <span className="px-2 py-0.5 border border-brand-text text-[9px] font-black uppercase bg-brand-bg">
@@ -596,7 +605,7 @@ export default function ProductGrid({
                         )}
                       </td>
                       <td className="p-3.5">
-                        {isComingSoon ? (
+                        {showAsComingSoon ? (
                           <span className="text-[9px] font-black uppercase text-[#ff4500]">
                             COMING SOON!
                           </span>
@@ -618,10 +627,10 @@ export default function ProductGrid({
                             }}
                             className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
                           >
-                            <span>{isComingSoon ? "ANNOUNCEMENT" : "EXPLORE"}</span>
+                            <span>{showAsComingSoon ? "ANNOUNCEMENT" : "EXPLORE"}</span>
                             <ArrowUpRight size={10} />
                           </button>
-                          {!isComingSoon && (
+                          {!showAsComingSoon && (
                             <button
                               type="button"
                               onClick={(e) => {

@@ -105,22 +105,13 @@ export function isProductDraftOrHidden(product: Partial<Product> | null | undefi
 }
 
 /**
- * Retrieves cached products synchronously from localStorage and artifact models
+ * Retrieves current session products synchronously from Database/GitHub repo artifact models (no localStorage cache)
  */
 export function getCachedProducts(): Product[] {
   const artifacts = getCachedArtifacts();
   const specimens = getCachedSpecimens();
   if (artifacts.length > 0 || specimens.length > 0) {
     return convertArtifactsAndSpecimensToProducts(artifacts, specimens);
-  }
-  if (typeof window !== "undefined") {
-    try {
-      const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
   }
   return [];
 }
@@ -132,7 +123,7 @@ export interface CatalogSyncResult {
   specimensCount: number;
   productsCount: number;
   durationMs: number;
-  source: "firestore_live" | "cache_or_fallback";
+  source: "firestore_live" | "code_repository";
   databaseId: string;
   projectId: string;
   products: Product[];
@@ -140,8 +131,8 @@ export interface CatalogSyncResult {
 }
 
 /**
- * Fetch all products from Artifact & Specimen engine.
- * Pass forceServer = true to bypass memory/local cache and re-query Firestore directly.
+ * Fetch all products from Artifact & Specimen engine (Firestore Database or GitHub Repo only).
+ * Pass forceServer = true to force fresh Database + GitHub Repo resolution.
  */
 export async function fetchProducts(forceServer: boolean = false): Promise<Product[]> {
   try {
@@ -149,44 +140,35 @@ export async function fetchProducts(forceServer: boolean = false): Promise<Produ
       fetchArtifacts(forceServer),
       fetchSpecimens(undefined, forceServer)
     ]);
-    const products = convertArtifactsAndSpecimensToProducts(artifacts, specimens);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(products));
-      } catch {}
-    }
-    return products;
+    return convertArtifactsAndSpecimensToProducts(artifacts, specimens);
   } catch (err) {
-    console.warn("Could not fetch products live, using cached products:", err);
+    console.warn("Could not fetch products live, falling back to GitHub code repository:", err);
     return getCachedProducts();
   }
 }
 
 /**
- * Force a full automated sync of Firestore collections and products.
- * Updates in-memory stores and local storage cache, ensuring the UI reflects
- * the true database state.
+ * Force a full automated sync of Firestore Database collections and GitHub Repo artifacts/specimens.
  */
 export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult> {
   const startTime = performance.now();
   const now = Date.now();
-  console.group("🔄 [CATALOG SYNC] Starting Full Automated Firestore Sync...");
+  console.group("🔄 [CATALOG SYNC] Starting Full Automated Firestore + GitHub Repo Sync...");
   console.log(`Targeting Database: ${FIRESTORE_DATABASE_ID} (Project: ${FIRESTORE_PROJECT_ID})`);
 
   try {
-    // 1. Force re-fetch from Firestore collections "artifacts" & "specimens"
+    // 1. Force re-fetch from Firestore collections "artifacts" & "specimens" merged with GitHub Repo
     const [freshArtifacts, freshSpecimens] = await Promise.all([
       fetchArtifacts(true),
       fetchSpecimens(undefined, true)
     ]);
 
-    // 2. Synthesize store products from the true database state
+    // 2. Synthesize store products from the Database + GitHub Repo state
     const products = convertArtifactsAndSpecimensToProducts(freshArtifacts, freshSpecimens);
 
-    // 3. Update localStorage products cache
+    // 3. Broadcast sync event cleanly (no localStorage persistence)
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(products));
         window.dispatchEvent(new CustomEvent("sym_products_cache_synced", {
           detail: {
             timestamp: now,
@@ -196,22 +178,11 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
             databaseId: FIRESTORE_DATABASE_ID
           }
         }));
-      } catch (cacheErr) {
-        console.warn("LocalStorage cache update note:", cacheErr);
-      }
+      } catch {}
     }
 
     const durationMs = Math.round(performance.now() - startTime);
     console.log(`✅ [CATALOG SYNC COMPLETE] ${products.length} products (${freshArtifacts.length} artifacts, ${freshSpecimens.length} specimens) in ${durationMs}ms`);
-    console.table(products.map(p => ({
-      id: p.id,
-      name: p.name,
-      category: p.category,
-      collection: p.collectionName,
-      price: p.price,
-      inventory: p.inventory,
-      availability: p.availability
-    })));
     console.groupEnd();
 
     return {
@@ -238,7 +209,7 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       specimensCount: 0,
       productsCount: fallbackProducts.length,
       durationMs,
-      source: "cache_or_fallback",
+      source: "code_repository",
       databaseId: FIRESTORE_DATABASE_ID,
       projectId: FIRESTORE_PROJECT_ID,
       products: fallbackProducts,

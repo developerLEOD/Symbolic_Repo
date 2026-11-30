@@ -103,14 +103,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
   const quotaExceeded = isFirestoreQuotaExceeded() || Boolean(diagnostic?.isQuotaExceeded);
   const artifactCount = diagnostic?.count ?? diagnostic?.artifacts?.length ?? 0;
   const sourceLabel = diagnostic?.source === "code_repository"
-    ? "CODE REPOSITORY (/src/Artifacts)"
-    : diagnostic?.source === "firestore_live" 
-    ? "FIRESTORE LIVE SNAPSHOT" 
-    : diagnostic?.source === "in_memory_cache" 
-    ? "IN-MEMORY CACHE (TTL)" 
-    : diagnostic?.source === "local_storage" 
-    ? "LOCAL STORAGE CACHE" 
-    : "CANONICAL SEED FALLBACK";
+    ? "GITHUB REPO (/src/Artifacts)"
+    : diagnostic?.source === "firestore_live"
+    ? "FIRESTORE DB + GITHUB REPO"
+    : "GITHUB REPO (/src/Artifacts)";
 
   return (
     <div className="fixed bottom-3 left-3 z-[90] font-mono select-none">
