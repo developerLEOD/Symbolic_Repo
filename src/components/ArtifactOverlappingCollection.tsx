@@ -229,17 +229,17 @@ export default function ArtifactOverlappingCollection({
   const getProportionalCardWidth = useCallback(
     (graphicUrl: string | undefined, isComingSoonCard: boolean, mobileMode: boolean) => {
       const ratio = graphicUrl && imageAspectMap[graphicUrl] ? imageAspectMap[graphicUrl] : 0.78;
-      // Square-root area equalization relative to standard ~3:4 portrait (0.78 ratio)
+      // Tempered proportional scaling relative to ~3:4 portrait (0.78 ratio)
       const aspectFactor = isComingSoonCard
         ? 1
-        : Math.min(1.58, Math.max(0.92, Math.sqrt(ratio / 0.78)));
+        : Math.min(1.26, Math.max(0.94, Math.pow(ratio / 0.78, 0.33)));
 
       if (mobileMode) {
-        const mobileBase = Math.min(290, Math.round(viewportWidth * 0.72));
-        return Math.min(Math.round(viewportWidth * 0.88), Math.round(mobileBase * aspectFactor));
+        const mobileBase = Math.min(285, Math.round(viewportWidth * 0.72));
+        return Math.min(Math.round(viewportWidth * 0.84), Math.round(mobileBase * aspectFactor));
       }
 
-      return Math.min(Math.round(viewportWidth * 0.68), Math.round(baseDesktopWidth * aspectFactor));
+      return Math.min(Math.round(viewportWidth * 0.58), Math.round(baseDesktopWidth * aspectFactor));
     },
     [imageAspectMap, viewportWidth, baseDesktopWidth]
   );
