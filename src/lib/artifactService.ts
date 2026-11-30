@@ -833,13 +833,23 @@ export function formatArtifactSequenceLabel(
  */
 export function normalizeArtifact(rawArt: any): Artifact {
   const art = rawArt && typeof rawArt === "object" ? rawArt : {};
-  const statusVal = (art.status as ArtifactStatus) || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
-  const comingSoonFlag = statusVal === "coming_soon" || String(statusVal) === "coming-soon" || Boolean(art.isComingSoon) || Boolean(art.comingSoon);
+  const rawStatusStr = typeof art.status === "string" ? art.status.toLowerCase().trim() : "";
+  const resolvedStatus: ArtifactStatus =
+    rawStatusStr === "coming-soon" || rawStatusStr === "coming_soon"
+      ? "coming_soon"
+      : rawStatusStr === "draft" || rawStatusStr === "archived" || rawStatusStr === "published"
+        ? (rawStatusStr as ArtifactStatus)
+        : rawStatusStr === "active" || rawStatusStr === "available"
+          ? "published"
+          : (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
+  const comingSoonFlag = resolvedStatus === "coming_soon";
 
   return {
     id: art.id || `art_${Date.now()}`,
     artifactId: art.artifactId || art.id || "SYM-ART",
-    name: comingSoonFlag && !art.name ? "" : (art.name || "UNTITLED ARTIFACT"),
+    name: (comingSoonFlag || resolvedStatus === "draft" || resolvedStatus === "archived") && !art.name
+      ? ""
+      : (art.name || "UNTITLED ARTIFACT"),
     shortDescription: art.shortDescription || art.description?.slice(0, 120) || "",
     description: art.description || "",
     concept: art.concept || art.thesis || art.statement || "",
@@ -856,9 +866,9 @@ export function normalizeArtifact(rawArt: any): Artifact {
     tags: Array.isArray(art.tags) ? art.tags : [],
     releaseInfo: art.releaseInfo || "",
     internalNotes: art.internalNotes || "",
-    status: comingSoonFlag && statusVal !== "published" && statusVal !== "active" ? "coming_soon" : statusVal,
-    isComingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
-    comingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
+    status: resolvedStatus,
+    isComingSoon: comingSoonFlag,
+    comingSoon: comingSoonFlag,
     launchDate: art.launchDate || "",
     launchAnnouncement: art.launchAnnouncement || "",
     specimenIds: Array.isArray(art.specimenIds) ? art.specimenIds : [],
@@ -918,6 +928,46 @@ function isPermissionDeniedError(err: any): boolean {
   return code === "permission-denied" || msg.includes("Missing or insufficient permissions");
 }
 
+function normalizeMediumKey(medium?: string): string {
+  const raw = (medium || "").toLowerCase().trim().replace(/[\s_]+/g, "-");
+  if (!raw) return "custom";
+  if (raw === "tee" || raw === "tshirt" || raw === "t-shirt" || raw === "t-shirts") return "t-shirt";
+  if (raw === "cap" || raw === "caps" || raw === "p-cap" || raw === "p-caps" || raw === "hat") return "p-cap";
+  if (raw === "full-sleeve" || raw === "full-sleeves" || raw === "long-sleeve" || raw === "longsleeve") return "full-sleeve";
+  if (raw === "hoodie" || raw === "hoodies") return "hoodie";
+  if (raw === "tote" || raw === "tote-bag" || raw === "totebag") return "tote-bag";
+  if (raw === "mug" || raw === "mugs" || raw === "cup") return "mug";
+  return getMediumConfig(medium || "").id;
+}
+
+function buildCanonicalParentLookup(artifacts: Artifact[]): (spec: Partial<Specimen>) => string {
+  const aliasToCanonicalId = new Map<string, string>();
+  artifacts.forEach((art) => {
+    const canonicalId = art.id;
+    aliasToCanonicalId.set(art.id.toLowerCase(), canonicalId);
+    if (art.artifactId) aliasToCanonicalId.set(art.artifactId.toLowerCase(), canonicalId);
+    if (art.name) aliasToCanonicalId.set(art.name.trim().toLowerCase(), canonicalId);
+    (art.specimenIds || []).forEach((sid) => {
+      if (sid) aliasToCanonicalId.set(`spec:${sid.toLowerCase()}`, canonicalId);
+    });
+  });
+
+  return (spec: Partial<Specimen>): string => {
+    if (spec.id && aliasToCanonicalId.has(`spec:${spec.id.toLowerCase()}`)) {
+      return aliasToCanonicalId.get(`spec:${spec.id.toLowerCase()}`)!;
+    }
+    const pId = (spec.parentArtifactId || "").trim().toLowerCase();
+    if (pId && aliasToCanonicalId.has(pId)) {
+      return aliasToCanonicalId.get(pId)!;
+    }
+    const aName = (spec.artifactName || "").trim().toLowerCase();
+    if (aName && aliasToCanonicalId.has(aName)) {
+      return aliasToCanonicalId.get(aName)!;
+    }
+    return (spec.parentArtifactId || spec.artifactName || "unassigned").trim().toLowerCase();
+  };
+}
+
 function mergeArtifactRecords(codeArt: Artifact, dbArt: Artifact): Artifact {
   const hasRealDbGraphic = Boolean(dbArt.graphic && dbArt.graphic !== heroImage);
   const hasRealDbThumb = Boolean(dbArt.thumbnailImage && dbArt.thumbnailImage !== heroImage);
@@ -942,6 +992,7 @@ function mergeSpecimenRecords(codeSpec: Specimen, dbSpec: Specimen): Specimen {
     ...codeSpec,
     ...dbSpec,
     id: codeSpec.id,
+    parentArtifactId: codeSpec.parentArtifactId || dbSpec.parentArtifactId,
     images: hasRealDbImages ? dbSpec.images : codeSpec.images,
     thumbnailImage: hasRealDbThumb ? dbSpec.thumbnailImage : codeSpec.thumbnailImage,
   });
@@ -978,17 +1029,19 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
         const dbArtifacts = snap.docs.map(d => normalizeArtifact({ ...d.data(), id: d.id }));
 
         if (dbArtifacts.length > 0) {
-          const dbById = new Map<string, Artifact>(dbArtifacts.map(a => [a.id, a]));
-          const dbByCode = new Map<string, Artifact>(
-            dbArtifacts.filter(a => a.artifactId).map(a => [a.artifactId.toUpperCase(), a])
-          );
           const matchedDbIds = new Set<string>();
 
           const mergedCode = codeList.map(codeArt => {
-            const dbArt = dbById.get(codeArt.id) || (codeArt.artifactId ? dbByCode.get(codeArt.artifactId.toUpperCase()) : undefined);
-            if (!dbArt) return codeArt;
-            matchedDbIds.add(dbArt.id);
-            return mergeArtifactRecords(codeArt, dbArt);
+            const matchingDbDocs = dbArtifacts.filter(dbArt =>
+              dbArt.id === codeArt.id ||
+              (codeArt.artifactId && dbArt.artifactId && dbArt.artifactId.toUpperCase() === codeArt.artifactId.toUpperCase())
+            );
+            if (matchingDbDocs.length === 0) return codeArt;
+            matchingDbDocs.forEach(d => matchedDbIds.add(d.id));
+            // Prefer exact ID match or latest updatedAt DB record
+            const bestDbDoc = matchingDbDocs.find(d => d.id === codeArt.id) ||
+              [...matchingDbDocs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            return mergeArtifactRecords(codeArt, bestDbDoc);
           });
 
           const dbOnly = dbArtifacts.filter(a => !matchedDbIds.has(a.id));
@@ -1068,6 +1121,11 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
 
     // 1. GitHub Code Repository baseline (/src/Artifacts/)
     const allCodeSpecs = getCodeSpecimens();
+    if (inFlightArtifactsFetch) {
+      await inFlightArtifactsFetch.catch(() => {});
+    }
+    const knownArtifacts = memoryArtifacts && memoryArtifacts.length > 0 ? memoryArtifacts : getCodeArtifacts();
+    const resolveParentKey = buildCanonicalParentLookup(knownArtifacts);
     let allSpecimens = [...allCodeSpecs];
 
     // 2. Query Firestore Database directly (bypassing local cache via getDocsFromServer)
@@ -1077,17 +1135,45 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
         const dbSpecimens = snap.docs.map(d => normalizeSpecimen({ ...d.data(), id: d.id }));
 
         if (dbSpecimens.length > 0) {
-          const dbById = new Map<string, Specimen>(dbSpecimens.map(s => [s.id, s]));
           const matchedDbIds = new Set<string>();
 
           const mergedCode = allCodeSpecs.map(codeSpec => {
-            const dbSpec = dbById.get(codeSpec.id);
-            if (!dbSpec) return codeSpec;
-            matchedDbIds.add(dbSpec.id);
-            return mergeSpecimenRecords(codeSpec, dbSpec);
+            const codeParent = resolveParentKey(codeSpec);
+            const codeMedium = normalizeMediumKey(codeSpec.medium);
+            const codeSku = (codeSpec.sku || "").trim().toUpperCase();
+
+            const matchingDbDocs = dbSpecimens.filter(dbSpec => {
+              if (dbSpec.id === codeSpec.id) return true;
+              const dbSku = (dbSpec.sku || "").trim().toUpperCase();
+              if (codeSku && dbSku && dbSku === codeSku) return true;
+              const dbParent = resolveParentKey(dbSpec);
+              const dbMedium = normalizeMediumKey(dbSpec.medium);
+              return dbParent === codeParent && dbMedium === codeMedium;
+            });
+
+            if (matchingDbDocs.length === 0) return codeSpec;
+            matchingDbDocs.forEach(d => matchedDbIds.add(d.id));
+            const bestDbDoc = matchingDbDocs.find(d => d.id === codeSpec.id) ||
+              [...matchingDbDocs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            return mergeSpecimenRecords(codeSpec, bestDbDoc);
           });
 
-          const dbOnly = dbSpecimens.filter(s => !matchedDbIds.has(s.id));
+          // Collect DB-only specimens and deduplicate by canonical (parent + medium) and SKU
+          const seenKeys = new Set<string>(
+            mergedCode.map(s => `${resolveParentKey(s)}::${normalizeMediumKey(s.medium)}`)
+          );
+          const seenIds = new Set<string>(mergedCode.map(s => s.id));
+          const dbOnly: Specimen[] = [];
+
+          for (const dbSpec of dbSpecimens) {
+            if (matchedDbIds.has(dbSpec.id) || seenIds.has(dbSpec.id)) continue;
+            const dedupKey = `${resolveParentKey(dbSpec)}::${normalizeMediumKey(dbSpec.medium)}`;
+            if (seenKeys.has(dedupKey)) continue;
+            seenIds.add(dbSpec.id);
+            seenKeys.add(dedupKey);
+            dbOnly.push(dbSpec);
+          }
+
           allSpecimens = [...mergedCode, ...dbOnly];
         }
       } catch (err: any) {
@@ -1152,18 +1238,8 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
  * Save an Artifact to Firestore Database and update active in-memory session state
  */
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
-  const normalized = normalizeArtifact({ ...artifact, updatedAt: Date.now() });
-
-  // Update in-memory session list immediately for responsive UI (no localStorage)
-  const current = getCachedArtifacts();
-  const index = current.findIndex(a => a.id === normalized.id);
-  const updated = index >= 0 
-    ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
-    : [...current, normalized];
-  saveArtifactsToCache(updated);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
-  }
+  const { specimens: _omitSpecimens, ...cleanInput } = artifact as any;
+  const normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
 
   if (isFirestoreQuotaExceeded()) {
     throw new Error("Firestore daily write quota reached. Please retry after quota reset or push changes directly to /src/Artifacts/ in the GitHub repository.");
@@ -1184,6 +1260,18 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
       console.error("Error saving artifact to Firestore:", err);
       throw err;
     }
+  }
+
+  // Clear any in-flight read and update in-memory session state ONLY after DB write succeeds
+  inFlightArtifactsFetch = null;
+  const current = getCachedArtifacts();
+  const index = current.findIndex(a => a.id === normalized.id);
+  const updated = index >= 0 
+    ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
+    : [...current, normalized];
+  saveArtifactsToCache(updated);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
   }
 
   return normalized;
@@ -1214,9 +1302,12 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
       handleFirestoreError(err, OperationType.DELETE, `artifacts/${artifactId}`);
     } else {
       console.error("Error deleting artifact from Firestore:", err);
+      throw err;
     }
   }
 
+  inFlightArtifactsFetch = null;
+  inFlightSpecimensFetch = null;
   const currentArts = getCachedArtifacts();
   const updatedArtifacts = currentArts.filter(a => a.id !== artifactId && a.artifactId !== artifactId);
   saveArtifactsToCache(updatedArtifacts);
@@ -1226,6 +1317,10 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
     const updatedSpecimens = currentSpecs.filter(s => s.parentArtifactId !== artifactId);
     saveSpecimensToCache(updatedSpecimens);
   }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updatedArtifacts }));
+  }
 }
 
 /**
@@ -1233,14 +1328,6 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
-
-  // Update in-memory session list immediately for responsive UI (no localStorage)
-  const currentSpecimens = getCachedSpecimens();
-  const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
-  const updatedSpecimens = specIndex >= 0
-    ? [...currentSpecimens.slice(0, specIndex), normalized, ...currentSpecimens.slice(specIndex + 1)]
-    : [...currentSpecimens, normalized];
-  saveSpecimensToCache(updatedSpecimens);
 
   if (isFirestoreQuotaExceeded()) {
     throw new Error("Firestore daily write quota reached during specimen save.");
@@ -1272,6 +1359,14 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     }
   }
 
+  inFlightSpecimensFetch = null;
+  const currentSpecimens = getCachedSpecimens();
+  const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
+  const updatedSpecimens = specIndex >= 0
+    ? [...currentSpecimens.slice(0, specIndex), normalized, ...currentSpecimens.slice(specIndex + 1)]
+    : [...currentSpecimens, normalized];
+  saveSpecimensToCache(updatedSpecimens);
+
   // Update parent Artifact's specimenIds list if not present
   if (normalized.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
@@ -1284,6 +1379,10 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
       };
       await saveArtifact(updatedParent);
     }
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
   }
 
   return normalized;

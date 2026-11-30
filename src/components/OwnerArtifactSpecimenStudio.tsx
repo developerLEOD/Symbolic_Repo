@@ -15,8 +15,10 @@ import {
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
   FIRESTORE_DATABASE_ID,
-  isArtifactComingSoon
+  isArtifactComingSoon,
+  getArtifactVisibilityTag
 } from "../lib/artifactService";
+import { clearFirestoreQuotaExceeded } from "../lib/firestoreCircuitBreaker";
 import { soundManager } from "../lib/soundEffects";
 import { 
   Plus, 
@@ -64,6 +66,7 @@ export default function OwnerArtifactSpecimenStudio({
   } | null>(null);
 
   const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
@@ -72,7 +75,7 @@ export default function OwnerArtifactSpecimenStudio({
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3500);
+    setTimeout(() => setNotification(null), 4500);
   };
 
   const copySpecimenJson = (spec: Partial<Specimen>) => {
@@ -151,6 +154,7 @@ export default function OwnerArtifactSpecimenStudio({
     setLoading(true);
     if (forceServer) {
       soundManager.playClick(0.12);
+      clearFirestoreQuotaExceeded();
     }
     try {
       const data = await fetchArtifactsWithSpecimens(forceServer);
@@ -160,7 +164,7 @@ export default function OwnerArtifactSpecimenStudio({
       }
       if (forceServer) {
         soundManager.playSuccess(0.12);
-        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM /src/Artifacts/ CODE REPOSITORY`);
+        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM FIRESTORE DB + GITHUB REPO`);
       }
     } catch (err: any) {
       console.error("Failed to load artifacts and specimens:", err);
@@ -170,8 +174,30 @@ export default function OwnerArtifactSpecimenStudio({
     }
   };
 
+  const handleOpenEditArtifact = (artifact: ArtifactWithSpecimens) => {
+    soundManager.playClick(0.12);
+    setModalError(null);
+    const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
+    const rawStatus = String(cleanArtifact.status || "").toLowerCase().trim();
+    const normalizedEditStatus: ArtifactStatus =
+      rawStatus === "coming-soon" || rawStatus === "coming_soon"
+        ? "coming_soon"
+        : rawStatus === "draft" || rawStatus === "archived" || rawStatus === "published"
+          ? (rawStatus as ArtifactStatus)
+          : rawStatus === "active" || rawStatus === "available"
+            ? "published"
+            : (cleanArtifact.isComingSoon || cleanArtifact.comingSoon ? "coming_soon" : "published");
+    setEditingArtifact({
+      ...cleanArtifact,
+      status: normalizedEditStatus,
+      isComingSoon: normalizedEditStatus === "coming_soon",
+      comingSoon: normalizedEditStatus === "coming_soon",
+    });
+  };
+
   const handleCreateNewArtifact = () => {
     soundManager.playClick(0.12);
+    setModalError(null);
     setEditingArtifact({
       id: `art_${Date.now()}`,
       artifactId: `SYM-${String(artifactsWithSpecs.length + 1).padStart(2, "0")}`,
@@ -200,9 +226,11 @@ export default function OwnerArtifactSpecimenStudio({
   const handleToggleComingSoonLaunch = async (artifact: Artifact) => {
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
+    clearFirestoreQuotaExceeded();
     try {
+      const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
       await saveArtifact({
-        ...artifact,
+        ...(cleanArtifact as Artifact),
         status: currentlyComingSoon ? "published" : "coming_soon",
         isComingSoon: !currentlyComingSoon,
         comingSoon: !currentlyComingSoon
@@ -210,10 +238,10 @@ export default function OwnerArtifactSpecimenStudio({
       showNotification(
         "success",
         currentlyComingSoon
-          ? `LAUNCHED LIVE: "${artifact.name}" IS NOW PUBLISHED.`
-          : `PRE-LAUNCH ACTIVE: "${artifact.name}" SET TO COMING SOON.`
+          ? `LAUNCHED LIVE: "${artifact.name || artifact.artifactId}" IS NOW PUBLISHED.`
+          : `PRE-LAUNCH ACTIVE: "${artifact.name || artifact.artifactId}" SET TO COMING SOON.`
       );
-      await loadData();
+      await loadData(true);
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       showNotification("error", "Failed to update launch status: " + (err.message || "Unknown error"));
@@ -221,29 +249,38 @@ export default function OwnerArtifactSpecimenStudio({
   };
 
   const handleSaveArtifact = async () => {
-    const normalizedStatus: ArtifactStatus = editingArtifact?.status || "coming_soon";
+    if (!editingArtifact) return;
+    setModalError(null);
+    const normalizedStatus: ArtifactStatus = editingArtifact.status || "coming_soon";
     const isComing = normalizedStatus === "coming_soon";
-    if (!editingArtifact || (!isComing && !editingArtifact.name)) {
-      showNotification("error", "Artifact name is required once published.");
+    if (normalizedStatus === "published" && !(editingArtifact.name || "").trim()) {
+      const msg = "Artifact name is required when Lifecycle Stage is Published.";
+      setModalError(msg);
+      showNotification("error", msg);
       return;
     }
 
     setSaving(true);
     soundManager.playClick(0.16);
+    clearFirestoreQuotaExceeded();
     try {
-      await saveArtifact({
-        ...(editingArtifact as Artifact),
+      const { specimens: _omitSpecs, ...cleanPayload } = editingArtifact as any;
+      const saved = await saveArtifact({
+        ...(cleanPayload as Artifact),
         status: normalizedStatus,
         isComingSoon: isComing,
         comingSoon: isComing
       });
-      showNotification("success", `Artifact "${editingArtifact.name || editingArtifact.artifactId || "COMING SOON"}" saved (${isComing ? "COMING SOON" : normalizedStatus.toUpperCase()}).`);
+      showNotification("success", `Artifact "${saved.name || saved.artifactId || "ARTIFACT"}" saved (${saved.status.toUpperCase()}).`);
       setEditingArtifact(null);
-      await loadData();
+      setModalError(null);
+      await loadData(true);
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving artifact:", err);
-      showNotification("error", "Could not save artifact: " + (err.message || "Unknown error"));
+      const errMsg = "Could not save artifact: " + (err.message || "Unknown error");
+      setModalError(errMsg);
+      showNotification("error", errMsg);
     } finally {
       setSaving(false);
     }
@@ -359,15 +396,15 @@ export default function OwnerArtifactSpecimenStudio({
 
   return (
     <div className="space-y-8 select-none">
-      {/* Toast Notification */}
+      {/* Toast Notification (fixed above modals so save feedback is always visible) */}
       {notification && (
-        <div className={`p-4 border-2 font-mono text-xs font-black uppercase flex items-center justify-between ${
+        <div className={`fixed top-5 right-5 z-[300] max-w-md p-4 border-2 font-mono text-xs font-black uppercase flex items-center justify-between gap-3 shadow-[4px_4px_0px_#050505] ${
           notification.type === "success" 
-            ? "bg-green-500/10 border-green-500 text-green-400" 
-            : "bg-red-500/10 border-red-500 text-red-400"
+            ? "bg-emerald-950 border-emerald-500 text-emerald-300" 
+            : "bg-red-950 border-red-500 text-red-200"
         }`}>
           <span>{notification.message}</span>
-          <button type="button" onClick={() => setNotification(null)} className="cursor-pointer">
+          <button type="button" onClick={() => setNotification(null)} className="cursor-pointer shrink-0">
             <X size={14} />
           </button>
         </div>
@@ -478,14 +515,17 @@ export default function OwnerArtifactSpecimenStudio({
                         <span>•</span>
                         <span>{artifact.specimens?.length || 0} PHYSICAL SPECIMENS</span>
                         <span>•</span>
-                        {isArtifactComingSoon(artifact) ? (
-                          <span className="uppercase px-1.5 py-0.5 bg-[#ff4500] text-white font-black inline-flex items-center gap-1">
-                            <Clock size={10} />
-                            <span>COMING SOON!</span>
-                          </span>
-                        ) : (
-                          <span className="uppercase text-green-500 font-black">{artifact.status}</span>
-                        )}
+                        {(() => {
+                          const visTag = getArtifactVisibilityTag(artifact);
+                          return visTag ? (
+                            <span className={`uppercase px-1.5 py-0.5 border font-black inline-flex items-center gap-1 ${visTag.badgeClass}`}>
+                              {isArtifactComingSoon(artifact) && <Clock size={10} />}
+                              <span>{visTag.label}</span>
+                            </span>
+                          ) : (
+                            <span className="uppercase text-green-500 font-black">PUBLISHED</span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -517,10 +557,7 @@ export default function OwnerArtifactSpecimenStudio({
                     )}
                     <button
                       type="button"
-                      onClick={() => {
-                        soundManager.playClick(0.12);
-                        setEditingArtifact(artifact);
-                      }}
+                      onClick={() => handleOpenEditArtifact(artifact)}
                       className="p-2 border border-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer"
                       title="Edit Artifact Meta & Pillars"
                     >
@@ -885,6 +922,18 @@ export default function OwnerArtifactSpecimenStudio({
               </div>
             </div>
 
+            {modalError && (
+              <div className="p-3 bg-red-500/15 border-2 border-red-500 text-red-400 font-mono text-xs font-bold uppercase flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+                <button type="button" onClick={() => setModalError(null)} className="cursor-pointer shrink-0">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-between border-t-2 border-brand-text pt-4">
               <button
                 type="button"
@@ -898,7 +947,10 @@ export default function OwnerArtifactSpecimenStudio({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setEditingArtifact(null)}
+                  onClick={() => {
+                    setEditingArtifact(null);
+                    setModalError(null);
+                  }}
                   className="px-4 py-2 border border-brand-text font-mono text-xs uppercase cursor-pointer"
                 >
                   Cancel
