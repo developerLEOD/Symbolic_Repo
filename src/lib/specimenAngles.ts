@@ -27,7 +27,7 @@ export function buildSpecimenAngleSequence(
   specimens.forEach((spec) => {
     const rawImages = (spec.images && spec.images.length > 0)
       ? spec.images.filter(Boolean)
-      : [spec.thumbnailImage || fallbackGraphic || "/Logo_NoName.jpg"].filter(Boolean);
+      : [fallbackGraphic || "/Logo_NoName.jpg"].filter(Boolean);
 
     const totalAngles = rawImages.length;
     rawImages.forEach((img, aIdx) => {

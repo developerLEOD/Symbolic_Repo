@@ -180,11 +180,10 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
     const parentGraphic = parentRecord ? parentRecord.artifact.graphic : FALLBACK_IMAGE;
     const parentInscription = parentRecord ? parentRecord.artifact.inscription : "";
 
-    // Resolve specimen preview images
+    // Collect all resolved images belonging strictly to this specimen
     const specDir = `../Artifacts/${artifactFolder}/${specimenFolder}`;
     const dirImages = findAllImagesInDir(specDir);
-    const resolvedPreview = findImageInDir(specDir, data.previewImage || "preview.png")
-      || (dirImages.length > 0 ? dirImages[0] : parentGraphic);
+    const preferredImg = findImageInDir(specDir, data.previewImage || "preview.png");
 
     // Normalize medium & mediumCategory
     const mediumName = data.medium || specimenFolder.split(/[-_]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -193,11 +192,8 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
 
     const specimenId = data.id || `spec_${artifactFolder}_${specimenFolder.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
-    // Collect all resolved images (incorporating all images in the specimen directory)
+    // Build ordered specimen images array (first image = sole specimen thumbnail)
     const images: string[] = [];
-    if (dirImages.length > 0) {
-      images.push(...dirImages);
-    }
     if (Array.isArray(data.images) && data.images.length > 0) {
       data.images.forEach((img: string) => {
         const found = findImageInDir(specDir, img);
@@ -208,15 +204,19 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
         }
       });
     }
-    if (images.length === 0) {
-      images.push(resolvedPreview);
+    if (dirImages.length > 0) {
+      dirImages.forEach((img) => {
+        if (!images.includes(img)) images.push(img);
+      });
     }
-    const prevIdx = images.indexOf(resolvedPreview);
-    if (prevIdx > 0) {
-      images.splice(prevIdx, 1);
-      images.unshift(resolvedPreview);
-    } else if (prevIdx === -1 && resolvedPreview) {
-      images.unshift(resolvedPreview);
+    if (preferredImg) {
+      const prevIdx = images.indexOf(preferredImg);
+      if (prevIdx > 0) {
+        images.splice(prevIdx, 1);
+        images.unshift(preferredImg);
+      } else if (prevIdx === -1) {
+        images.unshift(preferredImg);
+      }
     }
 
     const specimen: Specimen = {
@@ -235,7 +235,6 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       availability: typeof data.availability === 'boolean' ? data.availability : true,
       status: (data.status as SpecimenStatus) || "available",
       images,
-      thumbnailImage: resolvedPreview,
       
       color: data.color || "Charcoal Black",
       colorHex: data.colorHex || "#1C1C1C",
@@ -347,7 +346,7 @@ export function preloadCodeArtifactMedia(): void {
 
       // Collect first specimen image for each specimen
       specimens.forEach(s => {
-        const firstImg = s.images?.[0] || s.thumbnailImage;
+        const firstImg = s.images?.[0];
         if (firstImg && !urlsToPreload.includes(firstImg)) urlsToPreload.push(firstImg);
       });
 

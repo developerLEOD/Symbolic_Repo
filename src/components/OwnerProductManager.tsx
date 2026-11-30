@@ -173,7 +173,6 @@ export default function OwnerProductManager({
 
   // Images
   const [images, setImages] = useState<string[]>([PRESET_IMAGES[0].url]);
-  const [thumbnailImage, setThumbnailImage] = useState<string>("");
   const [customImageUrl, setCustomImageUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -408,7 +407,6 @@ export default function OwnerProductManager({
     setWeight("");
     setCareInstructions("Hand wash recommended. Air dry.");
     setImages([PRESET_IMAGES[0].url]);
-    setThumbnailImage("");
     setHasVariants(false);
     setGarmentTypes(DEFAULT_GARMENT_TYPES.slice(0, 3));
     setAvailableColors(PRESET_COLORS.slice(0, 3));
@@ -451,7 +449,6 @@ export default function OwnerProductManager({
     setWeight(prod.weight || "");
     setCareInstructions(prod.careInstructions || "");
     setImages(prod.images && prod.images.length > 0 ? prod.images : [PRESET_IMAGES[0].url]);
-    setThumbnailImage(prod.thumbnailImage || "");
 
     // Load existing variants if any
     try {
@@ -556,7 +553,6 @@ export default function OwnerProductManager({
         categoryId,
         sku: sku.trim() || `SYM-${Date.now()}`,
         images,
-        thumbnailImage: thumbnailImage || undefined,
         inventory: calculatedTotalInventory,
         availability: Boolean(availability),
         collectionName: collectionName.trim(),
@@ -1333,7 +1329,7 @@ export default function OwnerProductManager({
                         <tr key={prod.id} className="hover:bg-brand-text/[0.03] transition-colors">
                           <td className="p-3.5 flex items-center gap-3">
                             <img 
-                              src={prod.thumbnailImage || prod.images?.[0] || PRESET_IMAGES[0].url} 
+                              src={prod.images?.[0] || PRESET_IMAGES[0].url} 
                               alt={prod.name} 
                               className="w-12 h-12 object-cover border-2 border-brand-text shrink-0 bg-brand-bg"
                             />
@@ -1407,7 +1403,7 @@ export default function OwnerProductManager({
                     <div className="space-y-3">
                       <div className="relative aspect-square w-full bg-brand-bg overflow-hidden border-2 border-brand-text">
                         <img 
-                          src={prod.thumbnailImage || prod.images?.[0] || PRESET_IMAGES[0].url} 
+                          src={prod.images?.[0] || PRESET_IMAGES[0].url} 
                           alt={prod.name} 
                           className="w-full h-full object-cover" 
                         />
@@ -1980,39 +1976,25 @@ export default function OwnerProductManager({
                     {images.length > 0 && (
                       <div className="space-y-2">
                         <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          ATTACHED IMAGERY (FIRST IMAGE IS CARD COVER):
+                          ATTACHED IMAGERY (FIRST IMAGE IS THUMBNAIL &amp; COVER):
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {images.map((imgUrl, i) => (
                             <div key={i} className="relative aspect-square border-2 border-brand-text bg-brand-bg group overflow-hidden">
                               <img src={imgUrl} alt={`Product view ${i + 1}`} className="w-full h-full object-cover" />
                               {i === 0 && (
-                                <span className="absolute top-1 left-1 bg-brand-text text-brand-bg text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
-                                  PRIMARY
-                                </span>
-                              )}
-                              {(thumbnailImage === imgUrl || (!thumbnailImage && i === 0)) && (
-                                <span className="absolute top-1 right-1 bg-brand-accent text-white text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
-                                  THUMB
+                                <span className="absolute top-1 left-1 bg-brand-accent text-white text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
+                                  PRIMARY // THUMB
                                 </span>
                               )}
                               <div className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1.5 transition-opacity p-2 text-white">
-                                {thumbnailImage !== imgUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setThumbnailImage(imgUrl)}
-                                    className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-brand-accent text-white border border-brand-text"
-                                  >
-                                    TAG THUMB
-                                  </button>
-                                )}
                                 {i !== 0 && (
                                   <button
                                     type="button"
                                     onClick={() => handleSetPrimaryImage(i)}
                                     className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-white text-brand-text border border-brand-text"
                                   >
-                                    SET PRIMARY
+                                    SET FIRST (THUMB)
                                   </button>
                                 )}
                                 <button

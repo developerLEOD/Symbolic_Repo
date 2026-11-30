@@ -372,10 +372,7 @@ export async function sanitizeArtifactForFirestore(artifact: Artifact): Promise<
  */
 export async function sanitizeSpecimenForFirestore(specimen: Specimen): Promise<Specimen> {
   const result: Specimen = { ...specimen };
-
-  if (result.thumbnailImage && result.thumbnailImage.startsWith("data:image/")) {
-    result.thumbnailImage = await compressDataUrl(result.thumbnailImage, 640, 0.85);
-  }
+  delete (result as any).thumbnailImage;
 
   if (Array.isArray(result.images) && result.images.length > 0) {
     const optimizedImages: string[] = [];

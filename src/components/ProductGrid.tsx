@@ -661,7 +661,7 @@ export default function ProductGrid({
                           <div className="flex items-center gap-3">
                             <div className="w-7 h-7 bg-brand-surface border border-brand-text/40 p-0.5 flex items-center justify-center shrink-0">
                               <img
-                                src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.jpg"}
+                                src={spec.images?.[0] || art.graphic || "/Logo_NoName.jpg"}
                                 alt={spec.medium}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain"
@@ -712,7 +712,7 @@ export default function ProductGrid({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-wrap justify-center gap-6 sm:gap-8"
+          className="flex flex-wrap justify-center items-start gap-6 sm:gap-8"
         >
           {filteredArtifacts.map((art, idx) => (
             <div

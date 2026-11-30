@@ -30,6 +30,7 @@ import { soundManager } from "../lib/soundEffects";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { motion } from "motion/react";
 
 interface ArtifactAcquisitionPageProps {
   artifact?: Artifact | null;
@@ -554,22 +555,37 @@ export default function ArtifactAcquisitionPage({
                 </span>
               </div>
 
-              {/* Horizontal Specimen Plates Strip */}
-              <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-mandatory">
+              {/* Horizontal Specimen Plates Strip (with rough archival scatter rotation) */}
+              <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-5 pb-6 px-3 snap-x snap-mandatory">
                 {childSpecimens.map((spec, idx) => {
                   const isSelected = spec.id === selectedSpecimenId;
                   const isSold = !spec.availability || spec.status === "sold_out" || spec.inventory <= 0;
-                  const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
+                  const specImg = spec.images?.[0] || artifact.graphic;
+                  const roughPattern = [
+                    { rotate: -2.5, y: 4 },
+                    { rotate: 2.2, y: -4 },
+                    { rotate: -1.9, y: 5 },
+                    { rotate: 2.7, y: -3 },
+                    { rotate: -2.2, y: 3 },
+                    { rotate: 1.8, y: -5 },
+                  ];
+                  const offset = roughPattern[idx % roughPattern.length];
 
                   return (
-                    <button
+                    <motion.button
                       key={spec.id}
                       type="button"
+                      animate={{
+                        rotate: isSelected ? 0 : offset.rotate,
+                        y: isSelected ? -4 : offset.y,
+                      }}
+                      whileHover={{ rotate: 0, y: -6, scale: 1.03, zIndex: 25 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 24 }}
                       onClick={() => {
                         soundManager.playClick();
                         setSelectedSpecimenId(spec.id);
                       }}
-                      className={`shrink-0 w-[170px] sm:w-[195px] md:w-[215px] snap-start p-3 text-left border-2 font-mono transition-all flex flex-col justify-between cursor-pointer relative ${
+                      className={`shrink-0 w-[170px] sm:w-[195px] md:w-[215px] snap-start p-3 text-left border-2 font-mono transition-colors flex flex-col justify-between cursor-pointer relative ${
                         isSelected
                           ? "bg-brand-surface border-brand-accent ring-2 ring-brand-accent shadow-[4px_4px_0px_#ff4500] z-10"
                           : "bg-brand-surface border-brand-text shadow-[3px_3px_0px_#050505] hover:border-brand-accent hover:shadow-[4px_4px_0px_#050505]"
@@ -615,7 +631,7 @@ export default function ArtifactAcquisitionPage({
                           </span>
                         </div>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -627,16 +643,16 @@ export default function ArtifactAcquisitionPage({
                 
                 {/* Left Preview Column (5 Cols) */}
                 <div className="lg:col-span-5 space-y-4">
-                  <div className="relative aspect-square bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center justify-center overflow-hidden">
+                  <div className="relative w-full bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_#050505] overflow-hidden">
                     <img 
-                      src={displayImages[activeImageIndex] || activeSpecimen.thumbnailImage || artifact.graphic} 
+                      src={displayImages[activeImageIndex] || artifact.graphic} 
                       alt={`${artifact.name} ${activeSpecimen.medium}`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain p-6"
+                      className="w-full h-auto block"
                     />
 
                     {/* Archival Watermark on Central Graphic */}
-                    {(displayImages[activeImageIndex] === artifact.graphic || (!displayImages[activeImageIndex] && !activeSpecimen.thumbnailImage)) && (
+                    {(displayImages[activeImageIndex] === artifact.graphic || !displayImages[activeImageIndex]) && (
                       <ArtifactWatermark
                         artifactName={artifact.name}
                         artifactId={artifact.artifactId}
@@ -962,12 +978,23 @@ export default function ArtifactAcquisitionPage({
                   ALL MANIFESTED SPECIMENS INCLUDED IN THIS ARCHIVAL SET:
                 </span>
 
-                <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pt-1 pb-2 snap-x snap-mandatory">
+                <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-5 pb-6 px-3 snap-x snap-mandatory">
                   {setCalculation.availableSpecimens.map((spec, idx) => {
-                    const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
+                    const specImg = spec.images?.[0] || artifact.graphic;
+                    const roughPattern = [
+                      { rotate: -2.4, y: 4 },
+                      { rotate: 2.1, y: -4 },
+                      { rotate: -1.8, y: 5 },
+                      { rotate: 2.6, y: -3 },
+                    ];
+                    const offset = roughPattern[idx % roughPattern.length];
+
                     return (
-                      <div
+                      <motion.div
                         key={`set-preview-${spec.id}`}
+                        animate={{ rotate: offset.rotate, y: offset.y }}
+                        whileHover={{ rotate: 0, y: -4, scale: 1.03, zIndex: 20 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 24 }}
                         className="shrink-0 w-[155px] sm:w-[175px] snap-start p-2.5 border-2 border-brand-text bg-brand-bg flex flex-col justify-between shadow-[3px_3px_0px_#050505]"
                       >
                         <div className="w-full h-24 bg-brand-surface border border-brand-text/30 overflow-hidden flex items-center justify-center relative mb-2">
@@ -985,7 +1012,7 @@ export default function ArtifactAcquisitionPage({
                           <div className="text-[10px] font-black uppercase text-brand-text truncate">{spec.medium}</div>
                           <div className="text-[8.5px] font-black text-brand-accent">PKR {spec.price.toLocaleString()}</div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>

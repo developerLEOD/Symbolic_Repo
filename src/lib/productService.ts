@@ -78,9 +78,6 @@ export function resolveProductImages(product: Partial<Product> | null | undefine
   if (Array.isArray(product.images) && product.images.length > 0) {
     list.push(...product.images.filter(Boolean));
   }
-  if (product.thumbnailImage && !list.includes(product.thumbnailImage)) {
-    list.unshift(product.thumbnailImage);
-  }
   if (product.graphic && !list.includes(product.graphic)) {
     list.push(product.graphic);
   }
@@ -299,7 +296,6 @@ export async function saveProductWithVariants(
       availability: productData.availability !== false,
       status: productData.availability === false ? "sold_out" : "available",
       images: productData.images || [],
-      thumbnailImage: productData.thumbnailImage,
       color: productData.color,
       colorHex: productData.colorHex,
       availableSizes: productData.availableSizes,

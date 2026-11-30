@@ -126,7 +126,7 @@ export default function ArtifactCard({
   const displayImage = currentAngleItem
     ? currentAngleItem.image
     : activeSpecimen
-      ? activeSpecimen.images?.[0] || activeSpecimen.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg"
+      ? activeSpecimen.images?.[0] || artifact.graphic || "/Logo_NoName.jpg"
       : artifact.graphic || "/Logo_NoName.jpg";
 
   const handleCardClick = () => {
@@ -228,9 +228,9 @@ export default function ArtifactCard({
       <div
         data-preview-canvas="true"
         data-specimen-preview="true"
-        className={`relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none ${
-          isComingSoon ? "bg-white" : "bg-brand-bg"
-        } border-2 border-brand-text group/canvas mb-3`}
+        className={`relative ${
+          isComingSoon ? "aspect-[4/5] flex items-center justify-center bg-white" : "w-full bg-brand-bg"
+        } overflow-hidden rounded-none border-2 border-brand-text group/canvas mb-3`}
       >
         {isComingSoon ? (
           <ComingSoonArtifactCover
@@ -266,7 +266,7 @@ export default function ArtifactCard({
               damping: 16
             }
           }}
-          className="w-full h-full object-contain object-center p-1 sm:p-2 select-none pointer-events-none"
+          className="w-full h-auto block select-none pointer-events-none"
         />
 
         {/* Archival Watermark on Central Graphic / Artwork */}
@@ -397,12 +397,13 @@ export default function ArtifactCard({
               </span>
             </div>
 
-            <div className={`grid gap-2 py-1.5 px-0.5 ${
+            <div className={`grid gap-2.5 py-2.5 px-1.5 ${
               childSpecimens.length <= 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"
             }`}>
               {childSpecimens.map((spec, specIdx) => {
                 const isSelected = selectedSpecimenId === spec.id;
-                const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic || artifact.images?.[0];
+                const specImg = spec.images?.[0] || artifact.graphic || artifact.images?.[0];
+                const roughAngle = isSelected ? 0 : [-2.2, 2.3, -1.7, 2.1][specIdx % 4];
 
                 return (
                   <button
@@ -410,7 +411,8 @@ export default function ArtifactCard({
                     type="button"
                     onClick={(e) => handleSpecimenClick(e, spec.id)}
                     onMouseEnter={() => soundManager.playHover(0.02)}
-                    className={`relative p-1.5 text-left font-mono border-2 transition-colors cursor-pointer flex flex-col justify-between ${
+                    style={{ transform: `rotate(${roughAngle}deg)` }}
+                    className={`relative p-1.5 text-left font-mono border-2 transition-all cursor-pointer flex flex-col justify-between ${
                       isSelected
                         ? "bg-brand-surface border-brand-accent ring-2 ring-brand-accent shadow-[3px_3px_0px_#ff4500] z-10"
                         : "bg-brand-surface border-brand-text shadow-[2px_2px_0px_#050505] hover:border-brand-accent hover:shadow-[3px_3px_0px_#050505]"

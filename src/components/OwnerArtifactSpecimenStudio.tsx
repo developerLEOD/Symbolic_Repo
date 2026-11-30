@@ -106,8 +106,7 @@ export default function OwnerArtifactSpecimenStudio({
       finish: spec.finish || "",
       dimensions: spec.dimensions || "",
       capacity: spec.capacity || "",
-      previewImage: "preview.png",
-      images: ["preview.png"]
+      images: spec.images && spec.images.length > 0 ? spec.images : ["preview.png"]
     };
     try {
       navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
@@ -318,7 +317,7 @@ export default function OwnerArtifactSpecimenStudio({
         inventory: 25,
         availability: true,
         status: "available",
-        images: parentArtifact.images || ["/Logo_NoName.jpg"],
+        images: [],
         garmentType: defaultMedium.defaultGarmentTypes?.[0] || "Heavyweight Boxy",
         availableSizes: defaultMedium.defaultSizes || ["S", "M", "L", "XL"],
         color: "Carbon Black",
@@ -617,7 +616,7 @@ export default function OwnerArtifactSpecimenStudio({
                             <div className="flex items-start gap-3">
                               <div className="w-14 h-14 bg-black border border-brand-text shrink-0 overflow-hidden flex items-center justify-center">
                                 <img 
-                                  src={spec.images?.[0] || artifact.graphic || "/Logo_NoName.jpg"} 
+                                  src={spec.images?.[0] || "/Logo_NoName.jpg"} 
                                   alt={spec.medium}
                                   className="w-full h-full object-cover"
                                 />
@@ -1088,20 +1087,27 @@ export default function OwnerArtifactSpecimenStudio({
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                  Specimen Photo / Asset
+              <div className="space-y-2.5">
+                <label className="font-bold text-brand-text/70 uppercase block">
+                  Specimen Images (1st Image = Specimen Thumbnail)
                 </label>
                 <div className="flex items-center gap-3">
                   <input
                     type="text"
                     value={editingSpecimen.specimen.images?.[0] || ""}
-                    onChange={(e) => setEditingSpecimen({
-                      ...editingSpecimen,
-                      specimen: { ...editingSpecimen.specimen, images: [e.target.value] }
-                    })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const rest = (editingSpecimen.specimen.images || []).slice(1);
+                      setEditingSpecimen({
+                        ...editingSpecimen,
+                        specimen: {
+                          ...editingSpecimen.specimen,
+                          images: val ? [val, ...rest] : rest
+                        }
+                      });
+                    }}
                     className="flex-1 bg-brand-bg border border-brand-text p-2 font-mono text-[11px]"
-                    placeholder="Image URL or upload"
+                    placeholder="Primary specimen image URL or upload"
                   />
                   <label className="px-3 py-2 bg-brand-text text-brand-bg font-bold cursor-pointer shrink-0 uppercase text-[10px]">
                     UPLOAD
@@ -1113,6 +1119,57 @@ export default function OwnerArtifactSpecimenStudio({
                     />
                   </label>
                 </div>
+
+                {Array.isArray(editingSpecimen.specimen.images) && editingSpecimen.specimen.images.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {editingSpecimen.specimen.images.map((imgUrl, idx) => (
+                      <div key={idx} className="relative aspect-square border border-brand-text bg-brand-bg group overflow-hidden">
+                        <img
+                          src={imgUrl}
+                          alt={`Specimen view ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        {idx === 0 && (
+                          <span className="absolute top-1 left-1 bg-brand-accent text-white text-[8px] font-black uppercase px-1 py-0.5">
+                            1ST // THUMB
+                          </span>
+                        )}
+                        <div className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity p-1">
+                          {idx !== 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const list = [...(editingSpecimen.specimen.images || [])];
+                                const [picked] = list.splice(idx, 1);
+                                list.unshift(picked);
+                                setEditingSpecimen({
+                                  ...editingSpecimen,
+                                  specimen: { ...editingSpecimen.specimen, images: list }
+                                });
+                              }}
+                              className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-white text-black cursor-pointer"
+                            >
+                              SET 1ST
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const list = (editingSpecimen.specimen.images || []).filter((_, i) => i !== idx);
+                              setEditingSpecimen({
+                                ...editingSpecimen,
+                                specimen: { ...editingSpecimen.specimen, images: list }
+                              });
+                            }}
+                            className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-red-600 text-white cursor-pointer"
+                          >
+                            REMOVE
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

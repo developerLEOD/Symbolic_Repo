@@ -89,7 +89,6 @@ export interface Specimen {
   availability: boolean;
   status: SpecimenStatus;
   images: string[];
-  thumbnailImage?: string;
   
   // Physical & tactile parameters
   color?: string;

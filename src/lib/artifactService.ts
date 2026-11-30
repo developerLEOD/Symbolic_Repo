@@ -389,7 +389,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Charcoal Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "charcoal", name: "Charcoal Black", hex: "#1C1C1C" }],
@@ -419,7 +418,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Washed Carbon Black",
     colorHex: "#151515",
     availableColors: [{ id: "carbon", name: "Washed Carbon Black", hex: "#151515" }],
@@ -449,7 +447,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Matte Black",
     colorHex: "#111111",
     availableColors: [{ id: "black", name: "Matte Black", hex: "#111111" }],
@@ -479,7 +476,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Matte Basalt Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "basalt", name: "Matte Basalt Black", hex: "#1C1C1C" }],
@@ -508,7 +504,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Natural Canvas / Black Handles",
     colorHex: "#E5E0D8",
     availableColors: [{ id: "natural", name: "Natural Canvas", hex: "#E5E0D8" }],
@@ -538,7 +533,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Raw Black",
     colorHex: "#1A1A1A",
     availableColors: [{ id: "rawblack", name: "Raw Black", hex: "#1A1A1A" }],
@@ -566,7 +560,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Carbon Gray",
     colorHex: "#2C2C2C",
     availableColors: [{ id: "gray", name: "Carbon Gray", hex: "#2C2C2C" }],
@@ -593,7 +586,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Industrial Black",
     colorHex: "#111111",
     availableColors: [{ id: "indblack", name: "Industrial Black", hex: "#111111" }],
@@ -621,7 +613,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Off-White Ecru",
     colorHex: "#F2EFE9",
     availableColors: [{ id: "ecru", name: "Off-White Ecru", hex: "#F2EFE9" }],
@@ -647,7 +638,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Sand Khaki",
     colorHex: "#C2B280",
     availableColors: [{ id: "sand", name: "Sand Khaki", hex: "#C2B280" }],
@@ -673,7 +663,6 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
     color: "Natural Mineral Off-White",
     colorHex: "#EAE7DF",
     availableColors: [{ id: "mineral", name: "Natural Mineral Off-White", hex: "#EAE7DF" }],
@@ -902,8 +891,7 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
     inventory: typeof spec.inventory === "number" ? spec.inventory : 50,
     availability: spec.availability !== false,
     status: (spec.status as SpecimenStatus) || (spec.inventory <= 0 ? "sold_out" : "available"),
-    images: Array.isArray(spec.images) && spec.images.length > 0 ? spec.images : [heroImage],
-    thumbnailImage: spec.thumbnailImage || spec.images?.[0] || heroImage,
+    images: Array.isArray(spec.images) && spec.images.length > 0 ? spec.images.filter(Boolean) : [],
     color: spec.color || "Standard Finish",
     colorHex: spec.colorHex || "#1C1C1C",
     availableColors: spec.availableColors || [],
@@ -986,7 +974,6 @@ function mergeArtifactRecords(codeArt: Artifact, dbArt: Artifact): Artifact {
 
 function mergeSpecimenRecords(codeSpec: Specimen, dbSpec: Specimen): Specimen {
   const hasRealDbImages = Array.isArray(dbSpec.images) && dbSpec.images.some(img => Boolean(img) && img !== heroImage);
-  const hasRealDbThumb = Boolean(dbSpec.thumbnailImage && dbSpec.thumbnailImage !== heroImage);
 
   return normalizeSpecimen({
     ...codeSpec,
@@ -994,7 +981,6 @@ function mergeSpecimenRecords(codeSpec: Specimen, dbSpec: Specimen): Specimen {
     id: codeSpec.id,
     parentArtifactId: codeSpec.parentArtifactId || dbSpec.parentArtifactId,
     images: hasRealDbImages ? dbSpec.images : codeSpec.images,
-    thumbnailImage: hasRealDbThumb ? dbSpec.thumbnailImage : codeSpec.thumbnailImage,
   });
 }
 
@@ -1504,8 +1490,8 @@ export function projectSpecimenToProduct(specimen: Specimen, parentArtifact?: Ar
     price: specimen.price,
     categoryId: specimen.mediumCategory || medConfig.category,
     sku: specimen.sku,
-    images: specimen.images?.length > 0 ? specimen.images : (parentArtifact?.images || [heroImage]),
-    thumbnailImage: specimen.thumbnailImage || specimen.images?.[0] || parentArtifact?.thumbnailImage || heroImage,
+    images: specimen.images?.length > 0 ? specimen.images : [heroImage],
+    thumbnailImage: specimen.images?.[0] || heroImage,
     parentArtifactId: specimen.parentArtifactId,
     medium: specimen.medium,
     artifactType: specimen.medium,
@@ -1654,9 +1640,9 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
   
   const images = (Array.isArray(specimen.images) && specimen.images.length > 0)
     ? specimen.images
-    : [specimen.thumbnailImage || parentArtifact?.graphic || "/Logo_NoName.jpg"];
+    : [parentArtifact?.graphic || "/Logo_NoName.jpg"];
 
-  const thumbnailImage = specimen.thumbnailImage || images[0] || parentArtifact?.graphic || "/Logo_NoName.jpg";
+  const thumbnailImage = specimen.images?.[0] || parentArtifact?.graphic || "/Logo_NoName.jpg";
 
   return {
     id: specimen.id,

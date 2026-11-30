@@ -308,12 +308,18 @@ export default function ArtifactDetail({
             </span>
           </div>
 
-          {/* Horizontal Specimen Preview Cards */}
-          <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-1 pb-3 snap-x snap-mandatory">
+          {/* Horizontal Specimen Preview Cards (with rough archival scatter rotation) */}
+          <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-5 pb-6 px-3 snap-x snap-mandatory">
             {/* 00 // Canonical Artwork Graphic Card */}
             {artifact.graphic && (
-              <button
+              <motion.button
                 type="button"
+                animate={{
+                  rotate: isViewingArtwork ? 0 : -2.4,
+                  y: isViewingArtwork ? -4 : 4,
+                }}
+                whileHover={{ rotate: 0, y: -6, scale: 1.03, zIndex: 25 }}
+                transition={{ type: "spring", stiffness: 420, damping: 24 }}
                 onClick={() => {
                   soundManager.playClick();
                   setActiveSpecimenId("central_artwork");
@@ -340,7 +346,7 @@ export default function ArtifactDetail({
                     src={artifact.graphic}
                     alt={artifact.name}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain p-1.5 select-none pointer-events-none group-hover:scale-105 transition-transform duration-200"
+                    className="w-full h-full object-contain select-none pointer-events-none group-hover:scale-105 transition-transform duration-200"
                     loading="lazy"
                   />
                   <ArtifactWatermark variant="badge" />
@@ -369,18 +375,33 @@ export default function ArtifactDetail({
                     ENFORCED
                   </span>
                 </div>
-              </button>
+              </motion.button>
             )}
 
             {childSpecimens.map((spec, idx) => {
               const isSelected = spec.id === activeSpecimenId;
               const isSold = !spec.availability || spec.status === "sold_out" || spec.inventory <= 0;
-              const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic || artifact.images?.[0];
+              const specImg = spec.images?.[0] || artifact.graphic || artifact.images?.[0];
+              const roughPattern = [
+                { rotate: 2.3, y: -4 },
+                { rotate: -2.1, y: 5 },
+                { rotate: 2.7, y: -3 },
+                { rotate: -1.8, y: 4 },
+                { rotate: 1.9, y: -5 },
+                { rotate: -2.5, y: 3 },
+              ];
+              const offset = roughPattern[idx % roughPattern.length];
 
               return (
-                <button
+                <motion.button
                   key={spec.id}
                   type="button"
+                  animate={{
+                    rotate: isSelected ? 0 : offset.rotate,
+                    y: isSelected ? -4 : offset.y,
+                  }}
+                  whileHover={{ rotate: 0, y: -6, scale: 1.03, zIndex: 25 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
                   onClick={() => {
                     soundManager.playClick();
                     setActiveSpecimenId(spec.id);
@@ -444,7 +465,7 @@ export default function ArtifactDetail({
                       {spec.material || "CANONICAL"}
                     </span>
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -460,9 +481,9 @@ export default function ArtifactDetail({
               <div
                 data-preview-canvas="true"
                 data-specimen-preview="true"
-                className={`relative aspect-[4/5] ${
-                  isComingSoon ? "bg-white" : "bg-brand-surface"
-                } border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center justify-center overflow-hidden`}
+                className={`relative ${
+                  isComingSoon ? "aspect-[4/5] bg-white flex items-center justify-center" : "w-full bg-brand-surface"
+                } border-2 border-brand-text shadow-[6px_6px_0px_#050505] overflow-hidden`}
               >
                 {isComingSoon ? (
                   /* Coming Soon Cover: Pure white bg, Black "Artifact 00x" + Orange "COMING SOON!", NO watermark */
@@ -488,7 +509,7 @@ export default function ArtifactDetail({
                           mass: 0.4
                         }
                       }}
-                      className="w-full h-full object-contain p-4"
+                      className="w-full h-auto block"
                     />
 
                     {/* Archival Watermark on Central Graphic */}
@@ -572,19 +593,25 @@ export default function ArtifactDetail({
 
               {/* Multi-angle Thumbnails */}
               {displayImages.length > 1 && (
-                <div className="flex gap-2.5 overflow-x-auto pb-2">
+                <div className="flex gap-3 overflow-x-auto py-3 px-2">
                   {displayImages.map((img, i) => (
-                    <button
+                    <motion.button
                       key={i}
                       type="button"
+                      animate={{
+                        rotate: activeImageIndex === i ? 0 : i % 2 === 0 ? -2.2 : 2.1,
+                        y: activeImageIndex === i ? -2 : i % 2 === 0 ? 2 : -2,
+                      }}
+                      whileHover={{ rotate: 0, y: -3, scale: 1.05 }}
+                      transition={{ type: "spring", stiffness: 450, damping: 24 }}
                       onClick={() => {
                         soundManager.playClick(0.06);
                         setActiveImageIndex(i);
                       }}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 shrink-0 border-2 overflow-hidden bg-brand-surface p-1 transition-all cursor-pointer ${
+                      className={`w-16 h-16 sm:w-20 sm:h-20 shrink-0 border-2 overflow-hidden bg-brand-surface p-1 transition-colors cursor-pointer ${
                         activeImageIndex === i 
-                          ? "border-brand-accent shadow-[2px_2px_0px_#050505] ring-1 ring-brand-accent" 
-                          : "border-brand-text/40 hover:border-brand-text"
+                          ? "border-brand-accent shadow-[3px_3px_0px_#ff4500] ring-1 ring-brand-accent z-10" 
+                          : "border-brand-text/50 shadow-[2px_2px_0px_#050505] hover:border-brand-text"
                       }`}
                     >
                       <img 
@@ -593,7 +620,7 @@ export default function ArtifactDetail({
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-contain" 
                       />
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               )}
