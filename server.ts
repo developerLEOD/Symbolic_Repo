@@ -258,6 +258,353 @@ app.post("/api/hero-config", (req, res) => {
   }
 });
 
+// ============================================================================
+// GitHub Repository Artifacts & Specimens Endpoints (/src/Artifacts/)
+// Zero Firestore dependency — reads & writes JSON + media directly in repo.
+// ============================================================================
+const repoArtifactsDir = path.resolve(__dirname, "src", "Artifacts");
+const artifactUploadsDir = path.resolve(__dirname, "public", "uploads", "artifacts");
+
+const sanitizeRepoSlug = (val: string, fallback = "item") => {
+  const cleaned = String(val || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  return cleaned || fallback;
+};
+
+const persistArtifactImageIfDataUrl = (
+  imageInput: string,
+  subFolder: string,
+  prefix: string
+): string => {
+  if (!imageInput || typeof imageInput !== "string") return imageInput;
+  if (!imageInput.startsWith("data:image/")) return imageInput;
+
+  const matches = imageInput.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+  if (!matches || matches.length !== 3) return imageInput;
+
+  const mime = matches[1];
+  let ext = "webp";
+  if (mime.includes("png")) ext = "png";
+  else if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
+  else if (mime.includes("svg")) ext = "svg";
+
+  const buffer = Buffer.from(matches[2], "base64");
+  const safeSub = sanitizeRepoSlug(subFolder, "general");
+  const targetDir = path.join(artifactUploadsDir, safeSub);
+  if (!fs.existsSync(targetDir)) {
+    fs.mkdirSync(targetDir, { recursive: true });
+  }
+
+  const filename = `${sanitizeRepoSlug(prefix, "img")}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  fs.writeFileSync(path.join(targetDir, filename), buffer);
+
+  // Mirror into dist/uploads/artifacts if dist exists
+  try {
+    const distDir = path.resolve(__dirname, "dist", "uploads", "artifacts", safeSub);
+    if (fs.existsSync(path.resolve(__dirname, "dist"))) {
+      fs.mkdirSync(distDir, { recursive: true });
+      fs.writeFileSync(path.join(distDir, filename), buffer);
+    }
+  } catch {}
+
+  return `/uploads/artifacts/${safeSub}/${filename}`;
+};
+
+const findArtifactFolderOnDisk = (idOrArtifactId: string): string | null => {
+  if (!fs.existsSync(repoArtifactsDir) || !idOrArtifactId) return null;
+  const target = idOrArtifactId.toLowerCase();
+  const entries = fs.readdirSync(repoArtifactsDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+    const folderPath = path.join(repoArtifactsDir, entry.name);
+    const jsonPath = path.join(folderPath, "artifact.json");
+    if (entry.name.toLowerCase() === target || `art_${entry.name}`.toLowerCase() === target) {
+      return entry.name;
+    }
+    if (fs.existsSync(jsonPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+        if (
+          String(parsed.id || "").toLowerCase() === target ||
+          String(parsed.artifactId || "").toLowerCase() === target
+        ) {
+          return entry.name;
+        }
+      } catch {}
+    }
+  }
+  return null;
+};
+
+app.get("/api/repo-artifacts", (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    if (!fs.existsSync(repoArtifactsDir)) {
+      return res.json({ success: false, authoritative: false, artifacts: [], specimens: [] });
+    }
+
+    const artifacts: any[] = [];
+    const specimens: any[] = [];
+    const artFolders = fs.readdirSync(repoArtifactsDir, { withFileTypes: true });
+
+    for (const artEntry of artFolders) {
+      if (!artEntry.isDirectory() || artEntry.name.startsWith("_")) continue;
+      const artFolder = artEntry.name;
+      const artDir = path.join(repoArtifactsDir, artFolder);
+      const artJsonPath = path.join(artDir, "artifact.json");
+      if (!fs.existsSync(artJsonPath)) continue;
+
+      let artData: any = {};
+      try {
+        artData = JSON.parse(fs.readFileSync(artJsonPath, "utf-8"));
+      } catch {
+        continue;
+      }
+
+      const artifactId = artData.id || `art_${artFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      const specimenIds: string[] = Array.isArray(artData.specimenIds) ? [...artData.specimenIds] : [];
+
+      const subEntries = fs.readdirSync(artDir, { withFileTypes: true });
+      for (const specEntry of subEntries) {
+        if (!specEntry.isDirectory() || specEntry.name.startsWith("_")) continue;
+        const specFolder = specEntry.name;
+        const specDir = path.join(artDir, specFolder);
+        const specFiles = fs.readdirSync(specDir).filter((f) => f.toLowerCase().endsWith(".json"));
+        for (const specFile of specFiles) {
+          try {
+            const specData = JSON.parse(fs.readFileSync(path.join(specDir, specFile), "utf-8"));
+            const specId = specData.id || `spec_${artFolder}_${specFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+            if (!specimenIds.includes(specId)) {
+              specimenIds.push(specId);
+            }
+            specimens.push({
+              ...specData,
+              id: specId,
+              parentArtifactId: specData.parentArtifactId || artifactId,
+              _repoArtifactFolder: artFolder,
+              _repoSpecimenFolder: specFolder,
+            });
+          } catch {}
+        }
+      }
+
+      artifacts.push({
+        ...artData,
+        id: artifactId,
+        specimenIds,
+        _repoFolder: artFolder,
+      });
+    }
+
+    return res.json({ success: true, authoritative: true, artifacts, specimens });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Failed to read repo artifacts" });
+  }
+});
+
+app.post("/api/repo-artifacts/save-artifact", (req, res) => {
+  try {
+    const incoming = req.body?.artifact || req.body;
+    if (!incoming || typeof incoming !== "string" && typeof incoming !== "object") {
+      return res.status(400).json({ error: "Missing artifact payload" });
+    }
+
+    if (!fs.existsSync(repoArtifactsDir)) {
+      fs.mkdirSync(repoArtifactsDir, { recursive: true });
+    }
+
+    const existingFolder =
+      findArtifactFolderOnDisk(incoming.id) ||
+      findArtifactFolderOnDisk(incoming.artifactId);
+    const artFolder =
+      existingFolder ||
+      sanitizeRepoSlug(incoming.name || incoming.artifactId || incoming.id, `artifact-${Date.now()}`);
+    const artDir = path.join(repoArtifactsDir, artFolder);
+    if (!fs.existsSync(artDir)) {
+      fs.mkdirSync(artDir, { recursive: true });
+    }
+
+    const artJsonPath = path.join(artDir, "artifact.json");
+    let existingJson: any = {};
+    if (fs.existsSync(artJsonPath)) {
+      try {
+        existingJson = JSON.parse(fs.readFileSync(artJsonPath, "utf-8"));
+      } catch {}
+    }
+
+    const graphicUrl = incoming.graphic
+      ? persistArtifactImageIfDataUrl(incoming.graphic, artFolder, "central_graphic")
+      : existingJson.graphic;
+
+    const imagesArr = Array.isArray(incoming.images)
+      ? incoming.images.map((img: string, idx: number) =>
+          persistArtifactImageIfDataUrl(img, artFolder, `graphic_${idx}`)
+        )
+      : existingJson.images;
+
+    const { specimens: _omit, _repoFolder: _omitRepo, ...cleanIncoming } = incoming;
+    const mergedJson = {
+      ...existingJson,
+      ...cleanIncoming,
+      graphic: graphicUrl || existingJson.graphic || "",
+      thumbnailImage: graphicUrl || existingJson.thumbnailImage || "",
+      previewGraphic:
+        graphicUrl && !graphicUrl.startsWith("/") && !graphicUrl.startsWith("http")
+          ? graphicUrl
+          : existingJson.previewGraphic,
+      images: imagesArr && imagesArr.length > 0 ? imagesArr : graphicUrl ? [graphicUrl] : existingJson.images || [],
+      updatedAt: Date.now(),
+    };
+
+    fs.writeFileSync(artJsonPath, JSON.stringify(mergedJson, null, 2), "utf-8");
+    return res.json({ success: true, folder: artFolder, artifact: { ...mergedJson, _repoFolder: artFolder } });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to save artifact to repo" });
+  }
+});
+
+app.post("/api/repo-artifacts/delete-artifact", (req, res) => {
+  try {
+    const { artifactId } = req.body || {};
+    if (!artifactId) return res.status(400).json({ error: "Missing artifactId" });
+
+    const artFolder = findArtifactFolderOnDisk(artifactId);
+    if (artFolder) {
+      const artDir = path.join(repoArtifactsDir, artFolder);
+      if (fs.existsSync(artDir)) {
+        fs.rmSync(artDir, { recursive: true, force: true });
+      }
+    }
+    return res.json({ success: true, deletedFolder: artFolder });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to delete artifact from repo" });
+  }
+});
+
+app.post("/api/repo-artifacts/save-specimen", (req, res) => {
+  try {
+    const incoming = req.body?.specimen || req.body;
+    if (!incoming || typeof incoming !== "object") {
+      return res.status(400).json({ error: "Missing specimen payload" });
+    }
+
+    const parentId = incoming.parentArtifactId || "";
+    const artFolder =
+      findArtifactFolderOnDisk(parentId) ||
+      findArtifactFolderOnDisk(incoming.artifactName || "") ||
+      sanitizeRepoSlug(parentId || "unassigned", "unassigned");
+
+    const artDir = path.join(repoArtifactsDir, artFolder);
+    if (!fs.existsSync(artDir)) {
+      fs.mkdirSync(artDir, { recursive: true });
+    }
+
+    // Locate existing specimen folder by specimen.id, sku, or medium slug
+    let specFolder: string | null = null;
+    const subEntries = fs.readdirSync(artDir, { withFileTypes: true });
+    for (const sub of subEntries) {
+      if (!sub.isDirectory() || sub.name.startsWith("_")) continue;
+      const candidatePath = path.join(artDir, sub.name);
+      const jsonFiles = fs.readdirSync(candidatePath).filter((f) => f.toLowerCase().endsWith(".json"));
+      for (const jf of jsonFiles) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(path.join(candidatePath, jf), "utf-8"));
+          if (
+            (incoming.id && parsed.id === incoming.id) ||
+            (incoming.sku && parsed.sku && parsed.sku.toLowerCase() === incoming.sku.toLowerCase())
+          ) {
+            specFolder = sub.name;
+            break;
+          }
+        } catch {}
+      }
+      if (specFolder) break;
+    }
+
+    if (!specFolder) {
+      specFolder = sanitizeRepoSlug(incoming.medium || incoming.id || `specimen-${Date.now()}`);
+    }
+
+    const specDir = path.join(artDir, specFolder);
+    if (!fs.existsSync(specDir)) {
+      fs.mkdirSync(specDir, { recursive: true });
+    }
+
+    const existingJsonFiles = fs.readdirSync(specDir).filter((f) => f.toLowerCase().endsWith(".json"));
+    const targetJsonFile = existingJsonFiles[0] || "specimen.json";
+    const targetJsonPath = path.join(specDir, targetJsonFile);
+
+    let existingSpec: any = {};
+    if (fs.existsSync(targetJsonPath)) {
+      try {
+        existingSpec = JSON.parse(fs.readFileSync(targetJsonPath, "utf-8"));
+      } catch {}
+    }
+
+    const savedImages = Array.isArray(incoming.images)
+      ? incoming.images.map((img: string, idx: number) =>
+          persistArtifactImageIfDataUrl(img, `${artFolder}/${specFolder}`, `img_${idx}`)
+        )
+      : existingSpec.images || [];
+
+    const { _repoArtifactFolder: _o1, _repoSpecimenFolder: _o2, ...cleanSpec } = incoming;
+    const mergedSpec = {
+      ...existingSpec,
+      ...cleanSpec,
+      images: savedImages,
+      updatedAt: Date.now(),
+    };
+
+    fs.writeFileSync(targetJsonPath, JSON.stringify(mergedSpec, null, 2), "utf-8");
+    return res.json({
+      success: true,
+      specimen: {
+        ...mergedSpec,
+        _repoArtifactFolder: artFolder,
+        _repoSpecimenFolder: specFolder,
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to save specimen to repo" });
+  }
+});
+
+app.post("/api/repo-artifacts/delete-specimen", (req, res) => {
+  try {
+    const { specimenId } = req.body || {};
+    if (!specimenId) return res.status(400).json({ error: "Missing specimenId" });
+
+    if (fs.existsSync(repoArtifactsDir)) {
+      const artFolders = fs.readdirSync(repoArtifactsDir, { withFileTypes: true });
+      for (const artEntry of artFolders) {
+        if (!artEntry.isDirectory() || artEntry.name.startsWith("_")) continue;
+        const artDir = path.join(repoArtifactsDir, artEntry.name);
+        const subEntries = fs.readdirSync(artDir, { withFileTypes: true });
+        for (const subEntry of subEntries) {
+          if (!subEntry.isDirectory() || subEntry.name.startsWith("_")) continue;
+          const specDir = path.join(artDir, subEntry.name);
+          const jsonFiles = fs.readdirSync(specDir).filter((f) => f.toLowerCase().endsWith(".json"));
+          for (const jf of jsonFiles) {
+            try {
+              const parsed = JSON.parse(fs.readFileSync(path.join(specDir, jf), "utf-8"));
+              if (parsed.id === specimenId) {
+                fs.rmSync(specDir, { recursive: true, force: true });
+                return res.json({ success: true, deletedSpecimenId: specimenId });
+              }
+            } catch {}
+          }
+        }
+      }
+    }
+    return res.json({ success: true });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to delete specimen from repo" });
+  }
+});
+
 // Vite Middleware integration for development
 if (process.env.NODE_ENV !== "production") {
   const { createServer: createViteServer } = await import("vite");

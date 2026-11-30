@@ -20,6 +20,7 @@ import {
   fetchSpecimens, 
   getCachedArtifacts, 
   getCachedSpecimens,
+  convertArtifactsAndSpecimensToProducts,
   isArtifactComingSoon,
   formatArtifactSequenceLabel,
   getArtifactVisibilityTag
@@ -95,9 +96,8 @@ export default function ProductGrid({
   const syncArchiveData = useCallback(async () => {
     try {
       setReverifying(true);
-      const [loadedCats, prods, arts, specs] = await Promise.all([
+      const [loadedCats, arts, specs] = await Promise.all([
         fetchCategories(),
-        fetchProducts(),
         fetchArtifacts(),
         fetchSpecimens()
       ]);
@@ -107,16 +107,17 @@ export default function ProductGrid({
         if (onCategoriesLoaded) onCategoriesLoaded(loadedCats);
       }
 
-      if (prods && prods.length > 0) {
-        setProducts(prods);
-      }
-
       if (arts && arts.length > 0) {
         setArtifacts(arts);
       }
 
       if (specs && specs.length > 0) {
         setSpecimens(specs);
+      }
+
+      const synthesizedProducts = convertArtifactsAndSpecimensToProducts(arts || [], specs || []);
+      if (synthesizedProducts.length > 0) {
+        setProducts(synthesizedProducts);
       }
     } catch (err) {
       console.warn("Archive background sync note (using cached/preset archive):", err);

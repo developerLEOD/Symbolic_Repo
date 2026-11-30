@@ -85,6 +85,39 @@ function findAllImagesInDir(dirPath: string): string[] {
 }
 
 /**
+ * Resolves a relative image filename inside /src/Artifacts/<artifactFolder>/<specimenFolder?>
+ * into the Vite-bundled asset URL, or preserves http/data/root-relative paths.
+ */
+export function resolveRepoAssetUrl(
+  assetRef: string | undefined,
+  artifactFolder?: string,
+  specimenFolder?: string
+): string | null {
+  if (!assetRef || typeof assetRef !== "string") return null;
+  if (
+    assetRef.startsWith("/") ||
+    assetRef.startsWith("http://") ||
+    assetRef.startsWith("https://") ||
+    assetRef.startsWith("data:")
+  ) {
+    return assetRef;
+  }
+  if (!artifactFolder) return null;
+  const dir = specimenFolder
+    ? `../Artifacts/${artifactFolder}/${specimenFolder}`
+    : `../Artifacts/${artifactFolder}`;
+  return findImageInDir(dir, assetRef);
+}
+
+export function findRepoArtifactGraphic(artifactFolder: string, preferred?: string): string | null {
+  return findImageInDir(`../Artifacts/${artifactFolder}`, preferred || "preview.png");
+}
+
+export function findRepoSpecimenImages(artifactFolder: string, specimenFolder: string): string[] {
+  return findAllImagesInDir(`../Artifacts/${artifactFolder}/${specimenFolder}`);
+}
+
+/**
  * Parses all artifacts and specimens from the `/src/Artifacts` directory
  */
 function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen[] } {

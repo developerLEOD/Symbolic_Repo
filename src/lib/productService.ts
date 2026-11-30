@@ -21,11 +21,6 @@ import {
   FIRESTORE_DATABASE_ID,
   FIRESTORE_PROJECT_ID
 } from "./artifactService";
-import { 
-  isFirestoreQuotaExceeded, 
-  markFirestoreQuotaExceeded, 
-  isQuotaError 
-} from "./firestoreCircuitBreaker";
 
 export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.jpg";
 
@@ -43,7 +38,7 @@ export const CANONICAL_COLLECTIONS: { id: string; label: string }[] = [
   { id: "series-01", label: "SERIES 01" }
 ];
 
-export const PRODUCTS_CACHE_KEY = `sym_products_${FIRESTORE_DATABASE_ID}`;
+export const PRODUCTS_CACHE_KEY = `sym_products_repo_v1`;
 
 /**
  * Normalizes product category taxonomy
@@ -102,7 +97,7 @@ export function isProductDraftOrHidden(product: Partial<Product> | null | undefi
 }
 
 /**
- * Retrieves current session products synchronously from Database/GitHub repo artifact models (no localStorage cache)
+ * Retrieves current session products synchronously from GitHub repo artifact models
  */
 export function getCachedProducts(): Product[] {
   const artifacts = getCachedArtifacts();
@@ -128,8 +123,8 @@ export interface CatalogSyncResult {
 }
 
 /**
- * Fetch all products from Artifact & Specimen engine (Firestore Database or GitHub Repo only).
- * Pass forceServer = true to force fresh Database + GitHub Repo resolution.
+ * Fetch all products from the GitHub Repository (/src/Artifacts/) Artifact & Specimen engine.
+ * Zero Firestore DB reads.
  */
 export async function fetchProducts(forceServer: boolean = false): Promise<Product[]> {
   try {
@@ -139,31 +134,26 @@ export async function fetchProducts(forceServer: boolean = false): Promise<Produ
     ]);
     return convertArtifactsAndSpecimensToProducts(artifacts, specimens);
   } catch (err) {
-    console.warn("Could not fetch products live, falling back to GitHub code repository:", err);
+    console.warn("Could not fetch products, falling back to GitHub code repository:", err);
     return getCachedProducts();
   }
 }
 
 /**
- * Force a full automated sync of Firestore Database collections and GitHub Repo artifacts/specimens.
+ * Force a refresh of GitHub Repo artifacts/specimens catalog (zero Firestore DB calls).
  */
 export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult> {
   const startTime = performance.now();
   const now = Date.now();
-  console.group("🔄 [CATALOG SYNC] Starting Full Automated Firestore + GitHub Repo Sync...");
-  console.log(`Targeting Database: ${FIRESTORE_DATABASE_ID} (Project: ${FIRESTORE_PROJECT_ID})`);
 
   try {
-    // 1. Force re-fetch from Firestore collections "artifacts" & "specimens" merged with GitHub Repo
     const [freshArtifacts, freshSpecimens] = await Promise.all([
       fetchArtifacts(true),
       fetchSpecimens(undefined, true)
     ]);
 
-    // 2. Synthesize store products from the Database + GitHub Repo state
     const products = convertArtifactsAndSpecimensToProducts(freshArtifacts, freshSpecimens);
 
-    // 3. Broadcast sync event cleanly (no localStorage persistence)
     if (typeof window !== "undefined") {
       try {
         window.dispatchEvent(new CustomEvent("sym_products_cache_synced", {
@@ -172,15 +162,13 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
             count: products.length,
             artifactsCount: freshArtifacts.length,
             specimensCount: freshSpecimens.length,
-            databaseId: FIRESTORE_DATABASE_ID
+            databaseId: "GITHUB_REPO (/src/Artifacts)"
           }
         }));
       } catch {}
     }
 
     const durationMs = Math.round(performance.now() - startTime);
-    console.log(`✅ [CATALOG SYNC COMPLETE] ${products.length} products (${freshArtifacts.length} artifacts, ${freshSpecimens.length} specimens) in ${durationMs}ms`);
-    console.groupEnd();
 
     return {
       success: true,
@@ -189,15 +177,13 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       specimensCount: freshSpecimens.length,
       productsCount: products.length,
       durationMs,
-      source: "firestore_live",
-      databaseId: FIRESTORE_DATABASE_ID,
+      source: "code_repository",
+      databaseId: "GITHUB_REPO (/src/Artifacts)",
       projectId: FIRESTORE_PROJECT_ID,
       products
     };
   } catch (err: any) {
     const durationMs = Math.round(performance.now() - startTime);
-    console.error("❌ [CATALOG SYNC ERROR] Failed to sync with Firestore:", err);
-    console.groupEnd();
     const fallbackProducts = getCachedProducts();
     return {
       success: false,
@@ -207,7 +193,7 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       productsCount: fallbackProducts.length,
       durationMs,
       source: "code_repository",
-      databaseId: FIRESTORE_DATABASE_ID,
+      databaseId: "GITHUB_REPO (/src/Artifacts)",
       projectId: FIRESTORE_PROJECT_ID,
       products: fallbackProducts,
       error: err?.message || String(err)

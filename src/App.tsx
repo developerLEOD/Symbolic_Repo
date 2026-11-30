@@ -404,34 +404,15 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_products_cache_synced", handleSyncEvent);
   }, []);
 
-  // Diagnostic verification step in App.tsx that outputs contents of fetchArtifacts() upon initialization
+  // Diagnostic verification step in App.tsx for GitHub Repository (/src/Artifacts/) catalog
   useEffect(() => {
     const verifyArtifactsOnStartup = async () => {
-      const dbId = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
-      const projId = firebaseConfig.projectId || "gen-lang-client-0709348781";
-      console.group("🏛️ [SYMBOLIC APPLET INIT] Diagnostic Verification: fetchArtifacts()");
-      console.log(`Checking Firestore Database: "${dbId}" on Project: "${projId}"`);
-      const startTime = performance.now();
       try {
-        const liveArtifacts = await fetchArtifacts(true);
-        const duration = Math.round(performance.now() - startTime);
-        console.log(`✅ [fetchArtifacts() VERIFIED] Successfully retrieved ${liveArtifacts.length} artifacts in ${duration}ms:`);
-        console.table(
-          liveArtifacts.map(a => ({
-            id: a.id,
-            code: a.artifactId,
-            name: a.name,
-            inscription: a.inscription || "—",
-            collection: a.collectionName,
-            specimens: a.specimenIds?.length || 0,
-            status: a.status
-          }))
-        );
-        console.log("Raw artifacts payload from database:", liveArtifacts);
+        const repoArtifacts = await fetchArtifacts(false);
+        console.log(`🏛️ [SYMBOLIC APPLET INIT] GitHub Repo Catalog verified: ${repoArtifacts.length} artifacts (/src/Artifacts/)`);
       } catch (err) {
-        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from database:", err);
+        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from GitHub repo:", err);
       }
-      console.groupEnd();
     };
 
     verifyArtifactsOnStartup();

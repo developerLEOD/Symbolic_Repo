@@ -14,11 +14,9 @@ import {
   deleteArtifact, 
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
-  FIRESTORE_DATABASE_ID,
   isArtifactComingSoon,
   getArtifactVisibilityTag
 } from "../lib/artifactService";
-import { clearFirestoreQuotaExceeded } from "../lib/firestoreCircuitBreaker";
 import { soundManager } from "../lib/soundEffects";
 import { 
   Plus, 
@@ -157,7 +155,6 @@ export default function OwnerArtifactSpecimenStudio({
     setLoading(true);
     if (forceServer) {
       soundManager.playClick(0.12);
-      clearFirestoreQuotaExceeded();
     }
     try {
       const data = await fetchArtifactsWithSpecimens(forceServer);
@@ -167,7 +164,7 @@ export default function OwnerArtifactSpecimenStudio({
       }
       if (forceServer) {
         soundManager.playSuccess(0.12);
-        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM FIRESTORE DB + GITHUB REPO`);
+        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM GITHUB REPO (/src/Artifacts/)`);
       }
     } catch (err: any) {
       console.error("Failed to load artifacts and specimens:", err);
@@ -229,7 +226,6 @@ export default function OwnerArtifactSpecimenStudio({
   const handleToggleComingSoonLaunch = async (artifact: Artifact) => {
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
-    clearFirestoreQuotaExceeded();
     try {
       const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
       await saveArtifact({
@@ -265,7 +261,6 @@ export default function OwnerArtifactSpecimenStudio({
 
     setSaving(true);
     soundManager.playClick(0.16);
-    clearFirestoreQuotaExceeded();
     try {
       const { specimens: _omitSpecs, ...cleanPayload } = editingArtifact as any;
       const saved = await saveArtifact({
@@ -435,10 +430,10 @@ export default function OwnerArtifactSpecimenStudio({
             onClick={() => loadData(true)}
             disabled={loading}
             className="px-3.5 sm:px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
-            title={`Force live re-fetch from Firestore database ${FIRESTORE_DATABASE_ID}`}
+            title="Reload artifacts directly from /src/Artifacts/ GitHub repository"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>SYNC DB</span>
+            <span>SYNC REPO</span>
           </button>
 
           <button

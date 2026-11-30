@@ -130,14 +130,7 @@ export async function updateReferralSettings(
 export function subscribeReferralSettings(
   callback: (settings: ReferralSettings) => void
 ): () => void {
-  // Always emit cached settings immediately
   callback(getCachedReferralSettings());
-
-  // Optionally fetch once in background if quota is healthy
-  if (!isFirestoreQuotaExceeded()) {
-    getReferralSettings().then(callback).catch(() => {});
-  }
-
   return () => {};
 }
 

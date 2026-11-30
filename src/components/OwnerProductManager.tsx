@@ -61,7 +61,6 @@ import {
   syncDatabaseCatalogWithCache,
   CatalogSyncResult
 } from "../lib/productService";
-import { FIRESTORE_DATABASE_ID, FIRESTORE_PROJECT_ID } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
 interface OwnerProductManagerProps {
@@ -117,7 +116,6 @@ export default function OwnerProductManager({
   const [existingProducts, setExistingProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncResult, setLastSyncResult] = useState<CatalogSyncResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -256,7 +254,7 @@ export default function OwnerProductManager({
           soundManager.playSuccess(0.15);
           setNotification({
             type: "success",
-            message: `FIRESTORE SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) RETRIEVED IN ${result.durationMs}ms`
+            message: `GITHUB REPO SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) RETRIEVED IN ${result.durationMs}ms`
           });
           setTimeout(() => setNotification(null), 5000);
         }
@@ -264,17 +262,17 @@ export default function OwnerProductManager({
         if (!isBackground) {
           setNotification({
             type: "error",
-            message: `SYNC NOTICE // ${result.error || "Using cached database state"}`
+            message: `SYNC NOTICE // ${result.error || "Using GitHub repository catalog"}`
           });
           setTimeout(() => setNotification(null), 5000);
         }
       }
     } catch (err: any) {
-      console.error("Auto sync failed:", err);
+      console.error("Repo sync failed:", err);
       if (!isBackground) {
         setNotification({
           type: "error",
-          message: `SYNC FAILED // ${err?.message || "Could not query Firestore"}`
+          message: `SYNC FAILED // ${err?.message || "Could not read GitHub repo catalog"}`
         });
         setTimeout(() => setNotification(null), 5000);
       }
@@ -283,16 +281,6 @@ export default function OwnerProductManager({
       setLoadingProducts(false);
     }
   };
-
-  // Periodic automated sync when auto-sync toggle is active in catalog tab
-  useEffect(() => {
-    if (activeTab !== "catalog" || !autoSyncEnabled) return;
-    const interval = setInterval(() => {
-      console.log("⏰ [AUTO-SYNC] Running background periodic sync with Firestore...");
-      handleAutomatedSync(true);
-    }, 60000);
-    return () => clearInterval(interval);
-  }, [activeTab, autoSyncEnabled]);
 
   useEffect(() => {
     if (activeTab === "catalog") {
@@ -984,10 +972,10 @@ export default function OwnerProductManager({
                 onClick={() => handleAutomatedSync(false)}
                 disabled={isSyncing}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                title={`Forces live re-fetch from Firestore database ${FIRESTORE_DATABASE_ID} and updates local cache`}
+                title="Re-sync catalog directly from GitHub repository (/src/Artifacts/)"
               >
                 <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "AUTO-SYNC DB"}</span>
+                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "SYNC REPO"}</span>
                 <span className="xs:hidden">{isSyncing ? "..." : "SYNC"}</span>
               </button>
               <button
@@ -1081,7 +1069,7 @@ export default function OwnerProductManager({
                     <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/20">
                       LIVE ARCHIVE
                     </span>
-                    <span className="text-[10px] text-brand-text/60">FIRESTORE ENGINE</span>
+                    <span className="text-[10px] text-brand-text/60">GITHUB REPO ENGINE</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-mono font-black uppercase tracking-tight text-brand-text">
                     MERCHANDISE ARCHIVE CATALOG
@@ -1092,34 +1080,16 @@ export default function OwnerProductManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  {/* Automated Sync Button: forces live re-fetch from Firestore collections & products, updates local cache */}
+                  {/* Sync Button: reloads /src/Artifacts/ GitHub repository catalog cleanly */}
                   <button
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
-                    title={`Forces live re-fetch from Firestore collections ('artifacts' and 'specimens') on database ${FIRESTORE_DATABASE_ID} and updates local cache`}
+                    title="Reloads all artifacts and specimens directly from /src/Artifacts/ in the GitHub repository"
                   >
                     <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "SYNCING FIRESTORE..." : "AUTO-SYNC FIRESTORE"}</span>
-                  </button>
-
-                  {/* Auto-Sync (60s) Periodic Automation Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playClick(0.08);
-                      setAutoSyncEnabled(!autoSyncEnabled);
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer ${
-                      autoSyncEnabled 
-                        ? "bg-emerald-500 text-black border-brand-text" 
-                        : "bg-brand-surface text-brand-text/75 hover:text-brand-text"
-                    }`}
-                    title="Automatically sync with Firestore every 60 seconds while viewing catalog"
-                  >
-                    <Radio size={12} className={autoSyncEnabled ? "animate-pulse text-black" : "text-brand-text/50"} />
-                    <span>AUTO-SYNC (60S): {autoSyncEnabled ? "ON" : "OFF"}</span>
+                    <span>{isSyncing ? "SYNCING REPO..." : "SYNC GITHUB REPO"}</span>
                   </button>
 
                   <button
@@ -1142,18 +1112,18 @@ export default function OwnerProductManager({
                 </div>
               </div>
 
-              {/* Database Live State & Automated Sync Console Banner */}
+              {/* GitHub Repo State Banner */}
               <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs font-mono">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-brand-bg border border-brand-text">
                     <Database size={13} className="text-brand-accent shrink-0" />
                     <span className="font-black text-[10px] tracking-wider text-brand-text truncate max-w-[260px] sm:max-w-none">
-                      DB: {FIRESTORE_DATABASE_ID}
+                      SOURCE: GITHUB REPO (/src/Artifacts)
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[10px] font-black tracking-wider">
                     <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`} />
-                    <span>{isSyncing ? "SYNCING LIVE..." : "TRUE DB STATE // ACTIVE"}</span>
+                    <span>{isSyncing ? "SYNCING REPO..." : "ZERO FIRESTORE READS // ACTIVE"}</span>
                   </div>
                   {lastSyncTime ? (
                     <span className="text-[10px] font-bold text-brand-text/70 uppercase">
@@ -1172,10 +1142,10 @@ export default function OwnerProductManager({
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
-                    title="Force a complete re-fetch of Firestore collections ('artifacts' and 'specimens') and update local cache"
+                    title="Re-read artifacts and specimens directly from GitHub repository (/src/Artifacts/)"
                   >
                     <RefreshCw size={11} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "UPDATING LOCAL CACHE..." : "FORCE RE-FETCH & UPDATE CACHE"}</span>
+                    <span>{isSyncing ? "READING REPO..." : "REFRESH REPO & CACHE"}</span>
                   </button>
                 </div>
               </div>
@@ -2463,7 +2433,7 @@ export default function OwnerProductManager({
                 <p className="text-xs text-brand-text/80 leading-relaxed">
                   Are you certain you want to permanently remove <strong className="text-brand-text font-black">"{productToDelete.name}"</strong> from the store catalog?
                 </p>
-                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION PERMANENTLY PURGES THE ITEM FROM FIRESTORE</p>
+                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION PERMANENTLY PURGES THE ITEM FROM THE REPO CATALOG</p>
               </div>
             </div>
 
@@ -2522,7 +2492,7 @@ export default function OwnerProductManager({
                 {editingProductId ? "UPDATING ARCHIVAL SPECIMEN" : "MANIFESTING PHYSICAL SPECIMEN"}
               </h3>
               <p className="text-[10px] font-bold text-brand-text/70 uppercase">
-                {name || "PHYSICAL SPECIMEN"} // COMMITTING TO CLOUD FIRESTORE REGISTRY
+                {name || "PHYSICAL SPECIMEN"} // SAVING TO GITHUB REPO REGISTRY (/src/Artifacts/)
               </p>
             </div>
 
@@ -2531,7 +2501,7 @@ export default function OwnerProductManager({
             </div>
 
             <div className="text-[8.5px] text-brand-text/60 uppercase flex items-center justify-between pt-1 border-t border-brand-text/20">
-              <span>STORAGE: FIRESTORE &bull; REALTIME CACHE</span>
+              <span>STORAGE: GITHUB REPO (/src/Artifacts/)</span>
               <span className="font-bold text-brand-accent">PROCESSING...</span>
             </div>
           </div>

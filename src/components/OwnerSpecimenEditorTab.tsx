@@ -13,9 +13,7 @@ import {
   getMediumConfig,
   formatArtifactSequenceLabel,
   getArtifactVisibilityTag,
-  FIRESTORE_DATABASE_ID,
 } from "../lib/artifactService";
-import { clearFirestoreQuotaExceeded } from "../lib/firestoreCircuitBreaker";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import { soundManager } from "../lib/soundEffects";
 import {
@@ -99,9 +97,6 @@ export default function OwnerSpecimenEditorTab({
 
   const loadArtifactsRegistry = async (forceServer: boolean = true) => {
     setLoading(true);
-    if (forceServer) {
-      clearFirestoreQuotaExceeded();
-    }
     try {
       const data = await fetchArtifactsWithSpecimens(forceServer);
       setArtifactsWithSpecs(data);
@@ -369,7 +364,6 @@ export default function OwnerSpecimenEditorTab({
 
     setSaving(true);
     soundManager.playClick(0.15);
-    clearFirestoreQuotaExceeded();
 
     try {
       const specimenPayload: Specimen = {
@@ -506,7 +500,7 @@ export default function OwnerSpecimenEditorTab({
             type="button"
             onClick={() => loadArtifactsRegistry(true)}
             disabled={loading}
-            title={`Force live sync from Firestore database ${FIRESTORE_DATABASE_ID} + GitHub Repo`}
+            title="Sync artifacts and specimens from GitHub Repo (/src/Artifacts/)"
             className="px-4 py-2.5 border-2 border-brand-text bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white text-xs font-black uppercase transition-all shadow-[3px_3px_0px_#050505] flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
@@ -522,7 +516,7 @@ export default function OwnerSpecimenEditorTab({
           <div className="lg:col-span-6 space-y-2">
             <label className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-brand-accent">
               <span>STEP 01 // SELECT ARTIFACT ({artifactsWithSpecs.length} CURRENT)</span>
-              <span className="text-brand-text/60">LIVE DB + REPO</span>
+              <span className="text-brand-text/60">GITHUB REPO (/src/Artifacts)</span>
             </label>
             <select
               value={selectedArtifactId}

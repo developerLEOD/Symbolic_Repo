@@ -11,22 +11,6 @@
  */
 
 import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDocsFromServer,
-  getDoc, 
-  setDoc,
-  updateDoc,
-  deleteDoc, 
-  arrayUnion,
-  arrayRemove,
-  query, 
-  where 
-} from "firebase/firestore";
-import { db } from "./firebase";
-import { handleFirestoreError, OperationType } from "./firestoreErrors";
-import { 
   Artifact, 
   Specimen, 
   ArtifactWithSpecimens, 
@@ -35,15 +19,16 @@ import {
   ArtifactStatus,
   SpecimenStatus
 } from "../types";
-import { sanitizeArtifactForFirestore, sanitizeSpecimenForFirestore } from "./imageOptimization";
 import { PRESET_SYMBOL_KNOWLEDGE } from "./symbolKnowledge";
-import { 
-  isFirestoreQuotaExceeded, 
-  markFirestoreQuotaExceeded, 
-  isQuotaError 
-} from "./firestoreCircuitBreaker";
 import firebaseConfig from "../../firebase-applet-config.json";
-import { getCodeArtifacts, getCodeSpecimens, refreshCodeCatalog } from "./codeArtifactLoader";
+import {
+  getCodeArtifacts,
+  getCodeSpecimens,
+  refreshCodeCatalog,
+  resolveRepoAssetUrl,
+  findRepoArtifactGraphic,
+  findRepoSpecimenImages
+} from "./codeArtifactLoader";
 
 export const FIRESTORE_DATABASE_ID = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
 export const FIRESTORE_PROJECT_ID = firebaseConfig.projectId || "gen-lang-client-0709348781";
@@ -959,37 +944,113 @@ function buildCanonicalParentLookup(artifacts: Artifact[]): (spec: Partial<Speci
   };
 }
 
-function mergeArtifactRecords(codeArt: Artifact, dbArt: Artifact): Artifact {
-  const hasRealDbGraphic = Boolean(dbArt.graphic && dbArt.graphic !== heroImage);
-  const hasRealDbThumb = Boolean(dbArt.thumbnailImage && dbArt.thumbnailImage !== heroImage);
-  const hasRealDbImages = Array.isArray(dbArt.images) && dbArt.images.some(img => Boolean(img) && img !== heroImage);
+function mergeRepoArtifactRecord(codeArt: Artifact | undefined, diskArt: any): Artifact {
+  const folder = diskArt?._repoFolder;
+  const resolvedDiskGraphic =
+    (diskArt?.graphic && folder ? resolveRepoAssetUrl(diskArt.graphic, folder) : null) ||
+    (diskArt?.previewGraphic && folder ? findRepoArtifactGraphic(folder, diskArt.previewGraphic) : null) ||
+    (diskArt?.graphic && (diskArt.graphic.startsWith("/") || diskArt.graphic.startsWith("http") || diskArt.graphic.startsWith("data:")) ? diskArt.graphic : null);
 
+  const resolvedGraphic =
+    (resolvedDiskGraphic && resolvedDiskGraphic !== heroImage ? resolvedDiskGraphic : null) ||
+    (codeArt?.graphic && codeArt.graphic !== heroImage ? codeArt.graphic : null) ||
+    resolvedDiskGraphic ||
+    heroImage;
+
+  const resolvedDiskImages = Array.isArray(diskArt?.images)
+    ? diskArt.images
+        .map((img: string) => (folder ? resolveRepoAssetUrl(img, folder) : null) || img)
+        .filter((img: string) => Boolean(img) && img !== heroImage && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
+    : [];
+
+  const { _repoFolder: _omitFolder, ...cleanDisk } = diskArt || {};
   return normalizeArtifact({
-    ...codeArt,
-    ...dbArt,
-    id: codeArt.id,
-    graphic: hasRealDbGraphic ? dbArt.graphic : codeArt.graphic,
-    thumbnailImage: hasRealDbThumb ? dbArt.thumbnailImage : codeArt.thumbnailImage,
-    images: hasRealDbImages ? dbArt.images : codeArt.images,
-    specimenIds: Array.from(new Set([...(codeArt.specimenIds || []), ...(dbArt.specimenIds || [])])),
+    ...(codeArt || {}),
+    ...cleanDisk,
+    id: codeArt?.id || diskArt.id,
+    graphic: resolvedGraphic,
+    thumbnailImage: resolvedGraphic,
+    images: resolvedDiskImages.length > 0 ? resolvedDiskImages : (codeArt?.images?.length ? codeArt.images : [resolvedGraphic]),
+    specimenIds: Array.from(new Set([...(codeArt?.specimenIds || []), ...(diskArt?.specimenIds || [])])),
   });
 }
 
-function mergeSpecimenRecords(codeSpec: Specimen, dbSpec: Specimen): Specimen {
-  const hasRealDbImages = Array.isArray(dbSpec.images) && dbSpec.images.some(img => Boolean(img) && img !== heroImage);
+function mergeRepoSpecimenRecord(codeSpec: Specimen | undefined, diskSpec: any): Specimen {
+  const artFolder = diskSpec?._repoArtifactFolder;
+  const specFolder = diskSpec?._repoSpecimenFolder;
 
+  const resolvedDiskImages = Array.isArray(diskSpec?.images)
+    ? diskSpec.images
+        .map((img: string) => (artFolder && specFolder ? resolveRepoAssetUrl(img, artFolder, specFolder) : null) || img)
+        .filter((img: string) => Boolean(img) && img !== heroImage && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
+    : [];
+
+  const fallbackDirImages = artFolder && specFolder ? findRepoSpecimenImages(artFolder, specFolder) : [];
+  const mergedImages =
+    resolvedDiskImages.length > 0
+      ? resolvedDiskImages
+      : (codeSpec?.images?.length ? codeSpec.images : fallbackDirImages);
+
+  const { _repoArtifactFolder: _o1, _repoSpecimenFolder: _o2, ...cleanDisk } = diskSpec || {};
   return normalizeSpecimen({
-    ...codeSpec,
-    ...dbSpec,
-    id: codeSpec.id,
-    parentArtifactId: codeSpec.parentArtifactId || dbSpec.parentArtifactId,
-    images: hasRealDbImages ? dbSpec.images : codeSpec.images,
+    ...(codeSpec || {}),
+    ...cleanDisk,
+    id: codeSpec?.id || diskSpec.id,
+    parentArtifactId: codeSpec?.parentArtifactId || diskSpec.parentArtifactId,
+    images: mergedImages,
   });
+}
+
+interface RepoDiskSnapshot {
+  authoritative: boolean;
+  artifacts: any[];
+  specimens: any[];
+}
+
+let cachedRepoDiskSnapshot: RepoDiskSnapshot | null = null;
+let inFlightRepoDiskFetch: Promise<RepoDiskSnapshot | null> | null = null;
+
+async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<RepoDiskSnapshot | null> {
+  if (!forceRefresh && cachedRepoDiskSnapshot) {
+    return cachedRepoDiskSnapshot;
+  }
+  if (!forceRefresh && inFlightRepoDiskFetch) {
+    return inFlightRepoDiskFetch;
+  }
+  if (typeof window === "undefined") return null;
+
+  const loader = (async () => {
+    try {
+      const res = await fetch(`/api/repo-artifacts?t=${Date.now()}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.artifacts)) {
+        const snapshot: RepoDiskSnapshot = {
+          authoritative: Boolean(data.authoritative),
+          artifacts: data.artifacts,
+          specimens: Array.isArray(data.specimens) ? data.specimens : [],
+        };
+        cachedRepoDiskSnapshot = snapshot;
+        return snapshot;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  })();
+
+  inFlightRepoDiskFetch = loader.finally(() => {
+    inFlightRepoDiskFetch = null;
+  });
+
+  return inFlightRepoDiskFetch;
 }
 
 /**
- * Fetch all Artifacts directly from Firestore Database merged with the GitHub Code Repository (/src/Artifacts/).
- * Never reads from or falls back to local browser cache (localStorage).
+ * Fetch all Artifacts directly from the GitHub Code Repository (/src/Artifacts/).
+ * Zero Firestore DB reads or dependencies.
  */
 export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
   if (!forceServer && inFlightArtifactsFetch) {
@@ -1003,54 +1064,27 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 
     if (forceServer) {
       refreshCodeCatalog();
+      cachedRepoDiskSnapshot = null;
     }
 
-    // 1. GitHub Code Repository baseline (/src/Artifacts/)
+    // 1. GitHub Code Repository baseline (/src/Artifacts/ compiled by Vite)
     const codeList = getCodeArtifacts();
     let artifacts = [...codeList];
-    let source: ArtifactFetchDiagnostic["source"] = "code_repository";
-    let fetchError: string | null = null;
 
-    // 2. Query Firestore Database directly (bypassing local cache via getDocsFromServer)
-    if (!isFirestoreQuotaExceeded()) {
-      try {
-        const snap = await getDocsFromServer(collection(db, "artifacts"));
-        const dbArtifacts = snap.docs.map(d => normalizeArtifact({ ...d.data(), id: d.id }));
-
-        if (dbArtifacts.length > 0) {
-          const matchedDbIds = new Set<string>();
-
-          const mergedCode = codeList.map(codeArt => {
-            const matchingDbDocs = dbArtifacts.filter(dbArt =>
-              dbArt.id === codeArt.id ||
-              (codeArt.artifactId && dbArt.artifactId && dbArt.artifactId.toUpperCase() === codeArt.artifactId.toUpperCase())
-            );
-            if (matchingDbDocs.length === 0) return codeArt;
-            matchingDbDocs.forEach(d => matchedDbIds.add(d.id));
-            // Prefer exact ID match or latest updatedAt DB record
-            const bestDbDoc = matchingDbDocs.find(d => d.id === codeArt.id) ||
-              [...matchingDbDocs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-            return mergeArtifactRecords(codeArt, bestDbDoc);
-          });
-
-          const dbOnly = dbArtifacts.filter(a => !matchedDbIds.has(a.id));
-          artifacts = [...mergedCode, ...dbOnly];
-          source = "firestore_live";
-        }
-      } catch (err: any) {
-        if (isPermissionDeniedError(err)) {
-          handleFirestoreError(err, OperationType.LIST, "artifacts");
-        } else if (isQuotaError(err)) {
-          markFirestoreQuotaExceeded();
-          fetchError = "Firestore daily read quota reached; loaded directly from GitHub repository (/src/Artifacts/).";
-          console.warn(fetchError);
-        } else {
-          fetchError = err?.message || String(err);
-          console.warn("Firestore artifacts unavailable; loaded directly from GitHub repository (/src/Artifacts/):", fetchError);
-        }
-      }
-    } else {
-      fetchError = "Firestore quota circuit active; loaded directly from GitHub repository (/src/Artifacts/).";
+    // 2. Merge live repository JSON edits from /src/Artifacts/ on disk if available (no Firestore)
+    const diskSnap = await fetchRepoDiskSnapshot(forceServer);
+    if (diskSnap && diskSnap.authoritative) {
+      const matchedDiskIds = new Set<string>();
+      const mergedFromDisk = diskSnap.artifacts.map((diskArt) => {
+        const matchedCode = codeList.find(
+          (c) =>
+            c.id === diskArt.id ||
+            (c.artifactId && diskArt.artifactId && c.artifactId.toUpperCase() === diskArt.artifactId.toUpperCase())
+        );
+        if (matchedCode) matchedDiskIds.add(matchedCode.id);
+        return mergeRepoArtifactRecord(matchedCode, diskArt);
+      });
+      artifacts = mergedFromDisk;
     }
 
     artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
@@ -1060,30 +1094,18 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
     const durationMs = Math.round(performance.now() - startTime);
     const diag: ArtifactFetchDiagnostic = {
       timestamp: now,
-      source,
+      source: "code_repository",
       count: artifacts.length,
-      databaseId: FIRESTORE_DATABASE_ID,
+      databaseId: "GITHUB_REPO (/src/Artifacts)",
       projectId: FIRESTORE_PROJECT_ID,
-      isQuotaExceeded: isFirestoreQuotaExceeded(),
+      isQuotaExceeded: false,
       docIds: artifacts.map(a => a.id),
       docNames: artifacts.map(a => a.name),
-      error: fetchError,
+      error: null,
       durationMs,
       artifacts
     };
     broadcastDiagnostic(diag);
-
-    console.group(`🏛️ [artifactService] fetchArtifacts() -> ${source.toUpperCase()} (${artifacts.length} artifacts in ${durationMs}ms)`);
-    console.log("Sources: Firestore Database + /src/Artifacts/ GitHub Repo (localStorage cache disabled)");
-    console.table(artifacts.map(a => ({
-      id: a.id,
-      artifactId: a.artifactId,
-      name: a.name,
-      collection: a.collectionName,
-      specimens: a.specimenIds?.length || 0,
-      status: a.status
-    })));
-    console.groupEnd();
 
     return artifacts;
   };
@@ -1096,8 +1118,8 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 }
 
 /**
- * Fetch all Specimens directly from Firestore Database merged with the GitHub Code Repository (/src/Artifacts/).
- * Never reads from or falls back to local browser cache (localStorage).
+ * Fetch all Specimens directly from the GitHub Code Repository (/src/Artifacts/).
+ * Zero Firestore DB reads or dependencies.
  */
 export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
   const runFetch = async (): Promise<Specimen[]> => {
@@ -1106,9 +1128,10 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
 
     if (forceServer) {
       refreshCodeCatalog();
+      cachedRepoDiskSnapshot = null;
     }
 
-    // 1. GitHub Code Repository baseline (/src/Artifacts/)
+    // 1. GitHub Code Repository baseline (/src/Artifacts/ compiled by Vite)
     const allCodeSpecs = getCodeSpecimens();
     if (inFlightArtifactsFetch) {
       await inFlightArtifactsFetch.catch(() => {});
@@ -1117,64 +1140,34 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
     const resolveParentKey = buildCanonicalParentLookup(knownArtifacts);
     let allSpecimens = [...allCodeSpecs];
 
-    // 2. Query Firestore Database directly (bypassing local cache via getDocsFromServer)
-    if (!isFirestoreQuotaExceeded()) {
-      try {
-        const snap = await getDocsFromServer(collection(db, "specimens"));
-        const dbSpecimens = snap.docs.map(d => normalizeSpecimen({ ...d.data(), id: d.id }));
+    // 2. Merge live repository JSON edits from /src/Artifacts/ on disk if available (no Firestore)
+    const diskSnap = await fetchRepoDiskSnapshot(forceServer);
+    if (diskSnap && diskSnap.authoritative) {
+      const seenKeys = new Set<string>();
+      const seenIds = new Set<string>();
+      const dedupedDiskSpecs: Specimen[] = [];
 
-        if (dbSpecimens.length > 0) {
-          const matchedDbIds = new Set<string>();
+      for (const diskSpec of diskSnap.specimens) {
+        const diskParent = resolveParentKey(diskSpec);
+        const diskMedium = normalizeMediumKey(diskSpec.medium);
+        const diskSku = (diskSpec.sku || "").trim().toUpperCase();
 
-          const mergedCode = allCodeSpecs.map(codeSpec => {
-            const codeParent = resolveParentKey(codeSpec);
-            const codeMedium = normalizeMediumKey(codeSpec.medium);
-            const codeSku = (codeSpec.sku || "").trim().toUpperCase();
+        const matchedCode = allCodeSpecs.find((codeSpec) => {
+          if (codeSpec.id === diskSpec.id) return true;
+          const codeSku = (codeSpec.sku || "").trim().toUpperCase();
+          if (diskSku && codeSku && diskSku === codeSku) return true;
+          return resolveParentKey(codeSpec) === diskParent && normalizeMediumKey(codeSpec.medium) === diskMedium;
+        });
 
-            const matchingDbDocs = dbSpecimens.filter(dbSpec => {
-              if (dbSpec.id === codeSpec.id) return true;
-              const dbSku = (dbSpec.sku || "").trim().toUpperCase();
-              if (codeSku && dbSku && dbSku === codeSku) return true;
-              const dbParent = resolveParentKey(dbSpec);
-              const dbMedium = normalizeMediumKey(dbSpec.medium);
-              return dbParent === codeParent && dbMedium === codeMedium;
-            });
-
-            if (matchingDbDocs.length === 0) return codeSpec;
-            matchingDbDocs.forEach(d => matchedDbIds.add(d.id));
-            const bestDbDoc = matchingDbDocs.find(d => d.id === codeSpec.id) ||
-              [...matchingDbDocs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-            return mergeSpecimenRecords(codeSpec, bestDbDoc);
-          });
-
-          // Collect DB-only specimens and deduplicate by canonical (parent + medium) and SKU
-          const seenKeys = new Set<string>(
-            mergedCode.map(s => `${resolveParentKey(s)}::${normalizeMediumKey(s.medium)}`)
-          );
-          const seenIds = new Set<string>(mergedCode.map(s => s.id));
-          const dbOnly: Specimen[] = [];
-
-          for (const dbSpec of dbSpecimens) {
-            if (matchedDbIds.has(dbSpec.id) || seenIds.has(dbSpec.id)) continue;
-            const dedupKey = `${resolveParentKey(dbSpec)}::${normalizeMediumKey(dbSpec.medium)}`;
-            if (seenKeys.has(dedupKey)) continue;
-            seenIds.add(dbSpec.id);
-            seenKeys.add(dedupKey);
-            dbOnly.push(dbSpec);
-          }
-
-          allSpecimens = [...mergedCode, ...dbOnly];
-        }
-      } catch (err: any) {
-        if (isPermissionDeniedError(err)) {
-          handleFirestoreError(err, OperationType.LIST, "specimens");
-        } else if (isQuotaError(err)) {
-          markFirestoreQuotaExceeded();
-          console.warn("Firestore daily read quota reached during fetchSpecimens; loaded directly from GitHub repository.");
-        } else {
-          console.warn("Firestore specimens unavailable; loaded directly from GitHub repository:", err?.message || err);
-        }
+        const merged = mergeRepoSpecimenRecord(matchedCode, diskSpec);
+        const dedupKey = `${resolveParentKey(merged)}::${normalizeMediumKey(merged.medium)}`;
+        if (seenIds.has(merged.id) || seenKeys.has(dedupKey)) continue;
+        seenIds.add(merged.id);
+        seenKeys.add(dedupKey);
+        dedupedDiskSpecs.push(merged);
       }
+
+      allSpecimens = dedupedDiskSpecs;
     }
 
     saveSpecimensToCache(allSpecimens);
@@ -1224,34 +1217,32 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 }
 
 /**
- * Save an Artifact to Firestore Database and update active in-memory session state
+ * Save an Artifact directly to the /src/Artifacts GitHub repository (via Express API) and update session state.
+ * Zero Firestore DB dependency.
  */
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   const { specimens: _omitSpecimens, ...cleanInput } = artifact as any;
-  const normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
+  let normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
 
-  if (isFirestoreQuotaExceeded()) {
-    throw new Error("Firestore daily write quota reached. Please retry after quota reset or push changes directly to /src/Artifacts/ in the GitHub repository.");
-  }
-
-  try {
-    // Sanitize and compress any large Base64 images to prevent Firestore 1MB document limit overflow
-    const sanitized = await sanitizeArtifactForFirestore(normalized);
-    const cleaned = cleanUndefined(sanitized);
-    await setDoc(doc(db, "artifacts", normalized.id), cleaned, { merge: true });
-  } catch (err) {
-    if (isQuotaError(err)) {
-      markFirestoreQuotaExceeded();
-      throw new Error("Firestore daily write quota reached during artifact save.");
-    } else if (isPermissionDeniedError(err)) {
-      handleFirestoreError(err, OperationType.WRITE, `artifacts/${normalized.id}`);
-    } else {
-      console.error("Error saving artifact to Firestore:", err);
-      throw err;
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/repo-artifacts/save-artifact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.artifact) {
+          normalized = normalizeArtifact(data.artifact);
+        }
+      }
+    } catch (err) {
+      console.warn("Could not write artifact to /api/repo-artifacts; updating session catalog:", err);
     }
   }
 
-  // Clear any in-flight read and update in-memory session state ONLY after DB write succeeds
+  cachedRepoDiskSnapshot = null;
   inFlightArtifactsFetch = null;
   const current = getCachedArtifacts();
   const index = current.findIndex(a => a.id === normalized.id);
@@ -1267,34 +1258,23 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
 }
 
 /**
- * Delete an Artifact from Firestore Database and optionally cascade delete its child Specimens
+ * Delete an Artifact from the /src/Artifacts GitHub repository and update session state.
+ * Zero Firestore DB dependency.
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
-  try {
-    await deleteDoc(doc(db, "artifacts", artifactId));
-    if (cascadeDeleteSpecimens) {
-      const childSpecimens = await fetchSpecimens(artifactId);
-      for (const spec of childSpecimens) {
-        await deleteDoc(doc(db, "specimens", spec.id)).catch(() => {});
-        await deleteDoc(doc(db, "artifacts", artifactId, "specimens", spec.id)).catch(() => {});
-      }
-      
-      const allSpecs = getCachedSpecimens();
-      const matchedSpecs = allSpecs.filter(s => s.parentArtifactId === artifactId);
-      for (const spec of matchedSpecs) {
-        await deleteDoc(doc(db, "specimens", spec.id)).catch(() => {});
-        await deleteDoc(doc(db, "artifacts", artifactId, "specimens", spec.id)).catch(() => {});
-      }
-    }
-  } catch (err) {
-    if (isPermissionDeniedError(err)) {
-      handleFirestoreError(err, OperationType.DELETE, `artifacts/${artifactId}`);
-    } else {
-      console.error("Error deleting artifact from Firestore:", err);
-      throw err;
+  if (typeof window !== "undefined") {
+    try {
+      await fetch("/api/repo-artifacts/delete-artifact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifactId }),
+      });
+    } catch (err) {
+      console.warn("Could not delete artifact from /api/repo-artifacts:", err);
     }
   }
 
+  cachedRepoDiskSnapshot = null;
   inFlightArtifactsFetch = null;
   inFlightSpecimensFetch = null;
   const currentArts = getCachedArtifacts();
@@ -1313,41 +1293,31 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 }
 
 /**
- * Save a Specimen to Firestore Database and link it to its parent Artifact
+ * Save a Specimen directly to /src/Artifacts/{artifact}/{specimen}/specimen.json without altering main Artifact settings.
+ * Zero Firestore DB dependency.
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
-  const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
+  let normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
 
-  if (isFirestoreQuotaExceeded()) {
-    throw new Error("Firestore daily write quota reached during specimen save.");
-  } else {
+  if (typeof window !== "undefined") {
     try {
-      const sanitized = await sanitizeSpecimenForFirestore(normalized);
-      const cleaned = cleanUndefined(sanitized);
-
-      await setDoc(doc(db, "specimens", normalized.id), cleaned, { merge: true });
-      
-      // Also save under nested subcollection /artifacts/{artifactId}/specimens/{specimenId}
-      if (normalized.parentArtifactId) {
-        await setDoc(
-          doc(db, "artifacts", normalized.parentArtifactId, "specimens", normalized.id),
-          cleaned,
-          { merge: true }
-        ).catch(() => {});
+      const res = await fetch("/api/repo-artifacts/save-specimen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.specimen) {
+          normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
+        }
       }
     } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-        throw new Error("Firestore daily write quota reached during specimen save.");
-      } else if (isPermissionDeniedError(err)) {
-        handleFirestoreError(err, OperationType.WRITE, `specimens/${normalized.id}`);
-      } else {
-        console.error("Error saving specimen to Firestore:", err);
-        throw err;
-      }
+      console.warn("Could not write specimen to /api/repo-artifacts; updating session catalog:", err);
     }
   }
 
+  cachedRepoDiskSnapshot = null;
   inFlightSpecimensFetch = null;
   const currentSpecimens = getCachedSpecimens();
   const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
@@ -1368,18 +1338,6 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
       saveArtifactsToCache(
         currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
       );
-      if (!isFirestoreQuotaExceeded()) {
-        try {
-          await updateDoc(doc(db, "artifacts", normalized.parentArtifactId), {
-            specimenIds: arrayUnion(normalized.id)
-          });
-        } catch (err: any) {
-          if (isPermissionDeniedError(err)) {
-            handleFirestoreError(err, OperationType.UPDATE, `artifacts/${normalized.parentArtifactId}`);
-          }
-          // Safe no-op if parent exists only in /src/Artifacts GitHub code repo
-        }
-      }
     }
   }
 
@@ -1391,24 +1349,25 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
 }
 
 /**
- * Delete a Specimen from Firestore without altering parent Artifact settings
+ * Delete a Specimen from /src/Artifacts without altering parent Artifact settings.
+ * Zero Firestore DB dependency.
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
-  try {
-    await deleteDoc(doc(db, "specimens", specimenId));
-    if (spec?.parentArtifactId) {
-      await deleteDoc(doc(db, "artifacts", spec.parentArtifactId, "specimens", specimenId)).catch(() => {});
-    }
-  } catch (err) {
-    if (isPermissionDeniedError(err)) {
-      handleFirestoreError(err, OperationType.DELETE, `specimens/${specimenId}`);
-    } else {
-      console.error("Error deleting specimen from Firestore:", err);
-      throw err;
+
+  if (typeof window !== "undefined") {
+    try {
+      await fetch("/api/repo-artifacts/delete-specimen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ specimenId }),
+      });
+    } catch (err) {
+      console.warn("Could not delete specimen from /api/repo-artifacts:", err);
     }
   }
 
+  cachedRepoDiskSnapshot = null;
   inFlightSpecimensFetch = null;
   const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
@@ -1425,17 +1384,6 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
       saveArtifactsToCache(
         currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
       );
-      if (!isFirestoreQuotaExceeded()) {
-        try {
-          await updateDoc(doc(db, "artifacts", spec.parentArtifactId), {
-            specimenIds: arrayRemove(specimenId)
-          });
-        } catch (err: any) {
-          if (isPermissionDeniedError(err)) {
-            handleFirestoreError(err, OperationType.UPDATE, `artifacts/${spec.parentArtifactId}`);
-          }
-        }
-      }
     }
   }
 
