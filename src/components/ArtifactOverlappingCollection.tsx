@@ -248,6 +248,7 @@ export default function ArtifactOverlappingCollection({
   const [selectedSpecimenMap, setSelectedSpecimenMap] = useState<Record<string, string | null>>({});
   const [pinnedSpecimenMap, setPinnedSpecimenMap] = useState<Record<string, string | null>>({});
   const pinnedSpecimenMapRef = useRef<Record<string, string | null>>({});
+  const [lockedCanvasHeights, setLockedCanvasHeights] = useState<Record<string, number>>({});
   const [desktopHoverCycleIndex, setDesktopHoverCycleIndex] = useState(0);
 
   // Desktop state
@@ -437,6 +438,26 @@ export default function ArtifactOverlappingCollection({
     return () => el.removeEventListener("scroll", updateScrollBounds);
   }, [displayItems, updateScrollBounds]);
 
+  const lockArtifactPreviewHeight = useCallback(
+    (itemId: string, graphicUrl: string | undefined, widthPx: number, cardEl?: HTMLElement | null) => {
+      const ratio = graphicUrl ? imageAspectMap[graphicUrl] : undefined;
+      let targetHeight = ratio ? Math.round(widthPx / ratio) : 0;
+      if (!targetHeight && cardEl) {
+        const stageEl = cardEl.querySelector('[data-graphic-stage="true"]') as HTMLElement | null;
+        if (stageEl && stageEl.offsetHeight > 80) {
+          targetHeight = Math.round(stageEl.offsetHeight);
+        }
+      }
+      if (!targetHeight) {
+        targetHeight = Math.round(widthPx / 0.78);
+      }
+      setLockedCanvasHeights((prev) =>
+        prev[itemId] === targetHeight ? prev : { ...prev, [itemId]: targetHeight }
+      );
+    },
+    [imageAspectMap]
+  );
+
   // Step smoothly to a specific artifact by index, LERPing it directly into center without activating preview by default
   const shiftToArtifact = useCallback((targetIdx: number, activatePreview = false) => {
     if (targetIdx < 0 || targetIdx >= displayItems.length) return;
@@ -452,6 +473,11 @@ export default function ArtifactOverlappingCollection({
 
         if (activatePreview) {
           cancelRevertTimer();
+          const targetItem = displayItems[targetIdx];
+          if (targetItem && !(!isOwner && Boolean(targetItem.isComingSoon))) {
+            const targetWidth = getProportionalCardWidth(targetItem.graphic, false, false);
+            lockArtifactPreviewHeight(targetItem.id, targetItem.graphic, targetWidth, targetEl);
+          }
           setActiveIdx(targetIdx);
           setScatterVisibleIdx(targetIdx);
         }
@@ -459,7 +485,7 @@ export default function ArtifactOverlappingCollection({
         lerpScrollTo(targetScroll);
       }
     }
-  }, [displayItems.length, lerpScrollTo, markScrollActive, cancelRevertTimer]);
+  }, [displayItems, isOwner, getProportionalCardWidth, lockArtifactPreviewHeight, lerpScrollTo, markScrollActive, cancelRevertTimer]);
 
   // Revert back to default layout (no forced container re-centering)
   const revertToDefault = useCallback(() => {
@@ -470,6 +496,7 @@ export default function ArtifactOverlappingCollection({
     setScatterVisibleIdx(null);
     setSelectedSpecimenMap({});
     setPinnedSpecimenMap({});
+    setLockedCanvasHeights({});
   }, [cancelRevertTimer, cancelSatelliteTimer]);
 
   // Delay 0.7s after cursor leaves artifact preview before collapsing back to default layout
@@ -483,6 +510,7 @@ export default function ArtifactOverlappingCollection({
       setScatterVisibleIdx(null);
       setSelectedSpecimenMap({});
       setPinnedSpecimenMap({});
+      setLockedCanvasHeights({});
     }, 700);
   }, [cancelRevertTimer, cancelSatelliteTimer]);
 
@@ -1234,13 +1262,16 @@ export default function ArtifactOverlappingCollection({
                 ref={(el) => {
                   itemRefs.current[idx] = el;
                 }}
-                onMouseEnter={() => {
+                onMouseEnter={(e) => {
                   cancelRevertTimer();
                   // If user is actively dragging or scrolling, ignore hover
                   if (isDragging || isScrollingRef.current) {
                     return;
                   }
                   if (activeIdx !== idx) {
+                    if (!isComingSoon) {
+                      lockArtifactPreviewHeight(item.id, item.graphic, cardWidth, e.currentTarget);
+                    }
                     setActiveIdx(idx);
                     setScatterVisibleIdx(idx);
                     soundManager.playHover(0.02);
@@ -1314,9 +1345,21 @@ export default function ArtifactOverlappingCollection({
                         variant="exhibition"
                       />
                     </div>
-                  ) : (
-                    /* Central Graphic Canvas (natural image ratio, zero white letterbox banners) */
-                    <div data-preview-canvas="true" data-specimen-preview="true" className="w-full relative bg-brand-bg rounded-none overflow-hidden">
+                  ) : (() => {
+                    const lockedStageHeight =
+                      lockedCanvasHeights[item.id] ??
+                      (imageAspectMap[item.graphic] ? Math.round(cardWidth / imageAspectMap[item.graphic]) : undefined);
+                    const useLockedStage = Boolean(isCentered && lockedStageHeight);
+
+                    return (
+                    /* Central Graphic Canvas (locked height while centered so satellites never shift across specimen/slideshow changes) */
+                    <div
+                      data-graphic-stage="true"
+                      data-preview-canvas="true"
+                      data-specimen-preview="true"
+                      style={useLockedStage ? { height: `${lockedStageHeight}px` } : undefined}
+                      className="w-full relative bg-brand-bg rounded-none overflow-hidden flex items-center justify-center"
+                    >
                       <motion.img
                         key={currentImg}
                         src={currentImg}
@@ -1339,9 +1382,13 @@ export default function ArtifactOverlappingCollection({
                           }
                         }}
                         className={
-                          isShowingCentralGraphic
-                            ? "w-full h-auto block select-none pointer-events-none"
-                            : "w-full h-auto max-h-[540px] object-contain mx-auto block select-none pointer-events-none"
+                          useLockedStage
+                            ? isShowingCentralGraphic
+                              ? "w-full h-full object-cover mx-auto block select-none pointer-events-none"
+                              : "w-full h-full object-contain mx-auto block select-none pointer-events-none"
+                            : isShowingCentralGraphic
+                              ? "w-full h-auto block select-none pointer-events-none"
+                              : "w-full h-auto max-h-[540px] object-contain mx-auto block select-none pointer-events-none"
                         }
                         loading="eager"
                       />
@@ -1435,7 +1482,8 @@ export default function ArtifactOverlappingCollection({
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* CURATORIAL ARTIFACT DOSSIER (Always shown on centered artifact) */}
                   <AnimatePresence>
@@ -1598,7 +1646,7 @@ export default function ArtifactOverlappingCollection({
                               damping: 24,
                               delay: 0.04 + specIdx * 0.055,
                             }}
-                            whileHover={{ scale: 1.04, zIndex: 60, transition: { duration: 0.12 } }}
+                            whileHover={{ scale: 1.02, zIndex: 60, transition: { duration: 0.1 } }}
                             whileTap={{ scale: 0.98 }}
                             onMouseEnter={() => {
                               cancelRevertTimer();
