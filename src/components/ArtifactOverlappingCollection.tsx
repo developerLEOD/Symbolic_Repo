@@ -499,7 +499,7 @@ export default function ArtifactOverlappingCollection({
     setLockedCanvasHeights({});
   }, [cancelRevertTimer, cancelSatelliteTimer]);
 
-  // Delay 0.7s after cursor leaves artifact preview before collapsing back to default layout
+  // Delay 0.5s after cursor leaves artifact preview before collapsing back to default layout
   const scheduleRevert = useCallback(() => {
     cancelRevertTimer();
     revertTimeoutRef.current = setTimeout(() => {
@@ -511,10 +511,10 @@ export default function ArtifactOverlappingCollection({
       setSelectedSpecimenMap({});
       setPinnedSpecimenMap({});
       setLockedCanvasHeights({});
-    }, 700);
+    }, 500);
   }, [cancelRevertTimer, cancelSatelliteTimer]);
 
-  // Delay 0.7s after cursor leaves an orbiting specimen satellite before reverting to default (or pinned specimen)
+  // Delay 0.5s after cursor leaves an orbiting specimen satellite before reverting to default (or pinned specimen)
   const scheduleSatelliteDefault = useCallback((artifactId: string) => {
     cancelSatelliteTimer();
     satelliteTimeoutRef.current = setTimeout(() => {
@@ -524,7 +524,7 @@ export default function ArtifactOverlappingCollection({
         ...prev,
         [artifactId]: fallbackPinned,
       }));
-    }, 700);
+    }, 500);
   }, [cancelSatelliteTimer]);
 
   // Initial mount & resize centering for default state (centers entire cluster in middle of screen)

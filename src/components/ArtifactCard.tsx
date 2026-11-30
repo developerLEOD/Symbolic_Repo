@@ -201,7 +201,7 @@ export default function ArtifactCard({
           leaveTimerRef.current = null;
           setIsHovered(false);
           setSelectedSpecimenId(null);
-        }, 700);
+        }, 500);
       }}
     >
       {/* Corner Crosshairs */}
