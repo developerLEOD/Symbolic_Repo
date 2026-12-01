@@ -1314,10 +1314,13 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
  * Zero Firestore DB dependency.
  */
 function formatRepoWriteError(res: Response, fallbackVerb: string, serverMsg?: string): string {
-  if (res.status === 405 || res.status === 404 || res.status === 501) {
-    return `Cannot ${fallbackVerb} in Git repository from a static read-only preview (HTTP ${res.status}). Use the live Development Server URL or full-stack backend to write to /src/Artifacts/.`;
+  if (serverMsg && serverMsg.trim()) {
+    return `${serverMsg} (HTTP ${res.status})`;
   }
-  return serverMsg || `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
+  if (res.status === 405 || res.status === 404 || res.status === 501) {
+    return `Cannot ${fallbackVerb} in Git repository because the backend API at /api/* is unavailable on this static host (HTTP ${res.status}). Use the live Development Server URL or deploy the full-stack backend.`;
+  }
+  return `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
 }
 
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
