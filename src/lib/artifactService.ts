@@ -1010,6 +1010,56 @@ interface RepoDiskSnapshot {
   specimens: any[];
 }
 
+interface StaticRepoOverlay {
+  savedArtifacts: Record<string, Artifact>;
+  deletedArtifactIds: string[];
+  savedSpecimens: Record<string, Specimen>;
+  deletedSpecimenIds: string[];
+}
+
+const STATIC_OVERLAY_KEY = "symbolic_static_repo_overlay_v1";
+
+function readStaticOverlay(): StaticRepoOverlay {
+  const empty: StaticRepoOverlay = {
+    savedArtifacts: {},
+    deletedArtifactIds: [],
+    savedSpecimens: {},
+    deletedSpecimenIds: [],
+  };
+  if (typeof window === "undefined" || !window.localStorage) return empty;
+  try {
+    const raw = window.localStorage.getItem(STATIC_OVERLAY_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    return {
+      savedArtifacts: parsed?.savedArtifacts && typeof parsed.savedArtifacts === "object" ? parsed.savedArtifacts : {},
+      deletedArtifactIds: Array.isArray(parsed?.deletedArtifactIds) ? parsed.deletedArtifactIds : [],
+      savedSpecimens: parsed?.savedSpecimens && typeof parsed.savedSpecimens === "object" ? parsed.savedSpecimens : {},
+      deletedSpecimenIds: Array.isArray(parsed?.deletedSpecimenIds) ? parsed.deletedSpecimenIds : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function writeStaticOverlay(overlay: StaticRepoOverlay): void {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STATIC_OVERLAY_KEY, JSON.stringify(overlay));
+  } catch {}
+}
+
+function clearStaticOverlay(): void {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(STATIC_OVERLAY_KEY);
+  } catch {}
+}
+
+function isStaticHostResponse(res: Response): boolean {
+  return res.status === 405 || res.status === 404 || res.status === 501;
+}
+
 let cachedRepoDiskSnapshot: RepoDiskSnapshot | null = null;
 let inFlightRepoDiskFetch: Promise<RepoDiskSnapshot | null> | null = null;
 
@@ -1077,6 +1127,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
     // 2. Merge live repository JSON edits from /src/Artifacts/ on disk if available (no Firestore)
     const diskSnap = await fetchRepoDiskSnapshot(forceServer);
     if (diskSnap && diskSnap.authoritative) {
+      clearStaticOverlay();
       const matchedDiskIds = new Set<string>();
       const mergedFromDisk = diskSnap.artifacts.map((diskArt) => {
         const matchedCode = codeList.find(
@@ -1088,6 +1139,22 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
         return mergeRepoArtifactRecord(matchedCode, diskArt);
       });
       artifacts = mergedFromDisk;
+    } else {
+      // Static/read-only preview host: merge any local overlay saves/deletes on top of compiled repo catalog
+      const overlay = readStaticOverlay();
+      const deletedSet = new Set(overlay.deletedArtifactIds.map((id) => id.toLowerCase()));
+      const mergedMap = new Map<string, Artifact>();
+      artifacts.forEach((a) => {
+        if (!deletedSet.has(a.id.toLowerCase()) && !deletedSet.has((a.artifactId || "").toLowerCase())) {
+          mergedMap.set(a.id, a);
+        }
+      });
+      Object.values(overlay.savedArtifacts).forEach((savedArt) => {
+        if (!savedArt?.id) return;
+        if (deletedSet.has(savedArt.id.toLowerCase())) return;
+        mergedMap.set(savedArt.id, normalizeArtifact(savedArt));
+      });
+      artifacts = Array.from(mergedMap.values());
     }
 
     artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
@@ -1171,6 +1238,24 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
       }
 
       allSpecimens = dedupedDiskSpecs;
+    } else {
+      const overlay = readStaticOverlay();
+      const deletedArtSet = new Set(overlay.deletedArtifactIds.map((id) => id.toLowerCase()));
+      const deletedSpecSet = new Set(overlay.deletedSpecimenIds.map((id) => id.toLowerCase()));
+      const mergedSpecMap = new Map<string, Specimen>();
+      allSpecimens.forEach((s) => {
+        const pLower = (s.parentArtifactId || "").toLowerCase();
+        if (!deletedSpecSet.has(s.id.toLowerCase()) && !deletedArtSet.has(pLower)) {
+          mergedSpecMap.set(s.id, s);
+        }
+      });
+      Object.values(overlay.savedSpecimens).forEach((savedSpec) => {
+        if (!savedSpec?.id) return;
+        const pLower = (savedSpec.parentArtifactId || "").toLowerCase();
+        if (deletedSpecSet.has(savedSpec.id.toLowerCase()) || deletedArtSet.has(pLower)) return;
+        mergedSpecMap.set(savedSpec.id, normalizeSpecimen(savedSpec));
+      });
+      allSpecimens = Array.from(mergedSpecMap.values());
     }
 
     saveSpecimensToCache(allSpecimens);
@@ -1226,25 +1311,47 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   const { specimens: _omitSpecimens, ...cleanInput } = artifact as any;
   let normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
+  let usedStaticFallback = false;
 
   if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/save-artifact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new Error(data?.error || `Failed to save artifact (HTTP ${res.status})`);
+    try {
+      const res = await fetch("/api/repo-artifacts/save-artifact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
+      });
+      if (isStaticHostResponse(res)) {
+        usedStaticFallback = true;
+      } else {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || `Failed to save artifact (HTTP ${res.status})`);
+        }
+        if (data?.artifact) {
+          const codeMatch = getCodeArtifacts().find(
+            (c) =>
+              c.id === data.artifact.id ||
+              (c.artifactId && data.artifact.artifactId && c.artifactId.toUpperCase() === data.artifact.artifactId.toUpperCase())
+          );
+          normalized = mergeRepoArtifactRecord(codeMatch, data.artifact);
+        }
+      }
+    } catch (err: any) {
+      if (err instanceof TypeError) {
+        usedStaticFallback = true;
+      } else {
+        throw err;
+      }
     }
-    if (data?.artifact) {
-      const codeMatch = getCodeArtifacts().find(
-        (c) =>
-          c.id === data.artifact.id ||
-          (c.artifactId && data.artifact.artifactId && c.artifactId.toUpperCase() === data.artifact.artifactId.toUpperCase())
-      );
-      normalized = mergeRepoArtifactRecord(codeMatch, data.artifact);
-    }
+  }
+
+  if (usedStaticFallback) {
+    const overlay = readStaticOverlay();
+    overlay.savedArtifacts[normalized.id] = normalized;
+    overlay.deletedArtifactIds = overlay.deletedArtifactIds.filter(
+      (id) => id !== normalized.id && id !== normalized.artifactId
+    );
+    writeStaticOverlay(overlay);
   }
 
   cachedRepoDiskSnapshot = null;
@@ -1264,19 +1371,53 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
 
 /**
  * Delete an Artifact from the /src/Artifacts GitHub repository and update session state.
+ * Falls back cleanly to static preview overlay when running on read-only static hosts (e.g. HTTP 405).
  * Zero Firestore DB dependency.
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
+  const existingTarget = getCachedArtifacts().find(a => a.id === artifactId || a.artifactId === artifactId);
+  let usedStaticFallback = false;
+
   if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/delete-artifact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ artifactId }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(data?.error || `Failed to delete artifact (HTTP ${res.status})`);
+    try {
+      const res = await fetch("/api/repo-artifacts/delete-artifact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifactId }),
+      });
+      if (isStaticHostResponse(res)) {
+        usedStaticFallback = true;
+      } else if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || `Failed to delete artifact (HTTP ${res.status})`);
+      }
+    } catch (err: any) {
+      if (err instanceof TypeError) {
+        usedStaticFallback = true;
+      } else {
+        throw err;
+      }
     }
+  }
+
+  if (usedStaticFallback) {
+    const overlay = readStaticOverlay();
+    if (!overlay.deletedArtifactIds.includes(artifactId)) {
+      overlay.deletedArtifactIds.push(artifactId);
+    }
+    if (existingTarget?.artifactId && !overlay.deletedArtifactIds.includes(existingTarget.artifactId)) {
+      overlay.deletedArtifactIds.push(existingTarget.artifactId);
+    }
+    delete overlay.savedArtifacts[artifactId];
+    if (existingTarget?.id) delete overlay.savedArtifacts[existingTarget.id];
+    if (cascadeDeleteSpecimens) {
+      Object.entries(overlay.savedSpecimens).forEach(([specKey, specVal]) => {
+        if (specVal?.parentArtifactId === artifactId || specVal?.parentArtifactId === existingTarget?.id) {
+          delete overlay.savedSpecimens[specKey];
+        }
+      });
+    }
+    writeStaticOverlay(overlay);
   }
 
   cachedRepoDiskSnapshot = null;
@@ -1303,20 +1444,40 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   let normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
+  let usedStaticFallback = false;
 
   if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/save-specimen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new Error(data?.error || `Failed to save specimen (HTTP ${res.status})`);
+    try {
+      const res = await fetch("/api/repo-artifacts/save-specimen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
+      });
+      if (isStaticHostResponse(res)) {
+        usedStaticFallback = true;
+      } else {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || `Failed to save specimen (HTTP ${res.status})`);
+        }
+        if (data?.specimen) {
+          normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
+        }
+      }
+    } catch (err: any) {
+      if (err instanceof TypeError) {
+        usedStaticFallback = true;
+      } else {
+        throw err;
+      }
     }
-    if (data?.specimen) {
-      normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
-    }
+  }
+
+  if (usedStaticFallback) {
+    const overlay = readStaticOverlay();
+    overlay.savedSpecimens[normalized.id] = normalized;
+    overlay.deletedSpecimenIds = overlay.deletedSpecimenIds.filter((id) => id !== normalized.id);
+    writeStaticOverlay(overlay);
   }
 
   cachedRepoDiskSnapshot = null;
@@ -1356,17 +1517,37 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
+  let usedStaticFallback = false;
 
   if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/delete-specimen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ specimenId }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(data?.error || `Failed to delete specimen (HTTP ${res.status})`);
+    try {
+      const res = await fetch("/api/repo-artifacts/delete-specimen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ specimenId }),
+      });
+      if (isStaticHostResponse(res)) {
+        usedStaticFallback = true;
+      } else if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || `Failed to delete specimen (HTTP ${res.status})`);
+      }
+    } catch (err: any) {
+      if (err instanceof TypeError) {
+        usedStaticFallback = true;
+      } else {
+        throw err;
+      }
     }
+  }
+
+  if (usedStaticFallback) {
+    const overlay = readStaticOverlay();
+    if (!overlay.deletedSpecimenIds.includes(specimenId)) {
+      overlay.deletedSpecimenIds.push(specimenId);
+    }
+    delete overlay.savedSpecimens[specimenId];
+    writeStaticOverlay(overlay);
   }
 
   cachedRepoDiskSnapshot = null;

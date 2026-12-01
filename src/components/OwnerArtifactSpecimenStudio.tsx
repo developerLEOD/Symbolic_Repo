@@ -383,6 +383,9 @@ export default function OwnerArtifactSpecimenStudio({
         if (editingArtifact?.id === confirmDeleteTarget.artifact.id) {
           setEditingArtifact(null);
         }
+        if (activeArtifactId === confirmDeleteTarget.artifact.id) {
+          setActiveArtifactId(null);
+        }
       } else {
         await deleteSpecimen(confirmDeleteTarget.specimenId);
         showNotification("success", `Specimen "${confirmDeleteTarget.label}" deleted.`);

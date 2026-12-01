@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
@@ -26,8 +27,6 @@ export const ai = process.env.GEMINI_API_KEY
       },
     })
   : null;
-
-import fs from "fs";
 
 // Ensure separate directory for uploaded hero graphics exists
 const heroUploadsDir = path.resolve(__dirname, "public", "uploads", "hero");
@@ -482,9 +481,9 @@ app.post("/api/repo-artifacts/save-artifact", (req, res) => {
   }
 });
 
-app.post("/api/repo-artifacts/delete-artifact", (req, res) => {
+const handleDeleteArtifactReq = (req: express.Request, res: express.Response) => {
   try {
-    const { artifactId } = req.body || {};
+    const artifactId = String(req.body?.artifactId || req.query?.artifactId || "").trim();
     if (!artifactId) return res.status(400).json({ error: "Missing artifactId" });
 
     const artFolder = findArtifactFolderOnDisk(artifactId);
@@ -498,7 +497,10 @@ app.post("/api/repo-artifacts/delete-artifact", (req, res) => {
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete artifact from repo" });
   }
-});
+};
+
+app.post("/api/repo-artifacts/delete-artifact", handleDeleteArtifactReq);
+app.delete("/api/repo-artifacts/delete-artifact", handleDeleteArtifactReq);
 
 app.post("/api/repo-artifacts/save-specimen", (req, res) => {
   try {
@@ -588,9 +590,9 @@ app.post("/api/repo-artifacts/save-specimen", (req, res) => {
   }
 });
 
-app.post("/api/repo-artifacts/delete-specimen", (req, res) => {
+const handleDeleteSpecimenReq = (req: express.Request, res: express.Response) => {
   try {
-    const { specimenId } = req.body || {};
+    const specimenId = String(req.body?.specimenId || req.query?.specimenId || "").trim();
     if (!specimenId) return res.status(400).json({ error: "Missing specimenId" });
 
     if (fs.existsSync(repoArtifactsDir)) {
@@ -619,6 +621,14 @@ app.post("/api/repo-artifacts/delete-specimen", (req, res) => {
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete specimen from repo" });
   }
+};
+
+app.post("/api/repo-artifacts/delete-specimen", handleDeleteSpecimenReq);
+app.delete("/api/repo-artifacts/delete-specimen", handleDeleteSpecimenReq);
+
+// Return JSON 404 for unknown /api routes rather than falling through to SPA HTML
+app.use("/api", (_req, res) => {
+  return res.status(404).json({ error: "API route not found" });
 });
 
 // Vite Middleware integration for development
