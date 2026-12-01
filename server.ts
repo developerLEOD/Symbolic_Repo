@@ -1,9 +1,13 @@
 import express from "express";
 import fs from "fs";
 import path from "path";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+
+const execFileAsync = promisify(execFile);
 
 dotenv.config();
 
@@ -264,6 +268,115 @@ app.post("/api/hero-config", (req, res) => {
 const repoArtifactsDir = path.resolve(__dirname, "src", "Artifacts");
 const artifactUploadsDir = path.resolve(__dirname, "public", "uploads", "artifacts");
 
+function getGitHubSyncConfig(): {
+  token: string;
+  owner: string;
+  repo: string;
+  branch: string;
+} | null {
+  const token = (process.env.GITHUB_TOKEN || "").trim();
+  const rawRepo = (process.env.GITHUB_REPO || "").trim();
+  let owner = (process.env.GITHUB_OWNER || "").trim();
+  let repo = rawRepo;
+  if (!owner && rawRepo.includes("/")) {
+    const parts = rawRepo.split("/");
+    owner = parts[0]?.trim() || "";
+    repo = parts[1]?.trim() || "";
+  }
+  const branch = (process.env.GITHUB_BRANCH || "main").trim();
+  if (!token || !owner || !repo) return null;
+  return { token, owner, repo, branch };
+}
+
+async function githubApiRequest(
+  cfg: { token: string; owner: string; repo: string; branch: string },
+  repoRelativePath: string,
+  method: "GET" | "PUT" | "DELETE",
+  body?: Record<string, any>
+): Promise<{ status: number; data: any }> {
+  const encodedPath = repoRelativePath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  const baseUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`;
+  const url = method === "GET" ? `${baseUrl}?ref=${encodeURIComponent(cfg.branch)}` : baseUrl;
+
+  const res = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "symbolic-muslims-studio",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await res.json().catch(() => null);
+  return { status: res.status, data };
+}
+
+async function upsertFileToGitHub(repoRelativePath: string, contentBuffer: Buffer, commitMessage: string): Promise<boolean> {
+  const cfg = getGitHubSyncConfig();
+  if (!cfg) return false;
+  const cleanRel = repoRelativePath.replace(/^\/+/, "");
+  const existing = await githubApiRequest(cfg, cleanRel, "GET");
+  const existingSha = existing.status === 200 && existing.data?.sha ? existing.data.sha : undefined;
+
+  const putRes = await githubApiRequest(cfg, cleanRel, "PUT", {
+    message: commitMessage,
+    content: contentBuffer.toString("base64"),
+    branch: cfg.branch,
+    ...(existingSha ? { sha: existingSha } : {}),
+  });
+  if (putRes.status < 200 || putRes.status >= 300) {
+    throw new Error(putRes.data?.message || `GitHub commit failed (${putRes.status}) for ${cleanRel}`);
+  }
+  return true;
+}
+
+async function deleteDirectoryFromGitHub(repoRelativeDir: string, commitMessage: string): Promise<boolean> {
+  const cfg = getGitHubSyncConfig();
+  if (!cfg) return false;
+  const cleanDir = repoRelativeDir.replace(/^\/+|\/+$/g, "");
+  const listing = await githubApiRequest(cfg, cleanDir, "GET");
+  if (listing.status === 404) return true;
+  if (listing.status < 200 || listing.status >= 300) {
+    throw new Error(listing.data?.message || `GitHub listing failed (${listing.status}) for ${cleanDir}`);
+  }
+  const items = Array.isArray(listing.data) ? listing.data : [listing.data];
+  for (const item of items) {
+    if (!item || !item.path) continue;
+    if (item.type === "dir") {
+      await deleteDirectoryFromGitHub(item.path, commitMessage);
+    } else if (item.sha) {
+      const delRes = await githubApiRequest(cfg, item.path, "DELETE", {
+        message: commitMessage,
+        sha: item.sha,
+        branch: cfg.branch,
+      });
+      if (delRes.status < 200 || delRes.status >= 300) {
+        throw new Error(delRes.data?.message || `GitHub delete failed (${delRes.status}) for ${item.path}`);
+      }
+    }
+  }
+  return true;
+}
+
+async function commitLocalGitPathsIfRepo(relativePaths: string[], commitMessage: string): Promise<boolean> {
+  if (!fs.existsSync(path.join(__dirname, ".git"))) return false;
+  try {
+    await execFileAsync("git", ["add", "-A", "--", ...relativePaths], { cwd: __dirname });
+    const { stdout: diffOut } = await execFileAsync("git", ["diff", "--cached", "--name-only"], { cwd: __dirname });
+    if (!diffOut.trim()) return false;
+    await execFileAsync("git", ["commit", "-m", commitMessage], { cwd: __dirname });
+    return true;
+  } catch (err) {
+    console.warn("Local git commit skipped:", (err as any)?.message || err);
+    return false;
+  }
+}
+
 const sanitizeRepoSlug = (val: string, fallback = "item") => {
   const cleaned = String(val || "")
     .toLowerCase()
@@ -276,7 +389,8 @@ const sanitizeRepoSlug = (val: string, fallback = "item") => {
 const persistArtifactImageIfDataUrl = (
   imageInput: string,
   subFolder: string,
-  prefix: string
+  prefix: string,
+  createdFiles?: string[]
 ): string => {
   if (!imageInput || typeof imageInput !== "string") return imageInput;
   if (!imageInput.startsWith("data:image/")) return imageInput;
@@ -291,14 +405,21 @@ const persistArtifactImageIfDataUrl = (
   else if (mime.includes("svg")) ext = "svg";
 
   const buffer = Buffer.from(matches[2], "base64");
-  const safeSub = sanitizeRepoSlug(subFolder, "general");
+  const safeSub = subFolder
+    .split("/")
+    .map((s) => sanitizeRepoSlug(s, "general"))
+    .join("/");
   const targetDir = path.join(artifactUploadsDir, safeSub);
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(targetDir, { recursive: true });
   }
 
   const filename = `${sanitizeRepoSlug(prefix, "img")}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
-  fs.writeFileSync(path.join(targetDir, filename), buffer);
+  const writtenAbs = path.join(targetDir, filename);
+  fs.writeFileSync(writtenAbs, buffer);
+  if (createdFiles) {
+    createdFiles.push(`public/uploads/artifacts/${safeSub}/${filename}`);
+  }
 
   // Mirror into dist/uploads/artifacts if dist exists
   try {
@@ -364,7 +485,8 @@ app.get("/api/repo-artifacts", (_req, res) => {
       }
 
       const artifactId = artData.id || `art_${artFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-      const specimenIds: string[] = Array.isArray(artData.specimenIds) ? [...artData.specimenIds] : [];
+      const existingOrderIds: string[] = Array.isArray(artData.specimenIds) ? artData.specimenIds : [];
+      const foundSpecIds: string[] = [];
 
       const subEntries = fs.readdirSync(artDir, { withFileTypes: true });
       for (const specEntry of subEntries) {
@@ -376,8 +498,8 @@ app.get("/api/repo-artifacts", (_req, res) => {
           try {
             const specData = JSON.parse(fs.readFileSync(path.join(specDir, specFile), "utf-8"));
             const specId = specData.id || `spec_${artFolder}_${specFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-            if (!specimenIds.includes(specId)) {
-              specimenIds.push(specId);
+            if (!foundSpecIds.includes(specId)) {
+              foundSpecIds.push(specId);
             }
             specimens.push({
               ...specData,
@@ -389,6 +511,11 @@ app.get("/api/repo-artifacts", (_req, res) => {
           } catch {}
         }
       }
+
+      const specimenIds = [
+        ...existingOrderIds.filter((id) => foundSpecIds.includes(id)),
+        ...foundSpecIds.filter((id) => !existingOrderIds.includes(id)),
+      ];
 
       artifacts.push({
         ...artData,
@@ -404,7 +531,7 @@ app.get("/api/repo-artifacts", (_req, res) => {
   }
 });
 
-app.post("/api/repo-artifacts/save-artifact", (req, res) => {
+app.post("/api/repo-artifacts/save-artifact", async (req, res) => {
   try {
     const incoming = req.body?.artifact || req.body;
     if (!incoming || typeof incoming !== "object") {
@@ -434,16 +561,17 @@ app.post("/api/repo-artifacts/save-artifact", (req, res) => {
       } catch {}
     }
 
+    const createdMediaFiles: string[] = [];
     const hasIncomingGraphic = typeof incoming.graphic === "string" && incoming.graphic.trim().length > 0;
     const graphicUrl = hasIncomingGraphic
-      ? persistArtifactImageIfDataUrl(incoming.graphic.trim(), artFolder, "central_graphic")
+      ? persistArtifactImageIfDataUrl(incoming.graphic.trim(), artFolder, "central_graphic", createdMediaFiles)
       : existingJson.graphic;
 
     const imagesArr = Array.isArray(incoming.images)
       ? incoming.images
           .filter((img: any) => typeof img === "string" && img.trim().length > 0)
           .map((img: string, idx: number) =>
-            persistArtifactImageIfDataUrl(img, artFolder, `graphic_${idx}`)
+            persistArtifactImageIfDataUrl(img, artFolder, `graphic_${idx}`, createdMediaFiles)
           )
       : existingJson.images;
 
@@ -474,26 +602,63 @@ app.post("/api/repo-artifacts/save-artifact", (req, res) => {
       delete mergedJson.previewGraphic;
     }
 
-    fs.writeFileSync(artJsonPath, JSON.stringify(mergedJson, null, 2), "utf-8");
-    return res.json({ success: true, folder: artFolder, artifact: { ...mergedJson, _repoFolder: artFolder } });
+    const jsonStr = JSON.stringify(mergedJson, null, 2);
+    fs.writeFileSync(artJsonPath, jsonStr, "utf-8");
+
+    const repoRelJson = `src/Artifacts/${artFolder}/artifact.json`;
+    const commitMsg = `chore(artifacts): save ${mergedJson.name || mergedJson.artifactId || artFolder}`;
+    const githubSynced = await upsertFileToGitHub(repoRelJson, Buffer.from(jsonStr, "utf-8"), commitMsg);
+    for (const relMedia of createdMediaFiles) {
+      await upsertFileToGitHub(relMedia, fs.readFileSync(path.resolve(__dirname, relMedia)), `${commitMsg} (media)`);
+    }
+    const localGitCommitted = await commitLocalGitPathsIfRepo([repoRelJson, ...createdMediaFiles], commitMsg);
+
+    return res.json({
+      success: true,
+      folder: artFolder,
+      storageTarget: githubSynced ? "disk+github" : localGitCommitted ? "disk+git" : "disk",
+      artifact: { ...mergedJson, _repoFolder: artFolder },
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save artifact to repo" });
   }
 });
 
-const handleDeleteArtifactReq = (req: express.Request, res: express.Response) => {
+const handleDeleteArtifactReq = async (req: express.Request, res: express.Response) => {
   try {
     const artifactId = String(req.body?.artifactId || req.query?.artifactId || "").trim();
     if (!artifactId) return res.status(400).json({ error: "Missing artifactId" });
 
     const artFolder = findArtifactFolderOnDisk(artifactId);
+    const affectedRelPaths: string[] = [];
     if (artFolder) {
       const artDir = path.join(repoArtifactsDir, artFolder);
       if (fs.existsSync(artDir)) {
         fs.rmSync(artDir, { recursive: true, force: true });
+        affectedRelPaths.push(`src/Artifacts/${artFolder}`);
+      }
+      const uploadDir = path.join(artifactUploadsDir, sanitizeRepoSlug(artFolder, "general"));
+      if (fs.existsSync(uploadDir)) {
+        fs.rmSync(uploadDir, { recursive: true, force: true });
+        affectedRelPaths.push(`public/uploads/artifacts/${sanitizeRepoSlug(artFolder, "general")}`);
       }
     }
-    return res.json({ success: true, deletedFolder: artFolder });
+
+    const commitMsg = `chore(artifacts): delete ${artFolder || artifactId}`;
+    let githubSynced = false;
+    if (artFolder) {
+      githubSynced = await deleteDirectoryFromGitHub(`src/Artifacts/${artFolder}`, commitMsg);
+      await deleteDirectoryFromGitHub(`public/uploads/artifacts/${sanitizeRepoSlug(artFolder, "general")}`, commitMsg);
+    }
+    const localGitCommitted = affectedRelPaths.length > 0
+      ? await commitLocalGitPathsIfRepo(affectedRelPaths, commitMsg)
+      : false;
+
+    return res.json({
+      success: true,
+      deletedFolder: artFolder,
+      storageTarget: githubSynced ? "disk+github" : localGitCommitted ? "disk+git" : "disk",
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete artifact from repo" });
   }
@@ -502,7 +667,7 @@ const handleDeleteArtifactReq = (req: express.Request, res: express.Response) =>
 app.post("/api/repo-artifacts/delete-artifact", handleDeleteArtifactReq);
 app.delete("/api/repo-artifacts/delete-artifact", handleDeleteArtifactReq);
 
-app.post("/api/repo-artifacts/save-specimen", (req, res) => {
+app.post("/api/repo-artifacts/save-specimen", async (req, res) => {
   try {
     const incoming = req.body?.specimen || req.body;
     if (!incoming || typeof incoming !== "object") {
@@ -562,9 +727,10 @@ app.post("/api/repo-artifacts/save-specimen", (req, res) => {
       } catch {}
     }
 
+    const createdMediaFiles: string[] = [];
     const savedImages = Array.isArray(incoming.images)
       ? incoming.images.map((img: string, idx: number) =>
-          persistArtifactImageIfDataUrl(img, `${artFolder}/${specFolder}`, `img_${idx}`)
+          persistArtifactImageIfDataUrl(img, `${artFolder}/${specFolder}`, `img_${idx}`, createdMediaFiles)
         )
       : existingSpec.images || [];
 
@@ -576,9 +742,37 @@ app.post("/api/repo-artifacts/save-specimen", (req, res) => {
       updatedAt: Date.now(),
     };
 
-    fs.writeFileSync(targetJsonPath, JSON.stringify(mergedSpec, null, 2), "utf-8");
+    const jsonStr = JSON.stringify(mergedSpec, null, 2);
+    fs.writeFileSync(targetJsonPath, jsonStr, "utf-8");
+
+    // Link specimen ID into parent artifact.json's specimenIds array if not yet listed (without altering other fields)
+    const changedRelPaths = [`src/Artifacts/${artFolder}/${specFolder}/${targetJsonFile}`, ...createdMediaFiles];
+    const parentArtJsonPath = path.join(artDir, "artifact.json");
+    if (mergedSpec.id && fs.existsSync(parentArtJsonPath)) {
+      try {
+        const parentJson = JSON.parse(fs.readFileSync(parentArtJsonPath, "utf-8"));
+        const ids = Array.isArray(parentJson.specimenIds) ? parentJson.specimenIds : [];
+        if (!ids.includes(mergedSpec.id)) {
+          parentJson.specimenIds = [...ids, mergedSpec.id];
+          fs.writeFileSync(parentArtJsonPath, JSON.stringify(parentJson, null, 2), "utf-8");
+          changedRelPaths.push(`src/Artifacts/${artFolder}/artifact.json`);
+        }
+      } catch {}
+    }
+
+    const commitMsg = `chore(specimens): save ${mergedSpec.medium || specFolder} under ${artFolder}`;
+    let githubSynced = false;
+    for (const relPath of changedRelPaths) {
+      const absPath = path.resolve(__dirname, relPath);
+      if (fs.existsSync(absPath)) {
+        githubSynced = (await upsertFileToGitHub(relPath, fs.readFileSync(absPath), commitMsg)) || githubSynced;
+      }
+    }
+    const localGitCommitted = await commitLocalGitPathsIfRepo(changedRelPaths, commitMsg);
+
     return res.json({
       success: true,
+      storageTarget: githubSynced ? "disk+github" : localGitCommitted ? "disk+git" : "disk",
       specimen: {
         ...mergedSpec,
         _repoArtifactFolder: artFolder,
@@ -590,10 +784,14 @@ app.post("/api/repo-artifacts/save-specimen", (req, res) => {
   }
 });
 
-const handleDeleteSpecimenReq = (req: express.Request, res: express.Response) => {
+const handleDeleteSpecimenReq = async (req: express.Request, res: express.Response) => {
   try {
     const specimenId = String(req.body?.specimenId || req.query?.specimenId || "").trim();
     if (!specimenId) return res.status(400).json({ error: "Missing specimenId" });
+
+    let deletedArtFolder: string | null = null;
+    let deletedSpecFolder: string | null = null;
+    const affectedRelPaths: string[] = [];
 
     if (fs.existsSync(repoArtifactsDir)) {
       const artFolders = fs.readdirSync(repoArtifactsDir, { withFileTypes: true });
@@ -610,14 +808,51 @@ const handleDeleteSpecimenReq = (req: express.Request, res: express.Response) =>
               const parsed = JSON.parse(fs.readFileSync(path.join(specDir, jf), "utf-8"));
               if (parsed.id === specimenId) {
                 fs.rmSync(specDir, { recursive: true, force: true });
-                return res.json({ success: true, deletedSpecimenId: specimenId });
+                deletedArtFolder = artEntry.name;
+                deletedSpecFolder = subEntry.name;
+                affectedRelPaths.push(`src/Artifacts/${artEntry.name}/${subEntry.name}`);
+
+                // Unlink specimenId from parent artifact.json without altering other artifact fields
+                const parentArtJsonPath = path.join(artDir, "artifact.json");
+                if (fs.existsSync(parentArtJsonPath)) {
+                  try {
+                    const parentJson = JSON.parse(fs.readFileSync(parentArtJsonPath, "utf-8"));
+                    if (Array.isArray(parentJson.specimenIds) && parentJson.specimenIds.includes(specimenId)) {
+                      parentJson.specimenIds = parentJson.specimenIds.filter((id: string) => id !== specimenId);
+                      fs.writeFileSync(parentArtJsonPath, JSON.stringify(parentJson, null, 2), "utf-8");
+                      affectedRelPaths.push(`src/Artifacts/${artEntry.name}/artifact.json`);
+                    }
+                  } catch {}
+                }
+                break;
               }
             } catch {}
           }
+          if (deletedSpecFolder) break;
         }
+        if (deletedSpecFolder) break;
       }
     }
-    return res.json({ success: true });
+
+    const commitMsg = `chore(specimens): delete ${specimenId}`;
+    let githubSynced = false;
+    if (deletedArtFolder && deletedSpecFolder) {
+      githubSynced = await deleteDirectoryFromGitHub(`src/Artifacts/${deletedArtFolder}/${deletedSpecFolder}`, commitMsg);
+      const parentArtRel = `src/Artifacts/${deletedArtFolder}/artifact.json`;
+      const parentArtAbs = path.resolve(__dirname, parentArtRel);
+      if (affectedRelPaths.includes(parentArtRel) && fs.existsSync(parentArtAbs)) {
+        await upsertFileToGitHub(parentArtRel, fs.readFileSync(parentArtAbs), commitMsg);
+      }
+    }
+    const localGitCommitted = affectedRelPaths.length > 0
+      ? await commitLocalGitPathsIfRepo(affectedRelPaths, commitMsg)
+      : false;
+
+    return res.json({
+      success: true,
+      deletedSpecimenId: specimenId,
+      storageTarget: githubSynced ? "disk+github" : localGitCommitted ? "disk+git" : "disk",
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete specimen from repo" });
   }
