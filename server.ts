@@ -4,7 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { createRepoArtifactsRouter } from "./api/_repoBackend.ts";
+import { createRepoArtifactsRouter, persistRepoFiles } from "./api/_repoBackend";
 
 dotenv.config();
 
@@ -39,7 +39,7 @@ if (!fs.existsSync(heroUploadsDir)) {
 app.use("/uploads", express.static(path.resolve(__dirname, "public", "uploads")));
 
 // Upload Hero Graphic to dedicated directory /public/uploads/hero
-app.post("/api/upload-hero-graphic", (req, res) => {
+app.post("/api/upload-hero-graphic", async (req, res) => {
   try {
     const { dataUrl, filename, name } = req.body;
     if (!dataUrl || typeof dataUrl !== "string") {
@@ -61,22 +61,28 @@ app.post("/api/upload-hero-graphic", (req, res) => {
       buffer = Buffer.from(dataUrl, "base64");
     }
 
-    const cleanName = (name || filename || "graphic")
+    const cleanName = String(name || filename || "graphic")
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, "_")
       .slice(0, 32);
     const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
-    const targetFilePath = path.join(heroUploadsDir, uniqueFilename);
+    const relPath = `public/uploads/hero/${uniqueFilename}`;
 
-    fs.writeFileSync(targetFilePath, buffer);
+    const { storageTarget, githubConfigured } = await persistRepoFiles(
+      __dirname,
+      [{ relPath, buffer }],
+      `chore(hero): upload ${uniqueFilename}`
+    );
 
     // Sync to dist/uploads/hero if dist exists
     const distHeroDir = path.resolve(__dirname, "dist", "uploads", "hero");
     try {
-      if (!fs.existsSync(distHeroDir)) {
-        fs.mkdirSync(distHeroDir, { recursive: true });
+      if (fs.existsSync(path.resolve(__dirname, "dist"))) {
+        if (!fs.existsSync(distHeroDir)) {
+          fs.mkdirSync(distHeroDir, { recursive: true });
+        }
+        fs.writeFileSync(path.join(distHeroDir, uniqueFilename), buffer);
       }
-      fs.writeFileSync(path.join(distHeroDir, uniqueFilename), buffer);
     } catch {}
 
     const fileUrl = `/uploads/hero/${uniqueFilename}`;
@@ -85,10 +91,12 @@ app.post("/api/upload-hero-graphic", (req, res) => {
       url: fileUrl,
       filename: uniqueFilename,
       name: name || cleanName,
+      storageTarget,
+      githubConfigured,
     });
   } catch (err: any) {
     console.error("Upload error:", err);
-    return res.status(500).json({ error: err?.message || "Upload failed" });
+    return res.status(err?.statusCode || 500).json({ error: err?.message || "Upload failed" });
   }
 });
 
@@ -217,7 +225,7 @@ app.get("/api/hero-config", (_req, res) => {
   }
 });
 
-app.post("/api/hero-config", (req, res) => {
+app.post("/api/hero-config", async (req, res) => {
   try {
     const payload = req.body;
     if (!payload || typeof payload !== "object") {
@@ -240,8 +248,11 @@ app.post("/api/hero-config", (req, res) => {
 
     const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
 
-    // Save to public/hero-config.json
-    fs.writeFileSync(publicPath, jsonString, "utf-8");
+    const { storageTarget, githubConfigured } = await persistRepoFiles(
+      __dirname,
+      [{ relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") }],
+      "chore(hero): update hero-config.json"
+    );
 
     // In production or if dist exists, sync to dist
     const distPath = path.resolve(__dirname, "dist", "hero-config.json");
@@ -252,9 +263,9 @@ app.post("/api/hero-config", (req, res) => {
     } catch {}
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp });
+    return res.json({ success: true, config: payloadWithTimestamp, storageTarget, githubConfigured });
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || "Failed to save hero config" });
+    return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save hero config" });
   }
 });
 

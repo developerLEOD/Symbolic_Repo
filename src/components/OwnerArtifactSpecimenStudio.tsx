@@ -18,7 +18,8 @@ import {
   getArtifactVisibilityTag,
   getCachedComingSoonCampaign,
   fetchComingSoonCampaign,
-  saveComingSoonCampaign
+  saveComingSoonCampaign,
+  getLastRepoWriteInfo
 } from "../lib/artifactService";
 import { ComingSoonCampaignConfig } from "../types";
 import { soundManager } from "../lib/soundEffects";
@@ -103,7 +104,15 @@ export default function OwnerArtifactSpecimenStudio({
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
-    setTimeout(() => setNotification(null), 4500);
+    setTimeout(() => setNotification(null), type === "error" ? 6500 : 5000);
+  };
+
+  const getSyncTargetSuffix = () => {
+    const info = getLastRepoWriteInfo();
+    if (!info) return "";
+    if (info.storageTarget.includes("github")) return " // COMMITTED TO GITHUB REPO";
+    if (info.storageTarget.includes("git")) return " // COMMITTED TO GIT";
+    return " // SAVED ON WORKSPACE DISK ONLY (SET GITHUB_TOKEN, GITHUB_OWNER & GITHUB_REPO SECRETS TO AUTO-PUSH GIT)";
   };
 
   const copySpecimenJson = (spec: Partial<Specimen>) => {
@@ -229,9 +238,9 @@ export default function OwnerArtifactSpecimenStudio({
   // Auto-open the requested artifact edit modal when launched from storefront "EDIT ARTIFACT" button
   useEffect(() => {
     if (!initialEditArtifactId || artifactsWithSpecs.length === 0) return;
-    const key = initialEditArtifactId.toLowerCase().trim();
+    const key = String(initialEditArtifactId || "").toLowerCase().trim();
     const matched = artifactsWithSpecs.find(
-      (a) => a.id.toLowerCase() === key || (a.artifactId || "").toLowerCase() === key
+      (a) => a.id.toLowerCase() === key || String(a.artifactId || "").toLowerCase() === key
     );
     if (matched) {
       setActiveArtifactId(matched.id);
@@ -243,9 +252,10 @@ export default function OwnerArtifactSpecimenStudio({
   const handleCreateNewArtifact = () => {
     soundManager.playClick(0.12);
     setModalError(null);
+    const nextSeq = getNextSequentialCode();
     setEditingArtifact({
       id: `art_${Date.now()}`,
-      artifactId: `SYM-${String(artifactsWithSpecs.length + 1).padStart(2, "0")}`,
+      artifactId: nextSeq.code,
       name: "",
       shortDescription: "",
       description: "",
@@ -264,6 +274,7 @@ export default function OwnerArtifactSpecimenStudio({
       launchDate: "SERIES 01 // RELEASING SOON",
       launchAnnouncement: "",
       specimenIds: [],
+      order: nextSeq.order,
       completeSetDiscountPercent: 10
     });
   };
@@ -300,6 +311,8 @@ export default function OwnerArtifactSpecimenStudio({
     try {
       let resolvedTargetId = campaign.targetArtifactId || "";
 
+      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
+
       if (nextEnabled) {
         if (nextArtifactCandidate) {
           const { specimens: _omitSpecs, ...cleanCandidate } = nextArtifactCandidate as any;
@@ -332,7 +345,7 @@ export default function OwnerArtifactSpecimenStudio({
             isComingSoon: true,
             comingSoon: true,
             launchDate: "UPCOMING LAUNCH",
-            launchAnnouncement: bannerDraft.trim(),
+            launchAnnouncement: safeBannerDraft,
             specimenIds: [],
             setDiscountPercentage: 10,
             order: seq.order,
@@ -344,14 +357,14 @@ export default function OwnerArtifactSpecimenStudio({
       const savedCampaign = await saveComingSoonCampaign({
         enabled: nextEnabled,
         targetArtifactId: resolvedTargetId,
-        bannerText: bannerDraft.trim(),
+        bannerText: safeBannerDraft,
       });
       setCampaign(savedCampaign);
       showNotification(
         "success",
-        nextEnabled
-          ? "SITE-WIDE COMING SOON DROP MODE ENABLED // RIBBONS & NEXT ARTIFACT TEASER LIVE ACROSS WEB."
-          : "COMING SOON DROP MODE TURNED OFF // WEBSITE RESTORED TO CLEAN ARCHIVE MODE."
+        (nextEnabled
+          ? "SITE-WIDE COMING SOON DROP MODE ENABLED // RIBBONS & NEXT ARTIFACT TEASER LIVE."
+          : "COMING SOON DROP MODE TURNED OFF // CLEAN ARCHIVE MODE.") + getSyncTargetSuffix()
       );
       await loadData(true);
       if (onDataChanged) onDataChanged();
@@ -366,13 +379,14 @@ export default function OwnerArtifactSpecimenStudio({
     soundManager.playClick(0.12);
     setTogglingCampaign(true);
     try {
+      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
       const savedCampaign = await saveComingSoonCampaign({
         enabled: campaign.enabled !== false,
         targetArtifactId: nextArtifactCandidate?.id || campaign.targetArtifactId || "",
-        bannerText: bannerDraft.trim(),
+        bannerText: safeBannerDraft,
       });
       setCampaign(savedCampaign);
-      showNotification("success", "Scrolling ribbon announcement saved to Git repository.");
+      showNotification("success", "Scrolling ribbon announcement saved" + getSyncTargetSuffix());
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       showNotification("error", "Could not save ribbon text: " + (err?.message || "Unknown error"));
@@ -385,6 +399,7 @@ export default function OwnerArtifactSpecimenStudio({
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
     try {
+      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
       const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
       await saveArtifact({
         ...(cleanArtifact as Artifact),
@@ -396,19 +411,19 @@ export default function OwnerArtifactSpecimenStudio({
         await saveComingSoonCampaign({
           enabled: true,
           targetArtifactId: artifact.id,
-          bannerText: bannerDraft.trim(),
+          bannerText: safeBannerDraft,
         });
       }
       showNotification(
         "success",
-        currentlyComingSoon
+        (currentlyComingSoon
           ? `LAUNCHED LIVE: "${artifact.name || artifact.artifactId}" IS NOW PUBLISHED.`
-          : `PRE-LAUNCH ACTIVE: "${artifact.name || artifact.artifactId}" SET TO COMING SOON.`
+          : `PRE-LAUNCH ACTIVE: "${artifact.name || artifact.artifactId}" SET TO COMING SOON.`) + getSyncTargetSuffix()
       );
       await loadData(true);
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
-      showNotification("error", "Failed to update launch status: " + (err.message || "Unknown error"));
+      showNotification("error", "Failed to update launch status: " + (err?.message || "Unknown error"));
     }
   };
 
@@ -417,7 +432,8 @@ export default function OwnerArtifactSpecimenStudio({
     setModalError(null);
     const normalizedStatus: ArtifactStatus = editingArtifact.status || "coming_soon";
     const isComing = normalizedStatus === "coming_soon";
-    if (normalizedStatus === "published" && !(editingArtifact.name || "").trim()) {
+    const safeName = typeof editingArtifact.name === "string" ? editingArtifact.name.trim() : String(editingArtifact.name || "").trim();
+    if (normalizedStatus === "published" && !safeName) {
       const msg = "Artifact name is required when Lifecycle Stage is Published.";
       setModalError(msg);
       showNotification("error", msg);
@@ -434,7 +450,7 @@ export default function OwnerArtifactSpecimenStudio({
         isComingSoon: isComing,
         comingSoon: isComing
       });
-      showNotification("success", `Artifact "${saved.name || saved.artifactId || "ARTIFACT"}" saved (${saved.status.toUpperCase()}).`);
+      showNotification("success", `Artifact "${saved.name || saved.artifactId || "ARTIFACT"}" saved (${saved.status.toUpperCase()})` + getSyncTargetSuffix());
       setActiveArtifactId(saved.id);
       if (onArtifactSaved) onArtifactSaved(saved);
       setEditingArtifact(null);
@@ -443,7 +459,7 @@ export default function OwnerArtifactSpecimenStudio({
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving artifact:", err);
-      const errMsg = "Could not save artifact: " + (err.message || "Unknown error");
+      const errMsg = "Could not save artifact: " + (err?.message || "Unknown error");
       setModalError(errMsg);
       showNotification("error", errMsg);
     } finally {
@@ -490,13 +506,13 @@ export default function OwnerArtifactSpecimenStudio({
     soundManager.playClick(0.16);
     try {
       await saveSpecimen(editingSpecimen.specimen as Specimen);
-      showNotification("success", `Specimen saved under "${editingSpecimen.parentArtifact.name}".`);
+      showNotification("success", `Specimen saved under "${editingSpecimen.parentArtifact.name}"` + getSyncTargetSuffix());
       setEditingSpecimen(null);
-      await loadData();
+      await loadData(true);
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving specimen:", err);
-      showNotification("error", "Could not save specimen: " + (err.message || "Unknown error"));
+      showNotification("error", "Could not save specimen: " + (err?.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
@@ -519,7 +535,7 @@ export default function OwnerArtifactSpecimenStudio({
         await deleteArtifact(confirmDeleteTarget.artifact.id, true);
         showNotification(
           "success",
-          `Artifact "${confirmDeleteTarget.artifact.name || confirmDeleteTarget.artifact.artifactId}" deleted.`
+          `Artifact "${confirmDeleteTarget.artifact.name || confirmDeleteTarget.artifact.artifactId}" deleted` + getSyncTargetSuffix()
         );
         if (editingArtifact?.id === confirmDeleteTarget.artifact.id) {
           setEditingArtifact(null);
@@ -529,7 +545,7 @@ export default function OwnerArtifactSpecimenStudio({
         }
       } else {
         await deleteSpecimen(confirmDeleteTarget.specimenId);
-        showNotification("success", `Specimen "${confirmDeleteTarget.label}" deleted.`);
+        showNotification("success", `Specimen "${confirmDeleteTarget.label}" deleted` + getSyncTargetSuffix());
       }
       setConfirmDeleteTarget(null);
       await loadData(true);

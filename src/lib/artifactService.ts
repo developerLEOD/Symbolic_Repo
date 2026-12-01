@@ -86,6 +86,52 @@ let lastArtifactsFetchTime = 0;
 let lastSpecimensFetchTime = 0;
 const ARTIFACTS_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL in-memory cache
 
+export interface RepoWriteInfo {
+  storageTarget: string;
+  githubConfigured: boolean;
+  timestamp: number;
+}
+
+let lastRepoWriteInfo: RepoWriteInfo | null = null;
+
+export function getLastRepoWriteInfo(): RepoWriteInfo | null {
+  return lastRepoWriteInfo;
+}
+
+function recordRepoWriteInfo(data: any): void {
+  if (!data || typeof data !== "object") return;
+  const storageTarget = typeof data.storageTarget === "string" ? data.storageTarget : "disk";
+  const githubConfigured = Boolean(data.githubConfigured) || storageTarget.includes("github");
+  lastRepoWriteInfo = {
+    storageTarget,
+    githubConfigured,
+    timestamp: Date.now(),
+  };
+}
+
+function safeTrim(val: unknown): string {
+  if (typeof val === "string") return val.trim();
+  if (typeof val === "number" || typeof val === "boolean") return String(val).trim();
+  return "";
+}
+
+function extractErrorText(rawErr: unknown): string {
+  if (typeof rawErr === "string") return rawErr.trim();
+  if (rawErr && typeof rawErr === "object") {
+    const obj = rawErr as Record<string, unknown>;
+    if (typeof obj.message === "string" && obj.message.trim()) return obj.message.trim();
+    if (typeof obj.error === "string" && obj.error.trim()) return obj.error.trim();
+    if (typeof obj.code === "string" && obj.code.trim()) return obj.code.trim();
+    try {
+      const json = JSON.stringify(rawErr);
+      return json && json !== "{}" ? json : "";
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
 // Configurable & extensible specimen mediums
 export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
   {
@@ -145,11 +191,12 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
 ];
 
 export function getMediumConfig(mediumName: string): SpecimenMediumConfig {
-  const normalized = (mediumName || "").toLowerCase().trim().replace(/\s+/g, "-");
+  const safeName = safeTrim(mediumName);
+  const normalized = safeName.toLowerCase().replace(/\s+/g, "-");
   const found = CANONICAL_SPECIMEN_MEDIUMS.find(m => 
     m.id === normalized || 
-    m.name.toLowerCase() === (mediumName || "").toLowerCase() ||
-    (mediumName || "").toLowerCase().includes(m.name.toLowerCase())
+    m.name.toLowerCase() === safeName.toLowerCase() ||
+    safeName.toLowerCase().includes(m.name.toLowerCase())
   );
   if (found) return found;
 
@@ -767,7 +814,7 @@ export function getArtifactVisibilityTag(
   entity: Partial<Artifact> | Partial<Product> | null | undefined
 ): ArtifactVisibilityTag | null {
   if (!entity) return null;
-  const st = String((entity as any).status || "").toLowerCase().trim();
+  const st = safeTrim((entity as any).status).toLowerCase();
 
   if (st === "draft") {
     return {
@@ -828,7 +875,7 @@ export function formatArtifactSequenceLabel(
  */
 export function normalizeArtifact(rawArt: any): Artifact {
   const art = rawArt && typeof rawArt === "object" ? rawArt : {};
-  const rawStatusStr = typeof art.status === "string" ? art.status.toLowerCase().trim() : "";
+  const rawStatusStr = safeTrim(art.status).toLowerCase();
   const resolvedStatus: ArtifactStatus =
     rawStatusStr === "coming-soon" || rawStatusStr === "coming_soon"
       ? "coming_soon"
@@ -838,34 +885,40 @@ export function normalizeArtifact(rawArt: any): Artifact {
           ? "published"
           : (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
   const comingSoonFlag = resolvedStatus === "coming_soon";
+  const rawNameStr = typeof art.name === "string" ? art.name : (art.name != null ? String(art.name) : "");
+  const normalizedTags = Array.isArray(art.tags)
+    ? art.tags.map((t: unknown) => safeTrim(t)).filter(Boolean)
+    : typeof art.tags === "string"
+      ? art.tags.split(",").map((t: string) => t.trim()).filter(Boolean)
+      : [];
 
   return {
-    id: art.id || `art_${Date.now()}`,
-    artifactId: art.artifactId || art.id || "SYM-ART",
-    name: (comingSoonFlag || resolvedStatus === "draft" || resolvedStatus === "archived") && !art.name
+    id: safeTrim(art.id) || `art_${Date.now()}`,
+    artifactId: safeTrim(art.artifactId) || safeTrim(art.id) || "SYM-ART",
+    name: (comingSoonFlag || resolvedStatus === "draft" || resolvedStatus === "archived") && !safeTrim(rawNameStr)
       ? ""
-      : (art.name || "UNTITLED ARTIFACT"),
-    shortDescription: art.shortDescription || art.description?.slice(0, 120) || "",
-    description: art.description || "",
-    concept: art.concept || art.thesis || art.statement || "",
-    graphic: art.graphic || art.images?.[0] || heroImage,
-    images: Array.isArray(art.images) && art.images.length > 0 ? art.images : [art.graphic || heroImage],
-    thumbnailImage: art.thumbnailImage || art.graphic || art.images?.[0] || heroImage,
-    inscription: art.inscription || art.symbol || "",
-    pillar1Represents: art.pillar1Represents || art.statementMeaning || "",
-    pillar2WhyChosen: art.pillar2WhyChosen || art.representation || "",
-    pillar3Communicates: art.pillar3Communicates || art.wearingCommunicates || "",
-    pillar4WearerCarries: art.pillar4WearerCarries || art.statement || "",
-    symbolicTagline: art.symbolicTagline || "",
-    collectionName: comingSoonFlag && !art.collectionName ? "" : (art.collectionName || "Be Symbolic"),
-    tags: Array.isArray(art.tags) ? art.tags : [],
-    releaseInfo: art.releaseInfo || "",
-    internalNotes: art.internalNotes || "",
+      : (rawNameStr || "UNTITLED ARTIFACT"),
+    shortDescription: typeof art.shortDescription === "string" ? art.shortDescription : (typeof art.description === "string" ? art.description.slice(0, 120) : ""),
+    description: typeof art.description === "string" ? art.description : "",
+    concept: typeof art.concept === "string" ? art.concept : (typeof art.thesis === "string" ? art.thesis : (typeof art.statement === "string" ? art.statement : "")),
+    graphic: typeof art.graphic === "string" ? art.graphic : (Array.isArray(art.images) && typeof art.images[0] === "string" ? art.images[0] : heroImage),
+    images: Array.isArray(art.images) && art.images.length > 0 ? art.images.filter((x: unknown) => typeof x === "string" && x) : [typeof art.graphic === "string" ? art.graphic : heroImage],
+    thumbnailImage: typeof art.thumbnailImage === "string" ? art.thumbnailImage : (typeof art.graphic === "string" ? art.graphic : (Array.isArray(art.images) && typeof art.images[0] === "string" ? art.images[0] : heroImage)),
+    inscription: typeof art.inscription === "string" ? art.inscription : (typeof art.symbol === "string" ? art.symbol : ""),
+    pillar1Represents: typeof art.pillar1Represents === "string" ? art.pillar1Represents : (typeof art.statementMeaning === "string" ? art.statementMeaning : ""),
+    pillar2WhyChosen: typeof art.pillar2WhyChosen === "string" ? art.pillar2WhyChosen : (typeof art.representation === "string" ? art.representation : ""),
+    pillar3Communicates: typeof art.pillar3Communicates === "string" ? art.pillar3Communicates : (typeof art.wearingCommunicates === "string" ? art.wearingCommunicates : ""),
+    pillar4WearerCarries: typeof art.pillar4WearerCarries === "string" ? art.pillar4WearerCarries : (typeof art.statement === "string" ? art.statement : ""),
+    symbolicTagline: typeof art.symbolicTagline === "string" ? art.symbolicTagline : "",
+    collectionName: comingSoonFlag && !safeTrim(art.collectionName) ? "" : (typeof art.collectionName === "string" && art.collectionName ? art.collectionName : "Be Symbolic"),
+    tags: normalizedTags,
+    releaseInfo: typeof art.releaseInfo === "string" ? art.releaseInfo : "",
+    internalNotes: typeof art.internalNotes === "string" ? art.internalNotes : "",
     status: resolvedStatus,
     isComingSoon: comingSoonFlag,
     comingSoon: comingSoonFlag,
-    launchDate: art.launchDate || "",
-    launchAnnouncement: art.launchAnnouncement || "",
+    launchDate: typeof art.launchDate === "string" ? art.launchDate : "",
+    launchAnnouncement: typeof art.launchAnnouncement === "string" ? art.launchAnnouncement : "",
     specimenIds: Array.isArray(art.specimenIds) ? art.specimenIds : [],
     setPriceOverride: typeof art.setPriceOverride === "number" ? art.setPriceOverride : null,
     setDiscountPercentage: typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 10,
@@ -923,7 +976,7 @@ function isPermissionDeniedError(err: any): boolean {
 }
 
 function normalizeMediumKey(medium?: string): string {
-  const raw = (medium || "").toLowerCase().trim().replace(/[\s_]+/g, "-");
+  const raw = safeTrim(medium).toLowerCase().replace(/[\s_]+/g, "-");
   if (!raw) return "custom";
   if (raw === "tee" || raw === "tshirt" || raw === "t-shirt" || raw === "t-shirts") return "t-shirt";
   if (raw === "cap" || raw === "caps" || raw === "p-cap" || raw === "p-caps" || raw === "hat") return "p-cap";
@@ -937,28 +990,33 @@ function normalizeMediumKey(medium?: string): string {
 function buildCanonicalParentLookup(artifacts: Artifact[]): (spec: Partial<Specimen>) => string {
   const aliasToCanonicalId = new Map<string, string>();
   artifacts.forEach((art) => {
-    const canonicalId = art.id;
-    aliasToCanonicalId.set(art.id.toLowerCase(), canonicalId);
-    if (art.artifactId) aliasToCanonicalId.set(art.artifactId.toLowerCase(), canonicalId);
-    if (art.name) aliasToCanonicalId.set(art.name.trim().toLowerCase(), canonicalId);
-    (art.specimenIds || []).forEach((sid) => {
-      if (sid) aliasToCanonicalId.set(`spec:${sid.toLowerCase()}`, canonicalId);
+    const canonicalId = safeTrim(art.id);
+    if (!canonicalId) return;
+    aliasToCanonicalId.set(canonicalId.toLowerCase(), canonicalId);
+    const artCode = safeTrim(art.artifactId);
+    if (artCode) aliasToCanonicalId.set(artCode.toLowerCase(), canonicalId);
+    const artName = safeTrim(art.name);
+    if (artName) aliasToCanonicalId.set(artName.toLowerCase(), canonicalId);
+    (Array.isArray(art.specimenIds) ? art.specimenIds : []).forEach((sid) => {
+      const cleanSid = safeTrim(sid);
+      if (cleanSid) aliasToCanonicalId.set(`spec:${cleanSid.toLowerCase()}`, canonicalId);
     });
   });
 
   return (spec: Partial<Specimen>): string => {
-    if (spec.id && aliasToCanonicalId.has(`spec:${spec.id.toLowerCase()}`)) {
-      return aliasToCanonicalId.get(`spec:${spec.id.toLowerCase()}`)!;
+    const specId = safeTrim(spec.id);
+    if (specId && aliasToCanonicalId.has(`spec:${specId.toLowerCase()}`)) {
+      return aliasToCanonicalId.get(`spec:${specId.toLowerCase()}`)!;
     }
-    const pId = (spec.parentArtifactId || "").trim().toLowerCase();
+    const pId = safeTrim(spec.parentArtifactId).toLowerCase();
     if (pId && aliasToCanonicalId.has(pId)) {
       return aliasToCanonicalId.get(pId)!;
     }
-    const aName = (spec.artifactName || "").trim().toLowerCase();
+    const aName = safeTrim(spec.artifactName).toLowerCase();
     if (aName && aliasToCanonicalId.has(aName)) {
       return aliasToCanonicalId.get(aName)!;
     }
-    return (spec.parentArtifactId || spec.artifactName || "unassigned").trim().toLowerCase();
+    return (pId || aName || "unassigned");
   };
 }
 
@@ -991,7 +1049,7 @@ function mergeRepoArtifactRecord(codeArt: Artifact | undefined, diskArt: any): A
   return normalizeArtifact({
     ...(codeArt || {}),
     ...cleanDisk,
-    id: codeArt?.id || diskArt.id,
+    id: diskArt?.id || codeArt?.id,
     graphic: resolvedGraphic,
     thumbnailImage: resolvedGraphic,
     images: resolvedDiskImages.length > 0 ? resolvedDiskImages : (codeArt?.images?.length ? codeArt.images : [resolvedGraphic]),
@@ -1019,8 +1077,8 @@ function mergeRepoSpecimenRecord(codeSpec: Specimen | undefined, diskSpec: any):
   return normalizeSpecimen({
     ...(codeSpec || {}),
     ...cleanDisk,
-    id: codeSpec?.id || diskSpec.id,
-    parentArtifactId: codeSpec?.parentArtifactId || diskSpec.parentArtifactId,
+    id: diskSpec?.id || codeSpec?.id,
+    parentArtifactId: diskSpec?.parentArtifactId || codeSpec?.parentArtifactId,
     images: mergedImages,
   });
 }
@@ -1120,14 +1178,15 @@ export async function saveComingSoonCampaign(
     const contentType = res.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
     if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save campaign settings", data?.error));
+      throw new Error(formatRepoWriteError(res, "save campaign settings", data?.error || data));
     }
+    recordRepoWriteInfo(data);
     if (data?.campaign) {
       saved = {
         enabled: Boolean(data.campaign.enabled),
-        targetArtifactId: data.campaign.targetArtifactId || "",
-        bannerText: data.campaign.bannerText || "",
-        updatedAt: data.campaign.updatedAt || Date.now(),
+        targetArtifactId: typeof data.campaign.targetArtifactId === "string" ? data.campaign.targetArtifactId : "",
+        bannerText: typeof data.campaign.bannerText === "string" ? data.campaign.bannerText : "",
+        updatedAt: typeof data.campaign.updatedAt === "number" ? data.campaign.updatedAt : Date.now(),
       };
     }
   }
@@ -1168,16 +1227,38 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
     const diskSnap = await fetchRepoDiskSnapshot(forceServer);
     if (diskSnap && diskSnap.authoritative) {
       const matchedDiskIds = new Set<string>();
-      const mergedFromDisk = diskSnap.artifacts.map((diskArt) => {
-        const matchedCode = codeList.find(
-          (c) =>
-            c.id === diskArt.id ||
-            (c.artifactId && diskArt.artifactId && c.artifactId.toUpperCase() === diskArt.artifactId.toUpperCase())
-        );
+      const seenResultIds = new Set<string>();
+      const mergedFromDisk: Artifact[] = [];
+
+      for (const diskArt of diskSnap.artifacts) {
+        const diskId = safeTrim(diskArt?.id);
+        const diskCode = safeTrim(diskArt?.artifactId).toUpperCase();
+        const exactCodeMatch = codeList.find((c) => c.id === diskId);
+        const fallbackCodeMatch =
+          !exactCodeMatch && diskCode
+            ? codeList.find(
+                (c) =>
+                  !matchedDiskIds.has(c.id) &&
+                  c.artifactId &&
+                  safeTrim(c.artifactId).toUpperCase() === diskCode
+              )
+            : undefined;
+        const matchedCode = exactCodeMatch || fallbackCodeMatch;
         if (matchedCode) matchedDiskIds.add(matchedCode.id);
-        return mergeRepoArtifactRecord(matchedCode, diskArt);
-      });
+
+        const merged = mergeRepoArtifactRecord(matchedCode, diskArt);
+        if (seenResultIds.has(merged.id)) continue;
+        seenResultIds.add(merged.id);
+        mergedFromDisk.push(merged);
+      }
       artifacts = mergedFromDisk;
+    } else {
+      const seenCodeIds = new Set<string>();
+      artifacts = artifacts.filter((art) => {
+        if (seenCodeIds.has(art.id)) return false;
+        seenCodeIds.add(art.id);
+        return true;
+      });
     }
 
     artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
@@ -1243,11 +1324,11 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
       for (const diskSpec of diskSnap.specimens) {
         const diskParent = resolveParentKey(diskSpec);
         const diskMedium = normalizeMediumKey(diskSpec.medium);
-        const diskSku = (diskSpec.sku || "").trim().toUpperCase();
+        const diskSku = safeTrim(diskSpec.sku).toUpperCase();
 
         const matchedCode = allCodeSpecs.find((codeSpec) => {
           if (codeSpec.id === diskSpec.id) return true;
-          const codeSku = (codeSpec.sku || "").trim().toUpperCase();
+          const codeSku = safeTrim(codeSpec.sku).toUpperCase();
           if (diskSku && codeSku && diskSku === codeSku) return true;
           return resolveParentKey(codeSpec) === diskParent && normalizeMediumKey(codeSpec.medium) === diskMedium;
         });
@@ -1313,12 +1394,13 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
  * Save an Artifact directly to the /src/Artifacts GitHub repository (via Express API) and update session state.
  * Zero Firestore DB dependency.
  */
-function formatRepoWriteError(res: Response, fallbackVerb: string, serverMsg?: string): string {
-  if (serverMsg && serverMsg.trim()) {
-    return `${serverMsg} (HTTP ${res.status})`;
+function formatRepoWriteError(res: Response, fallbackVerb: string, serverErr?: unknown): string {
+  const msg = extractErrorText(serverErr);
+  if (msg) {
+    return `${msg} (HTTP ${res.status})`;
   }
   if (res.status === 405 || res.status === 404 || res.status === 501) {
-    return `Cannot ${fallbackVerb} in Git repository because the backend API at /api/* is unavailable on this static host (HTTP ${res.status}). Use the live Development Server URL or deploy the full-stack backend.`;
+    return `Cannot ${fallbackVerb} in Git repository because the backend API at /api/* is unavailable on this host (HTTP ${res.status}). Use the live Development Server URL or deploy the /api backend.`;
   }
   return `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
 }
@@ -1336,14 +1418,18 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
     const contentType = res.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
     if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save artifact", data?.error));
+      throw new Error(formatRepoWriteError(res, "save artifact", data?.error || data));
     }
+    recordRepoWriteInfo(data);
     if (data?.artifact) {
-      const codeMatch = getCodeArtifacts().find(
-        (c) =>
-          c.id === data.artifact.id ||
-          (c.artifactId && data.artifact.artifactId && c.artifactId.toUpperCase() === data.artifact.artifactId.toUpperCase())
-      );
+      const codeMatch =
+        getCodeArtifacts().find((c) => c.id === data.artifact.id) ||
+        getCodeArtifacts().find(
+          (c) =>
+            c.artifactId &&
+            data.artifact.artifactId &&
+            String(c.artifactId).toUpperCase() === String(data.artifact.artifactId).toUpperCase()
+        );
       normalized = mergeRepoArtifactRecord(codeMatch, data.artifact);
     }
   }
@@ -1377,8 +1463,9 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
     const contentType = res.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
     if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "delete artifact", data?.error));
+      throw new Error(formatRepoWriteError(res, "delete artifact", data?.error || data));
     }
+    recordRepoWriteInfo(data);
   }
 
   cachedRepoDiskSnapshot = null;
@@ -1415,8 +1502,9 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     const contentType = res.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
     if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save specimen", data?.error));
+      throw new Error(formatRepoWriteError(res, "save specimen", data?.error || data));
     }
+    recordRepoWriteInfo(data);
     if (data?.specimen) {
       normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
     }
@@ -1469,8 +1557,9 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
     const contentType = res.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
     if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "delete specimen", data?.error));
+      throw new Error(formatRepoWriteError(res, "delete specimen", data?.error || data));
     }
+    recordRepoWriteInfo(data);
   }
 
   cachedRepoDiskSnapshot = null;

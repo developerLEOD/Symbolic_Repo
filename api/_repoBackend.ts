@@ -10,33 +10,46 @@ export interface RepoBackendOptions {
   rootDir?: string;
 }
 
-function isReadOnlyFsError(err: any): boolean {
-  const code = String(err?.code || "").toUpperCase();
-  return code === "EROFS" || code === "EACCES" || code === "EPERM";
-}
-
-function getGitHubSyncConfig(): {
+export interface GitHubSyncConfig {
   token: string;
   owner: string;
   repo: string;
   branch: string;
-} | null {
-  const token = (process.env.GITHUB_TOKEN || "").trim();
-  const rawRepo = (process.env.GITHUB_REPO || "").trim();
-  let owner = (process.env.GITHUB_OWNER || "").trim();
+}
+
+export function isReadOnlyFsError(err: any): boolean {
+  const code = String(err?.code || "").toUpperCase();
+  return code === "EROFS" || code === "EACCES" || code === "EPERM";
+}
+
+export function getGitHubSyncConfig(): GitHubSyncConfig | null {
+  const token = String(process.env.GITHUB_TOKEN || "").trim();
+  const rawRepo = String(process.env.GITHUB_REPO || "").trim();
+  let owner = String(process.env.GITHUB_OWNER || "").trim();
   let repo = rawRepo;
   if (!owner && rawRepo.includes("/")) {
     const parts = rawRepo.split("/");
-    owner = parts[0]?.trim() || "";
-    repo = parts[1]?.trim() || "";
+    owner = (parts[0] || "").trim();
+    repo = (parts[1] || "").trim();
   }
-  const branch = (process.env.GITHUB_BRANCH || "main").trim();
+  const branch = String(process.env.GITHUB_BRANCH || "main").trim() || "main";
   if (!token || !owner || !repo) return null;
   return { token, owner, repo, branch };
 }
 
+function githubHeaders(token: string, extra?: Record<string, string>): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "symbolic-muslims-studio",
+    "Cache-Control": "no-cache",
+    ...(extra || {}),
+  };
+}
+
 async function githubApiRequest(
-  cfg: { token: string; owner: string; repo: string; branch: string },
+  cfg: GitHubSyncConfig,
   repoRelativePath: string,
   method: "GET" | "PUT" | "DELETE",
   body?: Record<string, any>
@@ -50,20 +63,18 @@ async function githubApiRequest(
 
   const res = await fetch(url, {
     method,
-    headers: {
-      Authorization: `Bearer ${cfg.token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "symbolic-muslims-studio",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
+    headers: githubHeaders(cfg.token, body ? { "Content-Type": "application/json" } : undefined),
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await res.json().catch(() => null);
   return { status: res.status, data };
 }
 
-async function upsertFileToGitHub(repoRelativePath: string, contentBuffer: Buffer, commitMessage: string): Promise<boolean> {
+export async function upsertFileToGitHub(
+  repoRelativePath: string,
+  contentBuffer: Buffer,
+  commitMessage: string
+): Promise<boolean> {
   const cfg = getGitHubSyncConfig();
   if (!cfg) return false;
   const cleanRel = repoRelativePath.replace(/^\/+/, "");
@@ -110,22 +121,89 @@ async function deleteDirectoryFromGitHub(repoRelativeDir: string, commitMessage:
   return true;
 }
 
-async function fetchGitHubFileJson(
-  cfg: { token: string; owner: string; repo: string; branch: string },
+export async function fetchGitHubFileBuffer(
+  cfg: GitHubSyncConfig,
   repoRelativePath: string
-): Promise<any | null> {
+): Promise<Buffer | null> {
   const cleanRel = repoRelativePath.replace(/^\/+/, "");
   const res = await githubApiRequest(cfg, cleanRel, "GET");
-  if (res.status !== 200 || !res.data?.content) return null;
+  if (res.status !== 200) return null;
+  if (res.data?.content) {
+    return Buffer.from(String(res.data.content), "base64");
+  }
+  if (res.data?.sha) {
+    const blobUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/git/blobs/${encodeURIComponent(res.data.sha)}`;
+    const blobRes = await fetch(blobUrl, { headers: githubHeaders(cfg.token) });
+    if (!blobRes.ok) return null;
+    const blobData = await blobRes.json().catch(() => null);
+    if (blobData?.content) {
+      return Buffer.from(String(blobData.content), "base64");
+    }
+  }
+  return null;
+}
+
+export async function fetchGitHubFileJson(
+  cfg: GitHubSyncConfig,
+  repoRelativePath: string
+): Promise<any | null> {
+  const buf = await fetchGitHubFileBuffer(cfg, repoRelativePath);
+  if (!buf) return null;
   try {
-    const raw = Buffer.from(String(res.data.content), "base64").toString("utf-8");
+    return JSON.parse(buf.toString("utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+async function fetchGitHubBlobJson(cfg: GitHubSyncConfig, sha: string): Promise<any | null> {
+  const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/git/blobs/${encodeURIComponent(sha)}`;
+  const res = await fetch(url, { headers: githubHeaders(cfg.token) });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data?.content) return null;
+  try {
+    const raw = Buffer.from(String(data.content), "base64").toString("utf-8");
     return JSON.parse(raw);
   } catch {
     return null;
   }
 }
 
-async function commitLocalGitPathsIfRepo(rootDir: string, relativePaths: string[], commitMessage: string): Promise<boolean> {
+interface GitTreeItem {
+  path: string;
+  type: "blob" | "tree";
+  sha: string;
+}
+
+async function fetchGitHubRepoTree(cfg: GitHubSyncConfig): Promise<GitTreeItem[] | null> {
+  try {
+    const branchUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/branches/${encodeURIComponent(cfg.branch)}`;
+    const branchRes = await fetch(branchUrl, { headers: githubHeaders(cfg.token) });
+    let treeRef = cfg.branch;
+    if (branchRes.ok) {
+      const branchData = await branchRes.json().catch(() => null);
+      if (branchData?.commit?.sha) {
+        treeRef = branchData.commit.sha;
+      }
+    }
+
+    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/git/trees/${encodeURIComponent(treeRef)}?recursive=1`;
+    const treeRes = await fetch(treeUrl, { headers: githubHeaders(cfg.token) });
+    if (!treeRes.ok) return null;
+    const treeData = await treeRes.json().catch(() => null);
+    if (!Array.isArray(treeData?.tree)) return null;
+    return treeData.tree as GitTreeItem[];
+  } catch {
+    return null;
+  }
+}
+
+export async function commitLocalGitPathsIfRepo(
+  rootDir: string,
+  relativePaths: string[],
+  commitMessage: string
+): Promise<boolean> {
   if (!fs.existsSync(path.join(rootDir, ".git"))) return false;
   try {
     await execFileAsync("git", ["add", "-A", "--", ...relativePaths], { cwd: rootDir });
@@ -139,13 +217,96 @@ async function commitLocalGitPathsIfRepo(rootDir: string, relativePaths: string[
   }
 }
 
-const sanitizeRepoSlug = (val: string, fallback = "item") => {
-  const cleaned = String(val || "")
+export async function persistRepoFiles(
+  rootDir: string,
+  files: Array<{ relPath: string; buffer: Buffer }>,
+  commitMsg: string
+): Promise<{ storageTarget: string; githubConfigured: boolean }> {
+  const ghCfg = getGitHubSyncConfig();
+  let diskWritten = false;
+  let diskReadOnly = false;
+
+  for (const file of files) {
+    const absPath = path.resolve(rootDir, file.relPath);
+    if (!absPath.startsWith(path.resolve(rootDir) + path.sep)) {
+      throw new Error("Invalid repository file path");
+    }
+    try {
+      const dir = path.dirname(absPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(absPath, file.buffer);
+      diskWritten = true;
+    } catch (err) {
+      if (isReadOnlyFsError(err)) {
+        diskReadOnly = true;
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  let githubSynced = false;
+  if (ghCfg) {
+    for (const file of files) {
+      const synced = await upsertFileToGitHub(file.relPath, file.buffer, commitMsg);
+      if (synced) githubSynced = true;
+    }
+  }
+
+  if (diskReadOnly && !githubSynced) {
+    const e: any = new Error(
+      "Read-only deployment detected without GitHub credentials. Set GITHUB_TOKEN, GITHUB_OWNER, and GITHUB_REPO env vars or save via the live Development Server."
+    );
+    e.statusCode = 503;
+    throw e;
+  }
+
+  const localGitCommitted = diskWritten
+    ? await commitLocalGitPathsIfRepo(
+        rootDir,
+        files.map((f) => f.relPath),
+        commitMsg
+      )
+    : false;
+
+  const storageTarget =
+    githubSynced && diskWritten
+      ? "disk+github"
+      : githubSynced
+      ? "github"
+      : localGitCommitted
+      ? "disk+git"
+      : "disk";
+
+  return { storageTarget, githubConfigured: Boolean(ghCfg) };
+}
+
+const sanitizeRepoSlug = (val: unknown, fallback = "item") => {
+  const cleaned = String(val ?? "")
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
   return cleaned || fallback;
+};
+
+const isSafeRepoRelativePath = (rel: string, allowedPrefixes: string[]): string | null => {
+  if (!rel || typeof rel !== "string") return null;
+  const clean = rel.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!clean || clean.includes("..") || clean.includes("\0")) return null;
+  if (!allowedPrefixes.some((p) => clean.startsWith(p))) return null;
+  return clean;
+};
+
+const rewriteRemoteUploadRef = (urlOrRef: any, useRemoteProxy: boolean): any => {
+  if (!useRemoteProxy || typeof urlOrRef !== "string") return urlOrRef;
+  if (urlOrRef.startsWith("/uploads/artifacts/")) {
+    const repoPath = `public${urlOrRef}`;
+    return `/api/repo-artifacts/asset?p=${encodeURIComponent(repoPath)}`;
+  }
+  return urlOrRef;
 };
 
 export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): express.Router {
@@ -156,30 +317,146 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
 
   const router = express.Router();
 
+  const defaultCampaign = {
+    enabled: true,
+    targetArtifactId: "art_sumud_02",
+    bannerText: "",
+    updatedAt: 1710000000000,
+  };
+
+  const normalizeCampaignObj = (parsed: any, fallback = defaultCampaign) => ({
+    enabled: typeof parsed?.enabled === "boolean" ? parsed.enabled : fallback.enabled,
+    targetArtifactId: typeof parsed?.targetArtifactId === "string" ? parsed.targetArtifactId : "",
+    bannerText: typeof parsed?.bannerText === "string" ? parsed.bannerText : "",
+    updatedAt: typeof parsed?.updatedAt === "number" ? parsed.updatedAt : fallback.updatedAt,
+  });
+
   const readCampaignFromDisk = () => {
-    const defaults = {
-      enabled: true,
-      targetArtifactId: "art_sumud_02",
-      bannerText: "",
-      updatedAt: 1710000000000,
-    };
     try {
-      if (!fs.existsSync(repoCampaignPath)) return defaults;
+      if (!fs.existsSync(repoCampaignPath)) return defaultCampaign;
       const parsed = JSON.parse(fs.readFileSync(repoCampaignPath, "utf-8"));
-      return {
-        enabled: typeof parsed?.enabled === "boolean" ? parsed.enabled : defaults.enabled,
-        targetArtifactId: typeof parsed?.targetArtifactId === "string" ? parsed.targetArtifactId : "",
-        bannerText: typeof parsed?.bannerText === "string" ? parsed.bannerText : "",
-        updatedAt: typeof parsed?.updatedAt === "number" ? parsed.updatedAt : defaults.updatedAt,
-      };
+      return normalizeCampaignObj(parsed, defaultCampaign);
     } catch {
-      return defaults;
+      return defaultCampaign;
     }
+  };
+
+  const readCatalogFromGitHub = async (cfg: GitHubSyncConfig) => {
+    const tree = await fetchGitHubRepoTree(cfg);
+    if (!tree) return null;
+
+    const artJsonMap = new Map<string, GitTreeItem>();
+    const specJsonList: Array<{ artFolder: string; specFolder: string; item: GitTreeItem }> = [];
+    let campaignItem: GitTreeItem | null = null;
+
+    for (const item of tree) {
+      if (item.type !== "blob") continue;
+      if (item.path === "src/Artifacts/site-campaign.json") {
+        campaignItem = item;
+        continue;
+      }
+      const artMatch = item.path.match(/^src\/Artifacts\/([^/]+)\/artifact\.json$/i);
+      if (artMatch) {
+        const folder = artMatch[1];
+        if (!folder.startsWith("_")) {
+          artJsonMap.set(folder, item);
+        }
+        continue;
+      }
+      const specMatch = item.path.match(/^src\/Artifacts\/([^/]+)\/([^/]+)\/[^/]+\.json$/i);
+      if (specMatch) {
+        const [, artFolder, specFolder] = specMatch;
+        if (!artFolder.startsWith("_") && !specFolder.startsWith("_") && specFolder.toLowerCase() !== "artifact") {
+          specJsonList.push({ artFolder, specFolder, item });
+        }
+      }
+    }
+
+    const useRemoteProxy = Boolean(process.env.VERCEL);
+    const artifacts: any[] = [];
+    const specimens: any[] = [];
+    const specIdsByFolder = new Map<string, string[]>();
+
+    const parsedSpecimens = await Promise.all(
+      specJsonList.map(async ({ artFolder, specFolder, item }) => {
+        const specData = await fetchGitHubBlobJson(cfg, item.sha);
+        return { artFolder, specFolder, specData };
+      })
+    );
+
+    const parsedArtifacts = await Promise.all(
+      Array.from(artJsonMap.entries()).map(async ([artFolder, item]) => {
+        const artData = await fetchGitHubBlobJson(cfg, item.sha);
+        return { artFolder, artData };
+      })
+    );
+
+    const artIdByFolder = new Map<string, string>();
+    for (const { artFolder, artData } of parsedArtifacts) {
+      if (!artData || typeof artData !== "object") continue;
+      const artifactId = artData.id || `art_${artFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      artIdByFolder.set(artFolder, artifactId);
+    }
+
+    for (const { artFolder, specFolder, specData } of parsedSpecimens) {
+      if (!specData || typeof specData !== "object") continue;
+      const parentArtifactId = specData.parentArtifactId || artIdByFolder.get(artFolder) || `art_${artFolder}`;
+      const specId = specData.id || `spec_${artFolder}_${specFolder.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      const list = specIdsByFolder.get(artFolder) || [];
+      if (!list.includes(specId)) list.push(specId);
+      specIdsByFolder.set(artFolder, list);
+
+      const images = Array.isArray(specData.images)
+        ? specData.images.map((img: any) => rewriteRemoteUploadRef(img, useRemoteProxy))
+        : specData.images;
+
+      specimens.push({
+        ...specData,
+        id: specId,
+        parentArtifactId,
+        images,
+        _repoArtifactFolder: artFolder,
+        _repoSpecimenFolder: specFolder,
+      });
+    }
+
+    for (const { artFolder, artData } of parsedArtifacts) {
+      if (!artData || typeof artData !== "object") continue;
+      const artifactId = artIdByFolder.get(artFolder)!;
+      const existingOrderIds: string[] = Array.isArray(artData.specimenIds) ? artData.specimenIds : [];
+      const foundSpecIds = specIdsByFolder.get(artFolder) || [];
+      const specimenIds = [
+        ...existingOrderIds.filter((id) => foundSpecIds.includes(id)),
+        ...foundSpecIds.filter((id) => !existingOrderIds.includes(id)),
+      ];
+
+      artifacts.push({
+        ...artData,
+        id: artifactId,
+        graphic: rewriteRemoteUploadRef(artData.graphic, useRemoteProxy),
+        thumbnailImage: rewriteRemoteUploadRef(artData.thumbnailImage, useRemoteProxy),
+        images: Array.isArray(artData.images)
+          ? artData.images.map((img: any) => rewriteRemoteUploadRef(img, useRemoteProxy))
+          : artData.images,
+        specimenIds,
+        _repoFolder: artFolder,
+      });
+    }
+
+    let campaign = readCampaignFromDisk();
+    if (campaignItem) {
+      const remoteCamp = await fetchGitHubBlobJson(cfg, campaignItem.sha);
+      if (remoteCamp && typeof remoteCamp === "object") {
+        campaign = normalizeCampaignObj(remoteCamp, campaign);
+      }
+    }
+
+    return { artifacts, specimens, campaign };
   };
 
   const findArtifactFolderOnDisk = (idOrArtifactId: string): string | null => {
     if (!fs.existsSync(repoArtifactsDir) || !idOrArtifactId) return null;
-    const target = idOrArtifactId.toLowerCase();
+    const target = String(idOrArtifactId).toLowerCase();
     const entries = fs.readdirSync(repoArtifactsDir, { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
@@ -198,6 +475,29 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
             return entry.name;
           }
         } catch {}
+      }
+    }
+    return null;
+  };
+
+  const findArtifactInGitHub = async (
+    cfg: GitHubSyncConfig,
+    idOrArtifactId: string
+  ): Promise<{ folder: string; json: any } | null> => {
+    if (!idOrArtifactId) return null;
+    const catalog = await readCatalogFromGitHub(cfg);
+    if (!catalog) return null;
+    const target = String(idOrArtifactId).toLowerCase();
+    for (const art of catalog.artifacts) {
+      const folder = art._repoFolder;
+      if (!folder) continue;
+      if (
+        folder.toLowerCase() === target ||
+        `art_${folder}`.toLowerCase() === target ||
+        String(art.id || "").toLowerCase() === target ||
+        String(art.artifactId || "").toLowerCase() === target
+      ) {
+        return { folder, json: art };
       }
     }
     return null;
@@ -250,63 +550,52 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
     return `/uploads/artifacts/${safeSub}/${filename}`;
   };
 
-  const commitFilesToDiskAndGitHub = async (
-    files: Array<{ relPath: string; buffer: Buffer }>,
-    commitMsg: string
-  ): Promise<{ storageTarget: string }> => {
-    let diskWritten = false;
-    let diskReadOnly = false;
-    for (const file of files) {
-      try {
-        const absPath = path.resolve(rootDir, file.relPath);
-        const dir = path.dirname(absPath);
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true });
-        }
-        fs.writeFileSync(absPath, file.buffer);
-        diskWritten = true;
-      } catch (err) {
-        if (isReadOnlyFsError(err)) {
-          diskReadOnly = true;
-        } else {
-          throw err;
+  // GET /api/repo-artifacts/asset?p=public/uploads/artifacts/...
+  router.get("/asset", async (req, res) => {
+    try {
+      const cleanRel = isSafeRepoRelativePath(String(req.query?.p || ""), [
+        "public/uploads/artifacts/",
+        "public/uploads/hero/",
+        "src/Artifacts/",
+      ]);
+      if (!cleanRel) {
+        return res.status(400).json({ error: "Invalid asset path" });
+      }
+
+      const ext = path.extname(cleanRel).toLowerCase();
+      const mimeMap: Record<string, string> = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".svg": "image/svg+xml",
+        ".gif": "image/gif",
+      };
+      const contentType = mimeMap[ext] || "application/octet-stream";
+
+      const absLocal = path.resolve(rootDir, cleanRel);
+      let buf: Buffer | null = null;
+      if (absLocal.startsWith(path.resolve(rootDir) + path.sep) && fs.existsSync(absLocal)) {
+        buf = fs.readFileSync(absLocal);
+      } else {
+        const ghCfg = getGitHubSyncConfig();
+        if (ghCfg) {
+          buf = await fetchGitHubFileBuffer(ghCfg, cleanRel);
         }
       }
+
+      if (!buf) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=60");
+      return res.send(buf);
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to load asset" });
     }
-
-    let githubSynced = false;
-    for (const file of files) {
-      const synced = await upsertFileToGitHub(file.relPath, file.buffer, commitMsg);
-      if (synced) githubSynced = true;
-    }
-
-    if (diskReadOnly && !githubSynced) {
-      const e: any = new Error(
-        "Read-only deployment detected without GitHub credentials. Set GITHUB_TOKEN, GITHUB_OWNER, and GITHUB_REPO env vars or run via the live Development Server."
-      );
-      e.statusCode = 503;
-      throw e;
-    }
-
-    const localGitCommitted = diskWritten
-      ? await commitLocalGitPathsIfRepo(
-          rootDir,
-          files.map((f) => f.relPath),
-          commitMsg
-        )
-      : false;
-
-    const storageTarget =
-      githubSynced && diskWritten
-        ? "disk+github"
-        : githubSynced
-        ? "github"
-        : localGitCommitted
-        ? "disk+git"
-        : "disk";
-
-    return { storageTarget };
-  };
+  });
 
   // GET /api/repo-artifacts
   router.get("/", async (_req, res) => {
@@ -314,14 +603,32 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
       const ghCfg = getGitHubSyncConfig();
 
+      // On read-only hosts (e.g. Vercel) with GitHub configured, or if local directory is absent,
+      // read live repository catalog directly from GitHub so changes appear immediately without rebuild delay.
+      if (ghCfg && (process.env.VERCEL || !fs.existsSync(repoArtifactsDir))) {
+        const remote = await readCatalogFromGitHub(ghCfg);
+        if (remote) {
+          return res.json({
+            success: true,
+            authoritative: true,
+            source: "github",
+            githubConfigured: true,
+            artifacts: remote.artifacts,
+            specimens: remote.specimens,
+            campaign: remote.campaign,
+          });
+        }
+      }
+
       if (!fs.existsSync(repoArtifactsDir)) {
         const remoteCamp = ghCfg ? await fetchGitHubFileJson(ghCfg, "src/Artifacts/site-campaign.json") : null;
         return res.json({
           success: false,
           authoritative: false,
+          githubConfigured: Boolean(ghCfg),
           artifacts: [],
           specimens: [],
-          campaign: remoteCamp || readCampaignFromDisk(),
+          campaign: remoteCamp ? normalizeCampaignObj(remoteCamp) : readCampaignFromDisk(),
         });
       }
 
@@ -384,53 +691,74 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         });
       }
 
-      // On read-only hosts (e.g. Vercel) with GitHub configured, prefer live campaign config from GitHub if newer
       let campaign = readCampaignFromDisk();
       if (process.env.VERCEL && ghCfg) {
         const remoteCamp = await fetchGitHubFileJson(ghCfg, "src/Artifacts/site-campaign.json");
         if (remoteCamp && typeof remoteCamp === "object") {
-          campaign = {
-            enabled: typeof remoteCamp.enabled === "boolean" ? remoteCamp.enabled : campaign.enabled,
-            targetArtifactId: typeof remoteCamp.targetArtifactId === "string" ? remoteCamp.targetArtifactId : campaign.targetArtifactId,
-            bannerText: typeof remoteCamp.bannerText === "string" ? remoteCamp.bannerText : campaign.bannerText,
-            updatedAt: typeof remoteCamp.updatedAt === "number" ? remoteCamp.updatedAt : campaign.updatedAt,
-          };
+          campaign = normalizeCampaignObj(remoteCamp, campaign);
         }
       }
 
       return res.json({
         success: true,
         authoritative: true,
+        source: "disk",
+        githubConfigured: Boolean(ghCfg),
         artifacts,
         specimens,
         campaign,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || "Failed to read repo artifacts" });
+      return res.status(500).json({ success: false, error: String(err?.message || "Failed to read repo artifacts") });
     }
   });
 
   // POST /api/repo-artifacts/save-artifact
   router.post("/save-artifact", async (req, res) => {
     try {
+      const ghCfg = getGitHubSyncConfig();
       const incoming = req.body?.artifact || req.body;
       if (!incoming || typeof incoming !== "object") {
         return res.status(400).json({ error: "Missing artifact payload" });
       }
 
-      const existingFolder =
-        findArtifactFolderOnDisk(incoming.id) ||
-        findArtifactFolderOnDisk(incoming.artifactId);
-      const artFolder =
+      const hasIncomingId = typeof incoming.id === "string" && incoming.id.trim().length > 0;
+      let existingFolder = hasIncomingId
+        ? findArtifactFolderOnDisk(incoming.id)
+        : findArtifactFolderOnDisk(incoming.artifactId);
+      let existingJson: any = {};
+
+      if (existingFolder) {
+        const artJsonPath = path.join(repoArtifactsDir, existingFolder, "artifact.json");
+        if (fs.existsSync(artJsonPath)) {
+          try {
+            existingJson = JSON.parse(fs.readFileSync(artJsonPath, "utf-8"));
+          } catch {}
+        }
+      }
+
+      if (ghCfg && (process.env.VERCEL || !existingFolder)) {
+        const remoteMatch = hasIncomingId
+          ? await findArtifactInGitHub(ghCfg, incoming.id)
+          : await findArtifactInGitHub(ghCfg, incoming.artifactId);
+        if (remoteMatch) {
+          if (!existingFolder) existingFolder = remoteMatch.folder;
+          if (process.env.VERCEL || Object.keys(existingJson).length === 0) {
+            existingJson = remoteMatch.json || existingJson;
+          }
+        } else if (process.env.VERCEL && existingFolder) {
+          const remoteJson = await fetchGitHubFileJson(ghCfg, `src/Artifacts/${existingFolder}/artifact.json`);
+          if (remoteJson && typeof remoteJson === "object") {
+            existingJson = remoteJson;
+          }
+        }
+      }
+
+      let artFolder =
         existingFolder ||
         sanitizeRepoSlug(incoming.name || incoming.artifactId || incoming.id, `artifact-${Date.now()}`);
-      const artJsonPath = path.join(repoArtifactsDir, artFolder, "artifact.json");
-
-      let existingJson: any = {};
-      if (fs.existsSync(artJsonPath)) {
-        try {
-          existingJson = JSON.parse(fs.readFileSync(artJsonPath, "utf-8"));
-        } catch {}
+      if (!existingFolder && fs.existsSync(path.join(repoArtifactsDir, artFolder, "artifact.json"))) {
+        artFolder = `${artFolder}-${Date.now().toString(36).slice(-4)}`;
       }
 
       const stagedWrites: Array<{ relPath: string; buffer: Buffer }> = [];
@@ -459,11 +787,12 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       })();
 
       const { specimens: _omit, _repoFolder: _omitRepo, ...cleanIncoming } = incoming;
+      const { _repoFolder: _omitExistingRepo, ...cleanExisting } = existingJson || {};
       const mergedJson: any = {
-        ...existingJson,
+        ...cleanExisting,
         ...cleanIncoming,
-        graphic: graphicUrl || existingJson.graphic || "",
-        thumbnailImage: graphicUrl || existingJson.thumbnailImage || "",
+        graphic: graphicUrl || cleanExisting.graphic || "",
+        thumbnailImage: graphicUrl || cleanExisting.thumbnailImage || "",
         images: normalizedImages,
         updatedAt: Date.now(),
       };
@@ -479,26 +808,44 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       stagedWrites.unshift({ relPath: repoRelJson, buffer: Buffer.from(jsonStr, "utf-8") });
 
       const commitMsg = `chore(artifacts): save ${mergedJson.name || mergedJson.artifactId || artFolder}`;
-      const { storageTarget } = await commitFilesToDiskAndGitHub(stagedWrites, commitMsg);
+      const { storageTarget, githubConfigured } = await persistRepoFiles(rootDir, stagedWrites, commitMsg);
+
+      const useRemoteProxy = Boolean(process.env.VERCEL);
+      const responseArtifact = {
+        ...mergedJson,
+        graphic: rewriteRemoteUploadRef(mergedJson.graphic, useRemoteProxy),
+        thumbnailImage: rewriteRemoteUploadRef(mergedJson.thumbnailImage, useRemoteProxy),
+        images: Array.isArray(mergedJson.images)
+          ? mergedJson.images.map((img: any) => rewriteRemoteUploadRef(img, useRemoteProxy))
+          : mergedJson.images,
+        _repoFolder: artFolder,
+      };
 
       return res.json({
         success: true,
         folder: artFolder,
         storageTarget,
-        artifact: { ...mergedJson, _repoFolder: artFolder },
+        githubConfigured,
+        artifact: responseArtifact,
       });
     } catch (err: any) {
-      return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save artifact to repo" });
+      return res.status(err?.statusCode || 500).json({ error: String(err?.message || "Failed to save artifact to repo") });
     }
   });
 
   // POST|DELETE /api/repo-artifacts/delete-artifact
   const handleDeleteArtifactReq = async (req: express.Request, res: express.Response) => {
     try {
+      const ghCfg = getGitHubSyncConfig();
       const artifactId = String(req.body?.artifactId || req.query?.artifactId || "").trim();
       if (!artifactId) return res.status(400).json({ error: "Missing artifactId" });
 
-      const artFolder = findArtifactFolderOnDisk(artifactId);
+      let artFolder = findArtifactFolderOnDisk(artifactId);
+      if (!artFolder && ghCfg) {
+        const remoteMatch = await findArtifactInGitHub(ghCfg, artifactId);
+        if (remoteMatch) artFolder = remoteMatch.folder;
+      }
+
       const affectedRelPaths: string[] = [];
       let diskReadOnly = false;
 
@@ -525,7 +872,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
 
       const commitMsg = `chore(artifacts): delete ${artFolder || artifactId}`;
       let githubSynced = false;
-      if (artFolder) {
+      if (artFolder && ghCfg) {
         githubSynced = await deleteDirectoryFromGitHub(`src/Artifacts/${artFolder}`, commitMsg);
         await deleteDirectoryFromGitHub(`public/uploads/artifacts/${sanitizeRepoSlug(artFolder, "general")}`, commitMsg);
       }
@@ -545,6 +892,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       return res.json({
         success: true,
         deletedFolder: artFolder,
+        githubConfigured: Boolean(ghCfg),
         storageTarget:
           githubSynced && !diskReadOnly
             ? "disk+github"
@@ -555,7 +903,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
             : "disk",
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || "Failed to delete artifact from repo" });
+      return res.status(500).json({ error: String(err?.message || "Failed to delete artifact from repo") });
     }
   };
   router.post("/delete-artifact", handleDeleteArtifactReq);
@@ -564,19 +912,42 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
   // POST /api/repo-artifacts/save-specimen
   router.post("/save-specimen", async (req, res) => {
     try {
+      const ghCfg = getGitHubSyncConfig();
       const incoming = req.body?.specimen || req.body;
       if (!incoming || typeof incoming !== "object") {
         return res.status(400).json({ error: "Missing specimen payload" });
       }
 
-      const parentId = incoming.parentArtifactId || "";
-      const artFolder =
+      const parentId = String(incoming.parentArtifactId || "");
+      let artFolder =
         findArtifactFolderOnDisk(parentId) ||
-        findArtifactFolderOnDisk(incoming.artifactName || "") ||
-        sanitizeRepoSlug(parentId || "unassigned", "unassigned");
+        findArtifactFolderOnDisk(String(incoming.artifactName || ""));
+
+      let remoteCatalog: Awaited<ReturnType<typeof readCatalogFromGitHub>> | null = null;
+      if (ghCfg && (process.env.VERCEL || !artFolder)) {
+        remoteCatalog = await readCatalogFromGitHub(ghCfg);
+        if (!artFolder && remoteCatalog) {
+          const targetLower = parentId.toLowerCase();
+          const nameLower = String(incoming.artifactName || "").toLowerCase();
+          const matchedArt = remoteCatalog.artifacts.find(
+            (a) =>
+              a._repoFolder?.toLowerCase() === targetLower ||
+              String(a.id || "").toLowerCase() === targetLower ||
+              String(a.artifactId || "").toLowerCase() === targetLower ||
+              (nameLower && String(a.name || "").toLowerCase() === nameLower)
+          );
+          if (matchedArt?._repoFolder) artFolder = matchedArt._repoFolder;
+        }
+      }
+
+      if (!artFolder) {
+        artFolder = sanitizeRepoSlug(parentId || "unassigned", "unassigned");
+      }
 
       const artDir = path.join(repoArtifactsDir, artFolder);
       let specFolder: string | null = null;
+      let existingSpec: any = {};
+
       if (fs.existsSync(artDir)) {
         const subEntries = fs.readdirSync(artDir, { withFileTypes: true });
         for (const sub of subEntries) {
@@ -588,14 +959,33 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
               const parsed = JSON.parse(fs.readFileSync(path.join(candidatePath, jf), "utf-8"));
               if (
                 (incoming.id && parsed.id === incoming.id) ||
-                (incoming.sku && parsed.sku && parsed.sku.toLowerCase() === incoming.sku.toLowerCase())
+                (incoming.sku && parsed.sku && String(parsed.sku).toLowerCase() === String(incoming.sku).toLowerCase())
               ) {
                 specFolder = sub.name;
+                existingSpec = parsed;
                 break;
               }
             } catch {}
           }
           if (specFolder) break;
+        }
+      }
+
+      if (ghCfg && (!specFolder || process.env.VERCEL)) {
+        const catalog = remoteCatalog || (await readCatalogFromGitHub(ghCfg));
+        if (catalog) {
+          const matchedRemoteSpec = catalog.specimens.find(
+            (s) =>
+              (s._repoArtifactFolder === artFolder || !specFolder) &&
+              ((incoming.id && s.id === incoming.id) ||
+                (incoming.sku && s.sku && String(s.sku).toLowerCase() === String(incoming.sku).toLowerCase()))
+          );
+          if (matchedRemoteSpec) {
+            if (!specFolder) specFolder = matchedRemoteSpec._repoSpecimenFolder || null;
+            if (process.env.VERCEL || Object.keys(existingSpec).length === 0) {
+              existingSpec = matchedRemoteSpec;
+            }
+          }
         }
       }
 
@@ -610,8 +1000,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       const targetJsonFile = existingJsonFiles[0] || "specimen.json";
       const targetJsonPath = path.join(specDir, targetJsonFile);
 
-      let existingSpec: any = {};
-      if (fs.existsSync(targetJsonPath)) {
+      if (Object.keys(existingSpec).length === 0 && fs.existsSync(targetJsonPath)) {
         try {
           existingSpec = JSON.parse(fs.readFileSync(targetJsonPath, "utf-8"));
         } catch {}
@@ -625,8 +1014,9 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         : existingSpec.images || [];
 
       const { _repoArtifactFolder: _o1, _repoSpecimenFolder: _o2, ...cleanSpec } = incoming;
+      const { _repoArtifactFolder: _eo1, _repoSpecimenFolder: _eo2, ...cleanExistingSpec } = existingSpec || {};
       const mergedSpec = {
-        ...existingSpec,
+        ...cleanExistingSpec,
         ...cleanSpec,
         images: savedImages,
         updatedAt: Date.now(),
@@ -638,10 +1028,19 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         buffer: Buffer.from(jsonStr, "utf-8"),
       });
 
-      const parentArtJsonPath = path.join(artDir, "artifact.json");
-      if (mergedSpec.id && fs.existsSync(parentArtJsonPath)) {
-        try {
-          const parentJson = JSON.parse(fs.readFileSync(parentArtJsonPath, "utf-8"));
+      // Link specimen id onto parent artifact.json (from GitHub or disk)
+      if (mergedSpec.id) {
+        let parentJson: any = null;
+        if (process.env.VERCEL && ghCfg) {
+          parentJson = await fetchGitHubFileJson(ghCfg, `src/Artifacts/${artFolder}/artifact.json`);
+        }
+        const parentArtJsonPath = path.join(artDir, "artifact.json");
+        if (!parentJson && fs.existsSync(parentArtJsonPath)) {
+          try {
+            parentJson = JSON.parse(fs.readFileSync(parentArtJsonPath, "utf-8"));
+          } catch {}
+        }
+        if (parentJson && typeof parentJson === "object") {
           const ids = Array.isArray(parentJson.specimenIds) ? parentJson.specimenIds : [];
           if (!ids.includes(mergedSpec.id)) {
             parentJson.specimenIds = [...ids, mergedSpec.id];
@@ -650,29 +1049,35 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
               buffer: Buffer.from(JSON.stringify(parentJson, null, 2), "utf-8"),
             });
           }
-        } catch {}
+        }
       }
 
       const commitMsg = `chore(specimens): save ${mergedSpec.medium || specFolder} under ${artFolder}`;
-      const { storageTarget } = await commitFilesToDiskAndGitHub(stagedWrites, commitMsg);
+      const { storageTarget, githubConfigured } = await persistRepoFiles(rootDir, stagedWrites, commitMsg);
 
+      const useRemoteProxy = Boolean(process.env.VERCEL);
       return res.json({
         success: true,
         storageTarget,
+        githubConfigured,
         specimen: {
           ...mergedSpec,
+          images: Array.isArray(mergedSpec.images)
+            ? mergedSpec.images.map((img: any) => rewriteRemoteUploadRef(img, useRemoteProxy))
+            : mergedSpec.images,
           _repoArtifactFolder: artFolder,
           _repoSpecimenFolder: specFolder,
         },
       });
     } catch (err: any) {
-      return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save specimen to repo" });
+      return res.status(err?.statusCode || 500).json({ error: String(err?.message || "Failed to save specimen to repo") });
     }
   });
 
   // POST|DELETE /api/repo-artifacts/delete-specimen
   const handleDeleteSpecimenReq = async (req: express.Request, res: express.Response) => {
     try {
+      const ghCfg = getGitHubSyncConfig();
       const specimenId = String(req.body?.specimenId || req.query?.specimenId || "").trim();
       if (!specimenId) return res.status(400).json({ error: "Missing specimenId" });
 
@@ -734,9 +1139,23 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         }
       }
 
+      if (ghCfg && !deletedSpecFolder) {
+        const remoteCatalog = await readCatalogFromGitHub(ghCfg);
+        const match = remoteCatalog?.specimens.find((s) => s.id === specimenId);
+        if (match?._repoArtifactFolder && match?._repoSpecimenFolder) {
+          deletedArtFolder = match._repoArtifactFolder;
+          deletedSpecFolder = match._repoSpecimenFolder;
+          const parentJson = await fetchGitHubFileJson(ghCfg, `src/Artifacts/${deletedArtFolder}/artifact.json`);
+          if (parentJson && Array.isArray(parentJson.specimenIds) && parentJson.specimenIds.includes(specimenId)) {
+            parentJson.specimenIds = parentJson.specimenIds.filter((id: string) => id !== specimenId);
+            updatedParentJsonStr = JSON.stringify(parentJson, null, 2);
+          }
+        }
+      }
+
       const commitMsg = `chore(specimens): delete ${specimenId}`;
       let githubSynced = false;
-      if (deletedArtFolder && deletedSpecFolder) {
+      if (deletedArtFolder && deletedSpecFolder && ghCfg) {
         githubSynced = await deleteDirectoryFromGitHub(`src/Artifacts/${deletedArtFolder}/${deletedSpecFolder}`, commitMsg);
         if (updatedParentJsonStr !== null) {
           const parentArtRel = `src/Artifacts/${deletedArtFolder}/artifact.json`;
@@ -759,6 +1178,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       return res.json({
         success: true,
         deletedSpecimenId: specimenId,
+        githubConfigured: Boolean(ghCfg),
         storageTarget:
           githubSynced && !diskReadOnly
             ? "disk+github"
@@ -769,7 +1189,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
             : "disk",
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || "Failed to delete specimen from repo" });
+      return res.status(500).json({ error: String(err?.message || "Failed to delete specimen from repo") });
     }
   };
   router.post("/delete-specimen", handleDeleteSpecimenReq);
@@ -778,12 +1198,20 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
   // POST /api/repo-artifacts/campaign
   router.post("/campaign", async (req, res) => {
     try {
+      const ghCfg = getGitHubSyncConfig();
       const body = req.body?.campaign || req.body;
       if (!body || typeof body !== "object") {
         return res.status(400).json({ error: "Missing campaign payload" });
       }
 
-      const existing = readCampaignFromDisk();
+      let existing = readCampaignFromDisk();
+      if (process.env.VERCEL && ghCfg) {
+        const remoteExisting = await fetchGitHubFileJson(ghCfg, "src/Artifacts/site-campaign.json");
+        if (remoteExisting && typeof remoteExisting === "object") {
+          existing = normalizeCampaignObj(remoteExisting, existing);
+        }
+      }
+
       const nextCampaign = {
         enabled: typeof body.enabled === "boolean" ? body.enabled : existing.enabled,
         targetArtifactId:
@@ -794,7 +1222,8 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
       const jsonStr = JSON.stringify(nextCampaign, null, 2) + "\n";
       const commitMsg = `chore(campaign): ${nextCampaign.enabled ? "enable" : "disable"} site-wide coming soon drop mode`;
 
-      const { storageTarget } = await commitFilesToDiskAndGitHub(
+      const { storageTarget, githubConfigured } = await persistRepoFiles(
+        rootDir,
         [{ relPath: "src/Artifacts/site-campaign.json", buffer: Buffer.from(jsonStr, "utf-8") }],
         commitMsg
       );
@@ -803,9 +1232,10 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         success: true,
         campaign: nextCampaign,
         storageTarget,
+        githubConfigured,
       });
     } catch (err: any) {
-      return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save site campaign to repo" });
+      return res.status(err?.statusCode || 500).json({ error: String(err?.message || "Failed to save site campaign to repo") });
     }
   });
 
