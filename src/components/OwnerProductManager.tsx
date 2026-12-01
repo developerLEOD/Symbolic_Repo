@@ -61,6 +61,7 @@ import {
   syncDatabaseCatalogWithCache,
   CatalogSyncResult
 } from "../lib/productService";
+import { fetchArtifacts } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
 interface OwnerProductManagerProps {
@@ -122,6 +123,14 @@ export default function OwnerProductManager({
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [previewMode, setPreviewMode] = useState<"card" | "detail">("card");
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingSourceMeta, setEditingSourceMeta] = useState<{
+    parentArtifactId?: string;
+    medium?: string;
+    isArtifactMaster?: boolean;
+    status?: any;
+    graphic?: string;
+  } | null>(null);
+  const [editArtifactId, setEditArtifactId] = useState<string | null>(null);
   const [productToDelete, setProductToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
   const [selectedStudioArtifactId, setSelectedStudioArtifactId] = useState<string | null>(null);
@@ -292,13 +301,24 @@ export default function OwnerProductManager({
     if (initialEditProductId) {
       const loadInitial = async () => {
         try {
+          const arts = await fetchArtifacts();
+          const lowerId = initialEditProductId.toLowerCase().trim();
+          const matchedArt = arts.find(
+            (a) => a.id.toLowerCase() === lowerId || (a.artifactId || "").toLowerCase() === lowerId
+          );
+          if (matchedArt) {
+            setActiveTabState("artifacts");
+            setEditArtifactId(matchedArt.id);
+            return;
+          }
+
           const prods = await fetchProducts();
           const target = prods.find(p => p.id === initialEditProductId);
           if (target) {
             startEditProduct(target);
           }
         } catch (e) {
-          console.error("Failed to load initial product to edit", e);
+          console.error("Failed to load initial entity to edit", e);
         }
       };
       loadInitial();
@@ -373,6 +393,7 @@ export default function OwnerProductManager({
   // Reset form
   const resetForm = () => {
     setEditingProductId(null);
+    setEditingSourceMeta(null);
     setName("");
     setCollectionName("Be Symbolic");
     setCategoryId(categories[0]?.id || "be-symbolic");
@@ -407,6 +428,13 @@ export default function OwnerProductManager({
   // Edit existing product
   const startEditProduct = async (prod: Product) => {
     setEditingProductId(prod.id);
+    setEditingSourceMeta({
+      parentArtifactId: prod.parentArtifactId,
+      medium: prod.medium,
+      isArtifactMaster: prod.isArtifactMaster,
+      status: prod.status,
+      graphic: prod.graphic,
+    });
     setName(prod.name);
     setCollectionName(prod.collectionName || "Be Symbolic");
     setCategoryId(prod.categoryId);
@@ -568,7 +596,12 @@ export default function OwnerProductManager({
         artifactTags: artifactTags && artifactTags.length > 0 ? artifactTags : undefined,
         garmentTypes: hasVariants ? garmentTypes : undefined,
         availableColors: hasVariants ? availableColors : undefined,
-        availableSizes: hasVariants ? availableSizes : undefined
+        availableSizes: hasVariants ? availableSizes : undefined,
+        parentArtifactId: editingSourceMeta?.parentArtifactId,
+        medium: editingSourceMeta?.medium,
+        isArtifactMaster: editingSourceMeta?.isArtifactMaster,
+        status: editingSourceMeta?.status,
+        graphic: editingSourceMeta?.isArtifactMaster ? (images[0] || editingSourceMeta?.graphic) : editingSourceMeta?.graphic,
       };
 
       const variantsPayload = hasVariants 
@@ -581,15 +614,16 @@ export default function OwnerProductManager({
 
       await saveProductWithVariants(productPayload, variantsPayload);
       
-      showNotification("success", editingProductId ? "Product updated successfully in store catalog!" : "Product published live to SYMBOLIC store!");
+      showNotification("success", editingProductId ? "Updated successfully in GitHub repo catalog!" : "Published to GitHub repo catalog!");
+      await loadExistingProducts(true);
       onProductPublished();
       
       if (!editingProductId) {
         resetForm();
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      showNotification("error", "Failed to save product to Firestore. Check console logs.");
+      showNotification("error", "Failed to save to repo catalog: " + (err?.message || "Unknown error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -1018,8 +1052,10 @@ export default function OwnerProductManager({
         {activeTab === "artifacts" ? (
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
             <OwnerArtifactSpecimenStudio
+              initialEditArtifactId={editArtifactId}
+              onInitialEditConsumed={() => setEditArtifactId(null)}
               onDataChanged={() => {
-                loadExistingProducts();
+                loadExistingProducts(true);
                 onProductPublished();
               }}
               onArtifactSaved={(savedArt) => {
@@ -1499,7 +1535,7 @@ export default function OwnerProductManager({
                       {editingProductId ? `UPDATE "${name || "OBJECT"}"` : "DEPLOY SPECIMEN TO CATALOG"}
                     </h4>
                     <p className="text-xs text-brand-text/70">
-                      Sync changes directly with Firestore database and customer storefront.
+                      Sync changes directly with GitHub Repo (/src/Artifacts/) and customer storefront.
                     </p>
                   </div>
                   <button

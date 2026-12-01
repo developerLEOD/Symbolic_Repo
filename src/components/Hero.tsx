@@ -5,7 +5,7 @@ import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X 
 import HeroArchived, { HeroProps as ArchivedHeroProps, CountUpNumber } from "./HeroArchived";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
-import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
+import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 
@@ -847,15 +847,14 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
               {Array.from({ length: 10 }).map((_, copyIdx) => (
                 <div key={copyIdx} className="flex items-center shrink-0">
                   {comingSoonArtifacts.map((art) => {
-                    const artIndex = Math.max(0, artifacts.findIndex((a) => a.id === art.id));
-                    const seqLabel = formatArtifactSequenceLabel(art, artIndex).toUpperCase();
+                    const stripLabel = (art.launchAnnouncement || art.launchDate || "NEXT RELEASE").toUpperCase();
                     return (
                       <div key={`${copyIdx}-${art.id}`} className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 leading-none">
                         <span className="inline-flex items-center gap-1 px-1.5 py-[1px] bg-[#ff4500] text-white font-mono text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-none">
                           <span>COMING SOON!</span>
                         </span>
                         <span className="font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-black leading-none">
-                          {seqLabel}
+                          {stripLabel}
                         </span>
                         <span className="font-mono text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-wider text-black/65 leading-none">
                           // UPCOMING LAUNCH

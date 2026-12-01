@@ -408,7 +408,7 @@ app.get("/api/repo-artifacts", (_req, res) => {
 app.post("/api/repo-artifacts/save-artifact", (req, res) => {
   try {
     const incoming = req.body?.artifact || req.body;
-    if (!incoming || typeof incoming !== "string" && typeof incoming !== "object") {
+    if (!incoming || typeof incoming !== "object") {
       return res.status(400).json({ error: "Missing artifact payload" });
     }
 
@@ -435,29 +435,45 @@ app.post("/api/repo-artifacts/save-artifact", (req, res) => {
       } catch {}
     }
 
-    const graphicUrl = incoming.graphic
-      ? persistArtifactImageIfDataUrl(incoming.graphic, artFolder, "central_graphic")
+    const hasIncomingGraphic = typeof incoming.graphic === "string" && incoming.graphic.trim().length > 0;
+    const graphicUrl = hasIncomingGraphic
+      ? persistArtifactImageIfDataUrl(incoming.graphic.trim(), artFolder, "central_graphic")
       : existingJson.graphic;
 
     const imagesArr = Array.isArray(incoming.images)
-      ? incoming.images.map((img: string, idx: number) =>
-          persistArtifactImageIfDataUrl(img, artFolder, `graphic_${idx}`)
-        )
+      ? incoming.images
+          .filter((img: any) => typeof img === "string" && img.trim().length > 0)
+          .map((img: string, idx: number) =>
+            persistArtifactImageIfDataUrl(img, artFolder, `graphic_${idx}`)
+          )
       : existingJson.images;
 
+    const normalizedImages = (() => {
+      const list = Array.isArray(imagesArr) ? [...imagesArr] : [];
+      if (hasIncomingGraphic && graphicUrl) {
+        if (list.length === 0) return [graphicUrl];
+        if (existingJson.graphic && list[0] === existingJson.graphic && graphicUrl !== existingJson.graphic) {
+          list[0] = graphicUrl;
+        }
+      }
+      return list.length > 0 ? list : graphicUrl ? [graphicUrl] : existingJson.images || [];
+    })();
+
     const { specimens: _omit, _repoFolder: _omitRepo, ...cleanIncoming } = incoming;
-    const mergedJson = {
+    const mergedJson: any = {
       ...existingJson,
       ...cleanIncoming,
       graphic: graphicUrl || existingJson.graphic || "",
       thumbnailImage: graphicUrl || existingJson.thumbnailImage || "",
-      previewGraphic:
-        graphicUrl && !graphicUrl.startsWith("/") && !graphicUrl.startsWith("http")
-          ? graphicUrl
-          : existingJson.previewGraphic,
-      images: imagesArr && imagesArr.length > 0 ? imagesArr : graphicUrl ? [graphicUrl] : existingJson.images || [],
+      images: normalizedImages,
       updatedAt: Date.now(),
     };
+
+    if (graphicUrl && !graphicUrl.startsWith("/") && !graphicUrl.startsWith("http") && !graphicUrl.startsWith("data:")) {
+      mergedJson.previewGraphic = graphicUrl;
+    } else if (hasIncomingGraphic) {
+      delete mergedJson.previewGraphic;
+    }
 
     fs.writeFileSync(artJsonPath, JSON.stringify(mergedJson, null, 2), "utf-8");
     return res.json({ success: true, folder: artFolder, artifact: { ...mergedJson, _repoFolder: artFolder } });

@@ -166,7 +166,7 @@ export default function ArtifactDetail({
             <span>ARCHIVE</span>
             <span>//</span>
             {isComingSoon ? (
-              <span className="text-brand-accent font-black uppercase">{artifactSequenceLabel} // COMING SOON!</span>
+              <span className="text-brand-accent font-black uppercase">UPCOMING RELEASE // COMING SOON!</span>
             ) : (
               <>
                 <span className="text-brand-text font-bold uppercase">{artifact.collectionName}</span>
@@ -241,13 +241,13 @@ export default function ArtifactDetail({
                   </span>
                 </div>
                 <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                  {artifactSequenceLabel}
+                  COMING SOON!
                 </h1>
               </div>
               <div className="inline-flex items-center gap-2 bg-white border-2 border-brand-text px-3 py-1.5 shadow-[2px_2px_0px_#050505]">
                 <Clock size={14} className="text-[#ff4500]" />
                 <span className="text-[10px] font-black uppercase text-black">
-                  UPCOMING LAUNCH
+                  {artifact.launchDate || "UPCOMING LAUNCH"}
                 </span>
               </div>
             </div>

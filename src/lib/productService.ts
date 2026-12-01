@@ -268,17 +268,17 @@ export async function saveProductWithVariants(
   productData: Partial<Product>,
   variantsData?: Partial<ProductVariant>[]
 ): Promise<Product> {
-  const isSpecimen = Boolean(productData.parentArtifactId);
+  const isSpecimen = Boolean(productData.parentArtifactId && !productData.isArtifactMaster);
 
   if (isSpecimen && productData.parentArtifactId) {
     const savedSpecimen = await saveSpecimen({
       id: productData.id || `spec_${Date.now()}`,
       parentArtifactId: productData.parentArtifactId,
-      medium: productData.medium || "T-Shirt",
-      mediumCategory: (productData.category?.toLowerCase() as any) || "wear",
+      medium: productData.medium || productData.artifactType || "T-Shirt",
+      mediumCategory: ((productData.categoryId || productData.category)?.toLowerCase() as any) || "wear",
       sku: productData.sku || `SPEC-${Date.now()}`,
       price: productData.price || 4200,
-      inventory: productData.inventory || 20,
+      inventory: productData.inventory ?? 20,
       availability: productData.availability !== false,
       status: productData.availability === false ? "sold_out" : "available",
       images: productData.images || [],
@@ -288,39 +288,56 @@ export async function saveProductWithVariants(
       availableColors: productData.availableColors,
       material: productData.material,
       weight: productData.weight,
-      garmentType: productData.fit || productData.garmentTypes?.[0]?.name,
+      garmentType: productData.fit || productData.garmentTypes?.[0]?.name || productData.artifactType,
+      edition: productData.edition,
+      printMethod: productData.printMethod,
+      careInstructions: productData.careInstructions,
+      finish: productData.finish,
+      dimensions: productData.dimensions,
+      capacity: productData.capacity,
       createdAt: Date.now(),
       updatedAt: Date.now()
     });
 
-    const refreshed = await fetchProducts();
+    const refreshed = await fetchProducts(true);
     const result = refreshed.find(p => p.id === savedSpecimen.id);
     return result || (productData as Product);
   }
 
+  const nextStatus =
+    productData.isComingSoon || productData.comingSoon || productData.status === "coming-soon" || productData.status === "coming_soon"
+      ? "coming_soon"
+      : productData.status === "draft" || productData.status === "archived"
+        ? productData.status
+        : "published";
+
   const savedArtifact = await saveArtifact({
     id: productData.id || `art_${Date.now()}`,
-    artifactId: productData.productId || `SYM-${Date.now()}`,
-    name: productData.name || "UNNAMED ARTIFACT",
+    artifactId: productData.productId || productData.sku || `SYM-${Date.now()}`,
+    name: productData.name || (nextStatus === "coming_soon" ? "" : "UNNAMED ARTIFACT"),
     shortDescription: productData.description || "",
     description: productData.description || "",
+    concept: productData.symbolicTagline || "",
     graphic: productData.graphic || productData.images?.[0] || STUDIO_FALLBACK_IMAGE,
     images: productData.images || [],
-    thumbnailImage: productData.thumbnailImage,
+    thumbnailImage: productData.thumbnailImage || productData.graphic || productData.images?.[0],
     inscription: productData.inscription,
     pillar1Represents: productData.pillar1Represents,
     pillar2WhyChosen: productData.pillar2WhyChosen,
     pillar3Communicates: productData.pillar3Communicates,
     pillar4WearerCarries: productData.pillar4WearerCarries,
+    symbolicTagline: productData.symbolicTagline,
     collectionName: productData.collectionName || "Be Symbolic",
     tags: productData.artifactTags || [],
-    status: (productData.status as any) || "published",
+    status: nextStatus as any,
+    isComingSoon: nextStatus === "coming_soon",
+    comingSoon: nextStatus === "coming_soon",
     specimenIds: productData.specimenIds || [],
     createdAt: Date.now(),
     updatedAt: Date.now()
   });
 
-  const refreshed = await fetchProducts();
+  const refreshed = await fetchProducts(true);
   const result = refreshed.find(p => p.id === savedArtifact.id);
   return result || (productData as Product);
 }

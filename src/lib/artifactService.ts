@@ -946,12 +946,15 @@ function buildCanonicalParentLookup(artifacts: Artifact[]): (spec: Partial<Speci
 
 function mergeRepoArtifactRecord(codeArt: Artifact | undefined, diskArt: any): Artifact {
   const folder = diskArt?._repoFolder;
+  const rawDiskGraphic = typeof diskArt?.graphic === "string" ? diskArt.graphic.trim() : "";
   const resolvedDiskGraphic =
-    (diskArt?.graphic && folder ? resolveRepoAssetUrl(diskArt.graphic, folder) : null) ||
-    (diskArt?.previewGraphic && folder ? findRepoArtifactGraphic(folder, diskArt.previewGraphic) : null) ||
-    (diskArt?.graphic && (diskArt.graphic.startsWith("/") || diskArt.graphic.startsWith("http") || diskArt.graphic.startsWith("data:")) ? diskArt.graphic : null);
+    (rawDiskGraphic && folder ? resolveRepoAssetUrl(rawDiskGraphic, folder) : null) ||
+    (rawDiskGraphic && (rawDiskGraphic.startsWith("/") || rawDiskGraphic.startsWith("http") || rawDiskGraphic.startsWith("data:")) ? rawDiskGraphic : null) ||
+    (diskArt?.previewGraphic && folder ? findRepoArtifactGraphic(folder, diskArt.previewGraphic) : null);
 
+  const hasExplicitDiskGraphic = Boolean(rawDiskGraphic) && (rawDiskGraphic !== heroImage || Boolean(diskArt?.updatedAt));
   const resolvedGraphic =
+    (hasExplicitDiskGraphic && resolvedDiskGraphic ? resolvedDiskGraphic : null) ||
     (resolvedDiskGraphic && resolvedDiskGraphic !== heroImage ? resolvedDiskGraphic : null) ||
     (codeArt?.graphic && codeArt.graphic !== heroImage ? codeArt.graphic : null) ||
     resolvedDiskGraphic ||
@@ -960,7 +963,7 @@ function mergeRepoArtifactRecord(codeArt: Artifact | undefined, diskArt: any): A
   const resolvedDiskImages = Array.isArray(diskArt?.images)
     ? diskArt.images
         .map((img: string) => (folder ? resolveRepoAssetUrl(img, folder) : null) || img)
-        .filter((img: string) => Boolean(img) && img !== heroImage && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
+        .filter((img: string) => Boolean(img) && (hasExplicitDiskGraphic || img !== heroImage) && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
     : [];
 
   const { _repoFolder: _omitFolder, ...cleanDisk } = diskArt || {};
@@ -1225,20 +1228,22 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   let normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
 
   if (typeof window !== "undefined") {
-    try {
-      const res = await fetch("/api/repo-artifacts/save-artifact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.artifact) {
-          normalized = normalizeArtifact(data.artifact);
-        }
-      }
-    } catch (err) {
-      console.warn("Could not write artifact to /api/repo-artifacts; updating session catalog:", err);
+    const res = await fetch("/api/repo-artifacts/save-artifact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to save artifact (HTTP ${res.status})`);
+    }
+    if (data?.artifact) {
+      const codeMatch = getCodeArtifacts().find(
+        (c) =>
+          c.id === data.artifact.id ||
+          (c.artifactId && data.artifact.artifactId && c.artifactId.toUpperCase() === data.artifact.artifactId.toUpperCase())
+      );
+      normalized = mergeRepoArtifactRecord(codeMatch, data.artifact);
     }
   }
 
@@ -1263,14 +1268,14 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
   if (typeof window !== "undefined") {
-    try {
-      await fetch("/api/repo-artifacts/delete-artifact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifactId }),
-      });
-    } catch (err) {
-      console.warn("Could not delete artifact from /api/repo-artifacts:", err);
+    const res = await fetch("/api/repo-artifacts/delete-artifact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error || `Failed to delete artifact (HTTP ${res.status})`);
     }
   }
 
@@ -1300,20 +1305,17 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   let normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
 
   if (typeof window !== "undefined") {
-    try {
-      const res = await fetch("/api/repo-artifacts/save-specimen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.specimen) {
-          normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
-        }
-      }
-    } catch (err) {
-      console.warn("Could not write specimen to /api/repo-artifacts; updating session catalog:", err);
+    const res = await fetch("/api/repo-artifacts/save-specimen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to save specimen (HTTP ${res.status})`);
+    }
+    if (data?.specimen) {
+      normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
     }
   }
 
@@ -1356,14 +1358,14 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
 
   if (typeof window !== "undefined") {
-    try {
-      await fetch("/api/repo-artifacts/delete-specimen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ specimenId }),
-      });
-    } catch (err) {
-      console.warn("Could not delete specimen from /api/repo-artifacts:", err);
+    const res = await fetch("/api/repo-artifacts/delete-specimen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ specimenId }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error || `Failed to delete specimen (HTTP ${res.status})`);
     }
   }
 

@@ -207,18 +207,24 @@ export default function ProductGrid({
 
   const currentCategoryName = activeMedium ? activeMedium.toUpperCase() : (selectedCollection !== "all" ? selectedCollection.toUpperCase() : "");
 
-  // Total counts
-  const totalArtifactsCount = filteredArtifacts.length;
+  // Exclude pre-launch Coming Soon teaser cards from artifact counts and Master Artifacts ledger
+  const realArtifacts = useMemo(
+    () => filteredArtifacts.filter((art) => !isArtifactComingSoon(art)),
+    [filteredArtifacts]
+  );
+
+  // Total counts (only real artifacts)
+  const totalArtifactsCount = realArtifacts.length;
   const totalSpecimensCount = useMemo(() => {
     let count = 0;
-    filteredArtifacts.forEach((art) => {
+    realArtifacts.forEach((art) => {
       const childSpecs = specimens.filter(
         (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
       );
       count += childSpecs.length;
     });
     return count;
-  }, [filteredArtifacts, specimens]);
+  }, [realArtifacts, specimens]);
 
   const toggleLedgerExpand = (artId: string) => {
     soundManager.playToggle(0.06);
@@ -278,7 +284,7 @@ export default function ProductGrid({
                 THE COLLECTION
               </h2>
               <span className="font-mono text-xs font-bold text-brand-text/70 uppercase tracking-widest bg-brand-surface/90 px-3 py-1 rounded-none border border-brand-text/25">
-                [{totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS // {totalSpecimensCount} SPECIMENS]
+                [{totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} {totalArtifactsCount === 1 ? "ARTIFACT" : "ARTIFACTS"} // {totalSpecimensCount} SPECIMENS]
               </span>
             </div>
           </div>
@@ -510,10 +516,9 @@ export default function ProductGrid({
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-brand-text text-xs">
-              {filteredArtifacts.map((art, idx) => {
+              {realArtifacts.map((art, idx) => {
                 const artifactNum = String(idx + 1).padStart(2, "0");
-                const rawComingSoon = isArtifactComingSoon(art);
-                const showAsComingSoon = !isOwner && rawComingSoon;
+                const showAsComingSoon = false;
                 const statusTag = getArtifactVisibilityTag(art);
                 const artifactSequenceLabel = formatArtifactSequenceLabel(art, idx);
                 const childSpecs = showAsComingSoon
@@ -755,7 +760,9 @@ export default function ProductGrid({
         <div className="pt-8 mt-6 border-t-2 border-brand-text flex flex-wrap items-center justify-between gap-4 font-mono select-none">
           <div className="flex items-center gap-2 text-[9.5px] sm:text-[10px] font-black uppercase tracking-widest text-brand-text/75">
             <span className="w-2.5 h-2.5 bg-brand-accent inline-block" />
-            <span>COLLECTION REGISTER TERMINUS // {totalArtifactsCount} ARTIFACTS LOADED</span>
+            <span>
+              COLLECTION REGISTER TERMINUS // {totalArtifactsCount} {totalArtifactsCount === 1 ? "ARTIFACT" : "ARTIFACTS"} LOADED
+            </span>
           </div>
           <div className="flex items-center gap-2.5">
             <button

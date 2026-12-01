@@ -1,24 +1,28 @@
 import React from "react";
 
 interface ComingSoonArtifactCoverProps {
-  artifactCode: string;
+  artifactCode?: string;
+  label?: string;
   variant?: "exhibition" | "card" | "compact" | "detail";
   className?: string;
 }
 
 /**
- * Renders the canonical Coming Soon cover plate for an unlaunched artifact:
+ * Renders the canonical Coming Soon card plate (strictly a teaser card, not an artifact):
  * - Pure white background
- * - Small black "Artifact 00x" label stacked above
+ * - Small black "UPCOMING RELEASE" label stacked above
  * - Big orange "COMING SOON!" headline
- * - Intentionally omits ArtifactWatermark
+ * - Intentionally omits ArtifactWatermark and any ARTIFACT 00X numbering
  */
 export default function ComingSoonArtifactCover({
   artifactCode,
+  label,
   variant = "exhibition",
   className = "",
 }: ComingSoonArtifactCoverProps) {
-  const upperArtifactCode = String(artifactCode || "ARTIFACT 001").toUpperCase();
+  const rawLabel = (label || artifactCode || "").trim();
+  const isArtifactNumberLabel = /^artifact\b/i.test(rawLabel);
+  const displayLabel = (!rawLabel || isArtifactNumberLabel ? "UPCOMING RELEASE" : rawLabel).toUpperCase();
 
   if (variant === "compact") {
     return (
@@ -26,8 +30,8 @@ export default function ComingSoonArtifactCover({
         className={`w-full h-full bg-white flex flex-col items-center justify-center p-1 text-center select-none ${className}`}
         data-coming-soon-cover="true"
       >
-        <span className="font-mono text-[6.5px] font-black text-black uppercase leading-none tracking-tight truncate max-w-full">
-          {upperArtifactCode}
+        <span className="font-mono text-[6px] font-black text-black uppercase leading-none tracking-tight truncate max-w-full">
+          UPCOMING
         </span>
         <span className="font-mono text-[8.5px] font-black text-[#ff4500] uppercase leading-[0.9] tracking-tighter mt-0.5">
           SOON!
@@ -38,10 +42,10 @@ export default function ComingSoonArtifactCover({
 
   const labelSizeClass =
     variant === "detail"
-      ? "text-lg sm:text-2xl md:text-3xl mb-3 sm:mb-4"
+      ? "text-sm sm:text-lg md:text-xl mb-3 sm:mb-4"
       : variant === "card"
-      ? "text-sm sm:text-base md:text-lg mb-2 sm:mb-2.5"
-      : "text-base sm:text-lg md:text-xl mb-2.5 sm:mb-3";
+      ? "text-xs sm:text-sm md:text-base mb-2 sm:mb-2.5"
+      : "text-sm sm:text-base md:text-lg mb-2.5 sm:mb-3";
 
   const headlineSizeClass =
     variant === "detail"
@@ -57,9 +61,9 @@ export default function ComingSoonArtifactCover({
     >
       <div className="flex flex-col items-center justify-center max-w-full">
         <span
-          className={`font-mono ${labelSizeClass} font-black text-black uppercase tracking-[0.16em] leading-none`}
+          className={`font-mono ${labelSizeClass} font-black text-black uppercase tracking-[0.18em] leading-none`}
         >
-          {upperArtifactCode}
+          {displayLabel}
         </span>
         <span
           className={`font-mono ${headlineSizeClass} font-black text-[#ff4500] uppercase tracking-tight leading-[0.9]`}

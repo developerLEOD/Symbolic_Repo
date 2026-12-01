@@ -299,8 +299,13 @@ function StudioSubUrlRouteView({
         else navigate(`/studio/${newTab}`);
       }}
       onViewProductInStore={(catId) => {
-        if (catId) navigate(`/artifacts/${catId}`);
-        else navigate("/artifacts");
+        if (catId) {
+          const lower = catId.toLowerCase();
+          const isMediumOrCollection = ["wear", "carry", "headwear", "vessels", "be-symbolic", "be-palestine", "palestine"].includes(lower);
+          navigate(isMediumOrCollection ? `/artifacts/${catId}` : `/artifact/${catId}`);
+        } else {
+          navigate("/artifacts");
+        }
       }}
     />
   );
@@ -966,8 +971,13 @@ function StorefrontApp() {
           onViewProductInStore={(catId) => {
             setIsOwnerOpen(false);
             setOwnerEditProductId(null);
-            if (catId) navigate(`/artifacts/${catId}`);
-            else navigate("/artifacts");
+            if (catId) {
+              const lower = catId.toLowerCase();
+              const isMediumOrCollection = ["wear", "carry", "headwear", "vessels", "be-symbolic", "be-palestine", "palestine"].includes(lower);
+              navigate(isMediumOrCollection ? `/artifacts/${catId}` : `/artifact/${catId}`);
+            } else {
+              navigate("/artifacts");
+            }
           }}
         />
       )}

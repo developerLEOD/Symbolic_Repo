@@ -62,7 +62,7 @@ export default function ArtifactCard({
 
   const artifactNum = String(index + 1).padStart(2, '0');
   const rawComingSoon = isArtifactComingSoon(artifact);
-  const isComingSoon = !isOwner && rawComingSoon;
+  const isComingSoon = rawComingSoon;
   const statusTag = getArtifactVisibilityTag(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
   const childSpecimens = useMemo(() => {
@@ -134,6 +134,7 @@ export default function ArtifactCard({
       : artifact.graphic || "/Logo_NoName.jpg";
 
   const handleCardClick = () => {
+    if (isComingSoon) return;
     soundManager.playClick();
     onClick(selectedSpecimenId || activeSpecimen?.id || undefined);
   };
@@ -154,28 +155,31 @@ export default function ArtifactCard({
         damping: 24, 
         delay: Math.min(index * 0.035, 0.22) 
       }}
-      whileHover={{ 
+      whileHover={isComingSoon ? undefined : { 
         y: -4, 
         scale: 1.012, 
         transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] } 
       }}
-      whileTap={{ 
+      whileTap={isComingSoon ? undefined : { 
         scale: 0.985,
         y: -1,
         transition: { duration: 0.12, ease: "easeOut" }
       }}
       ref={cardRef}
-      className={`group artifact-card cursor-pointer rounded-none border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-4 transform-gpu will-change-transform ${
-        isHovered
+      className={`group ${isComingSoon ? "coming-soon-card cursor-default" : "artifact-card cursor-pointer"} rounded-none border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-4 transform-gpu will-change-transform ${
+        isHovered && !isComingSoon
           ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#050505] -translate-x-[1px] -translate-y-[1px]"
-          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
-      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]`}
-      data-product-card="true"
-      data-artifact-card="true"
-      data-specimen-card="true"
-      data-specimen-preview="true"
+          : isComingSoon
+            ? "border-brand-text bg-white shadow-[5px_5px_0px_#050505]"
+            : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
+      } ${isComingSoon ? "" : "active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]"}`}
+      data-product-card={isComingSoon ? undefined : "true"}
+      data-artifact-card={isComingSoon ? undefined : "true"}
+      data-coming-soon-card={isComingSoon ? "true" : undefined}
+      data-specimen-card={isComingSoon ? undefined : "true"}
+      data-specimen-preview={isComingSoon ? undefined : "true"}
       data-preview-element="true"
-      onClick={handleCardClick}
+      onClick={isComingSoon ? undefined : handleCardClick}
       onMouseEnter={() => {
         if (leaveTimerRef.current) {
           clearTimeout(leaveTimerRef.current);
@@ -214,7 +218,7 @@ export default function ArtifactCard({
       <div className="flex items-center justify-between border-b-2 border-brand-text pb-2 mb-3">
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text bg-brand-text/10 px-2.5 py-0.5 rounded-none border border-brand-text/40">
-            {artifactSequenceLabel}
+            {isComingSoon ? "UPCOMING" : artifactSequenceLabel}
           </span>
           {!isComingSoon && (
             <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5 rounded-none">
@@ -248,7 +252,7 @@ export default function ArtifactCard({
       >
         {isComingSoon ? (
           <ComingSoonArtifactCover
-            artifactCode={artifactSequenceLabel}
+            label={artifact.launchAnnouncement || artifact.launchDate || "UPCOMING RELEASE"}
             variant="card"
           />
         ) : (
@@ -384,7 +388,7 @@ export default function ArtifactCard({
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-base sm:text-lg font-mono font-black uppercase text-brand-text tracking-tight group-hover:text-brand-accent transition-colors truncate">
-              {isComingSoon ? artifactSequenceLabel : (artifact.name || artifactSequenceLabel)}
+              {isComingSoon ? (artifact.launchDate || "UPCOMING DROP") : (artifact.name || artifactSequenceLabel)}
             </h3>
             <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
               {isComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
@@ -484,53 +488,56 @@ export default function ArtifactCard({
           </div>
         )}
 
-        {/* Action Buttons */}
+        {/* Action Buttons (or static Upcoming Notice for Coming Soon cards) */}
         <div className="border-t-2 border-brand-text pt-2 flex items-stretch gap-2">
-          <button
-            type="button"
-            data-action="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundManager.playClick();
-              onClick(isComingSoon ? undefined : (selectedSpecimenId || activeSpecimen?.id || undefined));
-            }}
-            className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
-          >
-            <span className="truncate">
-              {isComingSoon
-                ? "EXPLORE ANNOUNCEMENT"
-                : activeSpecimen
-                  ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
-                  : "EXPLORE ARTIFACT & SPECIMENS"}
-            </span>
-            <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
-          </button>
-
           {!isComingSoon ? (
-            <button
-              type="button"
-              data-action="true"
-              onClick={(e) => {
-                e.stopPropagation();
-                soundManager.playClick(0.14);
-                const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
-                if (onAcquireClick) {
-                  onAcquireClick(specId);
-                } else {
-                  const identifier = artifact.artifactId || artifact.id;
-                  navigate(specId ? `/acquisitions/${identifier}?specimen=${specId}` : `/acquisitions/${identifier}`);
-                }
-              }}
-              className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
-            >
-              <ShoppingBag size={11} className="shrink-0" />
-              <span>ACQUIRE</span>
-            </button>
+            <>
+              <button
+                type="button"
+                data-action="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playClick();
+                  onClick(selectedSpecimenId || activeSpecimen?.id || undefined);
+                }}
+                className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
+              >
+                <span className="truncate">
+                  {activeSpecimen
+                    ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+                    : "EXPLORE ARTIFACT & SPECIMENS"}
+                </span>
+                <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
+              </button>
+
+              <button
+                type="button"
+                data-action="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playClick(0.14);
+                  const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
+                  if (onAcquireClick) {
+                    onAcquireClick(specId);
+                  } else {
+                    const identifier = artifact.artifactId || artifact.id;
+                    navigate(specId ? `/acquisitions/${identifier}?specimen=${specId}` : `/acquisitions/${identifier}`);
+                  }
+                }}
+                className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
+              >
+                <ShoppingBag size={11} className="shrink-0" />
+                <span>ACQUIRE</span>
+              </button>
+            </>
           ) : (
-            <span className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-white text-[#ff4500] border border-brand-text font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] whitespace-nowrap">
-              <Clock size={10} className="shrink-0" />
-              <span>SOON!</span>
-            </span>
+            <div className="flex-1 flex items-center justify-between gap-2 py-1.5 px-2.5 bg-white text-black border border-brand-text font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505]">
+              <span className="truncate">UPCOMING DROP // STAY TUNED</span>
+              <span className="shrink-0 flex items-center gap-1 text-[#ff4500]">
+                <Clock size={10} className="shrink-0" />
+                <span>SOON!</span>
+              </span>
+            </div>
           )}
         </div>
       </div>
