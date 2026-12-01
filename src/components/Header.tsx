@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { fetchCategories } from "../lib/productService";
-import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon } from "../lib/artifactService";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface HeaderProps {
@@ -33,37 +33,10 @@ export default function Header({
   const [openDropdown, setOpenDropdown] = useState<"corpus" | "collections" | "manifestoes" | null>(null);
   const [isProductHovered, setIsProductHovered] = useState(false);
   const [isInCollectionSection, setIsInCollectionSection] = useState(false);
-  const [hasComingSoonRibbon, setHasComingSoonRibbon] = useState<boolean>(() =>
-    getCachedArtifacts().some(isArtifactComingSoon)
-  );
+  const { isActive: hasComingSoonRibbon } = useComingSoonCampaignState();
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    let active = true;
-    const syncRibbonState = () => {
-      fetchArtifacts()
-        .then((list) => {
-          if (active) setHasComingSoonRibbon(list.some(isArtifactComingSoon));
-        })
-        .catch(() => {});
-    };
-    syncRibbonState();
-    const handleUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<any[]>)?.detail;
-      if (active && Array.isArray(detail)) {
-        setHasComingSoonRibbon(detail.some(isArtifactComingSoon));
-      } else {
-        syncRibbonState();
-      }
-    };
-    window.addEventListener("sym_artifacts_updated", handleUpdated);
-    return () => {
-      active = false;
-      window.removeEventListener("sym_artifacts_updated", handleUpdated);
-    };
-  }, []);
 
   // Detect when the screen is in THE COLLECTION SECTION and hide header all the time
   useEffect(() => {
@@ -251,16 +224,27 @@ export default function Header({
     navigate(path);
   };
 
-  const clearTopLaunchRibbon = location.pathname === "/" && !scrolled && hasComingSoonRibbon;
+  const isStudioRoute =
+    location.pathname.startsWith("/studio") ||
+    location.pathname.startsWith("/owner") ||
+    location.pathname.startsWith("/avatar_graphics");
+  const clearTopLaunchRibbon = !scrolled && hasComingSoonRibbon && !isStudioRoute;
 
   return (
-    <motion.header 
-      initial={false}
-      animate={{ y: "0%", opacity: 1, scale: 1 }}
-      className={`fixed ${clearTopLaunchRibbon ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
-        scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
-      }`}
-    >
+    <>
+      {hasComingSoonRibbon && !isStudioRoute && location.pathname !== "/" && !scrolled && (
+        <ComingSoonRibbon
+          variant="global-top"
+          onActionClick={() => navigate("/artifacts")}
+        />
+      )}
+      <motion.header 
+        initial={false}
+        animate={{ y: "0%", opacity: 1, scale: 1 }}
+        className={`fixed ${clearTopLaunchRibbon ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
+          scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
+        }`}
+      >
       {/* Top Left: Logo */}
       <div className="flex items-center shrink-0">
         <Link 
@@ -336,5 +320,6 @@ export default function Header({
         </motion.button>
       </div>
     </motion.header>
+    </>
   );
 }

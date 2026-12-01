@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowLeft } from "lucide-react";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 interface OrangeTriangleBoundaryProps {
   position: "top" | "bottom";
@@ -17,6 +18,7 @@ export default function OrangeTriangleBoundary({
   onBackToHome
 }: OrangeTriangleBoundaryProps) {
   const isTop = position === "top";
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const defaultLabel = isTop 
     ? "THE COLLECTION" 
     : "THE COLLECTION // END OF CATALOGUE";
@@ -25,6 +27,9 @@ export default function OrangeTriangleBoundary({
     <div className="w-full select-none">
       {isTop ? (
         <>
+          {isComingSoonActive && (
+            <ComingSoonRibbon variant="collection-marquee" />
+          )}
           {/* Top dark border rule */}
           <div className="h-[2px] bg-brand-text w-full" />
 
@@ -91,6 +96,10 @@ export default function OrangeTriangleBoundary({
 
           {/* Bottom dark border rule */}
           <div className="h-[2px] bg-brand-text w-full" />
+
+          {isComingSoonActive && (
+            <ComingSoonRibbon variant="collection-marquee" />
+          )}
         </>
       )}
     </div>

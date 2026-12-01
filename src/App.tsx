@@ -40,6 +40,7 @@ import { soundManager } from "./lib/soundEffects";
 import ReferralNotification from "./components/ReferralNotification";
 import ArtifactDatabaseDiagnosticPanel from "./components/ArtifactDatabaseDiagnosticPanel";
 import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
+import { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
 
@@ -313,6 +314,7 @@ function StudioSubUrlRouteView({
 
 function StorefrontApp() {
   const { user, isOwner } = useAuth();
+  const { isActive: isComingSoonCampaignActive } = useComingSoonCampaignState();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -619,7 +621,25 @@ function StorefrontApp() {
         onReferralClick={handleOpenReferral}
       />
 
-      <div className={`${location.pathname === "/" ? "pt-0" : "pt-12 sm:pt-32"} relative z-10`}>
+      <div
+        className={`${
+          location.pathname === "/"
+            ? "pt-0"
+            : isComingSoonCampaignActive &&
+              !location.pathname.startsWith("/studio") &&
+              !location.pathname.startsWith("/owner") &&
+              !location.pathname.startsWith("/avatar_graphics")
+            ? "pt-16 sm:pt-36"
+            : "pt-12 sm:pt-32"
+        } relative z-10 ${
+          isComingSoonCampaignActive &&
+          !location.pathname.startsWith("/studio") &&
+          !location.pathname.startsWith("/owner") &&
+          !location.pathname.startsWith("/avatar_graphics")
+            ? "border-x-[3px] border-[#ff4500]/55"
+            : ""
+        }`}
+      >
         {location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main className="min-h-screen bg-transparent relative">

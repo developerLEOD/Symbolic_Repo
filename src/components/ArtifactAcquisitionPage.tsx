@@ -21,7 +21,7 @@ import { Artifact, Specimen, CartItem, Product, ProductVariant } from "../types"
 import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
-  isArtifactComingSoon,
+  isStorefrontArtifactComingSoon,
   formatArtifactSequenceLabel,
   getArtifactVisibilityTag
 } from "../lib/artifactService";
@@ -340,7 +340,7 @@ export default function ArtifactAcquisitionPage({
     return null;
   }
 
-  if (!isOwner && isArtifactComingSoon(artifact)) {
+  if (!isOwner && isStorefrontArtifactComingSoon(artifact)) {
     const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
     return (
       <div className="min-h-screen bg-transparent text-brand-text font-mono pb-24">

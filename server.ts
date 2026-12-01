@@ -266,7 +266,34 @@ app.post("/api/hero-config", (req, res) => {
 // Zero Firestore dependency — reads & writes JSON + media directly in repo.
 // ============================================================================
 const repoArtifactsDir = path.resolve(__dirname, "src", "Artifacts");
+const repoCampaignPath = path.resolve(repoArtifactsDir, "site-campaign.json");
 const artifactUploadsDir = path.resolve(__dirname, "public", "uploads", "artifacts");
+
+function readCampaignFromDisk(): {
+  enabled: boolean;
+  targetArtifactId: string;
+  bannerText: string;
+  updatedAt: number;
+} {
+  const defaults = {
+    enabled: true,
+    targetArtifactId: "art_sumud_02",
+    bannerText: "",
+    updatedAt: 1710000000000,
+  };
+  try {
+    if (!fs.existsSync(repoCampaignPath)) return defaults;
+    const parsed = JSON.parse(fs.readFileSync(repoCampaignPath, "utf-8"));
+    return {
+      enabled: typeof parsed?.enabled === "boolean" ? parsed.enabled : defaults.enabled,
+      targetArtifactId: typeof parsed?.targetArtifactId === "string" ? parsed.targetArtifactId : "",
+      bannerText: typeof parsed?.bannerText === "string" ? parsed.bannerText : "",
+      updatedAt: typeof parsed?.updatedAt === "number" ? parsed.updatedAt : defaults.updatedAt,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 function getGitHubSyncConfig(): {
   token: string;
@@ -525,7 +552,13 @@ app.get("/api/repo-artifacts", (_req, res) => {
       });
     }
 
-    return res.json({ success: true, authoritative: true, artifacts, specimens });
+    return res.json({
+      success: true,
+      authoritative: true,
+      artifacts,
+      specimens,
+      campaign: readCampaignFromDisk(),
+    });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || "Failed to read repo artifacts" });
   }
@@ -860,6 +893,41 @@ const handleDeleteSpecimenReq = async (req: express.Request, res: express.Respon
 
 app.post("/api/repo-artifacts/delete-specimen", handleDeleteSpecimenReq);
 app.delete("/api/repo-artifacts/delete-specimen", handleDeleteSpecimenReq);
+
+app.post("/api/repo-artifacts/campaign", async (req, res) => {
+  try {
+    const body = req.body?.campaign || req.body;
+    if (!body || typeof body !== "object") {
+      return res.status(400).json({ error: "Missing campaign payload" });
+    }
+    if (!fs.existsSync(repoArtifactsDir)) {
+      fs.mkdirSync(repoArtifactsDir, { recursive: true });
+    }
+    const existing = readCampaignFromDisk();
+    const nextCampaign = {
+      enabled: typeof body.enabled === "boolean" ? body.enabled : existing.enabled,
+      targetArtifactId:
+        typeof body.targetArtifactId === "string" ? body.targetArtifactId : existing.targetArtifactId,
+      bannerText: typeof body.bannerText === "string" ? body.bannerText : existing.bannerText,
+      updatedAt: Date.now(),
+    };
+    const jsonStr = JSON.stringify(nextCampaign, null, 2);
+    fs.writeFileSync(repoCampaignPath, jsonStr + "\n", "utf-8");
+
+    const repoRel = "src/Artifacts/site-campaign.json";
+    const commitMsg = `chore(campaign): ${nextCampaign.enabled ? "enable" : "disable"} site-wide coming soon drop mode`;
+    const githubSynced = await upsertFileToGitHub(repoRel, Buffer.from(jsonStr + "\n", "utf-8"), commitMsg);
+    const localGitCommitted = await commitLocalGitPathsIfRepo([repoRel], commitMsg);
+
+    return res.json({
+      success: true,
+      campaign: nextCampaign,
+      storageTarget: githubSynced ? "disk+github" : localGitCommitted ? "disk+git" : "disk",
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to save site campaign to repo" });
+  }
+});
 
 // Return JSON 404 for unknown /api routes rather than falling through to SPA HTML
 app.use("/api", (_req, res) => {

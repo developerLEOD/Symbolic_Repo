@@ -27,6 +27,7 @@ import {
 } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface ProductGridProps {
@@ -48,6 +49,7 @@ export default function ProductGrid({
   onCategoriesLoaded 
 }: ProductGridProps) {
   const { isOwner } = useAuth();
+  const { enabled: comingSoonCampaignEnabled } = useComingSoonCampaignState();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
@@ -182,12 +184,15 @@ export default function ProductGrid({
         if (!hasStock) return false;
       }
 
+      // Hide Coming Soon cards completely across the entire site when toggle is OFF
+      if (!comingSoonCampaignEnabled && isArtifactComingSoon(art)) return false;
+
       // Skip hidden drafts/archived artifacts from public collection (studio owners always see all statuses)
       if (!isOwner && (art.status === "draft" || art.status === "archived")) return false;
 
       return true;
     });
-  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, isOwner]);
+  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, isOwner, comingSoonCampaignEnabled]);
 
   // Mediums (Categories)
   const mediums: { id: string | null; label: string }[] = [

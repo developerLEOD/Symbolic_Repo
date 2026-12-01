@@ -161,6 +161,13 @@ export interface ArtifactWithSpecimens extends Artifact {
   specimens: Specimen[];
 }
 
+export interface ComingSoonCampaignConfig {
+  enabled: boolean;
+  targetArtifactId?: string;
+  bannerText?: string;
+  updatedAt?: number;
+}
+
 export interface ProductVariant {
   id: string;
   productId: string;

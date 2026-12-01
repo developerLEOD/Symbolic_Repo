@@ -20,7 +20,7 @@ import { Artifact, Specimen, CartItem } from "../types";
 import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
-  isArtifactComingSoon,
+  isStorefrontArtifactComingSoon,
   formatArtifactSequenceLabel,
   getArtifactVisibilityTag
 } from "../lib/artifactService";
@@ -58,7 +58,7 @@ export default function ArtifactDetail({
   const { isOwner } = useAuth();
   const navigate = useNavigate();
   
-  const rawComingSoon = isArtifactComingSoon(artifact);
+  const rawComingSoon = isStorefrontArtifactComingSoon(artifact);
   const isComingSoon = !isOwner && rawComingSoon;
   const statusTag = getArtifactVisibilityTag(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);

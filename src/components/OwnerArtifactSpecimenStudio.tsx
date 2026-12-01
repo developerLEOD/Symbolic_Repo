@@ -15,8 +15,12 @@ import {
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
   isArtifactComingSoon,
-  getArtifactVisibilityTag
+  getArtifactVisibilityTag,
+  getCachedComingSoonCampaign,
+  fetchComingSoonCampaign,
+  saveComingSoonCampaign
 } from "../lib/artifactService";
+import { ComingSoonCampaignConfig } from "../types";
 import { soundManager } from "../lib/soundEffects";
 import { 
   Plus, 
@@ -77,12 +81,24 @@ export default function OwnerArtifactSpecimenStudio({
   >(null);
 
   const [saving, setSaving] = useState(false);
+  const [togglingCampaign, setTogglingCampaign] = useState(false);
   const [deletingTarget, setDeletingTarget] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [campaign, setCampaign] = useState<ComingSoonCampaignConfig>(() => getCachedComingSoonCampaign());
+  const [bannerDraft, setBannerDraft] = useState<string>(() => getCachedComingSoonCampaign().bannerText || "");
 
   useEffect(() => {
     loadData();
+    const onCampUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<ComingSoonCampaignConfig>)?.detail;
+      if (detail) {
+        setCampaign(detail);
+        setBannerDraft(detail.bannerText || "");
+      }
+    };
+    window.addEventListener("sym_campaign_updated", onCampUpdate);
+    return () => window.removeEventListener("sym_campaign_updated", onCampUpdate);
   }, []);
 
   const showNotification = (type: "success" | "error", message: string) => {
@@ -167,8 +183,13 @@ export default function OwnerArtifactSpecimenStudio({
       soundManager.playClick(0.12);
     }
     try {
-      const data = await fetchArtifactsWithSpecimens(forceServer);
+      const [data, camp] = await Promise.all([
+        fetchArtifactsWithSpecimens(forceServer),
+        fetchComingSoonCampaign(forceServer),
+      ]);
       setArtifactsWithSpecs(data);
+      setCampaign(camp);
+      setBannerDraft(camp.bannerText || "");
       if (data.length > 0 && !activeArtifactId) {
         setActiveArtifactId(data[0].id);
       }
@@ -247,6 +268,119 @@ export default function OwnerArtifactSpecimenStudio({
     });
   };
 
+  // Determine the next artifact in line based on sequential order
+  const orderedArtifacts = [...artifactsWithSpecs].sort(
+    (a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.createdAt ?? 0) - (b.createdAt ?? 0)
+  );
+  const nextArtifactCandidate =
+    orderedArtifacts.find((a) => campaign.targetArtifactId && a.id === campaign.targetArtifactId && isArtifactComingSoon(a)) ||
+    orderedArtifacts.find((a) => isArtifactComingSoon(a)) ||
+    orderedArtifacts.find((a) => a.status === "draft") ||
+    null;
+
+  const getNextSequentialCode = () => {
+    let maxSeq = 0;
+    for (const a of orderedArtifacts) {
+      if (typeof a.order === "number" && a.order < 999) maxSeq = Math.max(maxSeq, a.order);
+      const m = String(a.artifactId || "").match(/(\d+)/);
+      if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+    }
+    const nextNum = maxSeq + 1;
+    return {
+      order: nextNum,
+      code: `SYM-${String(nextNum).padStart(2, "0")}`,
+      padded: String(nextNum).padStart(2, "0"),
+    };
+  };
+
+  const handleToggleGlobalComingSoonCampaign = async () => {
+    const nextEnabled = !(campaign.enabled !== false);
+    soundManager.playToggle(0.14);
+    setTogglingCampaign(true);
+    try {
+      let resolvedTargetId = campaign.targetArtifactId || "";
+
+      if (nextEnabled) {
+        if (nextArtifactCandidate) {
+          const { specimens: _omitSpecs, ...cleanCandidate } = nextArtifactCandidate as any;
+          if (!isArtifactComingSoon(nextArtifactCandidate)) {
+            await saveArtifact({
+              ...(cleanCandidate as Artifact),
+              status: "coming_soon",
+              isComingSoon: true,
+              comingSoon: true,
+              launchDate: nextArtifactCandidate.launchDate || "UPCOMING LAUNCH",
+            });
+          }
+          resolvedTargetId = nextArtifactCandidate.id;
+        } else {
+          // All existing artifacts are published: create the next sequential Coming Soon slot in the repo
+          const seq = getNextSequentialCode();
+          const created = await saveArtifact({
+            id: `art_upcoming_${seq.padded}`,
+            artifactId: seq.code,
+            name: "",
+            shortDescription: "",
+            description: "",
+            concept: "",
+            graphic: "",
+            images: [],
+            inscription: "",
+            collectionName: "",
+            tags: [],
+            status: "coming_soon",
+            isComingSoon: true,
+            comingSoon: true,
+            launchDate: "UPCOMING LAUNCH",
+            launchAnnouncement: bannerDraft.trim(),
+            specimenIds: [],
+            setDiscountPercentage: 10,
+            order: seq.order,
+          } as Artifact);
+          resolvedTargetId = created.id;
+        }
+      }
+
+      const savedCampaign = await saveComingSoonCampaign({
+        enabled: nextEnabled,
+        targetArtifactId: resolvedTargetId,
+        bannerText: bannerDraft.trim(),
+      });
+      setCampaign(savedCampaign);
+      showNotification(
+        "success",
+        nextEnabled
+          ? "SITE-WIDE COMING SOON DROP MODE ENABLED // RIBBONS & NEXT ARTIFACT TEASER LIVE ACROSS WEB."
+          : "COMING SOON DROP MODE TURNED OFF // WEBSITE RESTORED TO CLEAN ARCHIVE MODE."
+      );
+      await loadData(true);
+      if (onDataChanged) onDataChanged();
+    } catch (err: any) {
+      showNotification("error", "Could not toggle Coming Soon drop mode: " + (err?.message || "Unknown error"));
+    } finally {
+      setTogglingCampaign(false);
+    }
+  };
+
+  const handleSaveCampaignBanner = async () => {
+    soundManager.playClick(0.12);
+    setTogglingCampaign(true);
+    try {
+      const savedCampaign = await saveComingSoonCampaign({
+        enabled: campaign.enabled !== false,
+        targetArtifactId: nextArtifactCandidate?.id || campaign.targetArtifactId || "",
+        bannerText: bannerDraft.trim(),
+      });
+      setCampaign(savedCampaign);
+      showNotification("success", "Scrolling ribbon announcement saved to Git repository.");
+      if (onDataChanged) onDataChanged();
+    } catch (err: any) {
+      showNotification("error", "Could not save ribbon text: " + (err?.message || "Unknown error"));
+    } finally {
+      setTogglingCampaign(false);
+    }
+  };
+
   const handleToggleComingSoonLaunch = async (artifact: Artifact) => {
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
@@ -258,6 +392,13 @@ export default function OwnerArtifactSpecimenStudio({
         isComingSoon: !currentlyComingSoon,
         comingSoon: !currentlyComingSoon
       });
+      if (!currentlyComingSoon) {
+        await saveComingSoonCampaign({
+          enabled: true,
+          targetArtifactId: artifact.id,
+          bannerText: bannerDraft.trim(),
+        });
+      }
       showNotification(
         "success",
         currentlyComingSoon
@@ -489,6 +630,94 @@ export default function OwnerArtifactSpecimenStudio({
           >
             <Plus size={16} />
             <span>NEW ARTIFACT</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Site-Wide Next Artifact Coming Soon Toggle Card */}
+      <div
+        className={`border-2 border-brand-text p-4 sm:p-5 shadow-[4px_4px_0px_#050505] transition-colors ${
+          campaign.enabled !== false ? "bg-brand-surface" : "bg-brand-bg"
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Clock size={14} className={campaign.enabled !== false ? "text-[#ff4500]" : "text-brand-text/50"} />
+              <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-wider text-brand-text">
+                NEXT ARTIFACT COMING SOON // WEBSITE DROP DECORATION
+              </span>
+              <span
+                className={`px-2 py-0.5 border border-brand-text font-mono text-[10px] font-black uppercase ${
+                  campaign.enabled !== false
+                    ? "bg-[#ff4500] text-white"
+                    : "bg-brand-surface text-brand-text/70"
+                }`}
+              >
+                {campaign.enabled !== false ? "ON // ACTIVE SITE-WIDE" : "OFF // CLEAN ARCHIVE"}
+              </span>
+            </div>
+            <p className="font-mono text-[11px] text-brand-text/75 uppercase">
+              {campaign.enabled !== false
+                ? `NEXT IN LINE (${
+                    nextArtifactCandidate
+                      ? `${nextArtifactCandidate.artifactId || nextArtifactCandidate.id}${nextArtifactCandidate.name ? ` — ${nextArtifactCandidate.name}` : ""}`
+                      : getNextSequentialCode().code
+                  }) IS SET AS COMING SOON WITH SCROLLING RIBBONS & SITE DROP DECORATIONS.`
+                : "WHEN ON, SETS THE NEXT SEQUENTIAL ARTIFACT AS COMING SOON AND DECORATES THE ENTIRE WEBSITE WITH SCROLLING RIBBONS. CURRENTLY OFF."}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 self-start lg:self-auto shrink-0">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={campaign.enabled !== false}
+              disabled={togglingCampaign}
+              onClick={handleToggleGlobalComingSoonCampaign}
+              className={`px-4 py-2.5 border-2 border-brand-text shadow-[3px_3px_0px_#050505] font-mono text-xs font-black uppercase flex items-center gap-3 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 ${
+                campaign.enabled !== false
+                  ? "bg-[#ff4500] text-white hover:bg-black"
+                  : "bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg"
+              }`}
+            >
+              <span
+                className={`w-9 h-5 border border-brand-text relative inline-flex items-center p-0.5 transition-colors ${
+                  campaign.enabled !== false ? "bg-black justify-end" : "bg-brand-bg justify-start"
+                }`}
+              >
+                <span className="w-3.5 h-3.5 bg-white border border-brand-text block" />
+              </span>
+              <span>
+                {togglingCampaign
+                  ? "UPDATING..."
+                  : campaign.enabled !== false
+                  ? "COMING SOON: ON"
+                  : "COMING SOON: OFF"}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Optional Announcement Text Customizer when enabled or preparing */}
+        <div className="mt-4 pt-3 border-t border-brand-text/20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <label className="font-mono text-[10px] font-black uppercase text-brand-text/70 shrink-0">
+            RIBBON COPY OVERRIDE:
+          </label>
+          <input
+            type="text"
+            value={bannerDraft}
+            onChange={(e) => setBannerDraft(e.target.value)}
+            placeholder="e.g. ARTIFACT 002 DROPPING SOON // STAY STEADFAST"
+            className="flex-1 bg-brand-bg border border-brand-text px-2.5 py-1.5 font-mono text-xs text-brand-text"
+          />
+          <button
+            type="button"
+            disabled={togglingCampaign}
+            onClick={handleSaveCampaignBanner}
+            className="px-3.5 py-1.5 bg-brand-text text-brand-bg hover:bg-[#ff4500] hover:text-white border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+          >
+            SAVE RIBBON TEXT
           </button>
         </div>
       </div>

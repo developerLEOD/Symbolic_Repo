@@ -17,13 +17,15 @@ import {
   SpecimenMediumConfig, 
   Product,
   ArtifactStatus,
-  SpecimenStatus
+  SpecimenStatus,
+  ComingSoonCampaignConfig
 } from "../types";
 import { PRESET_SYMBOL_KNOWLEDGE } from "./symbolKnowledge";
 import firebaseConfig from "../../firebase-applet-config.json";
 import {
   getCodeArtifacts,
   getCodeSpecimens,
+  getCodeCampaignConfig,
   refreshCodeCatalog,
   resolveRepoAssetUrl,
   findRepoArtifactGraphic,
@@ -665,6 +667,7 @@ export const SEED_SPECIMENS: Specimen[] = [
 // In-memory session state only (never read from or written to localStorage)
 let memoryArtifacts: Artifact[] | null = null;
 let memorySpecimens: Specimen[] | null = null;
+let memoryCampaign: ComingSoonCampaignConfig | null = null;
 let inFlightArtifactsFetch: Promise<Artifact[]> | null = null;
 let inFlightSpecimensFetch: Promise<Specimen[]> | null = null;
 
@@ -735,6 +738,20 @@ export function isArtifactComingSoon(entity: Partial<Artifact> | Partial<Product
   const anyEnt = entity as any;
   const st = String(anyEnt.status || "").toLowerCase();
   return st === "coming_soon" || st === "coming-soon" || Boolean(anyEnt.isComingSoon) || Boolean(anyEnt.comingSoon);
+}
+
+export function getCachedComingSoonCampaign(): ComingSoonCampaignConfig {
+  if (memoryCampaign !== null) return memoryCampaign;
+  return getCodeCampaignConfig();
+}
+
+export function isComingSoonCampaignEnabled(): boolean {
+  return getCachedComingSoonCampaign().enabled !== false;
+}
+
+export function isStorefrontArtifactComingSoon(entity: Partial<Artifact> | Partial<Product> | null | undefined): boolean {
+  if (!isComingSoonCampaignEnabled()) return false;
+  return isArtifactComingSoon(entity);
 }
 
 export interface ArtifactVisibilityTag {
@@ -1012,6 +1029,7 @@ interface RepoDiskSnapshot {
   authoritative: boolean;
   artifacts: any[];
   specimens: any[];
+  campaign?: ComingSoonCampaignConfig;
 }
 
 let cachedRepoDiskSnapshot: RepoDiskSnapshot | null = null;
@@ -1036,10 +1054,20 @@ async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<Rep
       if (!contentType.includes("application/json")) return null;
       const data = await res.json();
       if (data && data.success && Array.isArray(data.artifacts)) {
+        const campaign: ComingSoonCampaignConfig = data.campaign && typeof data.campaign === "object"
+          ? {
+              enabled: typeof data.campaign.enabled === "boolean" ? data.campaign.enabled : true,
+              targetArtifactId: typeof data.campaign.targetArtifactId === "string" ? data.campaign.targetArtifactId : "",
+              bannerText: typeof data.campaign.bannerText === "string" ? data.campaign.bannerText : "",
+              updatedAt: typeof data.campaign.updatedAt === "number" ? data.campaign.updatedAt : Date.now(),
+            }
+          : getCodeCampaignConfig();
+        memoryCampaign = campaign;
         const snapshot: RepoDiskSnapshot = {
           authoritative: Boolean(data.authoritative),
           artifacts: data.artifacts,
           specimens: Array.isArray(data.specimens) ? data.specimens : [],
+          campaign,
         };
         cachedRepoDiskSnapshot = snapshot;
         return snapshot;
@@ -1055,6 +1083,62 @@ async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<Rep
   });
 
   return inFlightRepoDiskFetch;
+}
+
+export async function fetchComingSoonCampaign(forceServer: boolean = false): Promise<ComingSoonCampaignConfig> {
+  if (forceServer) {
+    refreshCodeCatalog();
+    cachedRepoDiskSnapshot = null;
+  }
+  const snap = await fetchRepoDiskSnapshot(forceServer);
+  if (snap?.campaign) {
+    memoryCampaign = snap.campaign;
+    return snap.campaign;
+  }
+  return getCachedComingSoonCampaign();
+}
+
+export async function saveComingSoonCampaign(
+  partial: Partial<ComingSoonCampaignConfig>
+): Promise<ComingSoonCampaignConfig> {
+  const current = getCachedComingSoonCampaign();
+  const payload: ComingSoonCampaignConfig = {
+    enabled: typeof partial.enabled === "boolean" ? partial.enabled : current.enabled,
+    targetArtifactId:
+      typeof partial.targetArtifactId === "string" ? partial.targetArtifactId : (current.targetArtifactId || ""),
+    bannerText: typeof partial.bannerText === "string" ? partial.bannerText : (current.bannerText || ""),
+    updatedAt: Date.now(),
+  };
+
+  let saved = payload;
+  if (typeof window !== "undefined") {
+    const res = await fetch("/api/repo-artifacts/campaign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ campaign: payload }),
+    });
+    const contentType = res.headers.get("content-type") || "";
+    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
+    if (!res.ok || !data?.success) {
+      throw new Error(formatRepoWriteError(res, "save campaign settings", data?.error));
+    }
+    if (data?.campaign) {
+      saved = {
+        enabled: Boolean(data.campaign.enabled),
+        targetArtifactId: data.campaign.targetArtifactId || "",
+        bannerText: data.campaign.bannerText || "",
+        updatedAt: data.campaign.updatedAt || Date.now(),
+      };
+    }
+  }
+
+  memoryCampaign = saved;
+  cachedRepoDiskSnapshot = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: saved }));
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+  }
+  return saved;
 }
 
 /**

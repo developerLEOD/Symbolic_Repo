@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen } from "../types";
 import { ArrowUpRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag, Clock } from "lucide-react";
-import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel, getArtifactVisibilityTag } from "../lib/artifactService";
+import { calculateArtifactSetPrice, isStorefrontArtifactComingSoon, formatArtifactSequenceLabel, getArtifactVisibilityTag } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
@@ -61,7 +61,7 @@ export default function ArtifactCard({
   }, []);
 
   const artifactNum = String(index + 1).padStart(2, '0');
-  const rawComingSoon = isArtifactComingSoon(artifact);
+  const rawComingSoon = isStorefrontArtifactComingSoon(artifact);
   const isComingSoon = rawComingSoon;
   const statusTag = getArtifactVisibilityTag(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);

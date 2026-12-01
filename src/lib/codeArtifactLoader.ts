@@ -7,7 +7,7 @@
  * from the `/src/Artifacts/` code repository structure without relying on Firestore.
  */
 
-import { Artifact, Specimen, ArtifactWithSpecimens, SpecimenStatus } from "../types";
+import { Artifact, Specimen, ArtifactWithSpecimens, SpecimenStatus, ComingSoonCampaignConfig } from "../types";
 import { getMediumConfig } from "./artifactService";
 
 // Vite eager import of all JSON files in Artifacts/
@@ -20,6 +20,29 @@ const imageModules = import.meta.glob('../Artifacts/**/*.{png,jpg,jpeg,webp,svg,
 }) as Record<string, string>;
 
 const FALLBACK_IMAGE = "/Logo_NoName.jpg";
+
+export function getCodeCampaignConfig(): ComingSoonCampaignConfig {
+  for (const [rawPath, mod] of Object.entries(jsonModules)) {
+    const norm = rawPath.replace(/\\/g, '/').toLowerCase();
+    if (norm.endsWith('/artifacts/site-campaign.json')) {
+      const data = (mod && mod.default) ? mod.default : mod;
+      if (data && typeof data === 'object') {
+        return {
+          enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
+          targetArtifactId: typeof data.targetArtifactId === 'string' ? data.targetArtifactId : '',
+          bannerText: typeof data.bannerText === 'string' ? data.bannerText : '',
+          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+        };
+      }
+    }
+  }
+  return {
+    enabled: true,
+    targetArtifactId: '',
+    bannerText: '',
+    updatedAt: 1710000000000,
+  };
+}
 
 interface ParsedArtifactRecord {
   folder: string;

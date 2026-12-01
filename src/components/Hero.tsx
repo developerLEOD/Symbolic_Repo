@@ -5,7 +5,7 @@ import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X 
 import HeroArchived, { HeroProps as ArchivedHeroProps, CountUpNumber } from "./HeroArchived";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
-import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon } from "../lib/artifactService";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 
@@ -648,37 +648,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
   const mainGraphicRef = useRef<HTMLDivElement>(null);
   const [measuredLowestHeight, setMeasuredLowestHeight] = useState<number | null>(null);
   const [showActionTooltips, setShowActionTooltips] = useState(false);
-  const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
-
-  // Load artifacts to drive the Hero Launch Announcement Ribbon for upcoming releases
-  useEffect(() => {
-    let active = true;
-    const syncArtifacts = () => {
-      fetchArtifacts().then((list) => {
-        if (active) setArtifacts(list);
-      }).catch(() => {});
-    };
-    syncArtifacts();
-
-    const handleArtifactsUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<Artifact[]>)?.detail;
-      if (active && Array.isArray(detail)) {
-        setArtifacts(detail);
-      } else {
-        syncArtifacts();
-      }
-    };
-
-    window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-    window.addEventListener("focus", syncArtifacts);
-    return () => {
-      active = false;
-      window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-      window.removeEventListener("focus", syncArtifacts);
-    };
-  }, []);
-
-  const comingSoonArtifacts = artifacts.filter(isArtifactComingSoon);
+  const { isActive: isComingSoonCampaignActive } = useComingSoonCampaignState();
 
   // Show explanatory tooltips attached to the two action buttons 2.5s after a page reload
   useEffect(() => {
@@ -824,15 +794,11 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
         {/* The Backdrop Layer (Z-0) */}
         {renderBackdrop(config.backdrop)}
 
-        {/* Upcoming Artifact Launch Ribbon (Thin Full-Width Scrolling Strip Pinned to Top) */}
-        {comingSoonArtifacts.length > 0 && (
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            onClick={() => {
-              soundManager.playClick(0.12);
+        {/* Upcoming Artifact Launch Ribbon (Thin Full-Width Scrolling Strip Pinned to Top — gated by global toggle) */}
+        {isComingSoonCampaignActive && (
+          <ComingSoonRibbon
+            variant="hero-top"
+            onActionClick={() => {
               const target = document.getElementById("catalog-section");
               if (target) {
                 target.scrollIntoView({ behavior: "smooth" });
@@ -840,35 +806,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 onExplore();
               }
             }}
-            aria-label="Upcoming artifact launch announcement ribbon"
-            className="absolute top-0 left-0 right-0 w-full h-6 z-[55] pointer-events-auto bg-white text-black border-b-2 border-brand-text hover:bg-[#f7f7f2] flex items-center overflow-hidden cursor-pointer transition-colors group"
-          >
-            <div className="animate-marquee flex items-center whitespace-nowrap">
-              {Array.from({ length: 10 }).map((_, copyIdx) => (
-                <div key={copyIdx} className="flex items-center shrink-0">
-                  {comingSoonArtifacts.map((art) => {
-                    const stripLabel = (art.launchAnnouncement || art.launchDate || "NEXT RELEASE").toUpperCase();
-                    return (
-                      <div key={`${copyIdx}-${art.id}`} className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 leading-none">
-                        <span className="inline-flex items-center gap-1 px-1.5 py-[1px] bg-[#ff4500] text-white font-mono text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-none">
-                          <span>COMING SOON!</span>
-                        </span>
-                        <span className="font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-black leading-none">
-                          {stripLabel}
-                        </span>
-                        <span className="font-mono text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-wider text-black/65 leading-none">
-                          // UPCOMING LAUNCH
-                        </span>
-                        <span className="font-mono text-[9px] font-black text-[#ff4500] leading-none" aria-hidden="true">
-                          ◆
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </motion.button>
+          />
         )}
 
         {/* Admin Quick Controller Jump Button (Visible to Authenticated Owners) */}
@@ -1070,6 +1008,13 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
             <ChevronDown size={18} />
           </motion.div>
         </div>
+        {/* Subtle Drop Mode Bottom Trim Line when Coming Soon Campaign is Active */}
+        {isComingSoonCampaignActive && (
+          <div
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 right-0 h-1.5 neo-stripe-orange border-t border-brand-text z-30 pointer-events-none"
+          />
+        )}
       </div>
     </section>
   );
