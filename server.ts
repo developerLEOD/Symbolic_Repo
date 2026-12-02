@@ -1,10 +1,8 @@
 import express from "express";
-import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { createRepoArtifactsRouter, persistRepoFiles } from "./api/_repoBackend.js";
 
 dotenv.config();
 
@@ -29,6 +27,8 @@ export const ai = process.env.GEMINI_API_KEY
     })
   : null;
 
+import fs from "fs";
+
 // Ensure separate directory for uploaded hero graphics exists
 const heroUploadsDir = path.resolve(__dirname, "public", "uploads", "hero");
 if (!fs.existsSync(heroUploadsDir)) {
@@ -39,7 +39,7 @@ if (!fs.existsSync(heroUploadsDir)) {
 app.use("/uploads", express.static(path.resolve(__dirname, "public", "uploads")));
 
 // Upload Hero Graphic to dedicated directory /public/uploads/hero
-app.post("/api/upload-hero-graphic", async (req, res) => {
+app.post("/api/upload-hero-graphic", (req, res) => {
   try {
     const { dataUrl, filename, name } = req.body;
     if (!dataUrl || typeof dataUrl !== "string") {
@@ -61,27 +61,22 @@ app.post("/api/upload-hero-graphic", async (req, res) => {
       buffer = Buffer.from(dataUrl, "base64");
     }
 
-    const cleanName = String(name || filename || "graphic")
+    const cleanName = (name || filename || "graphic")
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, "_")
       .slice(0, 32);
     const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
-    const relPath = `public/uploads/hero/${uniqueFilename}`;
+    const targetFilePath = path.join(heroUploadsDir, uniqueFilename);
 
-    const { storageTarget } = await persistRepoFiles(
-      __dirname,
-      [{ relPath, buffer }]
-    );
+    fs.writeFileSync(targetFilePath, buffer);
 
     // Sync to dist/uploads/hero if dist exists
     const distHeroDir = path.resolve(__dirname, "dist", "uploads", "hero");
     try {
-      if (fs.existsSync(path.resolve(__dirname, "dist"))) {
-        if (!fs.existsSync(distHeroDir)) {
-          fs.mkdirSync(distHeroDir, { recursive: true });
-        }
-        fs.writeFileSync(path.join(distHeroDir, uniqueFilename), buffer);
+      if (!fs.existsSync(distHeroDir)) {
+        fs.mkdirSync(distHeroDir, { recursive: true });
       }
+      fs.writeFileSync(path.join(distHeroDir, uniqueFilename), buffer);
     } catch {}
 
     const fileUrl = `/uploads/hero/${uniqueFilename}`;
@@ -90,11 +85,10 @@ app.post("/api/upload-hero-graphic", async (req, res) => {
       url: fileUrl,
       filename: uniqueFilename,
       name: name || cleanName,
-      storageTarget,
     });
   } catch (err: any) {
     console.error("Upload error:", err);
-    return res.status(err?.statusCode || 500).json({ error: err?.message || "Upload failed" });
+    return res.status(500).json({ error: err?.message || "Upload failed" });
   }
 });
 
@@ -223,7 +217,7 @@ app.get("/api/hero-config", (_req, res) => {
   }
 });
 
-app.post("/api/hero-config", async (req, res) => {
+app.post("/api/hero-config", (req, res) => {
   try {
     const payload = req.body;
     if (!payload || typeof payload !== "object") {
@@ -246,10 +240,8 @@ app.post("/api/hero-config", async (req, res) => {
 
     const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
 
-    const { storageTarget } = await persistRepoFiles(
-      __dirname,
-      [{ relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") }]
-    );
+    // Save to public/hero-config.json
+    fs.writeFileSync(publicPath, jsonString, "utf-8");
 
     // In production or if dist exists, sync to dist
     const distPath = path.resolve(__dirname, "dist", "hero-config.json");
@@ -260,44 +252,10 @@ app.post("/api/hero-config", async (req, res) => {
     } catch {}
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp, storageTarget });
+    return res.json({ success: true, config: payloadWithTimestamp });
   } catch (err: any) {
-    return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save hero config" });
+    return res.status(500).json({ error: err?.message || "Failed to save hero config" });
   }
-});
-
-let viteServerRef: any = null;
-
-const invalidateViteArtifactModules = () => {
-  if (!viteServerRef?.moduleGraph) return;
-  try {
-    for (const [id, mod] of viteServerRef.moduleGraph.idToModuleMap.entries()) {
-      if (
-        id.includes("/src/Artifacts/") ||
-        id.includes("\\src\\Artifacts\\") ||
-        id.includes("codeArtifactLoader")
-      ) {
-        viteServerRef.moduleGraph.invalidateModule(mod);
-      }
-    }
-  } catch {}
-};
-
-// ============================================================================
-// GitHub Repository Artifacts, Specimens & Campaign Endpoints (/src/Artifacts/)
-// Shared with Vercel serverless entrypoint (/api/index.ts) — Zero Firestore DB
-// ============================================================================
-app.use(
-  "/api/repo-artifacts",
-  createRepoArtifactsRouter({
-    rootDir: __dirname,
-    onRepoMutated: invalidateViteArtifactModules,
-  })
-);
-
-// Return JSON 404 for unknown /api routes rather than falling through to SPA HTML
-app.use("/api", (_req, res) => {
-  return res.status(404).json({ error: "API route not found" });
 });
 
 // Vite Middleware integration for development
@@ -307,7 +265,6 @@ if (process.env.NODE_ENV !== "production") {
     server: { middlewareMode: true },
     appType: "spa",
   });
-  viteServerRef = vite;
   app.use(vite.middlewares);
 } else {
   app.use(express.static(path.resolve(__dirname, "dist")));

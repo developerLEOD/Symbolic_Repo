@@ -14,14 +14,9 @@ import {
   deleteArtifact, 
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
-  isArtifactComingSoon,
-  getArtifactVisibilityTag,
-  getCachedComingSoonCampaign,
-  fetchComingSoonCampaign,
-  saveComingSoonCampaign,
-  getLastRepoWriteInfo
+  FIRESTORE_DATABASE_ID,
+  isArtifactComingSoon
 } from "../lib/artifactService";
-import { ComingSoonCampaignConfig } from "../types";
 import { soundManager } from "../lib/soundEffects";
 import { 
   Plus, 
@@ -51,19 +46,11 @@ import LiquidCarveButton from "./LiquidCarveButton";
 interface OwnerArtifactSpecimenStudioProps {
   onDataChanged?: () => void;
   onViewArtifactInStore?: (artifactId: string) => void;
-  onArtifactSaved?: (artifact: Artifact) => void;
-  onEditSpecimensInTab?: (artifactId: string) => void;
-  initialEditArtifactId?: string | null;
-  onInitialEditConsumed?: () => void;
 }
 
 export default function OwnerArtifactSpecimenStudio({
   onDataChanged,
-  onViewArtifactInStore,
-  onArtifactSaved,
-  onEditSpecimensInTab,
-  initialEditArtifactId,
-  onInitialEditConsumed
+  onViewArtifactInStore
 }: OwnerArtifactSpecimenStudioProps) {
   const [artifactsWithSpecs, setArtifactsWithSpecs] = useState<ArtifactWithSpecimens[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,42 +62,17 @@ export default function OwnerArtifactSpecimenStudio({
     specimen: Partial<Specimen>;
     parentArtifact: Artifact;
   } | null>(null);
-  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<
-    | { type: "artifact"; artifact: Artifact }
-    | { type: "specimen"; specimenId: string; label: string }
-    | null
-  >(null);
 
   const [saving, setSaving] = useState(false);
-  const [togglingCampaign, setTogglingCampaign] = useState(false);
-  const [deletingTarget, setDeletingTarget] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const [campaign, setCampaign] = useState<ComingSoonCampaignConfig>(() => getCachedComingSoonCampaign());
-  const [bannerDraft, setBannerDraft] = useState<string>(() => getCachedComingSoonCampaign().bannerText || "");
 
   useEffect(() => {
     loadData();
-    const onCampUpdate = (e: Event) => {
-      const detail = (e as CustomEvent<ComingSoonCampaignConfig>)?.detail;
-      if (detail) {
-        setCampaign(detail);
-        setBannerDraft(detail.bannerText || "");
-      }
-    };
-    window.addEventListener("sym_campaign_updated", onCampUpdate);
-    return () => window.removeEventListener("sym_campaign_updated", onCampUpdate);
   }, []);
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
-    setTimeout(() => setNotification(null), type === "error" ? 6500 : 5000);
-  };
-
-  const getSyncTargetSuffix = () => {
-    const info = getLastRepoWriteInfo();
-    if (!info) return "";
-    return " // SAVED TO CODE JSON (/src/Artifacts/)";
+    setTimeout(() => setNotification(null), 3500);
   };
 
   const copySpecimenJson = (spec: Partial<Specimen>) => {
@@ -141,7 +103,8 @@ export default function OwnerArtifactSpecimenStudio({
       finish: spec.finish || "",
       dimensions: spec.dimensions || "",
       capacity: spec.capacity || "",
-      images: spec.images && spec.images.length > 0 ? spec.images : ["preview.png"]
+      previewImage: "preview.png",
+      images: ["preview.png"]
     };
     try {
       navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
@@ -190,19 +153,14 @@ export default function OwnerArtifactSpecimenStudio({
       soundManager.playClick(0.12);
     }
     try {
-      const [data, camp] = await Promise.all([
-        fetchArtifactsWithSpecimens(forceServer),
-        fetchComingSoonCampaign(forceServer),
-      ]);
+      const data = await fetchArtifactsWithSpecimens(forceServer);
       setArtifactsWithSpecs(data);
-      setCampaign(camp);
-      setBannerDraft(camp.bannerText || "");
       if (data.length > 0 && !activeArtifactId) {
         setActiveArtifactId(data[0].id);
       }
       if (forceServer) {
         soundManager.playSuccess(0.12);
-        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM CODE JSON (/src/Artifacts/)`);
+        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM /src/Artifacts/ CODE REPOSITORY`);
       }
     } catch (err: any) {
       console.error("Failed to load artifacts and specimens:", err);
@@ -212,48 +170,11 @@ export default function OwnerArtifactSpecimenStudio({
     }
   };
 
-  const handleOpenEditArtifact = (artifact: ArtifactWithSpecimens) => {
-    soundManager.playClick(0.12);
-    setModalError(null);
-    const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
-    const rawStatus = String(cleanArtifact.status || "").toLowerCase().trim();
-    const normalizedEditStatus: ArtifactStatus =
-      rawStatus === "coming-soon" || rawStatus === "coming_soon"
-        ? "coming_soon"
-        : rawStatus === "draft" || rawStatus === "archived" || rawStatus === "published"
-          ? (rawStatus as ArtifactStatus)
-          : rawStatus === "active" || rawStatus === "available"
-            ? "published"
-            : (cleanArtifact.isComingSoon || cleanArtifact.comingSoon ? "coming_soon" : "published");
-    setEditingArtifact({
-      ...cleanArtifact,
-      status: normalizedEditStatus,
-      isComingSoon: normalizedEditStatus === "coming_soon",
-      comingSoon: normalizedEditStatus === "coming_soon",
-    });
-  };
-
-  // Auto-open the requested artifact edit modal when launched from storefront "EDIT ARTIFACT" button
-  useEffect(() => {
-    if (!initialEditArtifactId || artifactsWithSpecs.length === 0) return;
-    const key = String(initialEditArtifactId || "").toLowerCase().trim();
-    const matched = artifactsWithSpecs.find(
-      (a) => a.id.toLowerCase() === key || String(a.artifactId || "").toLowerCase() === key
-    );
-    if (matched) {
-      setActiveArtifactId(matched.id);
-      handleOpenEditArtifact(matched);
-      onInitialEditConsumed?.();
-    }
-  }, [initialEditArtifactId, artifactsWithSpecs, onInitialEditConsumed]);
-
   const handleCreateNewArtifact = () => {
     soundManager.playClick(0.12);
-    setModalError(null);
-    const nextSeq = getNextSequentialCode();
     setEditingArtifact({
       id: `art_${Date.now()}`,
-      artifactId: nextSeq.code,
+      artifactId: `SYM-${String(artifactsWithSpecs.length + 1).padStart(2, "0")}`,
       name: "",
       shortDescription: "",
       description: "",
@@ -272,202 +193,77 @@ export default function OwnerArtifactSpecimenStudio({
       launchDate: "SERIES 01 // RELEASING SOON",
       launchAnnouncement: "",
       specimenIds: [],
-      order: nextSeq.order,
       completeSetDiscountPercent: 10
     });
-  };
-
-  // Determine the next artifact in line based on sequential order
-  const orderedArtifacts = [...artifactsWithSpecs].sort(
-    (a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.createdAt ?? 0) - (b.createdAt ?? 0)
-  );
-  const nextArtifactCandidate =
-    orderedArtifacts.find((a) => campaign.targetArtifactId && a.id === campaign.targetArtifactId && isArtifactComingSoon(a)) ||
-    orderedArtifacts.find((a) => isArtifactComingSoon(a)) ||
-    orderedArtifacts.find((a) => a.status === "draft") ||
-    null;
-
-  const getNextSequentialCode = () => {
-    let maxSeq = 0;
-    for (const a of orderedArtifacts) {
-      if (typeof a.order === "number" && a.order < 999) maxSeq = Math.max(maxSeq, a.order);
-      const m = String(a.artifactId || "").match(/(\d+)/);
-      if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
-    }
-    const nextNum = maxSeq + 1;
-    return {
-      order: nextNum,
-      code: `SYM-${String(nextNum).padStart(2, "0")}`,
-      padded: String(nextNum).padStart(2, "0"),
-    };
-  };
-
-  const handleToggleGlobalComingSoonCampaign = async () => {
-    const nextEnabled = !(campaign.enabled !== false);
-    soundManager.playToggle(0.14);
-    setTogglingCampaign(true);
-    try {
-      let resolvedTargetId = campaign.targetArtifactId || "";
-
-      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
-
-      if (nextEnabled) {
-        if (nextArtifactCandidate) {
-          const { specimens: _omitSpecs, ...cleanCandidate } = nextArtifactCandidate as any;
-          if (!isArtifactComingSoon(nextArtifactCandidate)) {
-            await saveArtifact({
-              ...(cleanCandidate as Artifact),
-              status: "coming_soon",
-              isComingSoon: true,
-              comingSoon: true,
-              launchDate: nextArtifactCandidate.launchDate || "UPCOMING LAUNCH",
-            });
-          }
-          resolvedTargetId = nextArtifactCandidate.id;
-        } else {
-          // All existing artifacts are published: create the next sequential Coming Soon slot in the repo
-          const seq = getNextSequentialCode();
-          const created = await saveArtifact({
-            id: `art_upcoming_${seq.padded}`,
-            artifactId: seq.code,
-            name: "",
-            shortDescription: "",
-            description: "",
-            concept: "",
-            graphic: "",
-            images: [],
-            inscription: "",
-            collectionName: "",
-            tags: [],
-            status: "coming_soon",
-            isComingSoon: true,
-            comingSoon: true,
-            launchDate: "UPCOMING LAUNCH",
-            launchAnnouncement: safeBannerDraft,
-            specimenIds: [],
-            setDiscountPercentage: 10,
-            order: seq.order,
-          } as Artifact);
-          resolvedTargetId = created.id;
-        }
-      }
-
-      const savedCampaign = await saveComingSoonCampaign({
-        enabled: nextEnabled,
-        targetArtifactId: resolvedTargetId,
-        bannerText: safeBannerDraft,
-      });
-      setCampaign(savedCampaign);
-      showNotification(
-        "success",
-        (nextEnabled
-          ? "SITE-WIDE COMING SOON DROP MODE ENABLED // RIBBONS & NEXT ARTIFACT TEASER LIVE."
-          : "COMING SOON DROP MODE TURNED OFF // CLEAN ARCHIVE MODE.") + getSyncTargetSuffix()
-      );
-      await loadData(true);
-      if (onDataChanged) onDataChanged();
-    } catch (err: any) {
-      showNotification("error", "Could not toggle Coming Soon drop mode: " + (err?.message || "Unknown error"));
-    } finally {
-      setTogglingCampaign(false);
-    }
-  };
-
-  const handleSaveCampaignBanner = async () => {
-    soundManager.playClick(0.12);
-    setTogglingCampaign(true);
-    try {
-      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
-      const savedCampaign = await saveComingSoonCampaign({
-        enabled: campaign.enabled !== false,
-        targetArtifactId: nextArtifactCandidate?.id || campaign.targetArtifactId || "",
-        bannerText: safeBannerDraft,
-      });
-      setCampaign(savedCampaign);
-      showNotification("success", "Scrolling ribbon announcement saved" + getSyncTargetSuffix());
-      if (onDataChanged) onDataChanged();
-    } catch (err: any) {
-      showNotification("error", "Could not save ribbon text: " + (err?.message || "Unknown error"));
-    } finally {
-      setTogglingCampaign(false);
-    }
   };
 
   const handleToggleComingSoonLaunch = async (artifact: Artifact) => {
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
     try {
-      const safeBannerDraft = typeof bannerDraft === "string" ? bannerDraft.trim() : "";
-      const { specimens: _omitSpecs, ...cleanArtifact } = artifact as any;
       await saveArtifact({
-        ...(cleanArtifact as Artifact),
+        ...artifact,
         status: currentlyComingSoon ? "published" : "coming_soon",
         isComingSoon: !currentlyComingSoon,
         comingSoon: !currentlyComingSoon
       });
-      if (!currentlyComingSoon) {
-        await saveComingSoonCampaign({
-          enabled: true,
-          targetArtifactId: artifact.id,
-          bannerText: safeBannerDraft,
-        });
-      }
       showNotification(
         "success",
-        (currentlyComingSoon
-          ? `LAUNCHED LIVE: "${artifact.name || artifact.artifactId}" IS NOW PUBLISHED.`
-          : `PRE-LAUNCH ACTIVE: "${artifact.name || artifact.artifactId}" SET TO COMING SOON.`) + getSyncTargetSuffix()
+        currentlyComingSoon
+          ? `LAUNCHED LIVE: "${artifact.name}" IS NOW PUBLISHED.`
+          : `PRE-LAUNCH ACTIVE: "${artifact.name}" SET TO COMING SOON.`
       );
-      await loadData(true);
+      await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
-      showNotification("error", "Failed to update launch status: " + (err?.message || "Unknown error"));
+      showNotification("error", "Failed to update launch status: " + (err.message || "Unknown error"));
     }
   };
 
   const handleSaveArtifact = async () => {
-    if (!editingArtifact) return;
-    setModalError(null);
-    const normalizedStatus: ArtifactStatus = editingArtifact.status || "coming_soon";
-    const isComing = normalizedStatus === "coming_soon";
-    const safeName = typeof editingArtifact.name === "string" ? editingArtifact.name.trim() : String(editingArtifact.name || "").trim();
-    if (normalizedStatus === "published" && !safeName) {
-      const msg = "Artifact name is required when Lifecycle Stage is Published.";
-      setModalError(msg);
-      showNotification("error", msg);
+    if (!editingArtifact || !editingArtifact.name) {
+      showNotification("error", "Artifact name is required.");
       return;
     }
 
     setSaving(true);
     soundManager.playClick(0.16);
     try {
-      const { specimens: _omitSpecs, ...cleanPayload } = editingArtifact as any;
-      const saved = await saveArtifact({
-        ...(cleanPayload as Artifact),
+      const normalizedStatus: ArtifactStatus = editingArtifact.status || "coming_soon";
+      const isComing = normalizedStatus === "coming_soon";
+      await saveArtifact({
+        ...(editingArtifact as Artifact),
         status: normalizedStatus,
         isComingSoon: isComing,
         comingSoon: isComing
       });
-      showNotification("success", `Artifact "${saved.name || saved.artifactId || "ARTIFACT"}" saved (${saved.status.toUpperCase()})` + getSyncTargetSuffix());
-      setActiveArtifactId(saved.id);
-      if (onArtifactSaved) onArtifactSaved(saved);
+      showNotification("success", `Artifact "${editingArtifact.name}" saved (${isComing ? "COMING SOON" : normalizedStatus.toUpperCase()}).`);
       setEditingArtifact(null);
-      setModalError(null);
-      await loadData(true);
+      await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving artifact:", err);
-      const errMsg = "Could not save artifact: " + (err?.message || "Unknown error");
-      setModalError(errMsg);
-      showNotification("error", errMsg);
+      showNotification("error", "Could not save artifact: " + (err.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteArtifact = (artifact: Artifact) => {
+  const handleDeleteArtifact = async (artifact: Artifact) => {
+    if (!window.confirm(`Delete Artifact "${artifact.name}" and all its physical specimens? This cannot be undone.`)) {
+      return;
+    }
+
     soundManager.playClick(0.14);
-    setConfirmDeleteTarget({ type: "artifact", artifact });
+    try {
+      await deleteArtifact(artifact.id, true);
+      showNotification("success", `Artifact "${artifact.name}" deleted.`);
+      await loadData();
+      if (onDataChanged) onDataChanged();
+    } catch (err: any) {
+      console.error("Error deleting artifact:", err);
+      showNotification("error", "Failed to delete artifact: " + err.message);
+    }
   };
 
   const handleCreateNewSpecimen = (parentArtifact: Artifact) => {
@@ -485,7 +281,7 @@ export default function OwnerArtifactSpecimenStudio({
         inventory: 25,
         availability: true,
         status: "available",
-        images: [],
+        images: parentArtifact.images || ["/Logo_NoName.jpg"],
         garmentType: defaultMedium.defaultGarmentTypes?.[0] || "Heavyweight Boxy",
         availableSizes: defaultMedium.defaultSizes || ["S", "M", "L", "XL"],
         color: "Carbon Black",
@@ -504,55 +300,29 @@ export default function OwnerArtifactSpecimenStudio({
     soundManager.playClick(0.16);
     try {
       await saveSpecimen(editingSpecimen.specimen as Specimen);
-      showNotification("success", `Specimen saved under "${editingSpecimen.parentArtifact.name}"` + getSyncTargetSuffix());
+      showNotification("success", `Specimen saved under "${editingSpecimen.parentArtifact.name}".`);
       setEditingSpecimen(null);
-      await loadData(true);
+      await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving specimen:", err);
-      showNotification("error", "Could not save specimen: " + (err?.message || "Unknown error"));
+      showNotification("error", "Could not save specimen: " + (err.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteSpecimen = (specimenId: string, label?: string) => {
+  const handleDeleteSpecimen = async (specimenId: string) => {
+    if (!window.confirm("Remove this physical specimen from the artifact?")) return;
     soundManager.playClick(0.14);
-    setConfirmDeleteTarget({
-      type: "specimen",
-      specimenId,
-      label: label || specimenId,
-    });
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!confirmDeleteTarget) return;
-    setDeletingTarget(true);
     try {
-      if (confirmDeleteTarget.type === "artifact") {
-        await deleteArtifact(confirmDeleteTarget.artifact.id, true);
-        showNotification(
-          "success",
-          `Artifact "${confirmDeleteTarget.artifact.name || confirmDeleteTarget.artifact.artifactId}" deleted` + getSyncTargetSuffix()
-        );
-        if (editingArtifact?.id === confirmDeleteTarget.artifact.id) {
-          setEditingArtifact(null);
-        }
-        if (activeArtifactId === confirmDeleteTarget.artifact.id) {
-          setActiveArtifactId(null);
-        }
-      } else {
-        await deleteSpecimen(confirmDeleteTarget.specimenId);
-        showNotification("success", `Specimen "${confirmDeleteTarget.label}" deleted` + getSyncTargetSuffix());
-      }
-      setConfirmDeleteTarget(null);
-      await loadData(true);
+      await deleteSpecimen(specimenId);
+      showNotification("success", "Specimen deleted.");
+      await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
-      console.error("Delete operation failed:", err);
-      showNotification("error", "Delete failed: " + (err?.message || "Unknown error"));
-    } finally {
-      setDeletingTarget(false);
+      console.error("Error deleting specimen:", err);
+      showNotification("error", "Failed to delete specimen: " + err.message);
     }
   };
 
@@ -566,15 +336,7 @@ export default function OwnerArtifactSpecimenStudio({
     try {
       const dataUrl = await processFileToCompressedDataUrl(file, 1400);
       if (target === "artifact_graphic" && editingArtifact) {
-        setEditingArtifact(prev => {
-          if (!prev) return prev;
-          const restImages = Array.isArray(prev.images) ? prev.images.slice(1) : [];
-          return {
-            ...prev,
-            graphic: dataUrl,
-            images: [dataUrl, ...restImages],
-          };
-        });
+        setEditingArtifact(prev => ({ ...prev, graphic: dataUrl }));
       } else if (target === "artifact_image" && editingArtifact) {
         setEditingArtifact(prev => ({ 
           ...prev, 
@@ -597,15 +359,15 @@ export default function OwnerArtifactSpecimenStudio({
 
   return (
     <div className="space-y-8 select-none">
-      {/* Toast Notification (fixed above modals so save feedback is always visible) */}
+      {/* Toast Notification */}
       {notification && (
-        <div className={`fixed top-5 right-5 z-[300] max-w-md p-4 border-2 font-mono text-xs font-black uppercase flex items-center justify-between gap-3 shadow-[4px_4px_0px_#050505] ${
+        <div className={`p-4 border-2 font-mono text-xs font-black uppercase flex items-center justify-between ${
           notification.type === "success" 
-            ? "bg-emerald-950 border-emerald-500 text-emerald-300" 
-            : "bg-red-950 border-red-500 text-red-200"
+            ? "bg-green-500/10 border-green-500 text-green-400" 
+            : "bg-red-500/10 border-red-500 text-red-400"
         }`}>
           <span>{notification.message}</span>
-          <button type="button" onClick={() => setNotification(null)} className="cursor-pointer shrink-0">
+          <button type="button" onClick={() => setNotification(null)} className="cursor-pointer">
             <X size={14} />
           </button>
         </div>
@@ -631,10 +393,10 @@ export default function OwnerArtifactSpecimenStudio({
             onClick={() => loadData(true)}
             disabled={loading}
             className="px-3.5 sm:px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
-            title="Reload artifacts directly from /src/Artifacts/ JSON files"
+            title={`Force live re-fetch from Firestore database ${FIRESTORE_DATABASE_ID}`}
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>SYNC JSON</span>
+            <span>SYNC DB</span>
           </button>
 
           <button
@@ -644,94 +406,6 @@ export default function OwnerArtifactSpecimenStudio({
           >
             <Plus size={16} />
             <span>NEW ARTIFACT</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Site-Wide Next Artifact Coming Soon Toggle Card */}
-      <div
-        className={`border-2 border-brand-text p-4 sm:p-5 shadow-[4px_4px_0px_#050505] transition-colors ${
-          campaign.enabled !== false ? "bg-brand-surface" : "bg-brand-bg"
-        }`}
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Clock size={14} className={campaign.enabled !== false ? "text-[#ff4500]" : "text-brand-text/50"} />
-              <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-wider text-brand-text">
-                NEXT ARTIFACT COMING SOON // WEBSITE DROP DECORATION
-              </span>
-              <span
-                className={`px-2 py-0.5 border border-brand-text font-mono text-[10px] font-black uppercase ${
-                  campaign.enabled !== false
-                    ? "bg-[#ff4500] text-white"
-                    : "bg-brand-surface text-brand-text/70"
-                }`}
-              >
-                {campaign.enabled !== false ? "ON // ACTIVE SITE-WIDE" : "OFF // CLEAN ARCHIVE"}
-              </span>
-            </div>
-            <p className="font-mono text-[11px] text-brand-text/75 uppercase">
-              {campaign.enabled !== false
-                ? `NEXT IN LINE (${
-                    nextArtifactCandidate
-                      ? `${nextArtifactCandidate.artifactId || nextArtifactCandidate.id}${nextArtifactCandidate.name ? ` — ${nextArtifactCandidate.name}` : ""}`
-                      : getNextSequentialCode().code
-                  }) IS SET AS COMING SOON WITH SCROLLING RIBBONS & SITE DROP DECORATIONS.`
-                : "WHEN ON, SETS THE NEXT SEQUENTIAL ARTIFACT AS COMING SOON AND DECORATES THE ENTIRE WEBSITE WITH SCROLLING RIBBONS. CURRENTLY OFF."}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 self-start lg:self-auto shrink-0">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={campaign.enabled !== false}
-              disabled={togglingCampaign}
-              onClick={handleToggleGlobalComingSoonCampaign}
-              className={`px-4 py-2.5 border-2 border-brand-text shadow-[3px_3px_0px_#050505] font-mono text-xs font-black uppercase flex items-center gap-3 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 ${
-                campaign.enabled !== false
-                  ? "bg-[#ff4500] text-white hover:bg-black"
-                  : "bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg"
-              }`}
-            >
-              <span
-                className={`w-9 h-5 border border-brand-text relative inline-flex items-center p-0.5 transition-colors ${
-                  campaign.enabled !== false ? "bg-black justify-end" : "bg-brand-bg justify-start"
-                }`}
-              >
-                <span className="w-3.5 h-3.5 bg-white border border-brand-text block" />
-              </span>
-              <span>
-                {togglingCampaign
-                  ? "UPDATING..."
-                  : campaign.enabled !== false
-                  ? "COMING SOON: ON"
-                  : "COMING SOON: OFF"}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Optional Announcement Text Customizer when enabled or preparing */}
-        <div className="mt-4 pt-3 border-t border-brand-text/20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <label className="font-mono text-[10px] font-black uppercase text-brand-text/70 shrink-0">
-            RIBBON COPY OVERRIDE:
-          </label>
-          <input
-            type="text"
-            value={bannerDraft}
-            onChange={(e) => setBannerDraft(e.target.value)}
-            placeholder="e.g. ARTIFACT 002 DROPPING SOON // STAY STEADFAST"
-            className="flex-1 bg-brand-bg border border-brand-text px-2.5 py-1.5 font-mono text-xs text-brand-text"
-          />
-          <button
-            type="button"
-            disabled={togglingCampaign}
-            onClick={handleSaveCampaignBanner}
-            className="px-3.5 py-1.5 bg-brand-text text-brand-bg hover:bg-[#ff4500] hover:text-white border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer transition-colors disabled:opacity-50 shrink-0"
-          >
-            SAVE RIBBON TEXT
           </button>
         </div>
       </div>
@@ -790,7 +464,7 @@ export default function OwnerArtifactSpecimenStudio({
                           {artifact.artifactId || "SYM"}
                         </span>
                         <h3 className="font-mono text-lg font-black text-brand-text uppercase">
-                          {artifact.name || (isArtifactComingSoon(artifact) ? "COMING SOON CARD (PRE-LAUNCH)" : "UNNAMED ARTIFACT")}
+                          {artifact.name}
                         </h3>
                         {artifact.inscription && (
                           <span className="font-serif text-sm font-bold text-brand-text/80 px-2 py-0.5 bg-brand-bg border border-brand-text/20">
@@ -800,21 +474,18 @@ export default function OwnerArtifactSpecimenStudio({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-brand-text/60 mt-1">
-                        <span>COLLECTION: {artifact.collectionName || "UNASSIGNED"}</span>
+                        <span>COLLECTION: {artifact.collectionName}</span>
                         <span>•</span>
                         <span>{artifact.specimens?.length || 0} PHYSICAL SPECIMENS</span>
                         <span>•</span>
-                        {(() => {
-                          const visTag = getArtifactVisibilityTag(artifact);
-                          return visTag ? (
-                            <span className={`uppercase px-1.5 py-0.5 border font-black inline-flex items-center gap-1 ${visTag.badgeClass}`}>
-                              {isArtifactComingSoon(artifact) && <Clock size={10} />}
-                              <span>{visTag.label}</span>
-                            </span>
-                          ) : (
-                            <span className="uppercase text-green-500 font-black">PUBLISHED</span>
-                          );
-                        })()}
+                        {isArtifactComingSoon(artifact) ? (
+                          <span className="uppercase px-1.5 py-0.5 bg-[#ff4500] text-white font-black inline-flex items-center gap-1">
+                            <Clock size={10} />
+                            <span>COMING SOON!</span>
+                          </span>
+                        ) : (
+                          <span className="uppercase text-green-500 font-black">{artifact.status}</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -846,7 +517,10 @@ export default function OwnerArtifactSpecimenStudio({
                     )}
                     <button
                       type="button"
-                      onClick={() => handleOpenEditArtifact(artifact)}
+                      onClick={() => {
+                        soundManager.playClick(0.12);
+                        setEditingArtifact(artifact);
+                      }}
                       className="p-2 border border-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer"
                       title="Edit Artifact Meta & Pillars"
                     >
@@ -854,18 +528,11 @@ export default function OwnerArtifactSpecimenStudio({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (onEditSpecimensInTab) {
-                          soundManager.playClick(0.12);
-                          onEditSpecimensInTab(artifact.id);
-                        } else {
-                          handleCreateNewSpecimen(artifact);
-                        }
-                      }}
+                      onClick={() => handleCreateNewSpecimen(artifact)}
                       className="px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-[10px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1.5"
                     >
-                      <Layers size={12} />
-                      <span>SPECIMENS TAB</span>
+                      <Plus size={12} />
+                      <span>ATTACH SPECIMEN</span>
                     </button>
                     <button
                       type="button"
@@ -913,7 +580,7 @@ export default function OwnerArtifactSpecimenStudio({
                             <div className="flex items-start gap-3">
                               <div className="w-14 h-14 bg-black border border-brand-text shrink-0 overflow-hidden flex items-center justify-center">
                                 <img 
-                                  src={spec.images?.[0] || "/Logo_NoName.jpg"} 
+                                  src={spec.images?.[0] || artifact.graphic || "/Logo_NoName.jpg"} 
                                   alt={spec.medium}
                                   className="w-full h-full object-cover"
                                 />
@@ -971,7 +638,7 @@ export default function OwnerArtifactSpecimenStudio({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteSpecimen(spec.id, spec.medium)}
+                                onClick={() => handleDeleteSpecimen(spec.id)}
                                 className="p-1 text-red-500 hover:text-red-700 transition-colors cursor-pointer"
                                 title="Remove specimen"
                               >
@@ -992,7 +659,7 @@ export default function OwnerArtifactSpecimenStudio({
 
       {/* Artifact Edit Modal */}
       {editingArtifact && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto select-text">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-brand-surface border-2 border-brand-text max-w-2xl w-full p-6 space-y-6 max-h-[90vh] overflow-y-auto shadow-[6px_6px_0px_#050505]">
             <div className="flex items-center justify-between border-b-2 border-brand-text pb-4">
               <h3 className="font-mono text-lg font-black uppercase text-brand-text">
@@ -1137,98 +804,6 @@ export default function OwnerArtifactSpecimenStudio({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                    Curatorial Concept / Thesis
-                  </label>
-                  <input
-                    type="text"
-                    value={editingArtifact.concept || ""}
-                    onChange={(e) => setEditingArtifact({ ...editingArtifact, concept: e.target.value })}
-                    className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                    placeholder="e.g. Steadfastness as quiet refusal..."
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                    Symbolic Tagline
-                  </label>
-                  <input
-                    type="text"
-                    value={editingArtifact.symbolicTagline || ""}
-                    onChange={(e) => setEditingArtifact({ ...editingArtifact, symbolicTagline: e.target.value })}
-                    className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                    placeholder="e.g. Unyielding Witness"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                  Full Editorial Description
-                </label>
-                <textarea
-                  value={editingArtifact.description || ""}
-                  onChange={(e) => setEditingArtifact({ ...editingArtifact, description: e.target.value })}
-                  rows={3}
-                  className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                  placeholder="Extended artifact dossier statement..."
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                    Display Order
-                  </label>
-                  <input
-                    type="number"
-                    value={editingArtifact.order ?? 1}
-                    onChange={(e) => setEditingArtifact({ ...editingArtifact, order: Number(e.target.value) })}
-                    className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                    Set Discount (%)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={90}
-                    value={editingArtifact.completeSetDiscountPercent ?? editingArtifact.setDiscountPercentage ?? 10}
-                    onChange={(e) => {
-                      const pct = Number(e.target.value);
-                      setEditingArtifact({
-                        ...editingArtifact,
-                        completeSetDiscountPercent: pct,
-                        setDiscountPercentage: pct
-                      });
-                    }}
-                    className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-brand-text/70 uppercase block mb-1">
-                    Tags (comma-separated)
-                  </label>
-                  <input
-                    type="text"
-                    value={Array.isArray(editingArtifact.tags) ? editingArtifact.tags.join(", ") : ""}
-                    onChange={(e) => setEditingArtifact({
-                      ...editingArtifact,
-                      tags: e.target.value.split(",").map(t => t.trim()).filter(Boolean)
-                    })}
-                    className="w-full bg-brand-bg border border-brand-text p-2 font-mono"
-                    placeholder="Series 01, Archival"
-                  />
-                </div>
-              </div>
-
               {/* 4 Pillars of Symbolic Representation */}
               <div className="p-4 bg-brand-bg border border-brand-text/30 space-y-3">
                 <span className="font-black text-brand-accent uppercase block">
@@ -1290,26 +865,10 @@ export default function OwnerArtifactSpecimenStudio({
                   Central Artwork Graphic Asset
                 </label>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-brand-bg border border-brand-text shrink-0 overflow-hidden flex items-center justify-center">
-                    <img
-                      src={editingArtifact.graphic || editingArtifact.images?.[0] || "/Logo_NoName.jpg"}
-                      alt="Artifact Graphic Preview"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
                   <input
                     type="text"
                     value={editingArtifact.graphic || ""}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const restImages = Array.isArray(editingArtifact.images) ? editingArtifact.images.slice(1) : [];
-                      setEditingArtifact({
-                        ...editingArtifact,
-                        graphic: val,
-                        images: val ? [val, ...restImages] : restImages,
-                      });
-                    }}
+                    onChange={(e) => setEditingArtifact({ ...editingArtifact, graphic: e.target.value })}
                     className="flex-1 bg-brand-bg border border-brand-text p-2 font-mono"
                     placeholder="/Logo_NoName.jpg or data URL"
                   />
@@ -1326,18 +885,6 @@ export default function OwnerArtifactSpecimenStudio({
               </div>
             </div>
 
-            {modalError && (
-              <div className="p-3 bg-red-500/15 border-2 border-red-500 text-red-400 font-mono text-xs font-bold uppercase flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <AlertCircle size={14} className="shrink-0" />
-                  <span>{modalError}</span>
-                </div>
-                <button type="button" onClick={() => setModalError(null)} className="cursor-pointer shrink-0">
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
             <div className="flex items-center justify-between border-t-2 border-brand-text pt-4">
               <button
                 type="button"
@@ -1351,10 +898,7 @@ export default function OwnerArtifactSpecimenStudio({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingArtifact(null);
-                    setModalError(null);
-                  }}
+                  onClick={() => setEditingArtifact(null)}
                   className="px-4 py-2 border border-brand-text font-mono text-xs uppercase cursor-pointer"
                 >
                   Cancel
@@ -1492,27 +1036,20 @@ export default function OwnerArtifactSpecimenStudio({
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <label className="font-bold text-brand-text/70 uppercase block">
-                  Specimen Images (1st Image = Specimen Thumbnail)
+              <div>
+                <label className="font-bold text-brand-text/70 uppercase block mb-1">
+                  Specimen Photo / Asset
                 </label>
                 <div className="flex items-center gap-3">
                   <input
                     type="text"
                     value={editingSpecimen.specimen.images?.[0] || ""}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const rest = (editingSpecimen.specimen.images || []).slice(1);
-                      setEditingSpecimen({
-                        ...editingSpecimen,
-                        specimen: {
-                          ...editingSpecimen.specimen,
-                          images: val ? [val, ...rest] : rest
-                        }
-                      });
-                    }}
+                    onChange={(e) => setEditingSpecimen({
+                      ...editingSpecimen,
+                      specimen: { ...editingSpecimen.specimen, images: [e.target.value] }
+                    })}
                     className="flex-1 bg-brand-bg border border-brand-text p-2 font-mono text-[11px]"
-                    placeholder="Primary specimen image URL or upload"
+                    placeholder="Image URL or upload"
                   />
                   <label className="px-3 py-2 bg-brand-text text-brand-bg font-bold cursor-pointer shrink-0 uppercase text-[10px]">
                     UPLOAD
@@ -1524,57 +1061,6 @@ export default function OwnerArtifactSpecimenStudio({
                     />
                   </label>
                 </div>
-
-                {Array.isArray(editingSpecimen.specimen.images) && editingSpecimen.specimen.images.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    {editingSpecimen.specimen.images.map((imgUrl, idx) => (
-                      <div key={idx} className="relative aspect-square border border-brand-text bg-brand-bg group overflow-hidden">
-                        <img
-                          src={imgUrl}
-                          alt={`Specimen view ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                        {idx === 0 && (
-                          <span className="absolute top-1 left-1 bg-brand-accent text-white text-[8px] font-black uppercase px-1 py-0.5">
-                            1ST // THUMB
-                          </span>
-                        )}
-                        <div className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity p-1">
-                          {idx !== 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const list = [...(editingSpecimen.specimen.images || [])];
-                                const [picked] = list.splice(idx, 1);
-                                list.unshift(picked);
-                                setEditingSpecimen({
-                                  ...editingSpecimen,
-                                  specimen: { ...editingSpecimen.specimen, images: list }
-                                });
-                              }}
-                              className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-white text-black cursor-pointer"
-                            >
-                              SET 1ST
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const list = (editingSpecimen.specimen.images || []).filter((_, i) => i !== idx);
-                              setEditingSpecimen({
-                                ...editingSpecimen,
-                                specimen: { ...editingSpecimen.specimen, images: list }
-                              });
-                            }}
-                            className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-red-600 text-white cursor-pointer"
-                          >
-                            REMOVE
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -1605,49 +1091,6 @@ export default function OwnerArtifactSpecimenStudio({
                   {saving ? "SAVING..." : "SAVE SPECIMEN"}
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* In-App Delete Confirmation Modal (Iframe-safe, avoids blocked window.confirm) */}
-      {confirmDeleteTarget && (
-        <div className="fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-mono select-text">
-          <div className="bg-brand-surface border-2 border-brand-text max-w-md w-full p-6 space-y-5 shadow-[6px_6px_0px_#050505]">
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-3">
-              <span className="text-xs font-black uppercase text-red-500">
-                {confirmDeleteTarget.type === "artifact" ? "CONFIRM ARTIFACT REMOVAL" : "CONFIRM SPECIMEN REMOVAL"}
-              </span>
-              <button
-                type="button"
-                onClick={() => !deletingTarget && setConfirmDeleteTarget(null)}
-                className="p-1 hover:bg-brand-text hover:text-brand-bg cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <p className="text-xs text-brand-text/85 uppercase leading-relaxed">
-              {confirmDeleteTarget.type === "artifact"
-                ? `Delete "${confirmDeleteTarget.artifact.name || confirmDeleteTarget.artifact.artifactId}" and all attached physical specimens? This cannot be undone.`
-                : `Remove specimen "${confirmDeleteTarget.label}" from the archive?`}
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-brand-text/20">
-              <button
-                type="button"
-                disabled={deletingTarget}
-                onClick={() => setConfirmDeleteTarget(null)}
-                className="px-4 py-2 border border-brand-text text-xs uppercase cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deletingTarget}
-                onClick={handleConfirmDelete}
-                className="px-4 py-2 bg-red-600 text-white border border-brand-text text-xs font-black uppercase cursor-pointer disabled:opacity-50"
-              >
-                {deletingTarget ? "DELETING..." : "CONFIRM DELETE"}
-              </button>
             </div>
           </div>
         </div>

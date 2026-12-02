@@ -197,7 +197,7 @@ export default function ProductCard({
       <div data-preview-canvas="true" data-specimen-preview="true" className="relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none bg-brand-bg border-2 border-brand-text group/canvas mb-3.5">
         <motion.img 
           key={activeImageIndex}
-          src={images[activeImageIndex] || images[0] || STUDIO_FALLBACK_IMAGE} 
+          src={images[activeImageIndex] || product.thumbnailImage || images[0] || STUDIO_FALLBACK_IMAGE} 
           alt={product.name}
           referrerPolicy="no-referrer"
           loading={typeof index === 'number' && index < 2 ? "eager" : "lazy"}

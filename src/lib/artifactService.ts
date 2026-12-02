@@ -11,33 +11,41 @@
  */
 
 import { 
+  collection, 
+  doc, 
+  getDocs, 
+  getDoc, 
+  setDoc, 
+  deleteDoc, 
+  query, 
+  where 
+} from "firebase/firestore";
+import { db } from "./firebase";
+import { 
   Artifact, 
   Specimen, 
   ArtifactWithSpecimens, 
   SpecimenMediumConfig, 
   Product,
   ArtifactStatus,
-  SpecimenStatus,
-  ComingSoonCampaignConfig
+  SpecimenStatus
 } from "../types";
+import { sanitizeArtifactForFirestore, sanitizeSpecimenForFirestore } from "./imageOptimization";
 import { PRESET_SYMBOL_KNOWLEDGE } from "./symbolKnowledge";
+import { 
+  isFirestoreQuotaExceeded, 
+  markFirestoreQuotaExceeded, 
+  isQuotaError 
+} from "./firestoreCircuitBreaker";
 import firebaseConfig from "../../firebase-applet-config.json";
-import {
-  getCodeArtifacts,
-  getCodeSpecimens,
-  getCodeCampaignConfig,
-  refreshCodeCatalog,
-  resolveRepoAssetUrl,
-  findRepoArtifactGraphic,
-  findRepoSpecimenImages
-} from "./codeArtifactLoader";
+import { getCodeArtifacts, getCodeSpecimens, refreshCodeCatalog } from "./codeArtifactLoader";
 
 export const FIRESTORE_DATABASE_ID = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
 export const FIRESTORE_PROJECT_ID = firebaseConfig.projectId || "gen-lang-client-0709348781";
 
 export interface ArtifactFetchDiagnostic {
   timestamp: number;
-  source: "code_repository" | "firestore_live" | "in_memory_cache" | "seed_fallback";
+  source: "code_repository" | "firestore_live" | "in_memory_cache" | "local_storage" | "seed_fallback";
   count: number;
   databaseId: string;
   projectId: string;
@@ -85,52 +93,6 @@ export const SPECIMENS_CACHE_KEY = `symbolic_specimens_${FIRESTORE_DATABASE_ID}`
 let lastArtifactsFetchTime = 0;
 let lastSpecimensFetchTime = 0;
 const ARTIFACTS_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL in-memory cache
-
-export interface RepoWriteInfo {
-  storageTarget: string;
-  githubConfigured: boolean;
-  timestamp: number;
-}
-
-let lastRepoWriteInfo: RepoWriteInfo | null = null;
-
-export function getLastRepoWriteInfo(): RepoWriteInfo | null {
-  return lastRepoWriteInfo;
-}
-
-function recordRepoWriteInfo(data: any): void {
-  if (!data || typeof data !== "object") return;
-  const storageTarget = typeof data.storageTarget === "string" ? data.storageTarget : "disk";
-  const githubConfigured = Boolean(data.githubConfigured) || storageTarget.includes("github");
-  lastRepoWriteInfo = {
-    storageTarget,
-    githubConfigured,
-    timestamp: Date.now(),
-  };
-}
-
-function safeTrim(val: unknown): string {
-  if (typeof val === "string") return val.trim();
-  if (typeof val === "number" || typeof val === "boolean") return String(val).trim();
-  return "";
-}
-
-function extractErrorText(rawErr: unknown): string {
-  if (typeof rawErr === "string") return rawErr.trim();
-  if (rawErr && typeof rawErr === "object") {
-    const obj = rawErr as Record<string, unknown>;
-    if (typeof obj.message === "string" && obj.message.trim()) return obj.message.trim();
-    if (typeof obj.error === "string" && obj.error.trim()) return obj.error.trim();
-    if (typeof obj.code === "string" && obj.code.trim()) return obj.code.trim();
-    try {
-      const json = JSON.stringify(rawErr);
-      return json && json !== "{}" ? json : "";
-    } catch {
-      return "";
-    }
-  }
-  return "";
-}
 
 // Configurable & extensible specimen mediums
 export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
@@ -191,12 +153,11 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
 ];
 
 export function getMediumConfig(mediumName: string): SpecimenMediumConfig {
-  const safeName = safeTrim(mediumName);
-  const normalized = safeName.toLowerCase().replace(/\s+/g, "-");
+  const normalized = (mediumName || "").toLowerCase().trim().replace(/\s+/g, "-");
   const found = CANONICAL_SPECIMEN_MEDIUMS.find(m => 
     m.id === normalized || 
-    m.name.toLowerCase() === safeName.toLowerCase() ||
-    safeName.toLowerCase().includes(m.name.toLowerCase())
+    m.name.toLowerCase() === (mediumName || "").toLowerCase() ||
+    (mediumName || "").toLowerCase().includes(m.name.toLowerCase())
   );
   if (found) return found;
 
@@ -426,6 +387,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Charcoal Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "charcoal", name: "Charcoal Black", hex: "#1C1C1C" }],
@@ -455,6 +417,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Washed Carbon Black",
     colorHex: "#151515",
     availableColors: [{ id: "carbon", name: "Washed Carbon Black", hex: "#151515" }],
@@ -484,6 +447,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Matte Black",
     colorHex: "#111111",
     availableColors: [{ id: "black", name: "Matte Black", hex: "#111111" }],
@@ -513,6 +477,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Matte Basalt Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "basalt", name: "Matte Basalt Black", hex: "#1C1C1C" }],
@@ -541,6 +506,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Natural Canvas / Black Handles",
     colorHex: "#E5E0D8",
     availableColors: [{ id: "natural", name: "Natural Canvas", hex: "#E5E0D8" }],
@@ -570,6 +536,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Raw Black",
     colorHex: "#1A1A1A",
     availableColors: [{ id: "rawblack", name: "Raw Black", hex: "#1A1A1A" }],
@@ -597,6 +564,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Carbon Gray",
     colorHex: "#2C2C2C",
     availableColors: [{ id: "gray", name: "Carbon Gray", hex: "#2C2C2C" }],
@@ -623,6 +591,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Industrial Black",
     colorHex: "#111111",
     availableColors: [{ id: "indblack", name: "Industrial Black", hex: "#111111" }],
@@ -650,6 +619,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Off-White Ecru",
     colorHex: "#F2EFE9",
     availableColors: [{ id: "ecru", name: "Off-White Ecru", hex: "#F2EFE9" }],
@@ -675,6 +645,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Sand Khaki",
     colorHex: "#C2B280",
     availableColors: [{ id: "sand", name: "Sand Khaki", hex: "#C2B280" }],
@@ -700,6 +671,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     availability: true,
     status: "available",
     images: ["/Logo_NoName.jpg"],
+    thumbnailImage: "/Logo_NoName.jpg",
     color: "Natural Mineral Off-White",
     colorHex: "#EAE7DF",
     availableColors: [{ id: "mineral", name: "Natural Mineral Off-White", hex: "#EAE7DF" }],
@@ -711,52 +683,70 @@ export const SEED_SPECIMENS: Specimen[] = [
   }
 ];
 
-// In-memory session state only (never read from or written to localStorage)
+// Memory Caches
 let memoryArtifacts: Artifact[] | null = null;
 let memorySpecimens: Specimen[] | null = null;
-let memoryCampaign: ComingSoonCampaignConfig | null = null;
-let inFlightArtifactsFetch: Promise<Artifact[]> | null = null;
-let inFlightSpecimensFetch: Promise<Specimen[]> | null = null;
-
-function purgeLegacyLocalArtifactCache(): void {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  try {
-    window.localStorage.removeItem(ARTIFACTS_CACHE_KEY);
-    window.localStorage.removeItem(SPECIMENS_CACHE_KEY);
-    window.localStorage.removeItem(`sym_products_${FIRESTORE_DATABASE_ID}`);
-    window.localStorage.removeItem("sym_products_cache_v2");
-    window.localStorage.removeItem("symbolic_static_repo_overlay_v1");
-  } catch {}
-}
-
-purgeLegacyLocalArtifactCache();
 
 export function getCachedArtifacts(): Artifact[] {
   if (memoryArtifacts !== null && memoryArtifacts.length > 0) return memoryArtifacts;
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          memoryArtifacts = parsed;
+          return parsed;
+        }
+      }
+    } catch {}
+  }
   const codeArts = getCodeArtifacts();
   if (codeArts && codeArts.length > 0) {
     return codeArts;
   }
-  return [];
+  return SEED_ARTIFACTS;
 }
 
 export function getCachedSpecimens(): Specimen[] {
   if (memorySpecimens !== null && memorySpecimens.length > 0) return memorySpecimens;
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          memorySpecimens = parsed;
+          return parsed;
+        }
+      }
+    } catch {}
+  }
   const codeSpecs = getCodeSpecimens();
   if (codeSpecs && codeSpecs.length > 0) {
     return codeSpecs;
   }
-  return [];
+  return SEED_SPECIMENS;
 }
 
 export function saveArtifactsToCache(artifacts: Artifact[]) {
   memoryArtifacts = Array.isArray(artifacts) ? artifacts : [];
-  purgeLegacyLocalArtifactCache();
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      localStorage.setItem(ARTIFACTS_CACHE_KEY, JSON.stringify(memoryArtifacts));
+      localStorage.removeItem("sym_products_cache_v2");
+    } catch {}
+  }
 }
 
 export function saveSpecimensToCache(specimens: Specimen[]) {
   memorySpecimens = Array.isArray(specimens) ? specimens : [];
-  purgeLegacyLocalArtifactCache();
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      localStorage.setItem(SPECIMENS_CACHE_KEY, JSON.stringify(memorySpecimens));
+      localStorage.removeItem("sym_products_cache_v2");
+    } catch {}
+  }
 }
 
 /**
@@ -787,63 +777,6 @@ export function isArtifactComingSoon(entity: Partial<Artifact> | Partial<Product
   return st === "coming_soon" || st === "coming-soon" || Boolean(anyEnt.isComingSoon) || Boolean(anyEnt.comingSoon);
 }
 
-export function getCachedComingSoonCampaign(): ComingSoonCampaignConfig {
-  if (memoryCampaign !== null) return memoryCampaign;
-  return getCodeCampaignConfig();
-}
-
-export function isComingSoonCampaignEnabled(): boolean {
-  return getCachedComingSoonCampaign().enabled !== false;
-}
-
-export function isStorefrontArtifactComingSoon(entity: Partial<Artifact> | Partial<Product> | null | undefined): boolean {
-  if (!isComingSoonCampaignEnabled()) return false;
-  return isArtifactComingSoon(entity);
-}
-
-export interface ArtifactVisibilityTag {
-  label: string;
-  badgeClass: string;
-}
-
-/**
- * Returns a status badge tag for non-public / pre-launch / studio-only artifacts
- * (e.g., DRAFT, ARCHIVED, COMING SOON, etc.) to display in the top corner for studio owners.
- */
-export function getArtifactVisibilityTag(
-  entity: Partial<Artifact> | Partial<Product> | null | undefined
-): ArtifactVisibilityTag | null {
-  if (!entity) return null;
-  const st = safeTrim((entity as any).status).toLowerCase();
-
-  if (st === "draft") {
-    return {
-      label: "DRAFT",
-      badgeClass: "bg-amber-400 text-black border-brand-text",
-    };
-  }
-  if (st === "archived") {
-    return {
-      label: "ARCHIVED",
-      badgeClass: "bg-neutral-900 text-white border-brand-text",
-    };
-  }
-  if (isArtifactComingSoon(entity)) {
-    return {
-      label: "COMING SOON",
-      badgeClass: "bg-[#ff4500] text-white border-brand-text",
-    };
-  }
-  if (st && st !== "published" && st !== "active" && st !== "available") {
-    return {
-      label: st.toUpperCase().replace(/[_-]+/g, " "),
-      badgeClass: "bg-indigo-600 text-white border-brand-text",
-    };
-  }
-
-  return null;
-}
-
 /**
  * Formats the zero-padded sequence label for an artifact cover (e.g. "Artifact 001", "Artifact 002")
  */
@@ -867,7 +800,7 @@ export function formatArtifactSequenceLabel(
     }
   }
 
-  return `ARTIFACT ${String(seqNum).padStart(3, "0")}`;
+  return `Artifact ${String(seqNum).padStart(3, "0")}`;
 }
 
 /**
@@ -875,50 +808,34 @@ export function formatArtifactSequenceLabel(
  */
 export function normalizeArtifact(rawArt: any): Artifact {
   const art = rawArt && typeof rawArt === "object" ? rawArt : {};
-  const rawStatusStr = safeTrim(art.status).toLowerCase();
-  const resolvedStatus: ArtifactStatus =
-    rawStatusStr === "coming-soon" || rawStatusStr === "coming_soon"
-      ? "coming_soon"
-      : rawStatusStr === "draft" || rawStatusStr === "archived" || rawStatusStr === "published"
-        ? (rawStatusStr as ArtifactStatus)
-        : rawStatusStr === "active" || rawStatusStr === "available"
-          ? "published"
-          : (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
-  const comingSoonFlag = resolvedStatus === "coming_soon";
-  const rawNameStr = typeof art.name === "string" ? art.name : (art.name != null ? String(art.name) : "");
-  const normalizedTags = Array.isArray(art.tags)
-    ? art.tags.map((t: unknown) => safeTrim(t)).filter(Boolean)
-    : typeof art.tags === "string"
-      ? art.tags.split(",").map((t: string) => t.trim()).filter(Boolean)
-      : [];
+  const statusVal = (art.status as ArtifactStatus) || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
+  const comingSoonFlag = statusVal === "coming_soon" || String(statusVal) === "coming-soon" || Boolean(art.isComingSoon) || Boolean(art.comingSoon);
 
   return {
-    id: safeTrim(art.id) || `art_${Date.now()}`,
-    artifactId: safeTrim(art.artifactId) || safeTrim(art.id) || "SYM-ART",
-    name: (comingSoonFlag || resolvedStatus === "draft" || resolvedStatus === "archived") && !safeTrim(rawNameStr)
-      ? ""
-      : (rawNameStr || "UNTITLED ARTIFACT"),
-    shortDescription: typeof art.shortDescription === "string" ? art.shortDescription : (typeof art.description === "string" ? art.description.slice(0, 120) : ""),
-    description: typeof art.description === "string" ? art.description : "",
-    concept: typeof art.concept === "string" ? art.concept : (typeof art.thesis === "string" ? art.thesis : (typeof art.statement === "string" ? art.statement : "")),
-    graphic: typeof art.graphic === "string" ? art.graphic : (Array.isArray(art.images) && typeof art.images[0] === "string" ? art.images[0] : heroImage),
-    images: Array.isArray(art.images) && art.images.length > 0 ? art.images.filter((x: unknown) => typeof x === "string" && x) : [typeof art.graphic === "string" ? art.graphic : heroImage],
-    thumbnailImage: typeof art.thumbnailImage === "string" ? art.thumbnailImage : (typeof art.graphic === "string" ? art.graphic : (Array.isArray(art.images) && typeof art.images[0] === "string" ? art.images[0] : heroImage)),
-    inscription: typeof art.inscription === "string" ? art.inscription : (typeof art.symbol === "string" ? art.symbol : ""),
-    pillar1Represents: typeof art.pillar1Represents === "string" ? art.pillar1Represents : (typeof art.statementMeaning === "string" ? art.statementMeaning : ""),
-    pillar2WhyChosen: typeof art.pillar2WhyChosen === "string" ? art.pillar2WhyChosen : (typeof art.representation === "string" ? art.representation : ""),
-    pillar3Communicates: typeof art.pillar3Communicates === "string" ? art.pillar3Communicates : (typeof art.wearingCommunicates === "string" ? art.wearingCommunicates : ""),
-    pillar4WearerCarries: typeof art.pillar4WearerCarries === "string" ? art.pillar4WearerCarries : (typeof art.statement === "string" ? art.statement : ""),
-    symbolicTagline: typeof art.symbolicTagline === "string" ? art.symbolicTagline : "",
-    collectionName: comingSoonFlag && !safeTrim(art.collectionName) ? "" : (typeof art.collectionName === "string" && art.collectionName ? art.collectionName : "Be Symbolic"),
-    tags: normalizedTags,
-    releaseInfo: typeof art.releaseInfo === "string" ? art.releaseInfo : "",
-    internalNotes: typeof art.internalNotes === "string" ? art.internalNotes : "",
-    status: resolvedStatus,
-    isComingSoon: comingSoonFlag,
-    comingSoon: comingSoonFlag,
-    launchDate: typeof art.launchDate === "string" ? art.launchDate : "",
-    launchAnnouncement: typeof art.launchAnnouncement === "string" ? art.launchAnnouncement : "",
+    id: art.id || `art_${Date.now()}`,
+    artifactId: art.artifactId || art.id || "SYM-ART",
+    name: art.name || "UNTITLED ARTIFACT",
+    shortDescription: art.shortDescription || art.description?.slice(0, 120) || "",
+    description: art.description || "",
+    concept: art.concept || art.thesis || art.statement || "",
+    graphic: art.graphic || art.images?.[0] || heroImage,
+    images: Array.isArray(art.images) && art.images.length > 0 ? art.images : [art.graphic || heroImage],
+    thumbnailImage: art.thumbnailImage || art.graphic || art.images?.[0] || heroImage,
+    inscription: art.inscription || art.symbol || "",
+    pillar1Represents: art.pillar1Represents || art.statementMeaning || "",
+    pillar2WhyChosen: art.pillar2WhyChosen || art.representation || "",
+    pillar3Communicates: art.pillar3Communicates || art.wearingCommunicates || "",
+    pillar4WearerCarries: art.pillar4WearerCarries || art.statement || "",
+    symbolicTagline: art.symbolicTagline || "",
+    collectionName: art.collectionName || "Be Symbolic",
+    tags: Array.isArray(art.tags) ? art.tags : [],
+    releaseInfo: art.releaseInfo || "",
+    internalNotes: art.internalNotes || "",
+    status: comingSoonFlag && statusVal !== "published" && statusVal !== "active" ? "coming_soon" : statusVal,
+    isComingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
+    comingSoon: comingSoonFlag && statusVal !== "published" && statusVal !== "active",
+    launchDate: art.launchDate || "",
+    launchAnnouncement: art.launchAnnouncement || "",
     specimenIds: Array.isArray(art.specimenIds) ? art.specimenIds : [],
     setPriceOverride: typeof art.setPriceOverride === "number" ? art.setPriceOverride : null,
     setDiscountPercentage: typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 10,
@@ -950,7 +867,8 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
     inventory: typeof spec.inventory === "number" ? spec.inventory : 50,
     availability: spec.availability !== false,
     status: (spec.status as SpecimenStatus) || (spec.inventory <= 0 ? "sold_out" : "available"),
-    images: Array.isArray(spec.images) && spec.images.length > 0 ? spec.images.filter(Boolean) : [],
+    images: Array.isArray(spec.images) && spec.images.length > 0 ? spec.images : [heroImage],
+    thumbnailImage: spec.thumbnailImage || spec.images?.[0] || heroImage,
     color: spec.color || "Standard Finish",
     colorHex: spec.colorHex || "#1C1C1C",
     availableColors: spec.availableColors || [],
@@ -969,464 +887,119 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
   };
 }
 
-function isPermissionDeniedError(err: any): boolean {
-  const code = String(err?.code || "").toLowerCase();
-  const msg = String(err?.message || "");
-  return code === "permission-denied" || msg.includes("Missing or insufficient permissions");
-}
-
-function normalizeMediumKey(medium?: string): string {
-  const raw = safeTrim(medium).toLowerCase().replace(/[\s_]+/g, "-");
-  if (!raw) return "custom";
-  if (raw === "tee" || raw === "tshirt" || raw === "t-shirt" || raw === "t-shirts") return "t-shirt";
-  if (raw === "cap" || raw === "caps" || raw === "p-cap" || raw === "p-caps" || raw === "hat") return "p-cap";
-  if (raw === "full-sleeve" || raw === "full-sleeves" || raw === "long-sleeve" || raw === "longsleeve") return "full-sleeve";
-  if (raw === "hoodie" || raw === "hoodies") return "hoodie";
-  if (raw === "tote" || raw === "tote-bag" || raw === "totebag") return "tote-bag";
-  if (raw === "mug" || raw === "mugs" || raw === "cup") return "mug";
-  return getMediumConfig(medium || "").id;
-}
-
-function buildCanonicalParentLookup(artifacts: Artifact[]): (spec: Partial<Specimen>) => string {
-  const aliasToCanonicalId = new Map<string, string>();
-  artifacts.forEach((art) => {
-    const canonicalId = safeTrim(art.id);
-    if (!canonicalId) return;
-    aliasToCanonicalId.set(canonicalId.toLowerCase(), canonicalId);
-    const artCode = safeTrim(art.artifactId);
-    if (artCode) aliasToCanonicalId.set(artCode.toLowerCase(), canonicalId);
-    const artName = safeTrim(art.name);
-    if (artName) aliasToCanonicalId.set(artName.toLowerCase(), canonicalId);
-    (Array.isArray(art.specimenIds) ? art.specimenIds : []).forEach((sid) => {
-      const cleanSid = safeTrim(sid);
-      if (cleanSid) aliasToCanonicalId.set(`spec:${cleanSid.toLowerCase()}`, canonicalId);
-    });
-  });
-
-  return (spec: Partial<Specimen>): string => {
-    const specId = safeTrim(spec.id);
-    if (specId && aliasToCanonicalId.has(`spec:${specId.toLowerCase()}`)) {
-      return aliasToCanonicalId.get(`spec:${specId.toLowerCase()}`)!;
-    }
-    const pId = safeTrim(spec.parentArtifactId).toLowerCase();
-    if (pId && aliasToCanonicalId.has(pId)) {
-      return aliasToCanonicalId.get(pId)!;
-    }
-    const aName = safeTrim(spec.artifactName).toLowerCase();
-    if (aName && aliasToCanonicalId.has(aName)) {
-      return aliasToCanonicalId.get(aName)!;
-    }
-    return (pId || aName || "unassigned");
-  };
-}
-
-function mergeRepoArtifactRecord(codeArt: Artifact | undefined, diskArt: any): Artifact {
-  const folder = diskArt?._repoFolder;
-  const rawDiskGraphic = typeof diskArt?.graphic === "string" ? diskArt.graphic.trim() : "";
-  const resolvedDiskGraphic =
-    (rawDiskGraphic && folder ? resolveRepoAssetUrl(rawDiskGraphic, folder) : null) ||
-    (rawDiskGraphic && (rawDiskGraphic.startsWith("/") || rawDiskGraphic.startsWith("http") || rawDiskGraphic.startsWith("data:")) ? rawDiskGraphic : null) ||
-    (diskArt?.previewGraphic && folder ? findRepoArtifactGraphic(folder, diskArt.previewGraphic) : null);
-
-  const hasExplicitDiskGraphic = Boolean(rawDiskGraphic) && (rawDiskGraphic !== heroImage || Boolean(diskArt?.updatedAt));
-  const resolvedGraphic =
-    (hasExplicitDiskGraphic && resolvedDiskGraphic ? resolvedDiskGraphic : null) ||
-    (resolvedDiskGraphic && resolvedDiskGraphic !== heroImage ? resolvedDiskGraphic : null) ||
-    (codeArt?.graphic && codeArt.graphic !== heroImage ? codeArt.graphic : null) ||
-    resolvedDiskGraphic ||
-    heroImage;
-
-  const resolvedDiskImages = Array.isArray(diskArt?.images)
-    ? diskArt.images
-        .map((img: string) => (folder ? resolveRepoAssetUrl(img, folder) : null) || img)
-        .filter((img: string) => Boolean(img) && (hasExplicitDiskGraphic || img !== heroImage) && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
-    : [];
-
-  const { _repoFolder: _omitFolder, ...cleanDisk } = diskArt || {};
-  const authoritativeSpecimenIds = Array.isArray(diskArt?.specimenIds)
-    ? Array.from(new Set<string>(diskArt.specimenIds.filter(Boolean)))
-    : (codeArt?.specimenIds || []);
-  return normalizeArtifact({
-    ...(codeArt || {}),
-    ...cleanDisk,
-    id: diskArt?.id || codeArt?.id,
-    graphic: resolvedGraphic,
-    thumbnailImage: resolvedGraphic,
-    images: resolvedDiskImages.length > 0 ? resolvedDiskImages : (codeArt?.images?.length ? codeArt.images : [resolvedGraphic]),
-    specimenIds: authoritativeSpecimenIds,
-  });
-}
-
-function mergeRepoSpecimenRecord(codeSpec: Specimen | undefined, diskSpec: any): Specimen {
-  const artFolder = diskSpec?._repoArtifactFolder;
-  const specFolder = diskSpec?._repoSpecimenFolder;
-
-  const resolvedDiskImages = Array.isArray(diskSpec?.images)
-    ? diskSpec.images
-        .map((img: string) => (artFolder && specFolder ? resolveRepoAssetUrl(img, artFolder, specFolder) : null) || img)
-        .filter((img: string) => Boolean(img) && img !== heroImage && (img.startsWith("/") || img.startsWith("http") || img.startsWith("data:")))
-    : [];
-
-  const fallbackDirImages = artFolder && specFolder ? findRepoSpecimenImages(artFolder, specFolder) : [];
-  const mergedImages =
-    resolvedDiskImages.length > 0
-      ? resolvedDiskImages
-      : (codeSpec?.images?.length ? codeSpec.images : fallbackDirImages);
-
-  const { _repoArtifactFolder: _o1, _repoSpecimenFolder: _o2, ...cleanDisk } = diskSpec || {};
-  return normalizeSpecimen({
-    ...(codeSpec || {}),
-    ...cleanDisk,
-    id: diskSpec?.id || codeSpec?.id,
-    parentArtifactId: diskSpec?.parentArtifactId || codeSpec?.parentArtifactId,
-    images: mergedImages,
-  });
-}
-
-interface RepoDiskSnapshot {
-  authoritative: boolean;
-  artifacts: any[];
-  specimens: any[];
-  campaign?: ComingSoonCampaignConfig;
-}
-
-const REPO_SNAPSHOT_TTL_MS = 1500;
-let cachedRepoDiskSnapshot: RepoDiskSnapshot | null = null;
-let cachedRepoDiskSnapshotAt = 0;
-let inFlightRepoDiskFetch: Promise<RepoDiskSnapshot | null> | null = null;
-
-const REPO_SYNC_CHANNEL_NAME = "sym_repo_sync_v1";
-let repoSyncChannel: BroadcastChannel | null = null;
-let suppressOutgoingBroadcast = false;
-
-function broadcastRepoMutationToOtherTabs(campaignDetail?: ComingSoonCampaignConfig) {
-  if (suppressOutgoingBroadcast || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
-  try {
-    if (!repoSyncChannel) {
-      repoSyncChannel = new BroadcastChannel(REPO_SYNC_CHANNEL_NAME);
-    }
-    repoSyncChannel.postMessage({
-      type: "repo_mutated",
-      campaign: campaignDetail || null,
-      timestamp: Date.now(),
-    });
-  } catch {}
-}
-
-if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
-  try {
-    repoSyncChannel = new BroadcastChannel(REPO_SYNC_CHANNEL_NAME);
-    repoSyncChannel.onmessage = (event) => {
-      const msg = event?.data;
-      if (!msg || msg.type !== "repo_mutated") return;
-      cachedRepoDiskSnapshot = null;
-      cachedRepoDiskSnapshotAt = 0;
-      inFlightArtifactsFetch = null;
-      inFlightSpecimensFetch = null;
-      if (msg.campaign && typeof msg.campaign === "object") {
-        memoryCampaign = msg.campaign as ComingSoonCampaignConfig;
-      }
-      suppressOutgoingBroadcast = true;
-      Promise.all([
-        fetchComingSoonCampaign(true).catch(() => null),
-        fetchArtifacts(true).catch(() => []),
-        fetchSpecimens(undefined, true).catch(() => []),
-      ])
-        .then(([camp]) => {
-          if (camp) {
-            window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: camp }));
-          }
-          window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
-        })
-        .finally(() => {
-          suppressOutgoingBroadcast = false;
-        });
-    };
-  } catch {}
-}
-
-async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<RepoDiskSnapshot | null> {
-  if (
-    !forceRefresh &&
-    cachedRepoDiskSnapshot &&
-    Date.now() - cachedRepoDiskSnapshotAt < REPO_SNAPSHOT_TTL_MS
-  ) {
-    return cachedRepoDiskSnapshot;
-  }
-  if (!forceRefresh && inFlightRepoDiskFetch) {
-    return inFlightRepoDiskFetch;
-  }
-  if (typeof window === "undefined") return null;
-
-  const loader = (async () => {
-    try {
-      const res = await fetch(`/api/repo-artifacts?t=${Date.now()}`, {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-      });
-      if (!res.ok) return null;
-      const contentType = res.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) return null;
-      const data = await res.json();
-      if (data && data.success && Array.isArray(data.artifacts)) {
-        const campaign: ComingSoonCampaignConfig = data.campaign && typeof data.campaign === "object"
-          ? {
-              enabled: typeof data.campaign.enabled === "boolean" ? data.campaign.enabled : true,
-              targetArtifactId: typeof data.campaign.targetArtifactId === "string" ? data.campaign.targetArtifactId : "",
-              bannerText: typeof data.campaign.bannerText === "string" ? data.campaign.bannerText : "",
-              updatedAt: typeof data.campaign.updatedAt === "number" ? data.campaign.updatedAt : Date.now(),
-            }
-          : getCodeCampaignConfig();
-        memoryCampaign = campaign;
-        const snapshot: RepoDiskSnapshot = {
-          authoritative: Boolean(data.authoritative),
-          artifacts: data.artifacts,
-          specimens: Array.isArray(data.specimens) ? data.specimens : [],
-          campaign,
-        };
-        cachedRepoDiskSnapshot = snapshot;
-        cachedRepoDiskSnapshotAt = Date.now();
-        return snapshot;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  })();
-
-  inFlightRepoDiskFetch = loader.finally(() => {
-    inFlightRepoDiskFetch = null;
-  });
-
-  return inFlightRepoDiskFetch;
-}
-
-export async function fetchComingSoonCampaign(forceServer: boolean = false): Promise<ComingSoonCampaignConfig> {
-  if (forceServer) {
-    refreshCodeCatalog();
-    cachedRepoDiskSnapshot = null;
-    cachedRepoDiskSnapshotAt = 0;
-  }
-  const snap = await fetchRepoDiskSnapshot(forceServer);
-  if (snap?.campaign) {
-    memoryCampaign = snap.campaign;
-    return snap.campaign;
-  }
-  return getCachedComingSoonCampaign();
-}
-
-export async function saveComingSoonCampaign(
-  partial: Partial<ComingSoonCampaignConfig>
-): Promise<ComingSoonCampaignConfig> {
-  const current = getCachedComingSoonCampaign();
-  const payload: ComingSoonCampaignConfig = {
-    enabled: typeof partial.enabled === "boolean" ? partial.enabled : current.enabled,
-    targetArtifactId:
-      typeof partial.targetArtifactId === "string" ? partial.targetArtifactId : (current.targetArtifactId || ""),
-    bannerText: typeof partial.bannerText === "string" ? partial.bannerText : (current.bannerText || ""),
-    updatedAt: Date.now(),
-  };
-
-  let saved = payload;
-  if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/campaign", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ campaign: payload }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
-    if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save campaign settings", data?.error || data));
-    }
-    recordRepoWriteInfo(data);
-    if (data?.campaign) {
-      saved = {
-        enabled: Boolean(data.campaign.enabled),
-        targetArtifactId: typeof data.campaign.targetArtifactId === "string" ? data.campaign.targetArtifactId : "",
-        bannerText: typeof data.campaign.bannerText === "string" ? data.campaign.bannerText : "",
-        updatedAt: typeof data.campaign.updatedAt === "number" ? data.campaign.updatedAt : Date.now(),
-      };
-    }
-  }
-
-  memoryCampaign = saved;
-  cachedRepoDiskSnapshot = null;
-  cachedRepoDiskSnapshotAt = 0;
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: saved }));
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
-    broadcastRepoMutationToOtherTabs(saved);
-  }
-  return saved;
-}
-
 /**
- * Fetch all Artifacts directly from the GitHub Code Repository (/src/Artifacts/).
- * Zero Firestore DB reads or dependencies.
+ * Fetch all Artifacts directly from the Code Repository (/src/Artifacts)
+ * Loads instant code-defined artifacts and merges any local storage customisations.
+ * Pass forceServer = true to re-parse the code catalog.
  */
 export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
-  if (!forceServer && inFlightArtifactsFetch) {
-    return inFlightArtifactsFetch;
+  const startTime = performance.now();
+  const now = Date.now();
+
+  if (forceServer) {
+    refreshCodeCatalog();
   }
 
-  const runFetch = async (): Promise<Artifact[]> => {
-    const startTime = performance.now();
-    const now = Date.now();
-    purgeLegacyLocalArtifactCache();
+  // 1. Primary source: Code repository (/src/Artifacts/)
+  const codeList = getCodeArtifacts();
+  let artifacts = [...codeList];
 
-    if (forceServer) {
-      refreshCodeCatalog();
-      cachedRepoDiskSnapshot = null;
-    }
-
-    // 1. GitHub Code Repository baseline (/src/Artifacts/ compiled by Vite)
-    const codeList = getCodeArtifacts();
-    let artifacts = [...codeList];
-
-    // 2. Merge live repository JSON edits from /src/Artifacts/ on disk if available (no Firestore)
-    const diskSnap = await fetchRepoDiskSnapshot(forceServer);
-    if (diskSnap && diskSnap.authoritative) {
-      const matchedDiskIds = new Set<string>();
-      const seenResultIds = new Set<string>();
-      const mergedFromDisk: Artifact[] = [];
-
-      for (const diskArt of diskSnap.artifacts) {
-        const diskId = safeTrim(diskArt?.id);
-        const diskCode = safeTrim(diskArt?.artifactId).toUpperCase();
-        const exactCodeMatch = codeList.find((c) => c.id === diskId);
-        const fallbackCodeMatch =
-          !exactCodeMatch && diskCode
-            ? codeList.find(
-                (c) =>
-                  !matchedDiskIds.has(c.id) &&
-                  c.artifactId &&
-                  safeTrim(c.artifactId).toUpperCase() === diskCode
-              )
-            : undefined;
-        const matchedCode = exactCodeMatch || fallbackCodeMatch;
-        if (matchedCode) matchedDiskIds.add(matchedCode.id);
-
-        const merged = mergeRepoArtifactRecord(matchedCode, diskArt);
-        if (seenResultIds.has(merged.id)) continue;
-        seenResultIds.add(merged.id);
-        mergedFromDisk.push(merged);
+  // 2. Check local storage for any owner studio overrides or edits
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const overrideMap = new Map<string, Artifact>(parsed.map((p: Artifact) => [p.id, p]));
+          const codeIds = new Set(codeList.map(a => a.id));
+          const mergedCode = codeList.map(c => {
+            const ov = overrideMap.get(c.id);
+            if (!ov) return c;
+            // Apply owner session overrides (e.g. launching coming_soon -> published or vice-versa)
+            return normalizeArtifact({ ...c, ...ov, graphic: ov.graphic || c.graphic, images: (ov.images?.length ? ov.images : c.images) });
+          });
+          const localOnly = parsed.filter((p: Artifact) => !codeIds.has(p.id));
+          artifacts = [...mergedCode, ...localOnly];
+        }
       }
-      artifacts = mergedFromDisk;
-    } else {
-      const seenCodeIds = new Set<string>();
-      artifacts = artifacts.filter((art) => {
-        if (seenCodeIds.has(art.id)) return false;
-        seenCodeIds.add(art.id);
-        return true;
-      });
-    }
+    } catch {}
+  }
 
-    artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-    saveArtifactsToCache(artifacts);
-    lastArtifactsFetchTime = now;
+  artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  saveArtifactsToCache(artifacts);
+  lastArtifactsFetchTime = now;
 
-    const durationMs = Math.round(performance.now() - startTime);
-    const diag: ArtifactFetchDiagnostic = {
-      timestamp: now,
-      source: "code_repository",
-      count: artifacts.length,
-      databaseId: "CODE_JSON (/src/Artifacts)",
-      projectId: FIRESTORE_PROJECT_ID,
-      isQuotaExceeded: false,
-      docIds: artifacts.map(a => a.id),
-      docNames: artifacts.map(a => a.name),
-      error: null,
-      durationMs,
-      artifacts
-    };
-    broadcastDiagnostic(diag);
-
-    return artifacts;
+  const durationMs = Math.round(performance.now() - startTime);
+  const diag: ArtifactFetchDiagnostic = {
+    timestamp: now,
+    source: "code_repository",
+    count: artifacts.length,
+    databaseId: FIRESTORE_DATABASE_ID,
+    projectId: FIRESTORE_PROJECT_ID,
+    isQuotaExceeded: false,
+    docIds: artifacts.map(a => a.id),
+    docNames: artifacts.map(a => a.name),
+    durationMs,
+    artifacts
   };
+  broadcastDiagnostic(diag);
 
-  inFlightArtifactsFetch = runFetch().finally(() => {
-    inFlightArtifactsFetch = null;
-  });
+  console.group(`🏛️ [artifactService] fetchArtifacts() -> CODE REPOSITORY (${artifacts.length} artifacts in ${durationMs}ms)`);
+  console.log(`Source: /src/Artifacts/ (zero database reads, zero quota consumed)`);
+  console.table(artifacts.map(a => ({
+    id: a.id,
+    artifactId: a.artifactId,
+    name: a.name,
+    collection: a.collectionName,
+    specimens: a.specimenIds?.length || 0,
+    status: a.status
+  })));
+  console.groupEnd();
 
-  return inFlightArtifactsFetch;
+  return artifacts;
 }
 
 /**
- * Fetch all Specimens directly from the GitHub Code Repository (/src/Artifacts/).
- * Zero Firestore DB reads or dependencies.
+ * Fetch all Specimens directly from the Code Repository (/src/Artifacts)
+ * Loads instant code-defined specimens and merges any local storage customisations.
+ * Pass forceServer = true to re-parse the code catalog.
  */
 export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
-  const runFetch = async (): Promise<Specimen[]> => {
-    const now = Date.now();
-    purgeLegacyLocalArtifactCache();
+  const now = Date.now();
 
-    if (forceServer) {
-      refreshCodeCatalog();
-      cachedRepoDiskSnapshot = null;
-    }
+  if (forceServer) {
+    refreshCodeCatalog();
+  }
 
-    // 1. GitHub Code Repository baseline (/src/Artifacts/ compiled by Vite)
-    const allCodeSpecs = getCodeSpecimens();
-    if (inFlightArtifactsFetch) {
-      await inFlightArtifactsFetch.catch(() => {});
-    }
-    const knownArtifacts = memoryArtifacts && memoryArtifacts.length > 0 ? memoryArtifacts : getCodeArtifacts();
-    const resolveParentKey = buildCanonicalParentLookup(knownArtifacts);
-    let allSpecimens = [...allCodeSpecs];
+  // 1. Primary source: Code repository (/src/Artifacts/)
+  const codeSpecs = getCodeSpecimens(parentArtifactId);
+  let specimens = [...codeSpecs];
 
-    // 2. Merge live repository JSON edits from /src/Artifacts/ on disk if available (no Firestore)
-    const diskSnap = await fetchRepoDiskSnapshot(forceServer);
-    if (diskSnap && diskSnap.authoritative) {
-      const seenKeys = new Set<string>();
-      const seenIds = new Set<string>();
-      const dedupedDiskSpecs: Specimen[] = [];
-
-      for (const diskSpec of diskSnap.specimens) {
-        const diskParent = resolveParentKey(diskSpec);
-        const diskMedium = normalizeMediumKey(diskSpec.medium);
-        const diskSku = safeTrim(diskSpec.sku).toUpperCase();
-
-        const matchedCode = allCodeSpecs.find((codeSpec) => {
-          if (codeSpec.id === diskSpec.id) return true;
-          const codeSku = safeTrim(codeSpec.sku).toUpperCase();
-          if (diskSku && codeSku && diskSku === codeSku) return true;
-          return resolveParentKey(codeSpec) === diskParent && normalizeMediumKey(codeSpec.medium) === diskMedium;
-        });
-
-        const merged = mergeRepoSpecimenRecord(matchedCode, diskSpec);
-        const dedupKey = `${resolveParentKey(merged)}::${normalizeMediumKey(merged.medium)}`;
-        if (seenIds.has(merged.id) || seenKeys.has(dedupKey)) continue;
-        seenIds.add(merged.id);
-        seenKeys.add(dedupKey);
-        dedupedDiskSpecs.push(merged);
+  // 2. Merge any local studio additions
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const codeIds = new Set(codeSpecs.map(s => s.id));
+          const localOnly = parsed.filter((p: Specimen) => !codeIds.has(p.id));
+          specimens = [...codeSpecs, ...localOnly];
+          if (parentArtifactId) {
+            specimens = specimens.filter(s => s.parentArtifactId === parentArtifactId);
+          }
+        }
       }
-
-      allSpecimens = dedupedDiskSpecs;
-    }
-
-    saveSpecimensToCache(allSpecimens);
-    lastSpecimensFetchTime = now;
-
-    if (parentArtifactId) {
-      return allSpecimens.filter(s => s.parentArtifactId === parentArtifactId);
-    }
-    return allSpecimens;
-  };
-
-  if (!parentArtifactId && !forceServer && inFlightSpecimensFetch) {
-    return inFlightSpecimensFetch;
+    } catch {}
   }
 
-  const promise = runFetch();
   if (!parentArtifactId) {
-    inFlightSpecimensFetch = promise.finally(() => {
-      inFlightSpecimensFetch = null;
-    });
-    return inFlightSpecimensFetch;
+    saveSpecimensToCache(specimens);
+    lastSpecimensFetchTime = now;
   }
 
-  return promise;
+  return specimens;
 }
 
 /**
@@ -1452,60 +1025,12 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 }
 
 /**
- * Save an Artifact directly to the /src/Artifacts GitHub repository (via Express API) and update session state.
- * Zero Firestore DB dependency.
+ * Save an Artifact to Firestore and update cache
  */
-function formatRepoWriteError(res: Response, fallbackVerb: string, serverErr?: unknown): string {
-  const msg = extractErrorText(serverErr);
-  const lower = msg.toLowerCase();
-  const isGenericNotFound =
-    !msg ||
-    lower === "not found" ||
-    lower.includes("page could not be found") ||
-    lower.includes("cannot post") ||
-    lower.includes("cannot delete");
-  if (!isGenericNotFound) {
-    return `${msg} (HTTP ${res.status})`;
-  }
-  const host = typeof window !== "undefined" ? window.location.host : "this host";
-  if (res.status === 405 || res.status === 404 || res.status === 501) {
-    return `Cannot ${fallbackVerb} on "${host}": this live preview is read-only. Save code JSON changes from the live Development Server and redeploy. (HTTP ${res.status})`;
-  }
-  return `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
-}
-
 export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
-  const { specimens: _omitSpecimens, ...cleanInput } = artifact as any;
-  let normalized = normalizeArtifact({ ...cleanInput, updatedAt: Date.now() });
-
-  if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/save-artifact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ artifact: cleanUndefined(normalized) }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
-    if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save artifact", data?.error || data));
-    }
-    recordRepoWriteInfo(data);
-    if (data?.artifact) {
-      const codeMatch =
-        getCodeArtifacts().find((c) => c.id === data.artifact.id) ||
-        getCodeArtifacts().find(
-          (c) =>
-            c.artifactId &&
-            data.artifact.artifactId &&
-            String(c.artifactId).toUpperCase() === String(data.artifact.artifactId).toUpperCase()
-        );
-      normalized = mergeRepoArtifactRecord(codeMatch, data.artifact);
-    }
-  }
-
-  cachedRepoDiskSnapshot = null;
-  cachedRepoDiskSnapshotAt = 0;
-  inFlightArtifactsFetch = null;
+  const normalized = normalizeArtifact({ ...artifact, updatedAt: Date.now() });
+  
+  // Update in-memory and local storage immediately for responsive UI
   const current = getCachedArtifacts();
   const index = current.findIndex(a => a.id === normalized.id);
   const updated = index >= 0 
@@ -1514,35 +1039,55 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   saveArtifactsToCache(updated);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
-    broadcastRepoMutationToOtherTabs();
+  }
+
+  // If quota is exceeded, update local cache and skip remote Firestore write
+  if (isFirestoreQuotaExceeded()) {
+    console.warn("Firestore daily write quota reached. Artifact saved in local browser storage.");
+    return normalized;
+  }
+
+  try {
+    // Sanitize and compress any large Base64 images to prevent Firestore 1MB document limit overflow
+    const sanitized = await sanitizeArtifactForFirestore(normalized);
+    const cleaned = cleanUndefined(sanitized);
+    await setDoc(doc(db, "artifacts", normalized.id), cleaned, { merge: true });
+  } catch (err) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      console.warn("Firestore daily write quota reached during artifact save. Saved locally.");
+    } else {
+      console.error("Error saving artifact to Firestore:", err);
+    }
   }
 
   return normalized;
 }
 
 /**
- * Delete an Artifact from the /src/Artifacts Git repository via Express backend and update session state.
- * Zero Firestore DB dependency and zero silent localStorage fallback.
+ * Delete an Artifact and optionally cascade delete its child Specimens
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
-  if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/delete-artifact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ artifactId }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
-    if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "delete artifact", data?.error || data));
+  try {
+    await deleteDoc(doc(db, "artifacts", artifactId));
+    if (cascadeDeleteSpecimens) {
+      const childSpecimens = await fetchSpecimens(artifactId);
+      for (const spec of childSpecimens) {
+        await deleteDoc(doc(db, "specimens", spec.id)).catch(() => {});
+        await deleteDoc(doc(db, "artifacts", artifactId, "specimens", spec.id)).catch(() => {});
+      }
+      
+      const allSpecs = getCachedSpecimens();
+      const matchedSpecs = allSpecs.filter(s => s.parentArtifactId === artifactId);
+      for (const spec of matchedSpecs) {
+        await deleteDoc(doc(db, "specimens", spec.id)).catch(() => {});
+        await deleteDoc(doc(db, "artifacts", artifactId, "specimens", spec.id)).catch(() => {});
+      }
     }
-    recordRepoWriteInfo(data);
+  } catch (err) {
+    console.error("Error deleting artifact from Firestore:", err);
   }
 
-  cachedRepoDiskSnapshot = null;
-  cachedRepoDiskSnapshotAt = 0;
-  inFlightArtifactsFetch = null;
-  inFlightSpecimensFetch = null;
   const currentArts = getCachedArtifacts();
   const updatedArtifacts = currentArts.filter(a => a.id !== artifactId && a.artifactId !== artifactId);
   saveArtifactsToCache(updatedArtifacts);
@@ -1552,40 +1097,15 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
     const updatedSpecimens = currentSpecs.filter(s => s.parentArtifactId !== artifactId);
     saveSpecimensToCache(updatedSpecimens);
   }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updatedArtifacts }));
-    broadcastRepoMutationToOtherTabs();
-  }
 }
 
 /**
- * Save a Specimen directly to /src/Artifacts/{artifact}/{specimen}/specimen.json without altering main Artifact settings.
- * Zero Firestore DB dependency and zero silent localStorage fallback.
+ * Save a Specimen to Firestore and link it to its parent Artifact
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
-  let normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
+  const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
 
-  if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/save-specimen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ specimen: cleanUndefined(normalized) }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
-    if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "save specimen", data?.error || data));
-    }
-    recordRepoWriteInfo(data);
-    if (data?.specimen) {
-      normalized = mergeRepoSpecimenRecord(normalized, data.specimen);
-    }
-  }
-
-  cachedRepoDiskSnapshot = null;
-  cachedRepoDiskSnapshotAt = 0;
-  inFlightSpecimensFetch = null;
+  // Update specimen cache immediately for responsive UI
   const currentSpecimens = getCachedSpecimens();
   const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
   const updatedSpecimens = specIndex >= 0
@@ -1593,7 +1113,34 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     : [...currentSpecimens, normalized];
   saveSpecimensToCache(updatedSpecimens);
 
-  // Link new specimen ID to parent Artifact's specimenIds array WITHOUT altering any main Artifact settings
+  if (isFirestoreQuotaExceeded()) {
+    console.warn("Firestore daily write quota reached. Specimen saved in local browser storage.");
+  } else {
+    try {
+      const sanitized = await sanitizeSpecimenForFirestore(normalized);
+      const cleaned = cleanUndefined(sanitized);
+
+      await setDoc(doc(db, "specimens", normalized.id), cleaned, { merge: true });
+      
+      // Also save under nested subcollection /artifacts/{artifactId}/specimens/{specimenId}
+      if (normalized.parentArtifactId) {
+        await setDoc(
+          doc(db, "artifacts", normalized.parentArtifactId, "specimens", normalized.id),
+          cleaned,
+          { merge: true }
+        ).catch(() => {});
+      }
+    } catch (err) {
+      if (isQuotaError(err)) {
+        markFirestoreQuotaExceeded();
+        console.warn("Firestore daily write quota reached during specimen save. Saved locally.");
+      } else {
+        console.error("Error saving specimen to Firestore:", err);
+      }
+    }
+  }
+
+  // Update parent Artifact's specimenIds list if not present
   if (normalized.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
     const parent = currentArtifacts.find(a => a.id === normalized.parentArtifactId);
@@ -1601,49 +1148,33 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
       const updatedParent: Artifact = {
         ...parent,
         specimenIds: [...parent.specimenIds, normalized.id],
+        updatedAt: Date.now()
       };
-      saveArtifactsToCache(
-        currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
-      );
+      await saveArtifact(updatedParent);
     }
-  }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
-    broadcastRepoMutationToOtherTabs();
   }
 
   return normalized;
 }
 
 /**
- * Delete a Specimen from /src/Artifacts without altering parent Artifact settings.
- * Zero Firestore DB dependency and zero silent localStorage fallback.
+ * Delete a Specimen from Firestore
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
-
-  if (typeof window !== "undefined") {
-    const res = await fetch("/api/repo-artifacts/delete-specimen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ specimenId }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
-    if (!res.ok || !data?.success) {
-      throw new Error(formatRepoWriteError(res, "delete specimen", data?.error || data));
+  try {
+    await deleteDoc(doc(db, "specimens", specimenId));
+    if (spec?.parentArtifactId) {
+      await deleteDoc(doc(db, "artifacts", spec.parentArtifactId, "specimens", specimenId)).catch(() => {});
     }
-    recordRepoWriteInfo(data);
+  } catch (err) {
+    console.error("Error deleting specimen from Firestore:", err);
   }
 
-  cachedRepoDiskSnapshot = null;
-  cachedRepoDiskSnapshotAt = 0;
-  inFlightSpecimensFetch = null;
   const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
 
-  // Unlink specimenId from parent artifact's specimenIds array without altering other Artifact settings
+  // Remove from parent artifact's specimenIds
   if (spec?.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
     const parent = currentArtifacts.find(a => a.id === spec.parentArtifactId);
@@ -1651,16 +1182,10 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
       const updatedParent: Artifact = {
         ...parent,
         specimenIds: parent.specimenIds.filter(id => id !== specimenId),
+        updatedAt: Date.now()
       };
-      saveArtifactsToCache(
-        currentArtifacts.map(a => a.id === parent.id ? updatedParent : a)
-      );
+      await saveArtifact(updatedParent);
     }
-  }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
-    broadcastRepoMutationToOtherTabs();
   }
 }
 
@@ -1748,8 +1273,8 @@ export function projectSpecimenToProduct(specimen: Specimen, parentArtifact?: Ar
     price: specimen.price,
     categoryId: specimen.mediumCategory || medConfig.category,
     sku: specimen.sku,
-    images: specimen.images?.length > 0 ? specimen.images : [heroImage],
-    thumbnailImage: specimen.images?.[0] || heroImage,
+    images: specimen.images?.length > 0 ? specimen.images : (parentArtifact?.images || [heroImage]),
+    thumbnailImage: specimen.thumbnailImage || specimen.images?.[0] || parentArtifact?.thumbnailImage || heroImage,
     parentArtifactId: specimen.parentArtifactId,
     medium: specimen.medium,
     artifactType: specimen.medium,
@@ -1811,8 +1336,8 @@ export function projectArtifactToProduct(artifact: Artifact, specimens: Specimen
     pillar3Communicates: artifact.pillar3Communicates,
     pillar4WearerCarries: artifact.pillar4WearerCarries,
     inventory: comingSoon ? 0 : specimens.reduce((sum, s) => sum + s.inventory, 0),
-    availability: !comingSoon && artifact.status !== "draft" && artifact.status !== "archived" && specimens.some(s => s.availability),
-    isComingSoon: comingSoon,
+    availability: !comingSoon && artifact.status !== "draft" && specimens.some(s => s.availability),
+    isComingSoon: comingSoon || artifact.status === "draft",
     comingSoon,
     status: comingSoon ? "coming-soon" : (artifact.status === "published" ? "available" : artifact.status),
     artifactTags: artifact.tags
@@ -1898,9 +1423,9 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
   
   const images = (Array.isArray(specimen.images) && specimen.images.length > 0)
     ? specimen.images
-    : [parentArtifact?.graphic || "/Logo_NoName.jpg"];
+    : [specimen.thumbnailImage || parentArtifact?.graphic || "/Logo_NoName.jpg"];
 
-  const thumbnailImage = specimen.images?.[0] || parentArtifact?.graphic || "/Logo_NoName.jpg";
+  const thumbnailImage = specimen.thumbnailImage || images[0] || parentArtifact?.graphic || "/Logo_NoName.jpg";
 
   return {
     id: specimen.id,
@@ -1945,8 +1470,8 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
     artifactTags: parentArtifact?.tags || [],
     
     inventory: typeof specimen.inventory === "number" ? specimen.inventory : 50,
-    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft" && parentArtifact?.status !== "archived" && !isArtifactComingSoon(parentArtifact),
-    isComingSoon: isArtifactComingSoon(parentArtifact),
+    availability: specimen.availability !== false && specimen.status !== "sold_out" && parentArtifact?.status !== "draft" && !isArtifactComingSoon(parentArtifact),
+    isComingSoon: specimen.status === "draft" || parentArtifact?.status === "draft" || isArtifactComingSoon(parentArtifact),
     status: isArtifactComingSoon(parentArtifact) ? "coming-soon" : specimen.status,
     
     collectionName: parentArtifact?.collectionName || "Be Symbolic",
@@ -1993,10 +1518,10 @@ export function artifactToProduct(artifact: Artifact): Product {
     
     artifactTags: artifact.tags || [],
     inventory: comingSoon ? 0 : 10,
-    availability: artifact.status !== "draft" && artifact.status !== "archived" && !comingSoon,
-    isComingSoon: comingSoon,
+    availability: artifact.status !== "draft" && !comingSoon,
+    isComingSoon: artifact.status === "draft" || comingSoon,
     comingSoon,
-    status: comingSoon ? "coming-soon" : (artifact.status === "draft" || artifact.status === "archived" ? artifact.status : "published"),
+    status: comingSoon ? "coming-soon" : (artifact.status === "draft" ? "draft" : "published"),
     
     collectionName: artifact.collectionName || "Be Symbolic",
     symbolicTagline: artifact.symbolicTagline || artifact.pillar3Communicates || artifact.shortDescription

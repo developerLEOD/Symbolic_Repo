@@ -20,14 +20,10 @@ import {
   fetchSpecimens, 
   getCachedArtifacts, 
   getCachedSpecimens,
-  convertArtifactsAndSpecimensToProducts,
   isArtifactComingSoon,
-  formatArtifactSequenceLabel,
-  getArtifactVisibilityTag
+  formatArtifactSequenceLabel
 } from "../lib/artifactService";
-import { useAuth } from "../lib/AuthContext";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
-import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface ProductGridProps {
@@ -48,8 +44,6 @@ export default function ProductGrid({
   refreshKey = 0, 
   onCategoriesLoaded 
 }: ProductGridProps) {
-  const { isOwner } = useAuth();
-  const { enabled: comingSoonCampaignEnabled } = useComingSoonCampaignState();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
@@ -95,13 +89,14 @@ export default function ProductGrid({
     }
   }, [activeCategoryId]);
 
-  const syncArchiveData = useCallback(async (forceServer: boolean = false) => {
+  const syncArchiveData = useCallback(async () => {
     try {
       setReverifying(true);
-      const [loadedCats, arts, specs] = await Promise.all([
+      const [loadedCats, prods, arts, specs] = await Promise.all([
         fetchCategories(),
-        fetchArtifacts(forceServer),
-        fetchSpecimens(undefined, forceServer)
+        fetchProducts(),
+        fetchArtifacts(),
+        fetchSpecimens()
       ]);
 
       if (loadedCats && loadedCats.length > 0) {
@@ -109,16 +104,17 @@ export default function ProductGrid({
         if (onCategoriesLoaded) onCategoriesLoaded(loadedCats);
       }
 
-      if (Array.isArray(arts)) {
+      if (prods && prods.length > 0) {
+        setProducts(prods);
+      }
+
+      if (arts && arts.length > 0) {
         setArtifacts(arts);
       }
 
-      if (Array.isArray(specs)) {
+      if (specs && specs.length > 0) {
         setSpecimens(specs);
       }
-
-      const synthesizedProducts = convertArtifactsAndSpecimensToProducts(arts || [], specs || []);
-      setProducts(synthesizedProducts);
     } catch (err) {
       console.warn("Archive background sync note (using cached/preset archive):", err);
     } finally {
@@ -128,28 +124,15 @@ export default function ProductGrid({
   }, [onCategoriesLoaded]);
 
   useEffect(() => {
-    syncArchiveData(false);
+    syncArchiveData();
   }, [refreshKey, syncArchiveData]);
 
   useEffect(() => {
-    const handleForceSync = () => {
-      syncArchiveData(true);
+    const handleArtifactsUpdated = () => {
+      syncArchiveData();
     };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        syncArchiveData(true);
-      }
-    };
-    window.addEventListener("sym_artifacts_updated", handleForceSync);
-    window.addEventListener("sym_campaign_updated", handleForceSync);
-    window.addEventListener("focus", handleForceSync);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      window.removeEventListener("sym_artifacts_updated", handleForceSync);
-      window.removeEventListener("sym_campaign_updated", handleForceSync);
-      window.removeEventListener("focus", handleForceSync);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
+    window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
+    return () => window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
   }, [syncArchiveData]);
 
   // Derive active medium (Wear, Carry, Headwear, Vessels)
@@ -195,15 +178,12 @@ export default function ProductGrid({
         if (!hasStock) return false;
       }
 
-      // Hide Coming Soon cards completely across the entire site when toggle is OFF
-      if (!comingSoonCampaignEnabled && isArtifactComingSoon(art)) return false;
-
-      // Skip hidden drafts/archived artifacts from public collection (studio owners always see all statuses)
-      if (!isOwner && (art.status === "draft" || art.status === "archived")) return false;
+      // Skip hidden drafts/archived artifacts from public collection
+      if (art.status === "draft" || art.status === "archived") return false;
 
       return true;
     });
-  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, isOwner, comingSoonCampaignEnabled]);
+  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly]);
 
   // Mediums (Categories)
   const mediums: { id: string | null; label: string }[] = [
@@ -223,24 +203,18 @@ export default function ProductGrid({
 
   const currentCategoryName = activeMedium ? activeMedium.toUpperCase() : (selectedCollection !== "all" ? selectedCollection.toUpperCase() : "");
 
-  // Exclude pre-launch Coming Soon teaser cards from artifact counts and Master Artifacts ledger
-  const realArtifacts = useMemo(
-    () => filteredArtifacts.filter((art) => !isArtifactComingSoon(art)),
-    [filteredArtifacts]
-  );
-
-  // Total counts (only real artifacts)
-  const totalArtifactsCount = realArtifacts.length;
+  // Total counts
+  const totalArtifactsCount = filteredArtifacts.length;
   const totalSpecimensCount = useMemo(() => {
     let count = 0;
-    realArtifacts.forEach((art) => {
+    filteredArtifacts.forEach((art) => {
       const childSpecs = specimens.filter(
         (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
       );
       count += childSpecs.length;
     });
     return count;
-  }, [realArtifacts, specimens]);
+  }, [filteredArtifacts, specimens]);
 
   const toggleLedgerExpand = (artId: string) => {
     soundManager.playToggle(0.06);
@@ -300,7 +274,7 @@ export default function ProductGrid({
                 THE COLLECTION
               </h2>
               <span className="font-mono text-xs font-bold text-brand-text/70 uppercase tracking-widest bg-brand-surface/90 px-3 py-1 rounded-none border border-brand-text/25">
-                [{totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} {totalArtifactsCount === 1 ? "ARTIFACT" : "ARTIFACTS"} // {totalSpecimensCount} SPECIMENS]
+                [{totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS // {totalSpecimensCount} SPECIMENS]
               </span>
             </div>
           </div>
@@ -532,17 +506,16 @@ export default function ProductGrid({
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-brand-text text-xs">
-              {realArtifacts.map((art, idx) => {
+              {filteredArtifacts.map((art, idx) => {
                 const artifactNum = String(idx + 1).padStart(2, "0");
-                const showAsComingSoon = false;
-                const statusTag = getArtifactVisibilityTag(art);
+                const isComingSoon = isArtifactComingSoon(art);
                 const artifactSequenceLabel = formatArtifactSequenceLabel(art, idx);
-                const childSpecs = showAsComingSoon
+                const childSpecs = isComingSoon
                   ? []
                   : specimens.filter(
                       (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
                     );
-                const isExpanded = !showAsComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
+                const isExpanded = !isComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
 
                 return (
                   <React.Fragment key={art.id}>
@@ -550,7 +523,7 @@ export default function ProductGrid({
                     <tr 
                       className="bg-brand-surface hover:bg-brand-bg/80 transition-colors cursor-pointer group"
                       onClick={() => {
-                        if (showAsComingSoon) {
+                        if (isComingSoon) {
                           soundManager.playClick(0.12);
                           onProductClick(art);
                         } else {
@@ -565,18 +538,18 @@ export default function ProductGrid({
                             className="text-brand-accent p-0.5 hover:bg-brand-text/10"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!showAsComingSoon) toggleLedgerExpand(art.id);
+                              if (!isComingSoon) toggleLedgerExpand(art.id);
                             }}
                           >
-                            {showAsComingSoon ? <ChevronRight size={14} className="opacity-40" /> : isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            {isComingSoon ? <ChevronRight size={14} className="opacity-40" /> : isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
-                          <div className={`w-10 h-10 ${showAsComingSoon ? "bg-white p-0.5" : "bg-brand-bg p-1"} border border-brand-text flex items-center justify-center shrink-0`}>
-                            {showAsComingSoon ? (
+                          <div className={`w-10 h-10 ${isComingSoon ? "bg-white p-0.5" : "bg-brand-bg p-1"} border border-brand-text flex items-center justify-center shrink-0`}>
+                            {isComingSoon ? (
                               <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
                             ) : (
                               <img
                                 src={art.graphic || "/Logo_NoName.jpg"}
-                                alt={art.name || artifactSequenceLabel}
+                                alt={art.name}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain"
                               />
@@ -584,32 +557,26 @@ export default function ProductGrid({
                           </div>
                           <div>
                             <div className="font-black uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors flex items-center gap-2">
-                              <span>{showAsComingSoon ? artifactSequenceLabel : (art.name || artifactSequenceLabel)}</span>
-                              {!showAsComingSoon && (
-                                <span className="text-[8.5px] font-bold text-brand-text/60">
-                                  [{art.artifactId || `ART-${artifactNum}`}]
-                                </span>
-                              )}
-                              {isOwner && statusTag ? (
-                                <span className={`px-1.5 py-0.5 border text-[8px] font-black uppercase ${statusTag.badgeClass}`}>
-                                  {statusTag.label}
-                                </span>
-                              ) : showAsComingSoon ? (
+                              <span>{art.name}</span>
+                              <span className="text-[8.5px] font-bold text-brand-text/60">
+                                [{art.artifactId || `ART-${artifactNum}`}]
+                              </span>
+                              {isComingSoon && (
                                 <span className="px-1.5 py-0.5 bg-white text-[#ff4500] border border-brand-text text-[8px] font-black uppercase">
                                   COMING SOON!
                                 </span>
-                              ) : null}
+                              )}
                             </div>
-                            {!showAsComingSoon && (
-                              <div className="text-[9px] text-brand-text/70 uppercase line-clamp-1 max-w-xs">
-                                {art.concept || art.symbolicTagline || "Canonical Artifact"}
-                              </div>
-                            )}
+                            <div className="text-[9px] text-brand-text/70 uppercase line-clamp-1 max-w-xs">
+                              {isComingSoon
+                                ? (art.launchAnnouncement || art.concept || "Pre-Launch Announcement")
+                                : (art.concept || art.symbolicTagline || "Canonical Artifact")}
+                            </div>
                           </div>
                         </div>
                       </td>
                       <td className="p-3.5">
-                        {!showAsComingSoon && art.inscription ? (
+                        {art.inscription ? (
                           <span className="font-serif text-base font-black text-brand-accent" dir="rtl">
                             {art.inscription.startsWith("#") ? art.inscription : `# ${art.inscription}`}
                           </span>
@@ -618,18 +585,14 @@ export default function ProductGrid({
                         )}
                       </td>
                       <td className="p-3.5">
-                        {showAsComingSoon ? (
-                          <span className="text-brand-text/40">—</span>
-                        ) : (
-                          <span className="px-2 py-0.5 border border-brand-text text-[9px] font-black uppercase bg-brand-bg">
-                            {art.collectionName || "CANONICAL"}
-                          </span>
-                        )}
+                        <span className="px-2 py-0.5 border border-brand-text text-[9px] font-black uppercase bg-brand-bg">
+                          {art.collectionName || "CANONICAL"}
+                        </span>
                       </td>
                       <td className="p-3.5">
-                        {showAsComingSoon ? (
+                        {isComingSoon ? (
                           <span className="text-[9px] font-black uppercase text-[#ff4500]">
-                            COMING SOON!
+                            {art.launchDate || "UPCOMING RELEASE"}
                           </span>
                         ) : (
                           <div className="flex items-center gap-1 font-bold">
@@ -649,10 +612,10 @@ export default function ProductGrid({
                             }}
                             className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
                           >
-                            <span>{showAsComingSoon ? "ANNOUNCEMENT" : "EXPLORE"}</span>
+                            <span>{isComingSoon ? "ANNOUNCEMENT" : "EXPLORE"}</span>
                             <ArrowUpRight size={10} />
                           </button>
-                          {!showAsComingSoon && (
+                          {!isComingSoon && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -683,7 +646,7 @@ export default function ProductGrid({
                           <div className="flex items-center gap-3">
                             <div className="w-7 h-7 bg-brand-surface border border-brand-text/40 p-0.5 flex items-center justify-center shrink-0">
                               <img
-                                src={spec.images?.[0] || art.graphic || "/Logo_NoName.jpg"}
+                                src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.jpg"}
                                 alt={spec.medium}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain"
@@ -727,28 +690,24 @@ export default function ProductGrid({
           </table>
         </motion.div>
       ) : viewMode === "grid" ? (
-        /* ARTIFACT CARDS GRID VIEW (Centered horizontally on screen) */
+        /* ARTIFACT CARDS GRID VIEW */
         <motion.div
           key="grid-view"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-wrap justify-center items-start gap-6 sm:gap-8"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8"
         >
           {filteredArtifacts.map((art, idx) => (
-            <div
+            <ArtifactCard
               key={art.id}
-              className="w-full sm:w-[calc(50%-1rem)] lg:w-[calc(33.333%-1.35rem)] xl:w-[calc(25%-1.5rem)] max-w-[360px]"
-            >
-              <ArtifactCard
-                artifact={art}
-                specimens={specimens}
-                onClick={(specimenId) => onProductClick(art, specimenId)}
-                onAcquireClick={(specimenId) => handleAcquireEntity(art, specimenId)}
-                index={idx}
-              />
-            </div>
+              artifact={art}
+              specimens={specimens}
+              onClick={(specimenId) => onProductClick(art, specimenId)}
+              onAcquireClick={(specimenId) => handleAcquireEntity(art, specimenId)}
+              index={idx}
+            />
           ))}
         </motion.div>
       ) : (
@@ -776,9 +735,7 @@ export default function ProductGrid({
         <div className="pt-8 mt-6 border-t-2 border-brand-text flex flex-wrap items-center justify-between gap-4 font-mono select-none">
           <div className="flex items-center gap-2 text-[9.5px] sm:text-[10px] font-black uppercase tracking-widest text-brand-text/75">
             <span className="w-2.5 h-2.5 bg-brand-accent inline-block" />
-            <span>
-              COLLECTION REGISTER TERMINUS // {totalArtifactsCount} {totalArtifactsCount === 1 ? "ARTIFACT" : "ARTIFACTS"} LOADED
-            </span>
+            <span>COLLECTION REGISTER TERMINUS // {totalArtifactsCount} ARTIFACTS LOADED</span>
           </div>
           <div className="flex items-center gap-2.5">
             <button

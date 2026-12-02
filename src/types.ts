@@ -89,6 +89,7 @@ export interface Specimen {
   availability: boolean;
   status: SpecimenStatus;
   images: string[];
+  thumbnailImage?: string;
   
   // Physical & tactile parameters
   color?: string;
@@ -159,13 +160,6 @@ export interface Artifact {
 
 export interface ArtifactWithSpecimens extends Artifact {
   specimens: Specimen[];
-}
-
-export interface ComingSoonCampaignConfig {
-  enabled: boolean;
-  targetArtifactId?: string;
-  bannerText?: string;
-  updatedAt?: number;
 }
 
 export interface ProductVariant {

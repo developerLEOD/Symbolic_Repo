@@ -1,4 +1,12 @@
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "./firebase";
 import { TaxonomyCatalog, Medium, ArtifactClassification, CustomArtifactTag } from "../types";
+import { handleFirestoreError, OperationType } from "./firestoreErrors";
+import { 
+  isFirestoreQuotaExceeded, 
+  markFirestoreQuotaExceeded, 
+  isQuotaError 
+} from "./firestoreCircuitBreaker";
 
 export const DEFAULT_CLASSIFICATIONS: Medium[] = [
   {
@@ -97,18 +105,72 @@ function cleanUndefined<T>(obj: T): T {
 }
 
 export async function fetchTaxonomyCatalog(): Promise<TaxonomyCatalog> {
-  if (!cachedTaxonomyCatalog) {
-    cachedTaxonomyCatalog = INITIAL_TAXONOMY_CATALOG;
+  if (cachedTaxonomyCatalog) {
+    return cachedTaxonomyCatalog;
   }
-  return cachedTaxonomyCatalog;
+
+  const path = "settings/taxonomy";
+  try {
+    if (isFirestoreQuotaExceeded()) {
+      return cachedTaxonomyCatalog || INITIAL_TAXONOMY_CATALOG;
+    }
+
+    const docRef = doc(db, "settings", "taxonomy");
+    const docSnap = await getDoc(docRef);
+
+    if (docSnap.exists()) {
+      const data = docSnap.data() as TaxonomyCatalog;
+      const catalog: TaxonomyCatalog = {
+        classifications: Array.isArray(data.classifications) && data.classifications.length > 0
+          ? data.classifications
+          : DEFAULT_CLASSIFICATIONS,
+        tags: Array.isArray(data.tags) && data.tags.length > 0
+          ? data.tags
+          : DEFAULT_TAGS,
+        updatedAt: data.updatedAt || Date.now(),
+        updatedBy: data.updatedBy
+      };
+      cachedTaxonomyCatalog = catalog;
+      return catalog;
+    } else {
+      // Do NOT write to Firestore on fetch! Just cache locally
+      cachedTaxonomyCatalog = INITIAL_TAXONOMY_CATALOG;
+      return INITIAL_TAXONOMY_CATALOG;
+    }
+  } catch (error) {
+    if (isQuotaError(error)) {
+      markFirestoreQuotaExceeded();
+    }
+    return cachedTaxonomyCatalog || INITIAL_TAXONOMY_CATALOG;
+  }
 }
 
 export async function saveTaxonomyCatalog(catalog: TaxonomyCatalog): Promise<TaxonomyCatalog> {
+  const path = "settings/taxonomy";
   const updated: TaxonomyCatalog = {
     ...catalog,
     updatedAt: Date.now(),
     updatedBy: "owner"
   };
   cachedTaxonomyCatalog = updated;
-  return updated;
+
+  if (isFirestoreQuotaExceeded()) {
+    console.warn("Firestore daily write quota reached. Taxonomy settings saved in local memory.");
+    return updated;
+  }
+
+  try {
+    const cleaned = cleanUndefined(updated);
+    const docRef = doc(db, "settings", "taxonomy");
+    await setDoc(docRef, cleaned, { merge: true });
+    return updated;
+  } catch (error: any) {
+    if (isQuotaError(error)) {
+      markFirestoreQuotaExceeded();
+      console.warn("Firestore daily write quota reached during taxonomy save. Saved locally.");
+      return updated;
+    }
+    handleFirestoreError(error, OperationType.WRITE, path);
+    throw error;
+  }
 }

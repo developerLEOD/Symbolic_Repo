@@ -23,9 +23,11 @@ import {
   MessageCircle
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { Product, ProductVariant, CartItem } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
-import { normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE, fetchProductVariants } from "../lib/productService";
+import { normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
 import { soundManager } from "../lib/soundEffects";
 import { PRESET_SYMBOL_KNOWLEDGE } from "../lib/symbolKnowledge";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -146,11 +148,12 @@ export default function ProductDetail({
     product.statement || 
     "STEADFAST CONVICTION, MATERIALIZED.";
 
-  // Resolve product variants from GitHub repo catalog without Firestore reads
+  // Fetch product variants from Firestore
   useEffect(() => {
     const fetchVariants = async () => {
       try {
-        const vars = await fetchProductVariants(product.id);
+        const querySnapshot = await getDocs(collection(db, "products", product.id, "variants"));
+        const vars = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductVariant));
         setVariants(vars);
         
         if (vars.length > 0) {
@@ -159,13 +162,14 @@ export default function ProductDetail({
           if (vars[0].option2Name) initialOptions[vars[0].option2Name] = vars[0].option2Value!;
           if (vars[0].option3Name) initialOptions[vars[0].option3Name] = vars[0].option3Value!;
           setSelectedOptions(initialOptions);
-        } else if (mediumType === "WEAR") {
-          setSelectedOptions({ Size: "M" });
+        } else {
+          // If no variants in Firestore and item is wearable, provide standard size default
+          if (mediumType === "WEAR") {
+            setSelectedOptions({ Size: "M" });
+          }
         }
-      } catch {
-        if (mediumType === "WEAR") {
-          setSelectedOptions({ Size: "M" });
-        }
+      } catch (err) {
+        console.warn("Could not fetch variants:", err);
       }
     };
     fetchVariants();

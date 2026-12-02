@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Check, MessageCircle } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { CartItem, ProductVariant, ReferralSettings } from "../types";
 import { soundManager } from "../lib/soundEffects";
-import { STUDIO_FALLBACK_IMAGE, fetchProductVariants } from "../lib/productService";
+import { STUDIO_FALLBACK_IMAGE } from "../lib/productService";
 import { calculateFinancialValuation } from "../lib/financialValuation";
 import { subscribeReferralSettings, validateReferralCode } from "../lib/referralService";
 import { buildWhatsAppCartInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -86,7 +88,7 @@ export default function Cart({
     return () => unsubscribe();
   }, [isOpen, valuation.subtotal]);
 
-  // Resolve variants from local GitHub repo catalog without Firestore reads
+  // Fetch Firestore variants for products in cart if available
   useEffect(() => {
     if (!isOpen || items.length === 0) return;
 
@@ -97,10 +99,12 @@ export default function Cart({
       for (const item of items) {
         if (!newMap[item.productId]) {
           try {
-            const vars = await fetchProductVariants(item.productId);
+            const querySnapshot = await getDocs(collection(db, "products", item.productId, "variants"));
+            const vars = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductVariant));
             newMap[item.productId] = vars;
             updated = true;
-          } catch {
+          } catch (err) {
+            console.warn("Could not fetch variants for item in cart:", item.productId, err);
             newMap[item.productId] = [];
             updated = true;
           }

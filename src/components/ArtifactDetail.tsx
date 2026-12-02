@@ -20,9 +20,8 @@ import { Artifact, Specimen, CartItem } from "../types";
 import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
-  isStorefrontArtifactComingSoon,
-  formatArtifactSequenceLabel,
-  getArtifactVisibilityTag
+  isArtifactComingSoon,
+  formatArtifactSequenceLabel
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
@@ -58,9 +57,7 @@ export default function ArtifactDetail({
   const { isOwner } = useAuth();
   const navigate = useNavigate();
   
-  const rawComingSoon = isStorefrontArtifactComingSoon(artifact);
-  const isComingSoon = !isOwner && rawComingSoon;
-  const statusTag = getArtifactVisibilityTag(artifact);
+  const isComingSoon = isArtifactComingSoon(artifact);
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
 
   // Available child specimens (held back while pre-launch Coming Soon)
@@ -165,15 +162,9 @@ export default function ArtifactDetail({
           <div className="hidden sm:flex items-center gap-2 text-[10px] text-brand-text/60">
             <span>ARCHIVE</span>
             <span>//</span>
-            {isComingSoon ? (
-              <span className="text-brand-accent font-black uppercase">UPCOMING RELEASE // COMING SOON!</span>
-            ) : (
-              <>
-                <span className="text-brand-text font-bold uppercase">{artifact.collectionName}</span>
-                <span>//</span>
-                <span className="text-brand-accent font-black uppercase">{artifact.name}</span>
-              </>
-            )}
+            <span className="text-brand-text font-bold uppercase">{artifact.collectionName}</span>
+            <span>//</span>
+            <span className="text-brand-accent font-black uppercase">{artifact.name}</span>
           </div>
         </div>
 
@@ -232,64 +223,52 @@ export default function ArtifactDetail({
         
         {/* ─── 1. ARTIFACT IDENTITY BANNER ─── */}
         <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-7 shadow-[6px_6px_0px_#050505] mb-8 relative">
-          {isComingSoon ? (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="font-mono text-[9.5px] font-black uppercase tracking-wider bg-[#ff4500] text-white px-2.5 py-0.5">
-                    COMING SOON!
-                  </span>
-                </div>
-                <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                  COMING SOON!
-                </h1>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-brand-text pb-4 mb-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="font-mono text-[9.5px] font-black uppercase tracking-wider bg-brand-text text-brand-bg px-2 py-0.5">
+                  CANONICAL ARTIFACT
+                </span>
+                <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/60 border border-brand-text/30 px-2 py-0.5">
+                  CODE: {artifact.artifactId || "SYM-ART"}
+                </span>
+                <span className="font-mono text-[9.5px] font-black uppercase text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
+                  {isComingSoon ? "COMING SOON // PRE-LAUNCH" : `${childSpecimens.length} SPECIMENS`}
+                </span>
               </div>
+              <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
+                {artifact.name}
+              </h1>
+            </div>
+
+            {/* Arabic Inscription Plaque */}
+            {artifact.inscription && (
+              <div className="bg-brand-bg border-2 border-brand-text px-4 py-2 shadow-[3px_3px_0px_#050505] flex items-center justify-center shrink-0">
+                <span className="font-serif text-2xl sm:text-3xl font-black text-brand-accent leading-none" dir="rtl">
+                  {artifact.inscription.startsWith('#') ? artifact.inscription : `# ${artifact.inscription}`}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs sm:text-sm font-mono font-bold uppercase text-brand-text/80 leading-relaxed max-w-4xl">
+            {isComingSoon
+              ? (artifact.launchAnnouncement || artifact.shortDescription || artifact.concept || artifact.description)
+              : (artifact.shortDescription || artifact.concept || artifact.description)}
+          </p>
+
+          {isComingSoon && (
+            <div className="mt-4 pt-4 border-t border-brand-text/20 flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 bg-white border-2 border-brand-text px-3 py-1.5 shadow-[2px_2px_0px_#050505]">
                 <Clock size={14} className="text-[#ff4500]" />
                 <span className="text-[10px] font-black uppercase text-black">
-                  {artifact.launchDate || "UPCOMING LAUNCH"}
+                  {artifactSequenceLabel} // {artifact.launchDate || "LAUNCH ANNOUNCEMENT ACTIVE"}
                 </span>
               </div>
+              <span className="text-[10px] font-black uppercase text-[#ff4500]">
+                PHYSICAL SPECIMENS &amp; ACQUISITION UNLOCK AT LAUNCH
+              </span>
             </div>
-          ) : (
-            <>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-brand-text pb-4 mb-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="font-mono text-[9.5px] font-black uppercase tracking-wider bg-brand-text text-brand-bg px-2 py-0.5">
-                      CANONICAL ARTIFACT
-                    </span>
-                    <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/60 border border-brand-text/30 px-2 py-0.5">
-                      CODE: {artifact.artifactId || "SYM-ART"}
-                    </span>
-                    <span className="font-mono text-[9.5px] font-black uppercase text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
-                      {`${childSpecimens.length} SPECIMENS`}
-                    </span>
-                    {isOwner && statusTag && (
-                      <span className={`font-mono text-[9.5px] font-black uppercase px-2 py-0.5 border-2 shadow-[2px_2px_0px_#050505] ${statusTag.badgeClass}`}>
-                        {statusTag.label}
-                      </span>
-                    )}
-                  </div>
-                  <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                    {artifact.name || artifactSequenceLabel}
-                  </h1>
-                </div>
-
-                {/* Arabic Inscription Plaque */}
-                {artifact.inscription && (
-                  <div className="bg-brand-bg border-2 border-brand-text px-4 py-2 shadow-[3px_3px_0px_#050505] flex items-center justify-center shrink-0">
-                    <span className="font-serif text-2xl sm:text-3xl font-black text-brand-accent leading-none" dir="rtl">
-                      {artifact.inscription.startsWith('#') ? artifact.inscription : `# ${artifact.inscription}`}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-xs sm:text-sm font-mono font-bold uppercase text-brand-text/80 leading-relaxed max-w-4xl">
-                {artifact.shortDescription || artifact.concept || artifact.description}
-              </p>
-            </>
           )}
         </div>
 
@@ -308,18 +287,12 @@ export default function ArtifactDetail({
             </span>
           </div>
 
-          {/* Horizontal Specimen Preview Cards (with rough archival scatter rotation) */}
-          <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-5 pb-6 px-3 snap-x snap-mandatory">
+          {/* Horizontal Specimen Preview Cards */}
+          <div className="flex flex-nowrap items-stretch gap-3 sm:gap-4 overflow-x-auto pt-1 pb-3 snap-x snap-mandatory">
             {/* 00 // Canonical Artwork Graphic Card */}
             {artifact.graphic && (
-              <motion.button
+              <button
                 type="button"
-                animate={{
-                  rotate: isViewingArtwork ? 0 : -2.4,
-                  y: isViewingArtwork ? -4 : 4,
-                }}
-                whileHover={{ rotate: 0, y: -6, scale: 1.03, zIndex: 25 }}
-                transition={{ type: "spring", stiffness: 420, damping: 24 }}
                 onClick={() => {
                   soundManager.playClick();
                   setActiveSpecimenId("central_artwork");
@@ -346,7 +319,7 @@ export default function ArtifactDetail({
                     src={artifact.graphic}
                     alt={artifact.name}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain select-none pointer-events-none group-hover:scale-105 transition-transform duration-200"
+                    className="w-full h-full object-contain p-1.5 select-none pointer-events-none group-hover:scale-105 transition-transform duration-200"
                     loading="lazy"
                   />
                   <ArtifactWatermark variant="badge" />
@@ -375,33 +348,18 @@ export default function ArtifactDetail({
                     ENFORCED
                   </span>
                 </div>
-              </motion.button>
+              </button>
             )}
 
             {childSpecimens.map((spec, idx) => {
               const isSelected = spec.id === activeSpecimenId;
               const isSold = !spec.availability || spec.status === "sold_out" || spec.inventory <= 0;
-              const specImg = spec.images?.[0] || artifact.graphic || artifact.images?.[0];
-              const roughPattern = [
-                { rotate: 2.3, y: -4 },
-                { rotate: -2.1, y: 5 },
-                { rotate: 2.7, y: -3 },
-                { rotate: -1.8, y: 4 },
-                { rotate: 1.9, y: -5 },
-                { rotate: -2.5, y: 3 },
-              ];
-              const offset = roughPattern[idx % roughPattern.length];
+              const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic || artifact.images?.[0];
 
               return (
-                <motion.button
+                <button
                   key={spec.id}
                   type="button"
-                  animate={{
-                    rotate: isSelected ? 0 : offset.rotate,
-                    y: isSelected ? -4 : offset.y,
-                  }}
-                  whileHover={{ rotate: 0, y: -6, scale: 1.03, zIndex: 25 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
                   onClick={() => {
                     soundManager.playClick();
                     setActiveSpecimenId(spec.id);
@@ -465,7 +423,7 @@ export default function ArtifactDetail({
                       {spec.material || "CANONICAL"}
                     </span>
                   </div>
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -481,9 +439,9 @@ export default function ArtifactDetail({
               <div
                 data-preview-canvas="true"
                 data-specimen-preview="true"
-                className={`relative ${
-                  isComingSoon ? "aspect-[4/5] bg-white flex items-center justify-center" : "w-full bg-brand-surface"
-                } border-2 border-brand-text shadow-[6px_6px_0px_#050505] overflow-hidden`}
+                className={`relative aspect-[4/5] ${
+                  isComingSoon ? "bg-white" : "bg-brand-surface"
+                } border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center justify-center overflow-hidden`}
               >
                 {isComingSoon ? (
                   /* Coming Soon Cover: Pure white bg, Black "Artifact 00x" + Orange "COMING SOON!", NO watermark */
@@ -509,7 +467,7 @@ export default function ArtifactDetail({
                           mass: 0.4
                         }
                       }}
-                      className="w-full h-auto block"
+                      className="w-full h-full object-contain p-4"
                     />
 
                     {/* Archival Watermark on Central Graphic */}
@@ -545,22 +503,15 @@ export default function ArtifactDetail({
                       ) : null}
                     </div>
 
-                    {/* Owner Status Tag + Fullscreen Button in Top Corner */}
-                    <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
-                      {isOwner && statusTag && (
-                        <span className={`text-[9.5px] font-mono font-black uppercase px-2.5 py-1 border-2 shadow-[2px_2px_0px_#050505] ${statusTag.badgeClass}`}>
-                          {statusTag.label}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowFullscreenImage(true)}
-                        className="p-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-                        title="View High Resolution"
-                      >
-                        <Maximize2 size={16} />
-                      </button>
-                    </div>
+                    {/* Fullscreen Button */}
+                    <button
+                      type="button"
+                      onClick={() => setShowFullscreenImage(true)}
+                      className="absolute top-3 right-3 z-20 p-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
+                      title="View High Resolution"
+                    >
+                      <Maximize2 size={16} />
+                    </button>
                   </>
                 )}
 
@@ -593,25 +544,19 @@ export default function ArtifactDetail({
 
               {/* Multi-angle Thumbnails */}
               {displayImages.length > 1 && (
-                <div className="flex gap-3 overflow-x-auto py-3 px-2">
+                <div className="flex gap-2.5 overflow-x-auto pb-2">
                   {displayImages.map((img, i) => (
-                    <motion.button
+                    <button
                       key={i}
                       type="button"
-                      animate={{
-                        rotate: activeImageIndex === i ? 0 : i % 2 === 0 ? -2.2 : 2.1,
-                        y: activeImageIndex === i ? -2 : i % 2 === 0 ? 2 : -2,
-                      }}
-                      whileHover={{ rotate: 0, y: -3, scale: 1.05 }}
-                      transition={{ type: "spring", stiffness: 450, damping: 24 }}
                       onClick={() => {
                         soundManager.playClick(0.06);
                         setActiveImageIndex(i);
                       }}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 shrink-0 border-2 overflow-hidden bg-brand-surface p-1 transition-colors cursor-pointer ${
+                      className={`w-16 h-16 sm:w-20 sm:h-20 shrink-0 border-2 overflow-hidden bg-brand-surface p-1 transition-all cursor-pointer ${
                         activeImageIndex === i 
-                          ? "border-brand-accent shadow-[3px_3px_0px_#ff4500] ring-1 ring-brand-accent z-10" 
-                          : "border-brand-text/50 shadow-[2px_2px_0px_#050505] hover:border-brand-text"
+                          ? "border-brand-accent shadow-[2px_2px_0px_#050505] ring-1 ring-brand-accent" 
+                          : "border-brand-text/40 hover:border-brand-text"
                       }`}
                     >
                       <img 
@@ -620,7 +565,7 @@ export default function ArtifactDetail({
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-contain" 
                       />
-                    </motion.button>
+                    </button>
                   ))}
                 </div>
               )}
@@ -631,71 +576,48 @@ export default function ArtifactDetail({
               {isViewingArtwork ? (
                 /* Central Graphic / Artwork Archival Ledger */
                 <div className="border-2 border-brand-text bg-brand-surface p-5 shadow-[4px_4px_0px_#050505] space-y-5">
-                  {isComingSoon ? (
-                    <div className="space-y-4">
-                      <div className="flex items-baseline justify-between gap-2 border-b-2 border-brand-text pb-3">
-                        <div>
-                          <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#ff4500]">
-                            PRE-LAUNCH NOTICE
-                          </span>
-                          <h2 className="text-xl sm:text-2xl font-mono font-black uppercase text-brand-text leading-tight">
-                            {artifactSequenceLabel}
-                          </h2>
-                        </div>
-                        <span className="px-2.5 py-1 bg-[#ff4500] text-white text-xs font-mono font-black uppercase">
-                          COMING SOON!
-                        </span>
-                      </div>
-                      <p className="text-xs font-mono font-bold uppercase text-brand-text/75">
-                        DETAILS, SPECIFICATIONS &amp; SPECIMENS UNLOCK AT LAUNCH.
-                      </p>
+                  <div className="flex items-baseline justify-between gap-2 border-b-2 border-brand-text pb-3">
+                    <div>
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-brand-accent">
+                        ARCHIVAL DESIGN REGISTER
+                      </span>
+                      <h2 className="text-xl sm:text-2xl font-mono font-black uppercase text-brand-text leading-tight">
+                        {artifact.name}
+                      </h2>
                     </div>
-                  ) : (
-                    <>
-                      <div className="flex items-baseline justify-between gap-2 border-b-2 border-brand-text pb-3">
-                        <div>
-                          <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-brand-accent">
-                            ARCHIVAL DESIGN REGISTER
-                          </span>
-                          <h2 className="text-xl sm:text-2xl font-mono font-black uppercase text-brand-text leading-tight">
-                            {artifact.name}
-                          </h2>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-[8.5px] font-mono font-bold text-brand-text/60 block">ARCHIVAL ID</span>
-                          <span className="text-sm font-mono font-black text-brand-accent">
-                            {artifact.artifactId || "SYM-ART"}
-                          </span>
-                        </div>
-                      </div>
+                    <div className="text-right">
+                      <span className="text-[8.5px] font-mono font-bold text-brand-text/60 block">ARCHIVAL ID</span>
+                      <span className="text-sm font-mono font-black text-brand-accent">
+                        {artifact.artifactId || "SYM-ART"}
+                      </span>
+                    </div>
+                  </div>
 
-                      {artifact.inscription && (
-                        <div className="p-3 bg-brand-bg border border-brand-text/30 flex items-center justify-between">
-                          <span className="text-[9px] font-mono font-bold uppercase text-brand-text/70">
-                            ORIGINAL INSCRIPTION:
-                          </span>
-                          <span className="font-serif text-lg font-black text-brand-accent">
-                            {artifact.inscription}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="border border-brand-text/30 bg-brand-bg p-3.5 space-y-2 text-xs font-mono">
-                        <span className="text-[8.5px] font-black uppercase text-brand-accent block border-b border-brand-text/20 pb-1">
-                          CONCEPTUAL THESIS & ARCHIVAL STATUS
-                        </span>
-                        <p className="text-[11px] font-sans font-medium text-brand-text leading-relaxed">
-                          {artifact.concept || artifact.shortDescription || artifact.description}
-                        </p>
-                        <div className="mt-2 pt-2 border-t border-brand-text/15 flex items-center justify-between text-[8px] uppercase">
-                          <span className="text-brand-text/60">WATERMARK PROTOCOL:</span>
-                          <span className="font-black text-emerald-700">
-                            ENFORCED // CANONICAL ARCHIVE
-                          </span>
-                        </div>
-                      </div>
-                    </>
+                  {artifact.inscription && (
+                    <div className="p-3 bg-brand-bg border border-brand-text/30 flex items-center justify-between">
+                      <span className="text-[9px] font-mono font-bold uppercase text-brand-text/70">
+                        ORIGINAL INSCRIPTION:
+                      </span>
+                      <span className="font-serif text-lg font-black text-brand-accent">
+                        {artifact.inscription}
+                      </span>
+                    </div>
                   )}
+
+                  <div className="border border-brand-text/30 bg-brand-bg p-3.5 space-y-2 text-xs font-mono">
+                    <span className="text-[8.5px] font-black uppercase text-brand-accent block border-b border-brand-text/20 pb-1">
+                      CONCEPTUAL THESIS & ARCHIVAL STATUS
+                    </span>
+                    <p className="text-[11px] font-sans font-medium text-brand-text leading-relaxed">
+                      {artifact.concept || artifact.shortDescription || artifact.description}
+                    </p>
+                    <div className="mt-2 pt-2 border-t border-brand-text/15 flex items-center justify-between text-[8px] uppercase">
+                      <span className="text-brand-text/60">{isComingSoon ? "LAUNCH STATUS:" : "WATERMARK PROTOCOL:"}</span>
+                      <span className={`font-black ${isComingSoon ? "text-[#ff4500]" : "text-emerald-700"}`}>
+                        {isComingSoon ? (artifact.launchDate || "COMING SOON!") : "ENFORCED // CANONICAL ARCHIVE"}
+                      </span>
+                    </div>
+                  </div>
 
                   {childSpecimens.length > 0 && (
                     <div className="pt-2 border-t-2 border-brand-text space-y-3">
@@ -846,7 +768,6 @@ export default function ArtifactDetail({
         )}
 
         {/* ─── 5. THE FOUR PILLARS OF SYMBOLIC REPRESENTATION ─── */}
-        {!isComingSoon && (
         <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[6px_6px_0px_#050505] mb-12">
           <div className="border-b-2 border-brand-text pb-3 mb-6">
             <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
@@ -902,7 +823,6 @@ export default function ArtifactDetail({
             </div>
           </div>
         </div>
-        )}
 
         {/* Fullscreen Image Lightbox Modal */}
         {showFullscreenImage && (

@@ -7,7 +7,7 @@
  * from the `/src/Artifacts/` code repository structure without relying on Firestore.
  */
 
-import { Artifact, Specimen, ArtifactWithSpecimens, SpecimenStatus, ComingSoonCampaignConfig } from "../types";
+import { Artifact, Specimen, ArtifactWithSpecimens, SpecimenStatus } from "../types";
 import { getMediumConfig } from "./artifactService";
 
 // Vite eager import of all JSON files in Artifacts/
@@ -20,29 +20,6 @@ const imageModules = import.meta.glob('../Artifacts/**/*.{png,jpg,jpeg,webp,svg,
 }) as Record<string, string>;
 
 const FALLBACK_IMAGE = "/Logo_NoName.jpg";
-
-export function getCodeCampaignConfig(): ComingSoonCampaignConfig {
-  for (const [rawPath, mod] of Object.entries(jsonModules)) {
-    const norm = rawPath.replace(/\\/g, '/').toLowerCase();
-    if (norm.endsWith('/artifacts/site-campaign.json')) {
-      const data = (mod && mod.default) ? mod.default : mod;
-      if (data && typeof data === 'object') {
-        return {
-          enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
-          targetArtifactId: typeof data.targetArtifactId === 'string' ? data.targetArtifactId : '',
-          bannerText: typeof data.bannerText === 'string' ? data.bannerText : '',
-          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
-        };
-      }
-    }
-  }
-  return {
-    enabled: true,
-    targetArtifactId: '',
-    bannerText: '',
-    updatedAt: 1710000000000,
-  };
-}
 
 interface ParsedArtifactRecord {
   folder: string;
@@ -108,39 +85,6 @@ function findAllImagesInDir(dirPath: string): string[] {
 }
 
 /**
- * Resolves a relative image filename inside /src/Artifacts/<artifactFolder>/<specimenFolder?>
- * into the Vite-bundled asset URL, or preserves http/data/root-relative paths.
- */
-export function resolveRepoAssetUrl(
-  assetRef: string | undefined,
-  artifactFolder?: string,
-  specimenFolder?: string
-): string | null {
-  if (!assetRef || typeof assetRef !== "string") return null;
-  if (
-    assetRef.startsWith("/") ||
-    assetRef.startsWith("http://") ||
-    assetRef.startsWith("https://") ||
-    assetRef.startsWith("data:")
-  ) {
-    return assetRef;
-  }
-  if (!artifactFolder) return null;
-  const dir = specimenFolder
-    ? `../Artifacts/${artifactFolder}/${specimenFolder}`
-    : `../Artifacts/${artifactFolder}`;
-  return findImageInDir(dir, assetRef);
-}
-
-export function findRepoArtifactGraphic(artifactFolder: string, preferred?: string): string | null {
-  return findImageInDir(`../Artifacts/${artifactFolder}`, preferred || "preview.png");
-}
-
-export function findRepoSpecimenImages(artifactFolder: string, specimenFolder: string): string[] {
-  return findAllImagesInDir(`../Artifacts/${artifactFolder}/${specimenFolder}`);
-}
-
-/**
  * Parses all artifacts and specimens from the `/src/Artifacts` directory
  */
 function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen[] } {
@@ -166,19 +110,14 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
     const folderImg = findImageInDir(`../Artifacts/${artifactFolder}`, data.previewGraphic || "preview.png") 
       || FALLBACK_IMAGE;
 
-    const isComing = data.status === "coming_soon" || Boolean(data.isComingSoon) || Boolean(data.comingSoon);
     const artifactId = data.id || `art_${artifactFolder.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-    const artifactName = isComing
-      ? (data.name || "")
-      : (data.name || artifactFolder.toUpperCase().replace(/[-_]/g, ' '));
+    const artifactName = data.name || artifactFolder.toUpperCase().replace(/[-_]/g, ' ');
 
     const artifact: Artifact = {
       id: artifactId,
       artifactId: data.artifactId || `SYM-${artifactFolder.toUpperCase()}`,
       name: artifactName,
-      shortDescription: isComing
-        ? (data.shortDescription || "")
-        : (data.shortDescription || `${artifactName} symbolic artifact.`),
+      shortDescription: data.shortDescription || `${artifactName} symbolic artifact.`,
       description: data.description || data.shortDescription || "",
       concept: data.concept || "",
       graphic: folderImg,
@@ -192,13 +131,13 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       pillar3Communicates: data.pillar3Communicates || "",
       pillar4WearerCarries: data.pillar4WearerCarries || "",
       symbolicTagline: data.symbolicTagline || "",
-      collectionName: isComing ? (data.collectionName || "") : (data.collectionName || "Be Symbolic"),
-      tags: Array.isArray(data.tags) ? data.tags : (isComing ? [] : ["Series 01"]),
-      releaseInfo: isComing ? (data.releaseInfo || "") : (data.releaseInfo || "Series 01 // Archival Witness"),
+      collectionName: data.collectionName || "Be Symbolic",
+      tags: Array.isArray(data.tags) ? data.tags : ["Series 01"],
+      releaseInfo: data.releaseInfo || "Series 01 // Archival Witness",
       internalNotes: data.internalNotes || "",
-      status: data.status || (isComing ? "coming_soon" : "published"),
-      isComingSoon: isComing,
-      comingSoon: isComing,
+      status: data.status || (data.isComingSoon || data.comingSoon ? "coming_soon" : "published"),
+      isComingSoon: data.status === "coming_soon" || Boolean(data.isComingSoon) || Boolean(data.comingSoon),
+      comingSoon: data.status === "coming_soon" || Boolean(data.comingSoon) || Boolean(data.isComingSoon),
       launchDate: data.launchDate || "",
       launchAnnouncement: data.launchAnnouncement || "",
       specimenIds: [],
@@ -206,7 +145,7 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       completeSetDiscountPercent: typeof data.setDiscountPercentage === 'number' ? data.setDiscountPercentage : 10,
       order: typeof data.order === 'number' ? data.order : 10,
       createdAt: data.createdAt || 1710000000000,
-      updatedAt: data.updatedAt || data.createdAt || 1710000000000
+      updatedAt: data.updatedAt || Date.now()
     };
 
     artifactRecords.set(artifactFolder, { folder: artifactFolder, artifact });
@@ -236,10 +175,11 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
     const parentGraphic = parentRecord ? parentRecord.artifact.graphic : FALLBACK_IMAGE;
     const parentInscription = parentRecord ? parentRecord.artifact.inscription : "";
 
-    // Collect all resolved images belonging strictly to this specimen
+    // Resolve specimen preview images
     const specDir = `../Artifacts/${artifactFolder}/${specimenFolder}`;
     const dirImages = findAllImagesInDir(specDir);
-    const preferredImg = findImageInDir(specDir, data.previewImage || "preview.png");
+    const resolvedPreview = findImageInDir(specDir, data.previewImage || "preview.png")
+      || (dirImages.length > 0 ? dirImages[0] : parentGraphic);
 
     // Normalize medium & mediumCategory
     const mediumName = data.medium || specimenFolder.split(/[-_]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -248,8 +188,11 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
 
     const specimenId = data.id || `spec_${artifactFolder}_${specimenFolder.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
-    // Build ordered specimen images array (first image = sole specimen thumbnail)
+    // Collect all resolved images (incorporating all images in the specimen directory)
     const images: string[] = [];
+    if (dirImages.length > 0) {
+      images.push(...dirImages);
+    }
     if (Array.isArray(data.images) && data.images.length > 0) {
       data.images.forEach((img: string) => {
         const found = findImageInDir(specDir, img);
@@ -260,19 +203,15 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
         }
       });
     }
-    if (dirImages.length > 0) {
-      dirImages.forEach((img) => {
-        if (!images.includes(img)) images.push(img);
-      });
+    if (images.length === 0) {
+      images.push(resolvedPreview);
     }
-    if (preferredImg) {
-      const prevIdx = images.indexOf(preferredImg);
-      if (prevIdx > 0) {
-        images.splice(prevIdx, 1);
-        images.unshift(preferredImg);
-      } else if (prevIdx === -1) {
-        images.unshift(preferredImg);
-      }
+    const prevIdx = images.indexOf(resolvedPreview);
+    if (prevIdx > 0) {
+      images.splice(prevIdx, 1);
+      images.unshift(resolvedPreview);
+    } else if (prevIdx === -1 && resolvedPreview) {
+      images.unshift(resolvedPreview);
     }
 
     const specimen: Specimen = {
@@ -291,6 +230,7 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       availability: typeof data.availability === 'boolean' ? data.availability : true,
       status: (data.status as SpecimenStatus) || "available",
       images,
+      thumbnailImage: resolvedPreview,
       
       color: data.color || "Charcoal Black",
       colorHex: data.colorHex || "#1C1C1C",
@@ -311,7 +251,7 @@ function parseArtifactsDirectory(): { artifacts: Artifact[]; specimens: Specimen
       capacity: data.capacity || "",
       
       createdAt: data.createdAt || 1710000000000,
-      updatedAt: data.updatedAt || data.createdAt || 1710000000000
+      updatedAt: data.updatedAt || Date.now()
     };
 
     specimenRecords.push({ artifactFolder, specimenFolder, specimen });
@@ -402,7 +342,7 @@ export function preloadCodeArtifactMedia(): void {
 
       // Collect first specimen image for each specimen
       specimens.forEach(s => {
-        const firstImg = s.images?.[0];
+        const firstImg = s.images?.[0] || s.thumbnailImage;
         if (firstImg && !urlsToPreload.includes(firstImg)) urlsToPreload.push(firstImg);
       });
 

@@ -17,8 +17,11 @@ import {
   fetchArtifacts, 
   getLastArtifactDiagnostic, 
   subscribeArtifactDiagnostic, 
-  ArtifactFetchDiagnostic
+  ArtifactFetchDiagnostic,
+  FIRESTORE_DATABASE_ID,
+  FIRESTORE_PROJECT_ID
 } from "../lib/artifactService";
+import { isFirestoreQuotaExceeded } from "../lib/firestoreCircuitBreaker";
 import { soundManager } from "../lib/soundEffects";
 
 interface ArtifactDatabaseDiagnosticPanelProps {
@@ -53,7 +56,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     setIsVerifying(true);
     soundManager.playClick(0.12);
     try {
-      console.group("📡 [MANUAL DIAGNOSTIC] Reading GitHub Repo (/src/Artifacts)...");
+      console.group("📡 [MANUAL DIAGNOSTIC] Forcing Live Firestore fetchArtifacts(true)...");
       const startTime = performance.now();
       const freshArtifacts = await fetchArtifacts(true);
       const elapsed = Math.round(performance.now() - startTime);
@@ -77,8 +80,9 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
   const handleDumpToConsole = () => {
     soundManager.playClick(0.08);
     const current = diagnostic?.artifacts || [];
-    console.group("🏛️ [SYMBOLIC DIAGNOSTIC DUMP] Current Artifacts in Memory & GitHub Repo");
-    console.log("Source:", "/src/Artifacts/");
+    console.group("🏛️ [SYMBOLIC DIAGNOSTIC DUMP] Current Artifacts in Memory & Database");
+    console.log("Database ID:", FIRESTORE_DATABASE_ID);
+    console.log("Project ID:", FIRESTORE_PROJECT_ID);
     console.log("Diagnostic Summary:", diagnostic);
     console.table(current.map(a => ({
       id: a.id,
@@ -96,8 +100,17 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     setTimeout(() => setCopyFeedback(false), 2500);
   };
 
+  const quotaExceeded = isFirestoreQuotaExceeded() || Boolean(diagnostic?.isQuotaExceeded);
   const artifactCount = diagnostic?.count ?? diagnostic?.artifacts?.length ?? 0;
-  const sourceLabel = "GITHUB REPO (/src/Artifacts)";
+  const sourceLabel = diagnostic?.source === "code_repository"
+    ? "CODE REPOSITORY (/src/Artifacts)"
+    : diagnostic?.source === "firestore_live" 
+    ? "FIRESTORE LIVE SNAPSHOT" 
+    : diagnostic?.source === "in_memory_cache" 
+    ? "IN-MEMORY CACHE (TTL)" 
+    : diagnostic?.source === "local_storage" 
+    ? "LOCAL STORAGE CACHE" 
+    : "CANONICAL SEED FALLBACK";
 
   return (
     <div className="fixed bottom-3 left-3 z-[90] font-mono select-none">
@@ -110,15 +123,15 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
             setIsOpen(true);
           }}
           className="flex items-center gap-2 px-3 py-1.5 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all cursor-pointer text-left group"
-          title="Open GitHub Repo Artifact Diagnostic Panel"
+          title="Open Firestore & Artifact Diagnostic Panel"
         >
-          <span className={`w-2 h-2 rounded-full shrink-0 ${artifactCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-red-500 animate-ping"}`} />
+          <span className={`w-2 h-2 rounded-full shrink-0 ${quotaExceeded ? "bg-amber-500 animate-pulse" : artifactCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-red-500 animate-ping"}`} />
           <div className="flex flex-col leading-none">
             <span className="text-[9.5px] font-black uppercase tracking-wider">
-              REPO DIAGNOSTIC // {artifactCount} ARTIFACTS
+              DB DIAGNOSTIC // {artifactCount} ARTIFACTS
             </span>
             <span className="text-[7.5px] opacity-70 uppercase tracking-widest -mt-0.5">
-              GITHUB REPO VERIFIED
+              {diagnostic?.source === "firestore_live" ? "LIVE SYNCED" : "VERIFIED"}
             </span>
           </div>
           <ChevronUp size={12} className="text-brand-accent group-hover:text-brand-bg shrink-0 ml-1" />
@@ -133,7 +146,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
             <div className="flex items-center gap-2">
               <Activity size={14} className="text-brand-accent" />
               <span className="text-xs font-black uppercase tracking-widest text-brand-bg">
-                GITHUB REPO ARTIFACT DIAGNOSTIC PANEL
+                FIRESTORE ARTIFACT DIAGNOSTIC PANEL
               </span>
             </div>
             <button
@@ -151,23 +164,23 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
           {/* Body Content */}
           <div className="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto text-[11px] leading-relaxed">
-            {/* Repository Coordinates */}
+            {/* Database Coordinates */}
             <div className="bg-brand-surface border border-brand-text p-2.5 space-y-1.5 shadow-[2px_2px_0px_#050505]">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/60">
-                  ARTIFACT CATALOG SOURCE
+                  TARGET FIRESTORE DATABASE
                 </span>
-                <span className="text-[8.5px] font-black uppercase px-2 py-0.5 border bg-emerald-100 text-emerald-900 border-emerald-600">
-                  GITHUB REPO // ZERO FIRESTORE READS
+                <span className={`text-[8.5px] font-black uppercase px-2 py-0.5 border ${quotaExceeded ? "bg-amber-100 text-amber-900 border-amber-600" : "bg-emerald-100 text-emerald-900 border-emerald-600"}`}>
+                  {quotaExceeded ? "QUOTA CIRCUIT TRIPPED" : "HEALTHY // CONNECTED"}
                 </span>
               </div>
               <div className="text-[10px] font-mono break-all font-bold">
-                <strong className="text-brand-text/60">DIRECTORY: </strong>
-                <span className="text-brand-accent">/src/Artifacts/</span>
+                <strong className="text-brand-text/60">DB ID: </strong>
+                <span className="text-brand-accent">{FIRESTORE_DATABASE_ID}</span>
               </div>
               <div className="text-[9.5px] font-mono text-brand-text/75 break-all">
-                <strong className="text-brand-text/60">MODE: </strong>
-                <span>STATIC REPOSITORY BUNDLE + DISK JSON SYNC</span>
+                <strong className="text-brand-text/60">PROJECT: </strong>
+                <span>{FIRESTORE_PROJECT_ID}</span>
               </div>
             </div>
 
@@ -252,10 +265,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   disabled={isVerifying}
                   onClick={handleRunLiveTest}
                   className="px-3 py-1.5 bg-brand-accent text-white hover:bg-black font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Reload artifacts directly from /src/Artifacts/ GitHub repository"
+                  title="Query Firestore collection 'artifacts' live without TTL cache"
                 >
                   <RefreshCw size={11} className={isVerifying ? "animate-spin" : ""} />
-                  <span>{isVerifying ? "READING REPO..." : "REFRESH REPO"}</span>
+                  <span>{isVerifying ? "QUERYING FIRESTORE..." : "RE-TEST LIVE"}</span>
                 </button>
 
                 <button

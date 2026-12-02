@@ -40,7 +40,6 @@ import { soundManager } from "./lib/soundEffects";
 import ReferralNotification from "./components/ReferralNotification";
 import ArtifactDatabaseDiagnosticPanel from "./components/ArtifactDatabaseDiagnosticPanel";
 import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
-import { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
 
@@ -300,13 +299,8 @@ function StudioSubUrlRouteView({
         else navigate(`/studio/${newTab}`);
       }}
       onViewProductInStore={(catId) => {
-        if (catId) {
-          const lower = catId.toLowerCase();
-          const isMediumOrCollection = ["wear", "carry", "headwear", "vessels", "be-symbolic", "be-palestine", "palestine"].includes(lower);
-          navigate(isMediumOrCollection ? `/artifacts/${catId}` : `/artifact/${catId}`);
-        } else {
-          navigate("/artifacts");
-        }
+        if (catId) navigate(`/artifacts/${catId}`);
+        else navigate("/artifacts");
       }}
     />
   );
@@ -314,7 +308,6 @@ function StudioSubUrlRouteView({
 
 function StorefrontApp() {
   const { user, isOwner } = useAuth();
-  const { isActive: isComingSoonCampaignActive } = useComingSoonCampaignState();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -411,15 +404,34 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_products_cache_synced", handleSyncEvent);
   }, []);
 
-  // Diagnostic verification step in App.tsx for GitHub Repository (/src/Artifacts/) catalog
+  // Diagnostic verification step in App.tsx that outputs contents of fetchArtifacts() upon initialization
   useEffect(() => {
     const verifyArtifactsOnStartup = async () => {
+      const dbId = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
+      const projId = firebaseConfig.projectId || "gen-lang-client-0709348781";
+      console.group("🏛️ [SYMBOLIC APPLET INIT] Diagnostic Verification: fetchArtifacts()");
+      console.log(`Checking Firestore Database: "${dbId}" on Project: "${projId}"`);
+      const startTime = performance.now();
       try {
-        const repoArtifacts = await fetchArtifacts(false);
-        console.log(`🏛️ [SYMBOLIC APPLET INIT] GitHub Repo Catalog verified: ${repoArtifacts.length} artifacts (/src/Artifacts/)`);
+        const liveArtifacts = await fetchArtifacts(true);
+        const duration = Math.round(performance.now() - startTime);
+        console.log(`✅ [fetchArtifacts() VERIFIED] Successfully retrieved ${liveArtifacts.length} artifacts in ${duration}ms:`);
+        console.table(
+          liveArtifacts.map(a => ({
+            id: a.id,
+            code: a.artifactId,
+            name: a.name,
+            inscription: a.inscription || "—",
+            collection: a.collectionName,
+            specimens: a.specimenIds?.length || 0,
+            status: a.status
+          }))
+        );
+        console.log("Raw artifacts payload from database:", liveArtifacts);
       } catch (err) {
-        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from GitHub repo:", err);
+        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from database:", err);
       }
+      console.groupEnd();
     };
 
     verifyArtifactsOnStartup();
@@ -621,25 +633,7 @@ function StorefrontApp() {
         onReferralClick={handleOpenReferral}
       />
 
-      <div
-        className={`${
-          location.pathname === "/"
-            ? "pt-0"
-            : isComingSoonCampaignActive &&
-              !location.pathname.startsWith("/studio") &&
-              !location.pathname.startsWith("/owner") &&
-              !location.pathname.startsWith("/avatar_graphics")
-            ? "pt-16 sm:pt-36"
-            : "pt-12 sm:pt-32"
-        } relative z-10 ${
-          isComingSoonCampaignActive &&
-          !location.pathname.startsWith("/studio") &&
-          !location.pathname.startsWith("/owner") &&
-          !location.pathname.startsWith("/avatar_graphics")
-            ? "border-x-[3px] border-[#ff4500]/55"
-            : ""
-        }`}
-      >
+      <div className={`${location.pathname === "/" ? "pt-0" : "pt-12 sm:pt-32"} relative z-10`}>
         {location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main className="min-h-screen bg-transparent relative">
@@ -991,13 +985,8 @@ function StorefrontApp() {
           onViewProductInStore={(catId) => {
             setIsOwnerOpen(false);
             setOwnerEditProductId(null);
-            if (catId) {
-              const lower = catId.toLowerCase();
-              const isMediumOrCollection = ["wear", "carry", "headwear", "vessels", "be-symbolic", "be-palestine", "palestine"].includes(lower);
-              navigate(isMediumOrCollection ? `/artifacts/${catId}` : `/artifact/${catId}`);
-            } else {
-              navigate("/artifacts");
-            }
+            if (catId) navigate(`/artifacts/${catId}`);
+            else navigate("/artifacts");
           }}
         />
       )}

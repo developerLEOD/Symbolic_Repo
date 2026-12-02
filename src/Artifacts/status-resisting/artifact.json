@@ -12,22 +12,8 @@
   "pillar4WearerCarries": "The wearer carries the obligation to uphold justice in every sphere.",
   "symbolicTagline": "An emblem of unyielding ideological witness.",
   "collectionName": "Be Palestine",
-  "tags": [
-    "Series 01",
-    "Resistance",
-    "Statements"
-  ],
+  "tags": ["Series 01", "Resistance", "Statements"],
   "status": "published",
   "order": 1,
-  "setDiscountPercentage": 10,
-  "specimenIds": [
-    "spec_resisting_fullsleeve",
-    "spec_resisting_hoodie",
-    "spec_resisting_pcap",
-    "spec_resisting_tshirt"
-  ],
-  "graphic": "",
-  "thumbnailImage": "",
-  "images": [],
-  "updatedAt": 1796115569361
+  "setDiscountPercentage": 10
 }

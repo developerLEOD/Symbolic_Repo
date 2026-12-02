@@ -124,14 +124,8 @@ export default function ProductRouteHandler({
 
     resolveEntity();
 
-    const handleArtifactsUpdated = () => {
-      resolveEntity();
-    };
-    window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-
     return () => {
       isMounted = false;
-      window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
     };
   }, [id]);
 

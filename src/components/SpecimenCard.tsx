@@ -32,7 +32,7 @@ export default function SpecimenCard({
 
   const images = specimen.images && specimen.images.length > 0 
     ? specimen.images 
-    : (parentArtifact?.images || ["/Logo_NoName.jpg"]);
+    : (parentArtifact?.images || [specimen.thumbnailImage || ""]);
 
   // Clean interval cycling on hover through available specimen images/angles (desktop only)
   useEffect(() => {
@@ -146,7 +146,7 @@ export default function SpecimenCard({
       <div data-preview-canvas="true" data-specimen-preview="true" className="relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none bg-brand-bg border-2 border-brand-text group/canvas mb-3.5">
         <motion.img 
           key={activeImageIndex}
-          src={images[activeImageIndex] || images[0] || "/Logo_NoName.jpg"} 
+          src={images[activeImageIndex] || specimen.thumbnailImage} 
           alt={`${artifactName} ${specimen.medium}`}
           referrerPolicy="no-referrer"
           initial={{ scale: 0.92, y: 5 }}

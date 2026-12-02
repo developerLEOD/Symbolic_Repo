@@ -21,6 +21,11 @@ import {
   FIRESTORE_DATABASE_ID,
   FIRESTORE_PROJECT_ID
 } from "./artifactService";
+import { 
+  isFirestoreQuotaExceeded, 
+  markFirestoreQuotaExceeded, 
+  isQuotaError 
+} from "./firestoreCircuitBreaker";
 
 export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.jpg";
 
@@ -38,7 +43,7 @@ export const CANONICAL_COLLECTIONS: { id: string; label: string }[] = [
   { id: "series-01", label: "SERIES 01" }
 ];
 
-export const PRODUCTS_CACHE_KEY = `sym_products_repo_v1`;
+export const PRODUCTS_CACHE_KEY = `sym_products_${FIRESTORE_DATABASE_ID}`;
 
 /**
  * Normalizes product category taxonomy
@@ -73,6 +78,9 @@ export function resolveProductImages(product: Partial<Product> | null | undefine
   if (Array.isArray(product.images) && product.images.length > 0) {
     list.push(...product.images.filter(Boolean));
   }
+  if (product.thumbnailImage && !list.includes(product.thumbnailImage)) {
+    list.unshift(product.thumbnailImage);
+  }
   if (product.graphic && !list.includes(product.graphic)) {
     list.push(product.graphic);
   }
@@ -97,13 +105,22 @@ export function isProductDraftOrHidden(product: Partial<Product> | null | undefi
 }
 
 /**
- * Retrieves current session products synchronously from GitHub repo artifact models
+ * Retrieves cached products synchronously from localStorage and artifact models
  */
 export function getCachedProducts(): Product[] {
   const artifacts = getCachedArtifacts();
   const specimens = getCachedSpecimens();
   if (artifacts.length > 0 || specimens.length > 0) {
     return convertArtifactsAndSpecimensToProducts(artifacts, specimens);
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
   }
   return [];
 }
@@ -115,7 +132,7 @@ export interface CatalogSyncResult {
   specimensCount: number;
   productsCount: number;
   durationMs: number;
-  source: "firestore_live" | "code_repository";
+  source: "firestore_live" | "cache_or_fallback";
   databaseId: string;
   projectId: string;
   products: Product[];
@@ -123,8 +140,8 @@ export interface CatalogSyncResult {
 }
 
 /**
- * Fetch all products from the GitHub Repository (/src/Artifacts/) Artifact & Specimen engine.
- * Zero Firestore DB reads.
+ * Fetch all products from Artifact & Specimen engine.
+ * Pass forceServer = true to bypass memory/local cache and re-query Firestore directly.
  */
 export async function fetchProducts(forceServer: boolean = false): Promise<Product[]> {
   try {
@@ -132,43 +149,70 @@ export async function fetchProducts(forceServer: boolean = false): Promise<Produ
       fetchArtifacts(forceServer),
       fetchSpecimens(undefined, forceServer)
     ]);
-    return convertArtifactsAndSpecimensToProducts(artifacts, specimens);
+    const products = convertArtifactsAndSpecimensToProducts(artifacts, specimens);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(products));
+      } catch {}
+    }
+    return products;
   } catch (err) {
-    console.warn("Could not fetch products, falling back to GitHub code repository:", err);
+    console.warn("Could not fetch products live, using cached products:", err);
     return getCachedProducts();
   }
 }
 
 /**
- * Force a refresh of GitHub Repo artifacts/specimens catalog (zero Firestore DB calls).
+ * Force a full automated sync of Firestore collections and products.
+ * Updates in-memory stores and local storage cache, ensuring the UI reflects
+ * the true database state.
  */
 export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult> {
   const startTime = performance.now();
   const now = Date.now();
+  console.group("🔄 [CATALOG SYNC] Starting Full Automated Firestore Sync...");
+  console.log(`Targeting Database: ${FIRESTORE_DATABASE_ID} (Project: ${FIRESTORE_PROJECT_ID})`);
 
   try {
+    // 1. Force re-fetch from Firestore collections "artifacts" & "specimens"
     const [freshArtifacts, freshSpecimens] = await Promise.all([
       fetchArtifacts(true),
       fetchSpecimens(undefined, true)
     ]);
 
+    // 2. Synthesize store products from the true database state
     const products = convertArtifactsAndSpecimensToProducts(freshArtifacts, freshSpecimens);
 
+    // 3. Update localStorage products cache
     if (typeof window !== "undefined") {
       try {
+        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(products));
         window.dispatchEvent(new CustomEvent("sym_products_cache_synced", {
           detail: {
             timestamp: now,
             count: products.length,
             artifactsCount: freshArtifacts.length,
             specimensCount: freshSpecimens.length,
-            databaseId: "GITHUB_REPO (/src/Artifacts)"
+            databaseId: FIRESTORE_DATABASE_ID
           }
         }));
-      } catch {}
+      } catch (cacheErr) {
+        console.warn("LocalStorage cache update note:", cacheErr);
+      }
     }
 
     const durationMs = Math.round(performance.now() - startTime);
+    console.log(`✅ [CATALOG SYNC COMPLETE] ${products.length} products (${freshArtifacts.length} artifacts, ${freshSpecimens.length} specimens) in ${durationMs}ms`);
+    console.table(products.map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      collection: p.collectionName,
+      price: p.price,
+      inventory: p.inventory,
+      availability: p.availability
+    })));
+    console.groupEnd();
 
     return {
       success: true,
@@ -177,13 +221,15 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       specimensCount: freshSpecimens.length,
       productsCount: products.length,
       durationMs,
-      source: "code_repository",
-      databaseId: "GITHUB_REPO (/src/Artifacts)",
+      source: "firestore_live",
+      databaseId: FIRESTORE_DATABASE_ID,
       projectId: FIRESTORE_PROJECT_ID,
       products
     };
   } catch (err: any) {
     const durationMs = Math.round(performance.now() - startTime);
+    console.error("❌ [CATALOG SYNC ERROR] Failed to sync with Firestore:", err);
+    console.groupEnd();
     const fallbackProducts = getCachedProducts();
     return {
       success: false,
@@ -192,8 +238,8 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       specimensCount: 0,
       productsCount: fallbackProducts.length,
       durationMs,
-      source: "code_repository",
-      databaseId: "GITHUB_REPO (/src/Artifacts)",
+      source: "cache_or_fallback",
+      databaseId: FIRESTORE_DATABASE_ID,
       projectId: FIRESTORE_PROJECT_ID,
       products: fallbackProducts,
       error: err?.message || String(err)
@@ -268,76 +314,60 @@ export async function saveProductWithVariants(
   productData: Partial<Product>,
   variantsData?: Partial<ProductVariant>[]
 ): Promise<Product> {
-  const isSpecimen = Boolean(productData.parentArtifactId && !productData.isArtifactMaster);
+  const isSpecimen = Boolean(productData.parentArtifactId);
 
   if (isSpecimen && productData.parentArtifactId) {
     const savedSpecimen = await saveSpecimen({
       id: productData.id || `spec_${Date.now()}`,
       parentArtifactId: productData.parentArtifactId,
-      medium: productData.medium || productData.artifactType || "T-Shirt",
-      mediumCategory: ((productData.categoryId || productData.category)?.toLowerCase() as any) || "wear",
+      medium: productData.medium || "T-Shirt",
+      mediumCategory: (productData.category?.toLowerCase() as any) || "wear",
       sku: productData.sku || `SPEC-${Date.now()}`,
       price: productData.price || 4200,
-      inventory: productData.inventory ?? 20,
+      inventory: productData.inventory || 20,
       availability: productData.availability !== false,
       status: productData.availability === false ? "sold_out" : "available",
       images: productData.images || [],
+      thumbnailImage: productData.thumbnailImage,
       color: productData.color,
       colorHex: productData.colorHex,
       availableSizes: productData.availableSizes,
       availableColors: productData.availableColors,
       material: productData.material,
       weight: productData.weight,
-      garmentType: productData.fit || productData.garmentTypes?.[0]?.name || productData.artifactType,
-      edition: productData.edition,
-      printMethod: productData.printMethod,
-      careInstructions: productData.careInstructions,
-      finish: productData.finish,
-      dimensions: productData.dimensions,
-      capacity: productData.capacity,
+      garmentType: productData.fit || productData.garmentTypes?.[0]?.name,
       createdAt: Date.now(),
       updatedAt: Date.now()
     });
 
-    const refreshed = await fetchProducts(true);
+    const refreshed = await fetchProducts();
     const result = refreshed.find(p => p.id === savedSpecimen.id);
     return result || (productData as Product);
   }
 
-  const nextStatus =
-    productData.isComingSoon || productData.comingSoon || productData.status === "coming-soon" || productData.status === "coming_soon"
-      ? "coming_soon"
-      : productData.status === "draft" || productData.status === "archived"
-        ? productData.status
-        : "published";
-
   const savedArtifact = await saveArtifact({
     id: productData.id || `art_${Date.now()}`,
-    artifactId: productData.productId || productData.sku || `SYM-${Date.now()}`,
-    name: productData.name || (nextStatus === "coming_soon" ? "" : "UNNAMED ARTIFACT"),
+    artifactId: productData.productId || `SYM-${Date.now()}`,
+    name: productData.name || "UNNAMED ARTIFACT",
     shortDescription: productData.description || "",
     description: productData.description || "",
-    concept: productData.symbolicTagline || "",
     graphic: productData.graphic || productData.images?.[0] || STUDIO_FALLBACK_IMAGE,
     images: productData.images || [],
-    thumbnailImage: productData.thumbnailImage || productData.graphic || productData.images?.[0],
+    thumbnailImage: productData.thumbnailImage,
     inscription: productData.inscription,
     pillar1Represents: productData.pillar1Represents,
     pillar2WhyChosen: productData.pillar2WhyChosen,
     pillar3Communicates: productData.pillar3Communicates,
     pillar4WearerCarries: productData.pillar4WearerCarries,
-    symbolicTagline: productData.symbolicTagline,
     collectionName: productData.collectionName || "Be Symbolic",
     tags: productData.artifactTags || [],
-    status: nextStatus as any,
-    isComingSoon: nextStatus === "coming_soon",
-    comingSoon: nextStatus === "coming_soon",
+    status: (productData.status as any) || "published",
     specimenIds: productData.specimenIds || [],
     createdAt: Date.now(),
     updatedAt: Date.now()
   });
 
-  const refreshed = await fetchProducts(true);
+  const refreshed = await fetchProducts();
   const result = refreshed.find(p => p.id === savedArtifact.id);
   return result || (productData as Product);
 }

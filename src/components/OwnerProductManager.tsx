@@ -43,7 +43,6 @@ import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
-import OwnerSpecimenEditorTab from "./OwnerSpecimenEditorTab";
 import VariantMatrixManager, { 
   DEFAULT_GARMENT_TYPES, 
   PRESET_COLORS, 
@@ -61,7 +60,7 @@ import {
   syncDatabaseCatalogWithCache,
   CatalogSyncResult
 } from "../lib/productService";
-import { fetchArtifacts } from "../lib/artifactService";
+import { FIRESTORE_DATABASE_ID, FIRESTORE_PROJECT_ID } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
 interface OwnerProductManagerProps {
@@ -117,23 +116,15 @@ export default function OwnerProductManager({
   const [existingProducts, setExistingProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncResult, setLastSyncResult] = useState<CatalogSyncResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [previewMode, setPreviewMode] = useState<"card" | "detail">("card");
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
-  const [editingSourceMeta, setEditingSourceMeta] = useState<{
-    parentArtifactId?: string;
-    medium?: string;
-    isArtifactMaster?: boolean;
-    status?: any;
-    graphic?: string;
-  } | null>(null);
-  const [editArtifactId, setEditArtifactId] = useState<string | null>(null);
   const [productToDelete, setProductToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
-  const [selectedStudioArtifactId, setSelectedStudioArtifactId] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState("");
@@ -182,6 +173,7 @@ export default function OwnerProductManager({
 
   // Images
   const [images, setImages] = useState<string[]>([PRESET_IMAGES[0].url]);
+  const [thumbnailImage, setThumbnailImage] = useState<string>("");
   const [customImageUrl, setCustomImageUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -263,7 +255,7 @@ export default function OwnerProductManager({
           soundManager.playSuccess(0.15);
           setNotification({
             type: "success",
-            message: `GITHUB REPO SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) RETRIEVED IN ${result.durationMs}ms`
+            message: `FIRESTORE SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) RETRIEVED IN ${result.durationMs}ms`
           });
           setTimeout(() => setNotification(null), 5000);
         }
@@ -271,17 +263,17 @@ export default function OwnerProductManager({
         if (!isBackground) {
           setNotification({
             type: "error",
-            message: `SYNC NOTICE // ${result.error || "Using GitHub repository catalog"}`
+            message: `SYNC NOTICE // ${result.error || "Using cached database state"}`
           });
           setTimeout(() => setNotification(null), 5000);
         }
       }
     } catch (err: any) {
-      console.error("Repo sync failed:", err);
+      console.error("Auto sync failed:", err);
       if (!isBackground) {
         setNotification({
           type: "error",
-          message: `SYNC FAILED // ${err?.message || "Could not read GitHub repo catalog"}`
+          message: `SYNC FAILED // ${err?.message || "Could not query Firestore"}`
         });
         setTimeout(() => setNotification(null), 5000);
       }
@@ -290,6 +282,16 @@ export default function OwnerProductManager({
       setLoadingProducts(false);
     }
   };
+
+  // Periodic automated sync when auto-sync toggle is active in catalog tab
+  useEffect(() => {
+    if (activeTab !== "catalog" || !autoSyncEnabled) return;
+    const interval = setInterval(() => {
+      console.log("⏰ [AUTO-SYNC] Running background periodic sync with Firestore...");
+      handleAutomatedSync(true);
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [activeTab, autoSyncEnabled]);
 
   useEffect(() => {
     if (activeTab === "catalog") {
@@ -301,24 +303,13 @@ export default function OwnerProductManager({
     if (initialEditProductId) {
       const loadInitial = async () => {
         try {
-          const arts = await fetchArtifacts();
-          const lowerId = initialEditProductId.toLowerCase().trim();
-          const matchedArt = arts.find(
-            (a) => a.id.toLowerCase() === lowerId || (a.artifactId || "").toLowerCase() === lowerId
-          );
-          if (matchedArt) {
-            setActiveTabState("artifacts");
-            setEditArtifactId(matchedArt.id);
-            return;
-          }
-
           const prods = await fetchProducts();
           const target = prods.find(p => p.id === initialEditProductId);
           if (target) {
             startEditProduct(target);
           }
         } catch (e) {
-          console.error("Failed to load initial entity to edit", e);
+          console.error("Failed to load initial product to edit", e);
         }
       };
       loadInitial();
@@ -393,7 +384,6 @@ export default function OwnerProductManager({
   // Reset form
   const resetForm = () => {
     setEditingProductId(null);
-    setEditingSourceMeta(null);
     setName("");
     setCollectionName("Be Symbolic");
     setCategoryId(categories[0]?.id || "be-symbolic");
@@ -418,6 +408,7 @@ export default function OwnerProductManager({
     setWeight("");
     setCareInstructions("Hand wash recommended. Air dry.");
     setImages([PRESET_IMAGES[0].url]);
+    setThumbnailImage("");
     setHasVariants(false);
     setGarmentTypes(DEFAULT_GARMENT_TYPES.slice(0, 3));
     setAvailableColors(PRESET_COLORS.slice(0, 3));
@@ -428,13 +419,6 @@ export default function OwnerProductManager({
   // Edit existing product
   const startEditProduct = async (prod: Product) => {
     setEditingProductId(prod.id);
-    setEditingSourceMeta({
-      parentArtifactId: prod.parentArtifactId,
-      medium: prod.medium,
-      isArtifactMaster: prod.isArtifactMaster,
-      status: prod.status,
-      graphic: prod.graphic,
-    });
     setName(prod.name);
     setCollectionName(prod.collectionName || "Be Symbolic");
     setCategoryId(prod.categoryId);
@@ -467,6 +451,7 @@ export default function OwnerProductManager({
     setWeight(prod.weight || "");
     setCareInstructions(prod.careInstructions || "");
     setImages(prod.images && prod.images.length > 0 ? prod.images : [PRESET_IMAGES[0].url]);
+    setThumbnailImage(prod.thumbnailImage || "");
 
     // Load existing variants if any
     try {
@@ -571,6 +556,7 @@ export default function OwnerProductManager({
         categoryId,
         sku: sku.trim() || `SYM-${Date.now()}`,
         images,
+        thumbnailImage: thumbnailImage || undefined,
         inventory: calculatedTotalInventory,
         availability: Boolean(availability),
         collectionName: collectionName.trim(),
@@ -596,12 +582,7 @@ export default function OwnerProductManager({
         artifactTags: artifactTags && artifactTags.length > 0 ? artifactTags : undefined,
         garmentTypes: hasVariants ? garmentTypes : undefined,
         availableColors: hasVariants ? availableColors : undefined,
-        availableSizes: hasVariants ? availableSizes : undefined,
-        parentArtifactId: editingSourceMeta?.parentArtifactId,
-        medium: editingSourceMeta?.medium,
-        isArtifactMaster: editingSourceMeta?.isArtifactMaster,
-        status: editingSourceMeta?.status,
-        graphic: editingSourceMeta?.isArtifactMaster ? (images[0] || editingSourceMeta?.graphic) : editingSourceMeta?.graphic,
+        availableSizes: hasVariants ? availableSizes : undefined
       };
 
       const variantsPayload = hasVariants 
@@ -614,16 +595,15 @@ export default function OwnerProductManager({
 
       await saveProductWithVariants(productPayload, variantsPayload);
       
-      showNotification("success", editingProductId ? "Updated successfully in GitHub repo catalog!" : "Published to GitHub repo catalog!");
-      await loadExistingProducts(true);
+      showNotification("success", editingProductId ? "Product updated successfully in store catalog!" : "Product published live to SYMBOLIC store!");
       onProductPublished();
       
       if (!editingProductId) {
         resetForm();
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      showNotification("error", "Failed to save to repo catalog: " + (err?.message || "Unknown error"));
+      showNotification("error", "Failed to save product to Firestore. Check console logs.");
     } finally {
       setIsSubmitting(false);
     }
@@ -896,8 +876,17 @@ export default function OwnerProductManager({
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
-            <Edit3 size={12} className="shrink-0 hidden xs:inline text-brand-accent" />
-            <span>{editingProductId ? "EDIT LEGACY OBJECT" : "SPECIMENS EDITOR"}</span>
+            {editingProductId ? (
+              <>
+                <Edit3 size={12} className="shrink-0 hidden xs:inline" />
+                <span>EDIT SPECIMEN</span>
+              </>
+            ) : (
+              <>
+                <Plus size={12} className="shrink-0 hidden xs:inline" />
+                <span>NEW SPECIMEN</span>
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -952,53 +941,51 @@ export default function OwnerProductManager({
         {/* Right: Action Buttons */}
         <div className="flex items-center gap-2 shrink-0">
           {activeTab === "upload" ? (
-            editingProductId ? (
-              <>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0"
-                  title="Switch to Artifact Specimen Editor"
-                >
-                  <Plus size={12} className="shrink-0" />
-                  <span>SPECIMEN STUDIO</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prod = existingProducts.find(p => p.id === editingProductId);
-                    if (prod) handleDeleteProduct(prod.id, prod.name);
-                  }}
-                  className="flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:border-red-700 transition-all whitespace-nowrap shrink-0"
-                  title="Delete product"
-                >
-                  <Trash2 size={12} className="shrink-0" />
-                  <span className="hidden sm:inline">DELETE</span>
-                </button>
-                <button
-                  type="submit"
-                  form="owner-product-form"
-                  disabled={isSubmitting}
-                  className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <RefreshCw size={12} className="animate-spin shrink-0" />
-                      <span>SAVING...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check size={13} className="shrink-0" />
-                      <span>SAVE CHANGES</span>
-                    </>
-                  )}
-                </button>
-              </>
-            ) : (
-              <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2.5 py-1 border border-brand-accent/40 whitespace-nowrap">
-                SPECIMENS ONLY // ARTIFACT LOCKED
-              </span>
-            )
+            <>
+              {editingProductId && (
+                <>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0"
+                    title="Start a new blank product"
+                  >
+                    <Plus size={12} className="shrink-0" />
+                    <span>NEW</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prod = existingProducts.find(p => p.id === editingProductId);
+                      if (prod) handleDeleteProduct(prod.id, prod.name);
+                    }}
+                    className="flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:border-red-700 transition-all whitespace-nowrap shrink-0"
+                    title="Delete product"
+                  >
+                    <Trash2 size={12} className="shrink-0" />
+                    <span className="hidden sm:inline">DELETE</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="submit"
+                form="owner-product-form"
+                disabled={isSubmitting}
+                className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                {isSubmitting ? (
+                  <>
+                    <RefreshCw size={12} className="animate-spin shrink-0" />
+                    <span>SAVING...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} className="shrink-0" />
+                    <span>{editingProductId ? "SAVE CHANGES" : "PUBLISH LIVE"}</span>
+                  </>
+                )}
+              </button>
+            </>
           ) : activeTab === "catalog" ? (
             <>
               <button
@@ -1006,10 +993,10 @@ export default function OwnerProductManager({
                 onClick={() => handleAutomatedSync(false)}
                 disabled={isSyncing}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                title="Re-sync catalog directly from GitHub repository (/src/Artifacts/)"
+                title={`Forces live re-fetch from Firestore database ${FIRESTORE_DATABASE_ID} and updates local cache`}
               >
                 <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "SYNC REPO"}</span>
+                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "AUTO-SYNC DB"}</span>
                 <span className="xs:hidden">{isSyncing ? "..." : "SYNC"}</span>
               </button>
               <button
@@ -1052,19 +1039,9 @@ export default function OwnerProductManager({
         {activeTab === "artifacts" ? (
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
             <OwnerArtifactSpecimenStudio
-              initialEditArtifactId={editArtifactId}
-              onInitialEditConsumed={() => setEditArtifactId(null)}
               onDataChanged={() => {
-                loadExistingProducts(true);
+                loadExistingProducts();
                 onProductPublished();
-              }}
-              onArtifactSaved={(savedArt) => {
-                setSelectedStudioArtifactId(savedArt.id);
-              }}
-              onEditSpecimensInTab={(artId) => {
-                setSelectedStudioArtifactId(artId);
-                resetForm();
-                setActiveTab("upload");
               }}
               onViewArtifactInStore={(artId) => {
                 if (onViewProductInStore) {
@@ -1105,7 +1082,7 @@ export default function OwnerProductManager({
                     <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/20">
                       LIVE ARCHIVE
                     </span>
-                    <span className="text-[10px] text-brand-text/60">GITHUB REPO ENGINE</span>
+                    <span className="text-[10px] text-brand-text/60">FIRESTORE ENGINE</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-mono font-black uppercase tracking-tight text-brand-text">
                     MERCHANDISE ARCHIVE CATALOG
@@ -1116,16 +1093,34 @@ export default function OwnerProductManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  {/* Sync Button: reloads /src/Artifacts/ GitHub repository catalog cleanly */}
+                  {/* Automated Sync Button: forces live re-fetch from Firestore collections & products, updates local cache */}
                   <button
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
-                    title="Reloads all artifacts and specimens directly from /src/Artifacts/ in the GitHub repository"
+                    title={`Forces live re-fetch from Firestore collections ('artifacts' and 'specimens') on database ${FIRESTORE_DATABASE_ID} and updates local cache`}
                   >
                     <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "SYNCING REPO..." : "SYNC GITHUB REPO"}</span>
+                    <span>{isSyncing ? "SYNCING FIRESTORE..." : "AUTO-SYNC FIRESTORE"}</span>
+                  </button>
+
+                  {/* Auto-Sync (60s) Periodic Automation Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playClick(0.08);
+                      setAutoSyncEnabled(!autoSyncEnabled);
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer ${
+                      autoSyncEnabled 
+                        ? "bg-emerald-500 text-black border-brand-text" 
+                        : "bg-brand-surface text-brand-text/75 hover:text-brand-text"
+                    }`}
+                    title="Automatically sync with Firestore every 60 seconds while viewing catalog"
+                  >
+                    <Radio size={12} className={autoSyncEnabled ? "animate-pulse text-black" : "text-brand-text/50"} />
+                    <span>AUTO-SYNC (60S): {autoSyncEnabled ? "ON" : "OFF"}</span>
                   </button>
 
                   <button
@@ -1148,18 +1143,18 @@ export default function OwnerProductManager({
                 </div>
               </div>
 
-              {/* GitHub Repo State Banner */}
+              {/* Database Live State & Automated Sync Console Banner */}
               <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs font-mono">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-brand-bg border border-brand-text">
                     <Database size={13} className="text-brand-accent shrink-0" />
                     <span className="font-black text-[10px] tracking-wider text-brand-text truncate max-w-[260px] sm:max-w-none">
-                      SOURCE: GITHUB REPO (/src/Artifacts)
+                      DB: {FIRESTORE_DATABASE_ID}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[10px] font-black tracking-wider">
                     <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`} />
-                    <span>{isSyncing ? "SYNCING REPO..." : "ZERO FIRESTORE READS // ACTIVE"}</span>
+                    <span>{isSyncing ? "SYNCING LIVE..." : "TRUE DB STATE // ACTIVE"}</span>
                   </div>
                   {lastSyncTime ? (
                     <span className="text-[10px] font-bold text-brand-text/70 uppercase">
@@ -1178,10 +1173,10 @@ export default function OwnerProductManager({
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
-                    title="Re-read artifacts and specimens directly from GitHub repository (/src/Artifacts/)"
+                    title="Force a complete re-fetch of Firestore collections ('artifacts' and 'specimens') and update local cache"
                   >
                     <RefreshCw size={11} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "READING REPO..." : "REFRESH REPO & CACHE"}</span>
+                    <span>{isSyncing ? "UPDATING LOCAL CACHE..." : "FORCE RE-FETCH & UPDATE CACHE"}</span>
                   </button>
                 </div>
               </div>
@@ -1338,7 +1333,7 @@ export default function OwnerProductManager({
                         <tr key={prod.id} className="hover:bg-brand-text/[0.03] transition-colors">
                           <td className="p-3.5 flex items-center gap-3">
                             <img 
-                              src={prod.images?.[0] || PRESET_IMAGES[0].url} 
+                              src={prod.thumbnailImage || prod.images?.[0] || PRESET_IMAGES[0].url} 
                               alt={prod.name} 
                               className="w-12 h-12 object-cover border-2 border-brand-text shrink-0 bg-brand-bg"
                             />
@@ -1412,7 +1407,7 @@ export default function OwnerProductManager({
                     <div className="space-y-3">
                       <div className="relative aspect-square w-full bg-brand-bg overflow-hidden border-2 border-brand-text">
                         <img 
-                          src={prod.images?.[0] || PRESET_IMAGES[0].url} 
+                          src={prod.thumbnailImage || prod.images?.[0] || PRESET_IMAGES[0].url} 
                           alt={prod.name} 
                           className="w-full h-full object-cover" 
                         />
@@ -1492,18 +1487,8 @@ export default function OwnerProductManager({
               </div>
             )}
           </div>
-        ) : !editingProductId ? (
-          <OwnerSpecimenEditorTab
-            initialArtifactId={selectedStudioArtifactId}
-            onDataChanged={() => {
-              loadExistingProducts();
-              onProductPublished();
-            }}
-            onNotify={(type, message) => showNotification(type, message)}
-            onJumpToArtifacts={() => setActiveTab("artifacts")}
-          />
         ) : (
-          /* Legacy Single Object Edit Form (when editing a standalone legacy item from Catalog) */
+          /* Upload Form + Live Preview Split Layout */
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
             {editingProductId && (
               <div className="flex items-center justify-between p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
@@ -1535,7 +1520,7 @@ export default function OwnerProductManager({
                       {editingProductId ? `UPDATE "${name || "OBJECT"}"` : "DEPLOY SPECIMEN TO CATALOG"}
                     </h4>
                     <p className="text-xs text-brand-text/70">
-                      Sync changes directly with GitHub Repo (/src/Artifacts/) and customer storefront.
+                      Sync changes directly with Firestore database and customer storefront.
                     </p>
                   </div>
                   <button
@@ -1995,25 +1980,39 @@ export default function OwnerProductManager({
                     {images.length > 0 && (
                       <div className="space-y-2">
                         <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          ATTACHED IMAGERY (FIRST IMAGE IS THUMBNAIL &amp; COVER):
+                          ATTACHED IMAGERY (FIRST IMAGE IS CARD COVER):
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {images.map((imgUrl, i) => (
                             <div key={i} className="relative aspect-square border-2 border-brand-text bg-brand-bg group overflow-hidden">
                               <img src={imgUrl} alt={`Product view ${i + 1}`} className="w-full h-full object-cover" />
                               {i === 0 && (
-                                <span className="absolute top-1 left-1 bg-brand-accent text-white text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
-                                  PRIMARY // THUMB
+                                <span className="absolute top-1 left-1 bg-brand-text text-brand-bg text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
+                                  PRIMARY
+                                </span>
+                              )}
+                              {(thumbnailImage === imgUrl || (!thumbnailImage && i === 0)) && (
+                                <span className="absolute top-1 right-1 bg-brand-accent text-white text-[8px] font-mono font-black uppercase tracking-wider px-1.5 py-0.5 border border-brand-text">
+                                  THUMB
                                 </span>
                               )}
                               <div className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1.5 transition-opacity p-2 text-white">
+                                {thumbnailImage !== imgUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setThumbnailImage(imgUrl)}
+                                    className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-brand-accent text-white border border-brand-text"
+                                  >
+                                    TAG THUMB
+                                  </button>
+                                )}
                                 {i !== 0 && (
                                   <button
                                     type="button"
                                     onClick={() => handleSetPrimaryImage(i)}
                                     className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-white text-brand-text border border-brand-text"
                                   >
-                                    SET FIRST (THUMB)
+                                    SET PRIMARY
                                   </button>
                                 )}
                                 <button
@@ -2469,7 +2468,7 @@ export default function OwnerProductManager({
                 <p className="text-xs text-brand-text/80 leading-relaxed">
                   Are you certain you want to permanently remove <strong className="text-brand-text font-black">"{productToDelete.name}"</strong> from the store catalog?
                 </p>
-                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION PERMANENTLY PURGES THE ITEM FROM THE REPO CATALOG</p>
+                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION PERMANENTLY PURGES THE ITEM FROM FIRESTORE</p>
               </div>
             </div>
 
@@ -2528,7 +2527,7 @@ export default function OwnerProductManager({
                 {editingProductId ? "UPDATING ARCHIVAL SPECIMEN" : "MANIFESTING PHYSICAL SPECIMEN"}
               </h3>
               <p className="text-[10px] font-bold text-brand-text/70 uppercase">
-                {name || "PHYSICAL SPECIMEN"} // SAVING TO GITHUB REPO REGISTRY (/src/Artifacts/)
+                {name || "PHYSICAL SPECIMEN"} // COMMITTING TO CLOUD FIRESTORE REGISTRY
               </p>
             </div>
 
@@ -2537,7 +2536,7 @@ export default function OwnerProductManager({
             </div>
 
             <div className="text-[8.5px] text-brand-text/60 uppercase flex items-center justify-between pt-1 border-t border-brand-text/20">
-              <span>STORAGE: GITHUB REPO (/src/Artifacts/)</span>
+              <span>STORAGE: FIRESTORE &bull; REALTIME CACHE</span>
               <span className="font-bold text-brand-accent">PROCESSING...</span>
             </div>
           </div>

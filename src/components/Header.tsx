@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "motion/react";
 import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { fetchCategories } from "../lib/productService";
-import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface HeaderProps {
@@ -33,7 +32,6 @@ export default function Header({
   const [openDropdown, setOpenDropdown] = useState<"corpus" | "collections" | "manifestoes" | null>(null);
   const [isProductHovered, setIsProductHovered] = useState(false);
   const [isInCollectionSection, setIsInCollectionSection] = useState(false);
-  const { isActive: hasComingSoonRibbon } = useComingSoonCampaignState();
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -224,27 +222,14 @@ export default function Header({
     navigate(path);
   };
 
-  const isStudioRoute =
-    location.pathname.startsWith("/studio") ||
-    location.pathname.startsWith("/owner") ||
-    location.pathname.startsWith("/avatar_graphics");
-  const clearTopLaunchRibbon = !scrolled && hasComingSoonRibbon && !isStudioRoute;
-
   return (
-    <>
-      {hasComingSoonRibbon && !isStudioRoute && location.pathname !== "/" && !scrolled && (
-        <ComingSoonRibbon
-          variant="global-top"
-          onActionClick={() => navigate("/artifacts")}
-        />
-      )}
-      <motion.header 
-        initial={false}
-        animate={{ y: "0%", opacity: 1, scale: 1 }}
-        className={`fixed ${clearTopLaunchRibbon ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
-          scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
-        }`}
-      >
+    <motion.header 
+      initial={false}
+      animate={{ y: "0%", opacity: 1, scale: 1 }}
+      className={`fixed top-0 left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
+        scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
+      }`}
+    >
       {/* Top Left: Logo */}
       <div className="flex items-center shrink-0">
         <Link 
@@ -320,6 +305,5 @@ export default function Header({
         </motion.button>
       </div>
     </motion.header>
-    </>
   );
 }
