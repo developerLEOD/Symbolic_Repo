@@ -8,6 +8,7 @@ const execFileAsync = promisify(execFile);
 
 export interface RepoBackendOptions {
   rootDir?: string;
+  onRepoMutated?: (relPaths: string[]) => void;
 }
 
 export interface GitHubSyncConfig {
@@ -809,6 +810,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
 
       const commitMsg = `chore(artifacts): save ${mergedJson.name || mergedJson.artifactId || artFolder}`;
       const { storageTarget, githubConfigured } = await persistRepoFiles(rootDir, stagedWrites, commitMsg);
+      options.onRepoMutated?.(stagedWrites.map((w) => w.relPath));
 
       const useRemoteProxy = Boolean(process.env.VERCEL);
       const responseArtifact = {
@@ -888,6 +890,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         !diskReadOnly && affectedRelPaths.length > 0
           ? await commitLocalGitPathsIfRepo(rootDir, affectedRelPaths, commitMsg)
           : false;
+      options.onRepoMutated?.(affectedRelPaths);
 
       return res.json({
         success: true,
@@ -1054,6 +1057,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
 
       const commitMsg = `chore(specimens): save ${mergedSpec.medium || specFolder} under ${artFolder}`;
       const { storageTarget, githubConfigured } = await persistRepoFiles(rootDir, stagedWrites, commitMsg);
+      options.onRepoMutated?.(stagedWrites.map((w) => w.relPath));
 
       const useRemoteProxy = Boolean(process.env.VERCEL);
       return res.json({
@@ -1174,6 +1178,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         !diskReadOnly && affectedRelPaths.length > 0
           ? await commitLocalGitPathsIfRepo(rootDir, affectedRelPaths, commitMsg)
           : false;
+      options.onRepoMutated?.(affectedRelPaths);
 
       return res.json({
         success: true,
@@ -1227,6 +1232,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         [{ relPath: "src/Artifacts/site-campaign.json", buffer: Buffer.from(jsonStr, "utf-8") }],
         commitMsg
       );
+      options.onRepoMutated?.(["src/Artifacts/site-campaign.json"]);
 
       return res.json({
         success: true,

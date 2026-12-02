@@ -269,11 +269,34 @@ app.post("/api/hero-config", async (req, res) => {
   }
 });
 
+let viteServerRef: any = null;
+
+const invalidateViteArtifactModules = () => {
+  if (!viteServerRef?.moduleGraph) return;
+  try {
+    for (const [id, mod] of viteServerRef.moduleGraph.idToModuleMap.entries()) {
+      if (
+        id.includes("/src/Artifacts/") ||
+        id.includes("\\src\\Artifacts\\") ||
+        id.includes("codeArtifactLoader")
+      ) {
+        viteServerRef.moduleGraph.invalidateModule(mod);
+      }
+    }
+  } catch {}
+};
+
 // ============================================================================
 // GitHub Repository Artifacts, Specimens & Campaign Endpoints (/src/Artifacts/)
 // Shared with Vercel serverless entrypoint (/api/index.ts) — Zero Firestore DB
 // ============================================================================
-app.use("/api/repo-artifacts", createRepoArtifactsRouter({ rootDir: __dirname }));
+app.use(
+  "/api/repo-artifacts",
+  createRepoArtifactsRouter({
+    rootDir: __dirname,
+    onRepoMutated: invalidateViteArtifactModules,
+  })
+);
 
 // Return JSON 404 for unknown /api routes rather than falling through to SPA HTML
 app.use("/api", (_req, res) => {
@@ -287,6 +310,7 @@ if (process.env.NODE_ENV !== "production") {
     server: { middlewareMode: true },
     appType: "spa",
   });
+  viteServerRef = vite;
   app.use(vite.middlewares);
 } else {
   app.use(express.static(path.resolve(__dirname, "dist")));

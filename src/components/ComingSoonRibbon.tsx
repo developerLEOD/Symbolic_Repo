@@ -24,27 +24,27 @@ export function useComingSoonCampaignState() {
   useEffect(() => {
     let active = true;
 
-    const syncAll = () => {
-      fetchArtifacts()
+    const syncAll = (force: boolean = false) => {
+      fetchArtifacts(force)
         .then((list) => {
           if (active) setArtifacts(list);
         })
         .catch(() => {});
-      fetchComingSoonCampaign()
+      fetchComingSoonCampaign(force)
         .then((cfg) => {
           if (active) setCampaign(cfg);
         })
         .catch(() => {});
     };
 
-    syncAll();
+    syncAll(false);
 
     const handleArtifactsUpdated = (e: Event) => {
       const detail = (e as CustomEvent<Artifact[]>)?.detail;
       if (active && Array.isArray(detail)) {
         setArtifacts(detail);
       } else {
-        fetchArtifacts().then((list) => active && setArtifacts(list)).catch(() => {});
+        fetchArtifacts(false).then((list) => active && setArtifacts(list)).catch(() => {});
       }
       if (active) setCampaign(getCachedComingSoonCampaign());
     };
@@ -58,14 +58,23 @@ export function useComingSoonCampaignState() {
       }
     };
 
+    const handleFocusRefresh = () => syncAll(true);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncAll(true);
+      }
+    };
+
     window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
     window.addEventListener("sym_campaign_updated", handleCampaignUpdated);
-    window.addEventListener("focus", syncAll);
+    window.addEventListener("focus", handleFocusRefresh);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       active = false;
       window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
       window.removeEventListener("sym_campaign_updated", handleCampaignUpdated);
-      window.removeEventListener("focus", syncAll);
+      window.removeEventListener("focus", handleFocusRefresh);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

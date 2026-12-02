@@ -95,13 +95,13 @@ export default function ProductGrid({
     }
   }, [activeCategoryId]);
 
-  const syncArchiveData = useCallback(async () => {
+  const syncArchiveData = useCallback(async (forceServer: boolean = false) => {
     try {
       setReverifying(true);
       const [loadedCats, arts, specs] = await Promise.all([
         fetchCategories(),
-        fetchArtifacts(),
-        fetchSpecimens()
+        fetchArtifacts(forceServer),
+        fetchSpecimens(undefined, forceServer)
       ]);
 
       if (loadedCats && loadedCats.length > 0) {
@@ -109,18 +109,16 @@ export default function ProductGrid({
         if (onCategoriesLoaded) onCategoriesLoaded(loadedCats);
       }
 
-      if (arts && arts.length > 0) {
+      if (Array.isArray(arts)) {
         setArtifacts(arts);
       }
 
-      if (specs && specs.length > 0) {
+      if (Array.isArray(specs)) {
         setSpecimens(specs);
       }
 
       const synthesizedProducts = convertArtifactsAndSpecimensToProducts(arts || [], specs || []);
-      if (synthesizedProducts.length > 0) {
-        setProducts(synthesizedProducts);
-      }
+      setProducts(synthesizedProducts);
     } catch (err) {
       console.warn("Archive background sync note (using cached/preset archive):", err);
     } finally {
@@ -130,15 +128,28 @@ export default function ProductGrid({
   }, [onCategoriesLoaded]);
 
   useEffect(() => {
-    syncArchiveData();
+    syncArchiveData(false);
   }, [refreshKey, syncArchiveData]);
 
   useEffect(() => {
-    const handleArtifactsUpdated = () => {
-      syncArchiveData();
+    const handleForceSync = () => {
+      syncArchiveData(true);
     };
-    window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-    return () => window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncArchiveData(true);
+      }
+    };
+    window.addEventListener("sym_artifacts_updated", handleForceSync);
+    window.addEventListener("sym_campaign_updated", handleForceSync);
+    window.addEventListener("focus", handleForceSync);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("sym_artifacts_updated", handleForceSync);
+      window.removeEventListener("sym_campaign_updated", handleForceSync);
+      window.removeEventListener("focus", handleForceSync);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [syncArchiveData]);
 
   // Derive active medium (Wear, Carry, Headwear, Vessels)

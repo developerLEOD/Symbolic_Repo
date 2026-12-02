@@ -4,12 +4,13 @@ import { motion, AnimatePresence } from "motion/react";
 import { ChevronLeft, ChevronRight, MoveRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag, Clock } from "lucide-react";
 import { Artifact, Specimen, Product, Category } from "../types";
 import { resolveProductImages, normalizeProductCategory, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
-import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel, getArtifactVisibilityTag } from "../lib/artifactService";
+import { calculateArtifactSetPrice, isStorefrontArtifactComingSoon, formatArtifactSequenceLabel, getArtifactVisibilityTag } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 interface ArtifactOverlappingCollectionProps {
   artifacts?: Artifact[];
@@ -76,6 +77,7 @@ export default function ArtifactOverlappingCollection({
   onAcquireClick,
 }: ArtifactOverlappingCollectionProps) {
   const { isOwner } = useAuth();
+  const { enabled: comingSoonCampaignEnabled } = useComingSoonCampaignState();
   const navigate = useNavigate();
   const triggerAcquire = useCallback((entity: Artifact | Product, specimenId?: string) => {
     if (onAcquireClick) {
@@ -142,7 +144,7 @@ export default function ArtifactOverlappingCollection({
           graphic: art.graphic || art.images?.[0] || STUDIO_FALLBACK_IMAGE,
           specimens: childSpecs,
           rawEntity: art,
-          isComingSoon: isArtifactComingSoon(art),
+          isComingSoon: isStorefrontArtifactComingSoon(art),
           launchDate: art.launchDate || "",
           launchAnnouncement: art.launchAnnouncement || "",
         };
@@ -189,13 +191,13 @@ export default function ArtifactOverlappingCollection({
           graphic: first.graphic || resolveProductImages(first)[0] || STUDIO_FALLBACK_IMAGE,
           specimens: synthSpecimens,
           rawEntity: first,
-          isComingSoon: isArtifactComingSoon(first),
+          isComingSoon: isStorefrontArtifactComingSoon(first),
         };
       });
     }
 
     return [];
-  }, [artifacts, specimens, products, categories]);
+  }, [artifacts, specimens, products, categories, comingSoonCampaignEnabled]);
 
   // Pre-measure natural aspect ratios of central graphics across all exhibition cards
   useEffect(() => {

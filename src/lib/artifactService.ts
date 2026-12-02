@@ -1090,11 +1090,67 @@ interface RepoDiskSnapshot {
   campaign?: ComingSoonCampaignConfig;
 }
 
+const REPO_SNAPSHOT_TTL_MS = 1500;
 let cachedRepoDiskSnapshot: RepoDiskSnapshot | null = null;
+let cachedRepoDiskSnapshotAt = 0;
 let inFlightRepoDiskFetch: Promise<RepoDiskSnapshot | null> | null = null;
 
+const REPO_SYNC_CHANNEL_NAME = "sym_repo_sync_v1";
+let repoSyncChannel: BroadcastChannel | null = null;
+let suppressOutgoingBroadcast = false;
+
+function broadcastRepoMutationToOtherTabs(campaignDetail?: ComingSoonCampaignConfig) {
+  if (suppressOutgoingBroadcast || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  try {
+    if (!repoSyncChannel) {
+      repoSyncChannel = new BroadcastChannel(REPO_SYNC_CHANNEL_NAME);
+    }
+    repoSyncChannel.postMessage({
+      type: "repo_mutated",
+      campaign: campaignDetail || null,
+      timestamp: Date.now(),
+    });
+  } catch {}
+}
+
+if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+  try {
+    repoSyncChannel = new BroadcastChannel(REPO_SYNC_CHANNEL_NAME);
+    repoSyncChannel.onmessage = (event) => {
+      const msg = event?.data;
+      if (!msg || msg.type !== "repo_mutated") return;
+      cachedRepoDiskSnapshot = null;
+      cachedRepoDiskSnapshotAt = 0;
+      inFlightArtifactsFetch = null;
+      inFlightSpecimensFetch = null;
+      if (msg.campaign && typeof msg.campaign === "object") {
+        memoryCampaign = msg.campaign as ComingSoonCampaignConfig;
+      }
+      suppressOutgoingBroadcast = true;
+      Promise.all([
+        fetchComingSoonCampaign(true).catch(() => null),
+        fetchArtifacts(true).catch(() => []),
+        fetchSpecimens(undefined, true).catch(() => []),
+      ])
+        .then(([camp]) => {
+          if (camp) {
+            window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: camp }));
+          }
+          window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+        })
+        .finally(() => {
+          suppressOutgoingBroadcast = false;
+        });
+    };
+  } catch {}
+}
+
 async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<RepoDiskSnapshot | null> {
-  if (!forceRefresh && cachedRepoDiskSnapshot) {
+  if (
+    !forceRefresh &&
+    cachedRepoDiskSnapshot &&
+    Date.now() - cachedRepoDiskSnapshotAt < REPO_SNAPSHOT_TTL_MS
+  ) {
     return cachedRepoDiskSnapshot;
   }
   if (!forceRefresh && inFlightRepoDiskFetch) {
@@ -1105,6 +1161,7 @@ async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<Rep
   const loader = (async () => {
     try {
       const res = await fetch(`/api/repo-artifacts?t=${Date.now()}`, {
+        cache: "no-store",
         headers: { Accept: "application/json" },
       });
       if (!res.ok) return null;
@@ -1128,6 +1185,7 @@ async function fetchRepoDiskSnapshot(forceRefresh: boolean = false): Promise<Rep
           campaign,
         };
         cachedRepoDiskSnapshot = snapshot;
+        cachedRepoDiskSnapshotAt = Date.now();
         return snapshot;
       }
       return null;
@@ -1147,6 +1205,7 @@ export async function fetchComingSoonCampaign(forceServer: boolean = false): Pro
   if (forceServer) {
     refreshCodeCatalog();
     cachedRepoDiskSnapshot = null;
+    cachedRepoDiskSnapshotAt = 0;
   }
   const snap = await fetchRepoDiskSnapshot(forceServer);
   if (snap?.campaign) {
@@ -1193,9 +1252,11 @@ export async function saveComingSoonCampaign(
 
   memoryCampaign = saved;
   cachedRepoDiskSnapshot = null;
+  cachedRepoDiskSnapshotAt = 0;
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: saved }));
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+    broadcastRepoMutationToOtherTabs(saved);
   }
   return saved;
 }
@@ -1435,6 +1496,7 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   }
 
   cachedRepoDiskSnapshot = null;
+  cachedRepoDiskSnapshotAt = 0;
   inFlightArtifactsFetch = null;
   const current = getCachedArtifacts();
   const index = current.findIndex(a => a.id === normalized.id);
@@ -1444,6 +1506,7 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
   saveArtifactsToCache(updated);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
+    broadcastRepoMutationToOtherTabs();
   }
 
   return normalized;
@@ -1469,6 +1532,7 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
   }
 
   cachedRepoDiskSnapshot = null;
+  cachedRepoDiskSnapshotAt = 0;
   inFlightArtifactsFetch = null;
   inFlightSpecimensFetch = null;
   const currentArts = getCachedArtifacts();
@@ -1483,6 +1547,7 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updatedArtifacts }));
+    broadcastRepoMutationToOtherTabs();
   }
 }
 
@@ -1511,6 +1576,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   }
 
   cachedRepoDiskSnapshot = null;
+  cachedRepoDiskSnapshotAt = 0;
   inFlightSpecimensFetch = null;
   const currentSpecimens = getCachedSpecimens();
   const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
@@ -1536,6 +1602,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+    broadcastRepoMutationToOtherTabs();
   }
 
   return normalized;
@@ -1563,6 +1630,7 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
   }
 
   cachedRepoDiskSnapshot = null;
+  cachedRepoDiskSnapshotAt = 0;
   inFlightSpecimensFetch = null;
   const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
@@ -1584,6 +1652,7 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+    broadcastRepoMutationToOtherTabs();
   }
 }
 
