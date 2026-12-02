@@ -4,7 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { createRepoArtifactsRouter, persistRepoFiles } from "./api/_repoBackend";
+import { createRepoArtifactsRouter, persistRepoFiles } from "./api/_repoBackend.js";
 
 dotenv.config();
 

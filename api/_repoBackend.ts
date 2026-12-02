@@ -598,6 +598,17 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
     }
   });
 
+  // GET /api/repo-artifacts/health
+  router.get("/health", (_req, res) => {
+    const ghCfg = getGitHubSyncConfig();
+    return res.json({
+      ok: true,
+      vercel: Boolean(process.env.VERCEL),
+      githubConfigured: Boolean(ghCfg),
+      diskArtifactsPresent: fs.existsSync(repoArtifactsDir),
+    });
+  });
+
   // GET /api/repo-artifacts
   router.get("/", async (_req, res) => {
     try {
@@ -879,7 +890,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         await deleteDirectoryFromGitHub(`public/uploads/artifacts/${sanitizeRepoSlug(artFolder, "general")}`, commitMsg);
       }
 
-      if (diskReadOnly && !githubSynced) {
+      if ((diskReadOnly || (process.env.VERCEL && !ghCfg) || (!fs.existsSync(repoArtifactsDir) && !ghCfg)) && !githubSynced) {
         return res.status(503).json({
           error:
             "Read-only deployment detected without GitHub credentials. Set GITHUB_TOKEN, GITHUB_OWNER, and GITHUB_REPO env vars or delete via the live Development Server.",
@@ -1167,7 +1178,7 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
         }
       }
 
-      if (diskReadOnly && !githubSynced) {
+      if ((diskReadOnly || (process.env.VERCEL && !ghCfg) || (!fs.existsSync(repoArtifactsDir) && !ghCfg)) && !githubSynced) {
         return res.status(503).json({
           error:
             "Read-only deployment detected without GitHub credentials. Set GITHUB_TOKEN, GITHUB_OWNER, and GITHUB_REPO env vars or delete via the live Development Server.",

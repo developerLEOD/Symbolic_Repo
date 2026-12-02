@@ -6,13 +6,31 @@ import {
   getGitHubSyncConfig,
   fetchGitHubFileJson,
   persistRepoFiles,
-} from "./_repoBackend";
+} from "./_repoBackend.js";
 
 export function createVercelApiApp(): express.Express {
   const rootDir = process.cwd();
   const app = express();
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+  // Normalize /api/index prefix if Vercel forwards rewritten destination path
+  app.use((req, _res, next) => {
+    if (req.url === "/api/index") {
+      req.url = "/api";
+    } else if (req.url.startsWith("/api/index/")) {
+      req.url = `/api${req.url.slice("/api/index".length)}`;
+    }
+    next();
+  });
+
+  app.get(["/api/health", "/health"], (_req, res) => {
+    return res.json({
+      ok: true,
+      vercel: Boolean(process.env.VERCEL),
+      githubConfigured: Boolean(getGitHubSyncConfig()),
+    });
+  });
 
   const repoRouter = createRepoArtifactsRouter({ rootDir });
 

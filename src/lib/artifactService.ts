@@ -1457,11 +1457,19 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
  */
 function formatRepoWriteError(res: Response, fallbackVerb: string, serverErr?: unknown): string {
   const msg = extractErrorText(serverErr);
-  if (msg) {
+  const lower = msg.toLowerCase();
+  const isGenericNotFound =
+    !msg ||
+    lower === "not found" ||
+    lower.includes("page could not be found") ||
+    lower.includes("cannot post") ||
+    lower.includes("cannot delete");
+  if (!isGenericNotFound) {
     return `${msg} (HTTP ${res.status})`;
   }
+  const host = typeof window !== "undefined" ? window.location.host : "this host";
   if (res.status === 405 || res.status === 404 || res.status === 501) {
-    return `Cannot ${fallbackVerb} in Git repository because the backend API at /api/* is unavailable on this host (HTTP ${res.status}). Use the live Development Server URL or deploy the /api backend.`;
+    return `Backend /api endpoint is unavailable on "${host}" (HTTP ${res.status}). On .com, push the updated vercel.json & api/index.ts to GitHub (and set GITHUB_TOKEN/GITHUB_OWNER/GITHUB_REPO in Vercel). In AI Studio, use the Development URL (not the static preview).`;
   }
   return `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
 }
