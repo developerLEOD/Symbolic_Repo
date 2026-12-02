@@ -1,12 +1,7 @@
 import express from "express";
 import fs from "fs";
 import path from "path";
-import {
-  createRepoArtifactsRouter,
-  getGitHubSyncConfig,
-  fetchGitHubFileJson,
-  persistRepoFiles,
-} from "./_repoBackend.js";
+import { createRepoArtifactsRouter, persistRepoFiles } from "./_repoBackend.js";
 
 export function createVercelApiApp(): express.Express {
   const rootDir = process.cwd();
@@ -27,8 +22,7 @@ export function createVercelApiApp(): express.Express {
   app.get(["/api/health", "/health"], (_req, res) => {
     return res.json({
       ok: true,
-      vercel: Boolean(process.env.VERCEL),
-      githubConfigured: Boolean(getGitHubSyncConfig()),
+      readOnly: Boolean(process.env.VERCEL),
     });
   });
 
@@ -38,17 +32,10 @@ export function createVercelApiApp(): express.Express {
   app.use("/api/repo-artifacts", repoRouter);
   app.use("/repo-artifacts", repoRouter);
 
-  // Hero Config GET (prefers live GitHub file on Vercel when configured)
-  app.get(["/api/hero-config", "/hero-config"], async (_req, res) => {
+  // Hero Config GET
+  app.get(["/api/hero-config", "/hero-config"], (_req, res) => {
     try {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-      const ghCfg = getGitHubSyncConfig();
-      if (process.env.VERCEL && ghCfg) {
-        const remoteCfg = await fetchGitHubFileJson(ghCfg, "public/hero-config.json");
-        if (remoteCfg && typeof remoteCfg === "object") {
-          return res.json(remoteCfg);
-        }
-      }
       const publicPath = path.resolve(rootDir, "public", "hero-config.json");
       const distPath = path.resolve(rootDir, "dist", "hero-config.json");
       const filePath = fs.existsSync(publicPath) ? publicPath : fs.existsSync(distPath) ? distPath : null;
@@ -61,20 +48,16 @@ export function createVercelApiApp(): express.Express {
     }
   });
 
-  // Hero Config POST (persists to public/hero-config.json and commits to GitHub when configured)
+  // Hero Config POST
   app.post(["/api/hero-config", "/hero-config"], async (req, res) => {
     try {
       const payload = req.body;
       if (!payload || typeof payload !== "object") {
         return res.status(400).json({ error: "Invalid hero config payload" });
       }
-      const ghCfg = getGitHubSyncConfig();
       let existing: any = {};
-      if (process.env.VERCEL && ghCfg) {
-        existing = (await fetchGitHubFileJson(ghCfg, "public/hero-config.json")) || {};
-      }
       const publicPath = path.resolve(rootDir, "public", "hero-config.json");
-      if (Object.keys(existing).length === 0 && fs.existsSync(publicPath)) {
+      if (fs.existsSync(publicPath)) {
         try {
           existing = JSON.parse(fs.readFileSync(publicPath, "utf-8"));
         } catch {}
@@ -87,20 +70,18 @@ export function createVercelApiApp(): express.Express {
       };
       const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
 
-      const { storageTarget, githubConfigured } = await persistRepoFiles(
-        rootDir,
-        [{ relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") }],
-        "chore(hero): update hero-config.json"
-      );
+      const { storageTarget } = await persistRepoFiles(rootDir, [
+        { relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") },
+      ]);
 
       res.setHeader("Cache-Control", "no-store");
-      return res.json({ success: true, config: payloadWithTimestamp, storageTarget, githubConfigured });
+      return res.json({ success: true, config: payloadWithTimestamp, storageTarget });
     } catch (err: any) {
       return res.status(err?.statusCode || 500).json({ error: String(err?.message || "Failed to save hero config") });
     }
   });
 
-  // Scan hero graphics manifest fallback on serverless
+  // Scan hero graphics manifest fallback
   app.get(["/api/scan-hero-graphics", "/scan-hero-graphics"], (_req, res) => {
     try {
       res.setHeader("Cache-Control", "no-store");
@@ -120,7 +101,7 @@ export function createVercelApiApp(): express.Express {
     }
   });
 
-  // Upload hero graphic with GitHub persistence
+  // Upload hero graphic
   app.post(["/api/upload-hero-graphic", "/upload-hero-graphic"], async (req, res) => {
     try {
       const { dataUrl, filename, name } = req.body || {};
@@ -146,23 +127,14 @@ export function createVercelApiApp(): express.Express {
       const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
       const relPath = `public/uploads/hero/${uniqueFilename}`;
 
-      const { storageTarget, githubConfigured } = await persistRepoFiles(
-        rootDir,
-        [{ relPath, buffer }],
-        `chore(hero): upload ${uniqueFilename}`
-      );
-
-      const url = process.env.VERCEL
-        ? `/api/repo-artifacts/asset?p=${encodeURIComponent(relPath)}`
-        : `/uploads/hero/${uniqueFilename}`;
+      const { storageTarget } = await persistRepoFiles(rootDir, [{ relPath, buffer }]);
 
       return res.json({
         success: true,
-        url,
+        url: `/uploads/hero/${uniqueFilename}`,
         filename: uniqueFilename,
         name: name || cleanName,
         storageTarget,
-        githubConfigured,
       });
     } catch (err: any) {
       return res.status(err?.statusCode || 500).json({ error: String(err?.message || "Hero graphic upload failed") });

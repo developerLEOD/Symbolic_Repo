@@ -1331,7 +1331,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
       timestamp: now,
       source: "code_repository",
       count: artifacts.length,
-      databaseId: "GITHUB_REPO (/src/Artifacts)",
+      databaseId: "CODE_JSON (/src/Artifacts)",
       projectId: FIRESTORE_PROJECT_ID,
       isQuotaExceeded: false,
       docIds: artifacts.map(a => a.id),
@@ -1469,7 +1469,7 @@ function formatRepoWriteError(res: Response, fallbackVerb: string, serverErr?: u
   }
   const host = typeof window !== "undefined" ? window.location.host : "this host";
   if (res.status === 405 || res.status === 404 || res.status === 501) {
-    return `Backend /api endpoint is unavailable on "${host}" (HTTP ${res.status}). On .com, push the updated vercel.json & api/index.ts to GitHub (and set GITHUB_TOKEN/GITHUB_OWNER/GITHUB_REPO in Vercel). In AI Studio, use the Development URL (not the static preview).`;
+    return `Cannot ${fallbackVerb} on "${host}": this live preview is read-only. Save code JSON changes from the live Development Server and redeploy. (HTTP ${res.status})`;
   }
   return `Failed to ${fallbackVerb} in repository (HTTP ${res.status})`;
 }

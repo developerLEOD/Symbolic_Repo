@@ -68,10 +68,9 @@ app.post("/api/upload-hero-graphic", async (req, res) => {
     const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
     const relPath = `public/uploads/hero/${uniqueFilename}`;
 
-    const { storageTarget, githubConfigured } = await persistRepoFiles(
+    const { storageTarget } = await persistRepoFiles(
       __dirname,
-      [{ relPath, buffer }],
-      `chore(hero): upload ${uniqueFilename}`
+      [{ relPath, buffer }]
     );
 
     // Sync to dist/uploads/hero if dist exists
@@ -92,7 +91,6 @@ app.post("/api/upload-hero-graphic", async (req, res) => {
       filename: uniqueFilename,
       name: name || cleanName,
       storageTarget,
-      githubConfigured,
     });
   } catch (err: any) {
     console.error("Upload error:", err);
@@ -248,10 +246,9 @@ app.post("/api/hero-config", async (req, res) => {
 
     const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
 
-    const { storageTarget, githubConfigured } = await persistRepoFiles(
+    const { storageTarget } = await persistRepoFiles(
       __dirname,
-      [{ relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") }],
-      "chore(hero): update hero-config.json"
+      [{ relPath: "public/hero-config.json", buffer: Buffer.from(jsonString, "utf-8") }]
     );
 
     // In production or if dist exists, sync to dist
@@ -263,7 +260,7 @@ app.post("/api/hero-config", async (req, res) => {
     } catch {}
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp, storageTarget, githubConfigured });
+    return res.json({ success: true, config: payloadWithTimestamp, storageTarget });
   } catch (err: any) {
     return res.status(err?.statusCode || 500).json({ error: err?.message || "Failed to save hero config" });
   }

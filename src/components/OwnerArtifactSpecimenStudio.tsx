@@ -110,9 +110,7 @@ export default function OwnerArtifactSpecimenStudio({
   const getSyncTargetSuffix = () => {
     const info = getLastRepoWriteInfo();
     if (!info) return "";
-    if (info.storageTarget.includes("github")) return " // COMMITTED TO GITHUB REPO";
-    if (info.storageTarget.includes("git")) return " // COMMITTED TO GIT";
-    return " // SAVED ON WORKSPACE DISK ONLY (SET GITHUB_TOKEN, GITHUB_OWNER & GITHUB_REPO SECRETS TO AUTO-PUSH GIT)";
+    return " // SAVED TO CODE JSON (/src/Artifacts/)";
   };
 
   const copySpecimenJson = (spec: Partial<Specimen>) => {
@@ -204,7 +202,7 @@ export default function OwnerArtifactSpecimenStudio({
       }
       if (forceServer) {
         soundManager.playSuccess(0.12);
-        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM GITHUB REPO (/src/Artifacts/)`);
+        showNotification("success", `SYNCED // ${data.length} ARTIFACTS LOADED FROM CODE JSON (/src/Artifacts/)`);
       }
     } catch (err: any) {
       console.error("Failed to load artifacts and specimens:", err);
@@ -633,10 +631,10 @@ export default function OwnerArtifactSpecimenStudio({
             onClick={() => loadData(true)}
             disabled={loading}
             className="px-3.5 sm:px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
-            title="Reload artifacts directly from /src/Artifacts/ GitHub repository"
+            title="Reload artifacts directly from /src/Artifacts/ JSON files"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>SYNC REPO</span>
+            <span>SYNC JSON</span>
           </button>
 
           <button
