@@ -43,6 +43,7 @@ import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
+import OwnerSpecimenEditorTab from "./OwnerSpecimenEditorTab";
 import VariantMatrixManager, { 
   DEFAULT_GARMENT_TYPES, 
   PRESET_COLORS, 
@@ -69,7 +70,7 @@ interface OwnerProductManagerProps {
   categories: Category[];
   onViewProductInStore?: (catId?: string) => void;
   initialEditProductId?: string | null;
-  initialTab?: "artifacts" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero";
+  initialTab?: "artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero";
   onTabChange?: (tab: string) => void;
 }
 
@@ -94,7 +95,7 @@ export default function OwnerProductManager({
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTabState] = useState<"artifacts" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
+  const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
 
   useEffect(() => {
     if (initialTab && initialTab !== activeTab) {
@@ -102,7 +103,7 @@ export default function OwnerProductManager({
     }
   }, [initialTab]);
 
-  const setActiveTab = (tab: "artifacts" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero") => {
+  const setActiveTab = (tab: "artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero") => {
     setActiveTabState(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -865,7 +866,19 @@ export default function OwnerProductManager({
             }`}
           >
             <Layers size={12} className="shrink-0 text-brand-accent" />
-            <span>ARTIFACTS &amp; SPECIMENS</span>
+            <span>ARTIFACTS</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("specimens")}
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === "specimens" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
+            }`}
+          >
+            <Tag size={12} className="shrink-0 text-brand-accent" />
+            <span>SPECIMENS</span>
           </button>
           <button
             type="button"
@@ -1011,7 +1024,13 @@ export default function OwnerProductManager({
           ) : (
             <div className="flex items-center gap-2">
               <span className="text-[9px] font-mono font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 border border-emerald-600">
-                REFERRAL LOGIC // ACTIVE
+                {activeTab === "specimens"
+                  ? "SPECIMENS // ACTIVE"
+                  : activeTab === "artifacts"
+                  ? "ARTIFACTS // ACTIVE"
+                  : activeTab === "taxonomy"
+                  ? "TAXONOMY // ACTIVE"
+                  : "REFERRAL LOGIC // ACTIVE"}
               </span>
             </div>
           )}
@@ -1047,6 +1066,15 @@ export default function OwnerProductManager({
                 if (onViewProductInStore) {
                   onViewProductInStore(artId);
                 }
+              }}
+            />
+          </div>
+        ) : activeTab === "specimens" ? (
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+            <OwnerSpecimenEditorTab
+              onDataChanged={() => {
+                loadExistingProducts();
+                onProductPublished();
               }}
             />
           </div>

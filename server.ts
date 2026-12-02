@@ -323,6 +323,66 @@ app.post("/api/coming-soon-config", (req, res) => {
   }
 });
 
+// Artifacts & Specimens Overrides JSON Metadata Endpoints
+app.get("/api/artifacts-overrides", (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    const publicPath = path.resolve(__dirname, "public", "artifacts-overrides.json");
+    const distPath = path.resolve(__dirname, "dist", "artifacts-overrides.json");
+    const filePath = fs.existsSync(publicPath) ? publicPath : (fs.existsSync(distPath) ? distPath : null);
+
+    if (filePath && fs.existsSync(filePath)) {
+      const content = fs.readFileSync(filePath, "utf-8");
+      return res.setHeader("Content-Type", "application/json").send(content);
+    }
+    return res.json({
+      artifactOverrides: {},
+      deletedArtifactIds: [],
+      specimenOverrides: {},
+      deletedSpecimenIds: [],
+      updatedAt: Date.now(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to read artifacts overrides" });
+  }
+});
+
+app.post("/api/artifacts-overrides", (req, res) => {
+  try {
+    const payload = req.body;
+    if (!payload || typeof payload !== "object") {
+      return res.status(400).json({ error: "Invalid artifacts overrides payload" });
+    }
+
+    const publicPath = path.resolve(__dirname, "public", "artifacts-overrides.json");
+    const normalized = {
+      artifactOverrides: payload.artifactOverrides && typeof payload.artifactOverrides === "object" ? payload.artifactOverrides : {},
+      deletedArtifactIds: Array.isArray(payload.deletedArtifactIds) ? payload.deletedArtifactIds : [],
+      specimenOverrides: payload.specimenOverrides && typeof payload.specimenOverrides === "object" ? payload.specimenOverrides : {},
+      deletedSpecimenIds: Array.isArray(payload.deletedSpecimenIds) ? payload.deletedSpecimenIds : [],
+      updatedAt: Date.now(),
+    };
+
+    const jsonString = JSON.stringify(normalized, null, 2);
+    fs.writeFileSync(publicPath, jsonString, "utf-8");
+
+    const distPath = path.resolve(__dirname, "dist", "artifacts-overrides.json");
+    try {
+      if (fs.existsSync(path.dirname(distPath))) {
+        fs.writeFileSync(distPath, jsonString, "utf-8");
+      }
+    } catch {}
+
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ success: true, overrides: normalized });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to save artifacts overrides" });
+  }
+});
+
 // Vite Middleware integration for development
 if (process.env.NODE_ENV !== "production") {
   const { createServer: createViteServer } = await import("vite");

@@ -15,7 +15,7 @@ import {
   deleteArtifact, 
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
-  FIRESTORE_DATABASE_ID,
+  CATALOG_OVERRIDES_KEY,
   isArtifactComingSoon
 } from "../lib/artifactService";
 import { 
@@ -70,6 +70,9 @@ export default function OwnerArtifactSpecimenStudio({
   } | null>(null);
 
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteArtifactId, setConfirmDeleteArtifactId] = useState<string | null>(null);
+  const [confirmDeleteSpecimenId, setConfirmDeleteSpecimenId] = useState<string | null>(null);
   const [togglingCampaign, setTogglingCampaign] = useState(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [campaign, setCampaign] = useState<ComingSoonCampaignConfig>(() => getCachedComingSoonCampaign());
@@ -88,8 +91,22 @@ export default function OwnerArtifactSpecimenStudio({
         setBannerDraft(detail.bannerText || "");
       }
     };
+    const onArtifactsUpdated = () => {
+      loadData();
+    };
+    const onStorageChange = (e: StorageEvent) => {
+      if (e.key === CATALOG_OVERRIDES_KEY) {
+        loadData();
+      }
+    };
     window.addEventListener("sym_campaign_updated", onCampUpdate);
-    return () => window.removeEventListener("sym_campaign_updated", onCampUpdate);
+    window.addEventListener("sym_artifacts_updated", onArtifactsUpdated);
+    window.addEventListener("storage", onStorageChange);
+    return () => {
+      window.removeEventListener("sym_campaign_updated", onCampUpdate);
+      window.removeEventListener("sym_artifacts_updated", onArtifactsUpdated);
+      window.removeEventListener("storage", onStorageChange);
+    };
   }, []);
 
   const showNotification = (type: "success" | "error", message: string) => {
@@ -325,16 +342,19 @@ export default function OwnerArtifactSpecimenStudio({
   };
 
   const handleDeleteArtifact = async (artifactId: string) => {
-    if (!window.confirm("Delete this artifact and all its specimens?")) return;
     soundManager.playClick(0.14);
+    setDeletingId(artifactId);
     try {
       await deleteArtifact(artifactId);
+      setConfirmDeleteArtifactId(null);
       showNotification("success", "Artifact deleted successfully.");
       await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error deleting artifact:", err);
-      showNotification("error", "Failed to delete artifact: " + err.message);
+      showNotification("error", "Failed to delete artifact: " + (err?.message || "Unknown error"));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -354,23 +374,26 @@ export default function OwnerArtifactSpecimenStudio({
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error saving specimen:", err);
-      showNotification("error", "Could not save specimen: " + (err.message || "Unknown error"));
+      showNotification("error", "Could not save specimen: " + (err?.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteSpecimen = async (specimenId: string) => {
-    if (!window.confirm("Remove this physical specimen from the artifact?")) return;
     soundManager.playClick(0.14);
+    setDeletingId(specimenId);
     try {
       await deleteSpecimen(specimenId);
+      setConfirmDeleteSpecimenId(null);
       showNotification("success", "Specimen deleted.");
       await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
       console.error("Error deleting specimen:", err);
-      showNotification("error", "Failed to delete specimen: " + err.message);
+      showNotification("error", "Failed to delete specimen: " + (err?.message || "Unknown error"));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -573,7 +596,7 @@ export default function OwnerArtifactSpecimenStudio({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-start md:self-auto">
+                <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
                   <button
                     type="button"
                     onClick={() => handleToggleComingSoonLaunch(art)}
@@ -591,7 +614,8 @@ export default function OwnerArtifactSpecimenStudio({
                     type="button"
                     onClick={() => {
                       soundManager.playClick(0.12);
-                      setEditingArtifact(art);
+                      const { specimens: _ignoreSpecimens, ...cleanArtifact } = art;
+                      setEditingArtifact(cleanArtifact);
                     }}
                     className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
                   >
@@ -599,14 +623,37 @@ export default function OwnerArtifactSpecimenStudio({
                     <span>EDIT</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteArtifact(art.id)}
-                    className="p-2 bg-red-950/40 hover:bg-red-900 text-red-300 border-2 border-brand-text cursor-pointer shadow-[2px_2px_0px_#050505]"
-                    title="Delete Artifact"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {confirmDeleteArtifactId === art.id ? (
+                    <div className="flex items-center gap-1.5 bg-red-950/60 border-2 border-red-500 p-1">
+                      <button
+                        type="button"
+                        disabled={deletingId === art.id}
+                        onClick={() => handleDeleteArtifact(art.id)}
+                        className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white font-mono text-[10px] font-black uppercase cursor-pointer disabled:opacity-50"
+                      >
+                        {deletingId === art.id ? "DELETING..." : "CONFIRM DELETE"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteArtifactId(null)}
+                        className="px-2 py-1 bg-brand-surface text-brand-text border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer"
+                      >
+                        CANCEL
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playClick(0.1);
+                        setConfirmDeleteArtifactId(art.id);
+                      }}
+                      className="p-2 bg-red-950/40 hover:bg-red-900 text-red-300 border-2 border-brand-text cursor-pointer shadow-[2px_2px_0px_#050505]"
+                      title="Delete Artifact"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -671,13 +718,37 @@ export default function OwnerArtifactSpecimenStudio({
                           >
                             EDIT
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSpecimen(spec.id)}
-                            className="p-1 bg-red-950/30 hover:bg-red-900 text-red-300 border border-brand-text cursor-pointer"
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          {confirmDeleteSpecimenId === spec.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={deletingId === spec.id}
+                                onClick={() => handleDeleteSpecimen(spec.id)}
+                                className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white font-mono text-[9px] font-black uppercase cursor-pointer disabled:opacity-50"
+                              >
+                                {deletingId === spec.id ? "..." : "REMOVE"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSpecimenId(null)}
+                                className="px-1.5 py-1 bg-brand-surface border border-brand-text font-mono text-[9px] font-black uppercase cursor-pointer"
+                              >
+                                NO
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundManager.playClick(0.1);
+                                setConfirmDeleteSpecimenId(spec.id);
+                              }}
+                              className="p-1 bg-red-950/30 hover:bg-red-900 text-red-300 border border-brand-text cursor-pointer"
+                              title="Remove Specimen"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -786,16 +857,43 @@ export default function OwnerArtifactSpecimenStudio({
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                    Collection Series
+                  </label>
+                  <input
+                    type="text"
+                    value={editingArtifact.collectionName || ""}
+                    onChange={(e) => setEditingArtifact({ ...editingArtifact, collectionName: e.target.value })}
+                    className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
+                    placeholder="Be Palestine / Be Symbolic"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                    Arabic Inscription / Symbol
+                  </label>
+                  <input
+                    type="text"
+                    value={editingArtifact.inscription || ""}
+                    onChange={(e) => setEditingArtifact({ ...editingArtifact, inscription: e.target.value })}
+                    className="w-full bg-brand-surface border border-brand-text p-2 font-serif text-base"
+                    placeholder="صُمُود"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                  Arabic Inscription / Symbol
+                  Concept / Ideological Thesis
                 </label>
                 <input
                   type="text"
-                  value={editingArtifact.inscription || ""}
-                  onChange={(e) => setEditingArtifact({ ...editingArtifact, inscription: e.target.value })}
-                  className="w-full bg-brand-surface border border-brand-text p-2 font-serif text-base"
-                  placeholder="صُمُود"
+                  value={editingArtifact.concept || ""}
+                  onChange={(e) => setEditingArtifact({ ...editingArtifact, concept: e.target.value })}
+                  className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
+                  placeholder="Steadfastness, rooted endurance, and unyielding posture"
                 />
               </div>
 
@@ -807,6 +905,18 @@ export default function OwnerArtifactSpecimenStudio({
                   value={editingArtifact.shortDescription || ""}
                   onChange={(e) => setEditingArtifact({ ...editingArtifact, shortDescription: e.target.value })}
                   rows={2}
+                  className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
+                  Full Editorial Description
+                </label>
+                <textarea
+                  value={editingArtifact.description || ""}
+                  onChange={(e) => setEditingArtifact({ ...editingArtifact, description: e.target.value })}
+                  rows={3}
                   className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
                 />
               </div>

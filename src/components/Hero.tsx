@@ -679,17 +679,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
     };
   }, []);
 
-  const {
-    isActive: isComingSoonActive,
-    campaign: comingSoonCampaign,
-    comingSoonArtifacts: activeComingSoonList,
-  } = useComingSoonCampaignState();
-
-  const comingSoonArtifacts = isComingSoonActive ? activeComingSoonList : [];
-  const featuredComingSoon = isComingSoonActive ? comingSoonArtifacts[0] || null : null;
-  const featuredComingSoonIndex = featuredComingSoon
-    ? Math.max(0, artifacts.findIndex((a) => a.id === featuredComingSoon.id))
-    : 0;
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
 
   // Show explanatory tooltips attached to the two action buttons 2.5s after a page reload
   useEffect(() => {
@@ -834,55 +824,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
 
         {/* The Backdrop Layer (Z-0) */}
         {renderBackdrop(config.backdrop)}
-
-        {/* Upcoming Artifact Launch Ribbon (Only rendered when Coming Soon Drop Mode is ON) */}
-        {featuredComingSoon && (
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, y: -14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            onClick={() => {
-              soundManager.playClick(0.12);
-              const target = document.getElementById("catalog-section");
-              if (target) {
-                target.scrollIntoView({ behavior: "smooth" });
-              } else if (onExplore) {
-                onExplore();
-              }
-            }}
-            aria-label={`Upcoming launch announcement: ${featuredComingSoon.name}`}
-            className="absolute top-[74px] sm:top-10 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] sm:w-auto max-w-xl pointer-events-auto bg-white text-black border-2 border-brand-text shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#ff4500] px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2.5 sm:gap-4 cursor-pointer transition-all group active:translate-x-[calc(-50%+1px)] active:translate-y-[1px]"
-          >
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#ff4500] text-white font-mono text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wider shrink-0">
-                <Clock size={10} className="shrink-0" />
-                <span>COMING SOON!</span>
-              </span>
-
-              <div className="min-w-0 text-left flex items-center gap-1.5 sm:gap-2">
-                <span className="font-mono text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight text-black truncate">
-                  {formatArtifactSequenceLabel(featuredComingSoon, featuredComingSoonIndex).toUpperCase()}: {featuredComingSoon.name}
-                </span>
-                {(comingSoonCampaign.bannerText || featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement) && (
-                  <span className="hidden md:inline font-mono text-[9px] font-bold uppercase tracking-wider text-black/60 truncate max-w-[200px]">
-                    — {comingSoonCampaign.bannerText || featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement}
-                  </span>
-                )}
-                {comingSoonArtifacts.length > 1 && (
-                  <span className="font-mono text-[8.5px] font-black uppercase px-1.5 py-0.5 bg-black/5 border border-black/15 text-black/70 shrink-0">
-                    +{comingSoonArtifacts.length - 1}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <span className="inline-flex items-center gap-1 font-mono text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-widest text-black group-hover:text-[#ff4500] transition-colors whitespace-nowrap shrink-0">
-              <span>LAUNCH BRIEF</span>
-              <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
-            </span>
-          </motion.button>
-        )}
 
         {/* Admin Quick Controller Jump Button (Visible to Authenticated Owners) */}
         {isOwner && onOpenOwnerManager && (

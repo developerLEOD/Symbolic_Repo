@@ -144,7 +144,7 @@ export default function ProductGrid({
 
   // Filter Artifacts
   const filteredArtifacts = useMemo(() => {
-    return artifacts.filter((art) => {
+    const base = artifacts.filter((art) => {
       // 1. Collection filter
       if (selectedCollection === "be-palestine") {
         const cName = (art.collectionName || "").toLowerCase();
@@ -188,6 +188,36 @@ export default function ProductGrid({
 
       return true;
     });
+
+    // If Coming Soon Drop Mode is ON, guarantee a single pure "Artifact XXX Coming Soon" slot in Collection
+    if (
+      comingSoonEnabled &&
+      !inStockOnly &&
+      !activeMedium &&
+      selectedCollection === "all" &&
+      !base.some(isArtifactComingSoon)
+    ) {
+      const nextNum = base.length + 1;
+      const virtualComingSoon: Artifact = {
+        id: "virtual_coming_soon_next",
+        artifactId: `SYM-${String(nextNum).padStart(2, "0")}`,
+        name: "COMING SOON",
+        shortDescription: "",
+        description: "",
+        graphic: "/Logo_NoName.jpg",
+        images: ["/Logo_NoName.jpg"],
+        collectionName: "Be Symbolic",
+        tags: [],
+        status: "coming_soon",
+        isComingSoon: true,
+        comingSoon: true,
+        specimenIds: [],
+        order: nextNum,
+      };
+      return [...base, virtualComingSoon];
+    }
+
+    return base;
   }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, comingSoonEnabled]);
 
   // Mediums (Categories)
@@ -525,19 +555,32 @@ export default function ProductGrid({
                     );
                 const isExpanded = !isComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
 
+                if (isComingSoon) {
+                  return (
+                    <tr key={art.id} className="bg-white">
+                      <td className="p-3.5" colSpan={5}>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-white p-0.5 border border-brand-text flex items-center justify-center shrink-0">
+                            <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
+                          </div>
+                          <span className="font-mono text-xs font-black uppercase text-black tracking-wider">
+                            {artifactSequenceLabel.toUpperCase()}
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#ff4500] text-white font-mono text-[10px] font-black uppercase tracking-wider">
+                            COMING SOON!
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+
                 return (
                   <React.Fragment key={art.id}>
                     {/* Master Artifact Primary Row */}
                     <tr 
                       className="bg-brand-surface hover:bg-brand-bg/80 transition-colors cursor-pointer group"
-                      onClick={() => {
-                        if (isComingSoon) {
-                          soundManager.playClick(0.12);
-                          onProductClick(art);
-                        } else {
-                          toggleLedgerExpand(art.id);
-                        }
-                      }}
+                      onClick={() => toggleLedgerExpand(art.id)}
                     >
                       <td className="p-3.5">
                         <div className="flex items-center gap-3">
@@ -546,22 +589,18 @@ export default function ProductGrid({
                             className="text-brand-accent p-0.5 hover:bg-brand-text/10"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!isComingSoon) toggleLedgerExpand(art.id);
+                              toggleLedgerExpand(art.id);
                             }}
                           >
-                            {isComingSoon ? <ChevronRight size={14} className="opacity-40" /> : isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
-                          <div className={`w-10 h-10 ${isComingSoon ? "bg-white p-0.5" : "bg-brand-bg p-1"} border border-brand-text flex items-center justify-center shrink-0`}>
-                            {isComingSoon ? (
-                              <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
-                            ) : (
-                              <img
-                                src={art.graphic || "/Logo_NoName.jpg"}
-                                alt={art.name}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-contain"
-                              />
-                            )}
+                          <div className="w-10 h-10 bg-brand-bg p-1 border border-brand-text flex items-center justify-center shrink-0">
+                            <img
+                              src={art.graphic || "/Logo_NoName.jpg"}
+                              alt={art.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                            />
                           </div>
                           <div>
                             <div className="font-black uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors flex items-center gap-2">
@@ -569,16 +608,9 @@ export default function ProductGrid({
                               <span className="text-[8.5px] font-bold text-brand-text/60">
                                 [{art.artifactId || `ART-${artifactNum}`}]
                               </span>
-                              {isComingSoon && (
-                                <span className="px-1.5 py-0.5 bg-white text-[#ff4500] border border-brand-text text-[8px] font-black uppercase">
-                                  COMING SOON!
-                                </span>
-                              )}
                             </div>
                             <div className="text-[9px] text-brand-text/70 uppercase line-clamp-1 max-w-xs">
-                              {isComingSoon
-                                ? (art.launchAnnouncement || art.concept || "Pre-Launch Announcement")
-                                : (art.concept || art.symbolicTagline || "Canonical Artifact")}
+                              {art.concept || art.symbolicTagline || "Canonical Artifact"}
                             </div>
                           </div>
                         </div>
@@ -598,16 +630,10 @@ export default function ProductGrid({
                         </span>
                       </td>
                       <td className="p-3.5">
-                        {isComingSoon ? (
-                          <span className="text-[9px] font-black uppercase text-[#ff4500]">
-                            {art.launchDate || "UPCOMING RELEASE"}
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-1 font-bold">
-                            <Layers size={11} className="text-brand-accent" />
-                            <span>{childSpecs.length} SPECIMENS</span>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1 font-bold">
+                          <Layers size={11} className="text-brand-accent" />
+                          <span>{childSpecs.length} SPECIMENS</span>
+                        </div>
                       </td>
                       <td className="p-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -620,22 +646,20 @@ export default function ProductGrid({
                             }}
                             className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
                           >
-                            <span>{isComingSoon ? "ANNOUNCEMENT" : "EXPLORE"}</span>
+                            <span>EXPLORE</span>
                             <ArrowUpRight size={10} />
                           </button>
-                          {!isComingSoon && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                soundManager.playClick(0.14);
-                                handleAcquireEntity(art);
-                              }}
-                              className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-accent text-white hover:bg-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
-                            >
-                              <span>ACQUIRE</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              soundManager.playClick(0.14);
+                              handleAcquireEntity(art);
+                            }}
+                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-accent text-white hover:bg-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
+                          >
+                            <span>ACQUIRE</span>
+                          </button>
                         </div>
                       </td>
                     </tr>

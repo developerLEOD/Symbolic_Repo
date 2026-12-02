@@ -570,7 +570,7 @@ export default function ArtifactOverlappingCollection({
   };
 
   const handleDesktopItemClick = (item: DisplayArtifact, index: number) => {
-    if (hasMovedDuringDrag) return;
+    if (hasMovedDuringDrag || item.isComingSoon) return;
     soundManager.playClick(0.14);
     const selectedSpecId = selectedSpecimenMap[item.id] || undefined;
     onProductClick(item.rawEntity, selectedSpecId);
@@ -738,8 +738,8 @@ export default function ArtifactOverlappingCollection({
           })}
         </div>
 
-        {/* Mobile Curatorial Dossier & Specimen Selector */}
-        {activeMobileItem && (
+        {/* Mobile Curatorial Dossier & Specimen Selector (Omitted on Coming Soon cards) */}
+        {activeMobileItem && !activeMobileItem.isComingSoon && (
           <div className="mx-4 p-4 bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#050505] space-y-3 font-mono">
             {/* Header: Accession & Identity */}
             <div className="flex items-center justify-between text-[8.5px] text-brand-accent font-black uppercase tracking-widest border-b-2 border-brand-text pb-1.5">
@@ -1063,6 +1063,10 @@ export default function ArtifactOverlappingCollection({
                   revertToDefault();
                 }}
                 onClick={() => {
+                  if (isComingSoon) {
+                    if (!isCentered) shiftToArtifact(idx, true);
+                    return;
+                  }
                   if (isCentered) {
                     handleDesktopItemClick(item, idx);
                   } else {
@@ -1224,9 +1228,9 @@ export default function ArtifactOverlappingCollection({
                     </div>
                   )}
 
-                  {/* CURATORIAL ARTIFACT DOSSIER (Always shown on centered artifact) */}
+                  {/* CURATORIAL ARTIFACT DOSSIER (Shown only on centered live artifacts) */}
                   <AnimatePresence>
-                    {isCentered && (
+                    {isCentered && !isComingSoon && (
                       <motion.div
                         initial={{ y: 24, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}

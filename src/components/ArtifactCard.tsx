@@ -136,6 +136,33 @@ export default function ArtifactCard({
     setSelectedSpecimenId(selectedSpecimenId === specId ? null : specId);
   };
 
+  if (isComingSoon) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          type: "spring",
+          stiffness: 240,
+          damping: 24,
+          delay: Math.min(index * 0.035, 0.22),
+        }}
+        ref={cardRef}
+        className="rounded-none border-[2.5px] border-brand-text bg-white shadow-[5px_5px_0px_#050505] relative p-4 flex items-center justify-center min-h-[340px]"
+        data-coming-soon-card="true"
+      >
+        <span className="absolute -top-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -top-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -bottom-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -bottom-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <ComingSoonArtifactCover
+          artifactCode={artifactSequenceLabel}
+          variant="card"
+        />
+      </motion.div>
+    );
+  }
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 16 }}
