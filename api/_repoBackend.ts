@@ -71,7 +71,12 @@ const isSafeRepoRelativePath = (rel: string, allowedPrefixes: string[]): string 
 };
 
 export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): express.Router {
-  const rootDir = options.rootDir || process.cwd();
+  let rootDir = options.rootDir || process.cwd();
+  if (rootDir.includes("var/task")) {
+    const idx = rootDir.indexOf("var/task");
+    // If running under Vercel serverless /var/task, anchor to current working directory or clean path
+    rootDir = rootDir.slice(idx + 8).replace(/^\/+/, "") || process.cwd();
+  }
   const repoArtifactsDir = path.resolve(rootDir, "src", "Artifacts");
   const repoCampaignPath = path.resolve(repoArtifactsDir, "site-campaign.json");
   const artifactUploadsDir = path.resolve(rootDir, "public", "uploads", "artifacts");
