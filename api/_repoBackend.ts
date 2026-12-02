@@ -20,7 +20,9 @@ export interface GitHubSyncConfig {
 
 export function isReadOnlyFsError(err: any): boolean {
   const code = String(err?.code || "").toUpperCase();
-  return code === "EROFS" || code === "EACCES" || code === "EPERM";
+  if (code === "EROFS" || code === "EACCES" || code === "EPERM") return true;
+  if (code === "ENOENT" && Boolean(process.env.VERCEL)) return true;
+  return false;
 }
 
 export function getGitHubSyncConfig(): GitHubSyncConfig | null {
@@ -225,13 +227,14 @@ export async function persistRepoFiles(
 ): Promise<{ storageTarget: string; githubConfigured: boolean }> {
   const ghCfg = getGitHubSyncConfig();
   let diskWritten = false;
-  let diskReadOnly = false;
+  let diskReadOnly = Boolean(process.env.VERCEL);
 
   for (const file of files) {
     const absPath = path.resolve(rootDir, file.relPath);
     if (!absPath.startsWith(path.resolve(rootDir) + path.sep)) {
       throw new Error("Invalid repository file path");
     }
+    if (diskReadOnly) continue;
     try {
       const dir = path.dirname(absPath);
       if (!fs.existsSync(dir)) {
@@ -532,20 +535,22 @@ export function createRepoArtifactsRouter(options: RepoBackendOptions = {}): exp
     stagedWrites.push({ relPath, buffer });
 
     // Best-effort write to disk and dist when filesystem is writable
-    try {
-      const targetDir = path.join(artifactUploadsDir, safeSub);
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
-      }
-      fs.writeFileSync(path.join(targetDir, filename), buffer);
+    if (!process.env.VERCEL) {
+      try {
+        const targetDir = path.join(artifactUploadsDir, safeSub);
+        if (!fs.existsSync(targetDir)) {
+          fs.mkdirSync(targetDir, { recursive: true });
+        }
+        fs.writeFileSync(path.join(targetDir, filename), buffer);
 
-      const distDir = path.resolve(rootDir, "dist", "uploads", "artifacts", safeSub);
-      if (fs.existsSync(path.resolve(rootDir, "dist"))) {
-        fs.mkdirSync(distDir, { recursive: true });
-        fs.writeFileSync(path.join(distDir, filename), buffer);
+        const distDir = path.resolve(rootDir, "dist", "uploads", "artifacts", safeSub);
+        if (fs.existsSync(path.resolve(rootDir, "dist"))) {
+          fs.mkdirSync(distDir, { recursive: true });
+          fs.writeFileSync(path.join(distDir, filename), buffer);
+        }
+      } catch (err) {
+        if (!isReadOnlyFsError(err)) throw err;
       }
-    } catch (err) {
-      if (!isReadOnlyFsError(err)) throw err;
     }
 
     return `/uploads/artifacts/${safeSub}/${filename}`;
