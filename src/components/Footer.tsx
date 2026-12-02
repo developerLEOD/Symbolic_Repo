@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { Category } from "../types";
+import ComingSoonRibbon from "./ComingSoonRibbon";
 
 interface FooterProps {
   categories?: Category[];
@@ -35,7 +36,9 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
   };
 
   return (
-    <footer className="bg-brand-surface/90 backdrop-blur-md border-t-[2.5px] border-brand-text pt-16 pb-12">
+    <footer className="bg-brand-surface/90 backdrop-blur-md border-t-[2.5px] border-brand-text relative">
+      <ComingSoonRibbon variant="footer-banner" />
+      <div className="pt-16 pb-12">
       <div className="max-w-7xl mx-auto px-6 sm:px-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-12 pb-12 border-b-2 border-brand-text">
           <div className="md:col-span-6 space-y-6">
@@ -202,6 +205,7 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
           </div>
           <p className="text-brand-accent">PERSON → SYMBOL → OBJECT</p>
         </div>
+      </div>
       </div>
     </footer>
   );

@@ -24,6 +24,7 @@ import {
   formatArtifactSequenceLabel
 } from "../lib/artifactService";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface ProductGridProps {
@@ -44,6 +45,7 @@ export default function ProductGrid({
   refreshKey = 0, 
   onCategoriesLoaded 
 }: ProductGridProps) {
+  const { enabled: comingSoonEnabled } = useComingSoonCampaignState();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
@@ -181,9 +183,12 @@ export default function ProductGrid({
       // Skip hidden drafts/archived artifacts from public collection
       if (art.status === "draft" || art.status === "archived") return false;
 
+      // When Coming Soon Drop Mode is OFF, hide unlaunched coming_soon teaser entries
+      if (!comingSoonEnabled && isArtifactComingSoon(art)) return false;
+
       return true;
     });
-  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly]);
+  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, comingSoonEnabled]);
 
   // Mediums (Categories)
   const mediums: { id: string | null; label: string }[] = [
@@ -257,6 +262,9 @@ export default function ProductGrid({
         showBackToHome={true}
         onBackToHome={handleBackToHome}
       />
+
+      {/* TOP SCROLLING COMING SOON RIBBON (Only when toggle is ON) */}
+      <ComingSoonRibbon variant="collection-marquee" />
 
       <div className="px-4 sm:px-8 lg:px-10 py-8 sm:py-12 space-y-8">
         {/* 1. CLEAN ARCHITECTURAL HEADER */}
@@ -749,6 +757,9 @@ export default function ProductGrid({
           </div>
         </div>
       </div>
+
+      {/* BOTTOM SCROLLING COMING SOON RIBBON (Only when toggle is ON) */}
+      <ComingSoonRibbon variant="collection-marquee" />
 
       {/* BOTTOM ORANGE TRIANGLE BOUNDARY STRIP */}
       <OrangeTriangleBoundary 

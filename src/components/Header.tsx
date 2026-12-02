@@ -6,6 +6,7 @@ import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { fetchCategories } from "../lib/productService";
 import { soundManager } from "../lib/soundEffects";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 interface HeaderProps {
   onCartClick: () => void;
@@ -35,6 +36,12 @@ export default function Header({
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
+  const isStudioRoute =
+    location.pathname.startsWith("/studio") ||
+    location.pathname.startsWith("/owner") ||
+    location.pathname.startsWith("/avatar_graphics");
+  const showTopOffset = isComingSoonActive && !isStudioRoute;
 
   // Detect when the screen is in THE COLLECTION SECTION and hide header all the time
   useEffect(() => {
@@ -226,7 +233,7 @@ export default function Header({
     <motion.header 
       initial={false}
       animate={{ y: "0%", opacity: 1, scale: 1 }}
-      className={`fixed top-0 left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
+      className={`fixed ${showTopOffset ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
         scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
       }`}
     >

@@ -6,6 +6,7 @@ import HeroArchived, { HeroProps as ArchivedHeroProps, CountUpNumber } from "./H
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 
@@ -678,8 +679,14 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
     };
   }, []);
 
-  const comingSoonArtifacts = artifacts.filter(isArtifactComingSoon);
-  const featuredComingSoon = comingSoonArtifacts[0] || null;
+  const {
+    isActive: isComingSoonActive,
+    campaign: comingSoonCampaign,
+    comingSoonArtifacts: activeComingSoonList,
+  } = useComingSoonCampaignState();
+
+  const comingSoonArtifacts = isComingSoonActive ? activeComingSoonList : [];
+  const featuredComingSoon = isComingSoonActive ? comingSoonArtifacts[0] || null : null;
   const featuredComingSoonIndex = featuredComingSoon
     ? Math.max(0, artifacts.findIndex((a) => a.id === featuredComingSoon.id))
     : 0;
@@ -828,7 +835,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
         {/* The Backdrop Layer (Z-0) */}
         {renderBackdrop(config.backdrop)}
 
-        {/* Upcoming Artifact Launch Ribbon (Anchored cleanly inside Hero Canvas) */}
+        {/* Upcoming Artifact Launch Ribbon (Only rendered when Coming Soon Drop Mode is ON) */}
         {featuredComingSoon && (
           <motion.button
             type="button"
@@ -845,7 +852,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
               }
             }}
             aria-label={`Upcoming launch announcement: ${featuredComingSoon.name}`}
-            className="absolute top-12 sm:top-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] sm:w-auto max-w-xl pointer-events-auto bg-white text-black border-2 border-brand-text shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#ff4500] px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2.5 sm:gap-4 cursor-pointer transition-all group active:translate-x-[calc(-50%+1px)] active:translate-y-[1px]"
+            className="absolute top-[74px] sm:top-10 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] sm:w-auto max-w-xl pointer-events-auto bg-white text-black border-2 border-brand-text shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#ff4500] px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2.5 sm:gap-4 cursor-pointer transition-all group active:translate-x-[calc(-50%+1px)] active:translate-y-[1px]"
           >
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#ff4500] text-white font-mono text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wider shrink-0">
@@ -857,9 +864,9 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 <span className="font-mono text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight text-black truncate">
                   {formatArtifactSequenceLabel(featuredComingSoon, featuredComingSoonIndex).toUpperCase()}: {featuredComingSoon.name}
                 </span>
-                {(featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement) && (
+                {(comingSoonCampaign.bannerText || featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement) && (
                   <span className="hidden md:inline font-mono text-[9px] font-bold uppercase tracking-wider text-black/60 truncate max-w-[200px]">
-                    — {featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement}
+                    — {comingSoonCampaign.bannerText || featuredComingSoon.launchDate || featuredComingSoon.launchAnnouncement}
                   </span>
                 )}
                 {comingSoonArtifacts.length > 1 && (
@@ -1067,7 +1074,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       })()}
 
         {/* Scroll Indicator */}
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 z-20 pointer-events-none opacity-60">
+        <div className={`absolute ${isComingSoonActive ? "bottom-8" : "bottom-2"} left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 z-20 pointer-events-none opacity-60`}>
           <motion.div
             animate={{ y: [0, 6, 0] }}
             transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
@@ -1076,6 +1083,16 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
             <ChevronDown size={18} />
           </motion.div>
         </div>
+
+        {/* Hero Bottom Scrolling Ribbon (Rendered only when Coming Soon Drop Mode is ON) */}
+        <ComingSoonRibbon
+          variant="hero-bottom"
+          onActionClick={() => {
+            const target = document.getElementById("catalog-section");
+            if (target) target.scrollIntoView({ behavior: "smooth" });
+            else if (onExplore) onExplore();
+          }}
+        />
       </div>
     </section>
   );

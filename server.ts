@@ -258,6 +258,71 @@ app.post("/api/hero-config", (req, res) => {
   }
 });
 
+// Coming Soon Drop Campaign JSON Metadata Endpoints
+app.get("/api/coming-soon-config", (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    const publicPath = path.resolve(__dirname, "public", "coming-soon-config.json");
+    const distPath = path.resolve(__dirname, "dist", "coming-soon-config.json");
+    const filePath = fs.existsSync(publicPath) ? publicPath : (fs.existsSync(distPath) ? distPath : null);
+
+    if (filePath && fs.existsSync(filePath)) {
+      const content = fs.readFileSync(filePath, "utf-8");
+      return res.setHeader("Content-Type", "application/json").send(content);
+    }
+    return res.json({
+      enabled: true,
+      targetArtifactId: "art_sumud_02",
+      bannerText: "",
+      updatedAt: Date.now(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to read coming soon config" });
+  }
+});
+
+app.post("/api/coming-soon-config", (req, res) => {
+  try {
+    const payload = req.body;
+    if (!payload || typeof payload !== "object") {
+      return res.status(400).json({ error: "Invalid coming soon config payload" });
+    }
+
+    const publicPath = path.resolve(__dirname, "public", "coming-soon-config.json");
+    let existing: any = {};
+    if (fs.existsSync(publicPath)) {
+      try {
+        existing = JSON.parse(fs.readFileSync(publicPath, "utf-8"));
+      } catch {}
+    }
+
+    const payloadWithTimestamp = {
+      enabled: typeof payload.enabled === "boolean" ? payload.enabled : (existing.enabled ?? true),
+      targetArtifactId: typeof payload.targetArtifactId === "string" ? payload.targetArtifactId : (existing.targetArtifactId || "art_sumud_02"),
+      bannerText: typeof payload.bannerText === "string" ? payload.bannerText : (existing.bannerText || ""),
+      updatedAt: Date.now(),
+    };
+
+    const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
+    fs.writeFileSync(publicPath, jsonString, "utf-8");
+
+    const distPath = path.resolve(__dirname, "dist", "coming-soon-config.json");
+    try {
+      if (fs.existsSync(path.dirname(distPath))) {
+        fs.writeFileSync(distPath, jsonString, "utf-8");
+      }
+    } catch {}
+
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ success: true, config: payloadWithTimestamp });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to save coming soon config" });
+  }
+});
+
 // Vite Middleware integration for development
 if (process.env.NODE_ENV !== "production") {
   const { createServer: createViteServer } = await import("vite");

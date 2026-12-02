@@ -543,4 +543,11 @@ export interface CustomHeroConfig {
   sourceApp?: string;
 }
 
+export interface ComingSoonCampaignConfig {
+  enabled: boolean;
+  targetArtifactId?: string;
+  bannerText?: string;
+  updatedAt: number;
+}
+
 

@@ -3,16 +3,19 @@ import { motion } from "motion/react";
 import { Artifact, ComingSoonCampaignConfig } from "../types";
 import {
   fetchArtifacts,
-  fetchComingSoonCampaign,
   formatArtifactSequenceLabel,
   getCachedArtifacts,
-  getCachedComingSoonCampaign,
   isArtifactComingSoon,
 } from "../lib/artifactService";
+import {
+  COMING_SOON_CACHE_KEY,
+  fetchComingSoonCampaign,
+  getCachedComingSoonCampaign,
+} from "../lib/comingSoonService";
 import { soundManager } from "../lib/soundEffects";
 
 interface ComingSoonRibbonProps {
-  variant?: "hero-top" | "global-top" | "collection-marquee" | "footer-banner";
+  variant?: "hero-top" | "hero-bottom" | "global-top" | "collection-marquee" | "footer-banner";
   onActionClick?: () => void;
   className?: string;
 }
@@ -58,6 +61,19 @@ export function useComingSoonCampaignState() {
       }
     };
 
+    const handleStorage = (e: StorageEvent) => {
+      if (!active) return;
+      if (e.key === COMING_SOON_CACHE_KEY && e.newValue) {
+        try {
+          setCampaign(JSON.parse(e.newValue));
+        } catch {
+          setCampaign(getCachedComingSoonCampaign());
+        }
+      } else if (e.key === "sym_artifacts_cache_v1") {
+        fetchArtifacts(false).then((list) => active && setArtifacts(list)).catch(() => {});
+      }
+    };
+
     const handleFocusRefresh = () => syncAll(true);
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -67,20 +83,40 @@ export function useComingSoonCampaignState() {
 
     window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
     window.addEventListener("sym_campaign_updated", handleCampaignUpdated);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener("focus", handleFocusRefresh);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       active = false;
       window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
       window.removeEventListener("sym_campaign_updated", handleCampaignUpdated);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener("focus", handleFocusRefresh);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 
   const enabled = campaign.enabled !== false;
-  const comingSoonArtifacts = enabled ? artifacts.filter(isArtifactComingSoon) : [];
-  const isActive = enabled && comingSoonArtifacts.length > 0;
+
+  const flaggedComingSoon = enabled ? artifacts.filter(isArtifactComingSoon) : [];
+  const targetCandidate =
+    enabled && campaign.targetArtifactId
+      ? artifacts.find((a) => a.id === campaign.targetArtifactId || a.artifactId === campaign.targetArtifactId)
+      : undefined;
+
+  const comingSoonArtifacts: Artifact[] = enabled
+    ? flaggedComingSoon.length > 0
+      ? flaggedComingSoon
+      : targetCandidate
+      ? [targetCandidate]
+      : artifacts.length > 1
+      ? [artifacts[1]]
+      : artifacts.length > 0
+      ? [artifacts[0]]
+      : []
+    : [];
+
+  const isActive = enabled;
 
   return {
     enabled,
@@ -96,7 +132,7 @@ export default function ComingSoonRibbon({
   onActionClick,
   className = "",
 }: ComingSoonRibbonProps) {
-  const { campaign, comingSoonArtifacts, isActive } = useComingSoonCampaignState();
+  const { campaign, artifacts, comingSoonArtifacts, isActive } = useComingSoonCampaignState();
 
   if (!isActive) return null;
 
@@ -104,28 +140,51 @@ export default function ComingSoonRibbon({
   const positionClass =
     variant === "hero-top"
       ? "absolute top-0 left-0 right-0 z-[55]"
+      : variant === "hero-bottom"
+      ? "absolute bottom-0 left-0 right-0 z-[45]"
       : variant === "global-top"
       ? "fixed top-0 left-0 right-0 z-[55]"
       : "relative w-full z-20";
 
   const surfaceClass = isDarkVariant
-    ? "bg-[#050505] text-white border-b-2 border-[#ff4500] hover:bg-[#111111]"
+    ? "bg-[#050505] text-white border-y-2 border-[#ff4500] hover:bg-[#111111]"
+    : variant === "hero-bottom"
+    ? "bg-[#050505] text-white border-t-2 border-brand-text hover:bg-[#141414]"
     : "bg-white text-black border-b-2 border-brand-text hover:bg-[#f7f7f2]";
 
   const customBannerText = (campaign.bannerText || "").trim();
 
-  const marqueeChunk = comingSoonArtifacts.map((art, idx) => {
-    const seqLabel = formatArtifactSequenceLabel(art, idx);
+  const itemsToDisplay: Artifact[] =
+    comingSoonArtifacts.length > 0
+      ? comingSoonArtifacts
+      : [
+          {
+            id: campaign.targetArtifactId || "next_artifact",
+            artifactId: "SYM-NEXT",
+            name: "NEXT ARTIFACT IN LINE",
+            description: "",
+            graphic: "/Logo_NoName.jpg",
+            images: ["/Logo_NoName.jpg"],
+            collectionName: "Be Symbolic",
+            status: "coming_soon",
+            specimenIds: [],
+          } as Artifact,
+        ];
+
+  const marqueeChunk = itemsToDisplay.map((art, idx) => {
+    const actualIdx = Math.max(0, artifacts.findIndex((a) => a.id === art.id));
+    const seqLabel = formatArtifactSequenceLabel(art, actualIdx >= 0 ? actualIdx : idx);
     const stripLabel = (
       customBannerText ||
       art.launchAnnouncement ||
       art.launchDate ||
+      art.name ||
       "NEXT ARTIFACT IN LINE"
     ).toUpperCase();
 
     return (
       <div
-        key={art.id}
+        key={`${art.id}_${idx}`}
         className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 leading-none"
       >
         <span className="inline-flex items-center gap-1 px-1.5 py-[1px] bg-[#ff4500] text-white font-mono text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-none">
@@ -133,14 +192,14 @@ export default function ComingSoonRibbon({
         </span>
         <span
           className={`font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-widest leading-none ${
-            isDarkVariant ? "text-white" : "text-black"
+            isDarkVariant || variant === "hero-bottom" ? "text-white" : "text-black"
           }`}
         >
           {seqLabel} // {stripLabel}
         </span>
         <span
           className={`font-mono text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-wider leading-none ${
-            isDarkVariant ? "text-white/70" : "text-black/65"
+            isDarkVariant || variant === "hero-bottom" ? "text-white/70" : "text-black/65"
           }`}
         >
           // UPCOMING RELEASE
@@ -167,7 +226,7 @@ export default function ComingSoonRibbon({
   return (
     <motion.button
       type="button"
-      initial={{ opacity: 0, y: variant === "footer-banner" ? 0 : -6 }}
+      initial={{ opacity: 0, y: variant === "footer-banner" || variant === "hero-bottom" ? 0 : -6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       onClick={handlePress}

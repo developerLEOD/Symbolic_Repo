@@ -42,6 +42,7 @@ import ArtifactDatabaseDiagnosticPanel from "./components/ArtifactDatabaseDiagno
 import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
 import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
+import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 
 // Wrapper for /artifacts and /artifacts/:category views
 function ArtifactsDirectoryView({
@@ -576,6 +577,12 @@ function StorefrontApp() {
     }
   };
 
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
+  const isStudioRoute =
+    location.pathname.startsWith("/studio") ||
+    location.pathname.startsWith("/owner") ||
+    location.pathname.startsWith("/avatar_graphics");
+
   if (isLoading) {
     return <LoadingScreen />;
   }
@@ -585,6 +592,22 @@ function StorefrontApp() {
       <StudioBackground currentView={location.pathname} />
       <CustomCursor />
       <ScrollToTop />
+
+      {!isStudioRoute && (
+        <ComingSoonRibbon
+          variant="global-top"
+          onActionClick={() => {
+            if (location.pathname !== "/") {
+              navigate("/");
+              setTimeout(() => {
+                document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+              }, 200);
+            } else {
+              document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+            }
+          }}
+        />
+      )}
 
       <TileOverlay 
         isActive={isTransitioning}
@@ -633,7 +656,7 @@ function StorefrontApp() {
         onReferralClick={handleOpenReferral}
       />
 
-      <div className={`${location.pathname === "/" ? "pt-0" : "pt-12 sm:pt-32"} relative z-10`}>
+      <div className={`${location.pathname === "/" ? "pt-0" : isComingSoonActive && !isStudioRoute ? "pt-16 sm:pt-36" : "pt-12 sm:pt-32"} relative z-10`}>
         {location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main className="min-h-screen bg-transparent relative">
