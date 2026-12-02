@@ -23,6 +23,7 @@ interface ComingSoonRibbonProps {
 export function useComingSoonCampaignState() {
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [campaign, setCampaign] = useState<ComingSoonCampaignConfig>(() => getCachedComingSoonCampaign());
+  const [isSynced, setIsSynced] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +38,10 @@ export function useComingSoonCampaignState() {
         .then((cfg) => {
           if (active) setCampaign(cfg);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (active) setIsSynced(true);
+        });
     };
 
     syncAll(false);
@@ -124,6 +128,7 @@ export function useComingSoonCampaignState() {
     artifacts,
     comingSoonArtifacts,
     isActive,
+    isSynced,
   };
 }
 
@@ -146,11 +151,14 @@ export default function ComingSoonRibbon({
       ? "fixed top-0 left-0 right-0 z-[55]"
       : "relative w-full z-20";
 
-  const surfaceClass = isDarkVariant
-    ? "bg-[#050505] text-white border-y-2 border-[#ff4500] hover:bg-[#111111]"
-    : variant === "hero-bottom"
-    ? "bg-[#050505] text-white border-t-2 border-brand-text hover:bg-[#141414]"
-    : "bg-white text-black border-b-2 border-brand-text hover:bg-[#f7f7f2]";
+  const surfaceClass =
+    variant === "footer-banner"
+      ? "bg-[#050505] text-white border-t-2 border-[#ff4500] border-b-0 hover:bg-[#111111]"
+      : isDarkVariant
+      ? "bg-[#050505] text-white border-y-2 border-[#ff4500] hover:bg-[#111111]"
+      : variant === "hero-bottom"
+      ? "bg-[#050505] text-white border-t-2 border-brand-text hover:bg-[#141414]"
+      : "bg-white text-black border-b-2 border-brand-text hover:bg-[#f7f7f2]";
 
   const customBannerText = (campaign.bannerText || "").trim();
 

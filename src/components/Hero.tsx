@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X, Clock } from "lucide-react";
+import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
 import HeroArchived, { HeroProps as ArchivedHeroProps, CountUpNumber } from "./HeroArchived";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
-import { fetchArtifacts, getCachedArtifacts, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
-import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
+import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 
@@ -679,8 +678,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
     };
   }, []);
 
-  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
-
   // Show explanatory tooltips attached to the two action buttons 2.5s after a page reload
   useEffect(() => {
     if (config.heroButtons?.showButtons === false || heroActionTooltipsShownThisReload) {
@@ -1015,7 +1012,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       })()}
 
         {/* Scroll Indicator */}
-        <div className={`absolute ${isComingSoonActive ? "bottom-8" : "bottom-2"} left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 z-20 pointer-events-none opacity-60`}>
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 z-20 pointer-events-none opacity-60">
           <motion.div
             animate={{ y: [0, 6, 0] }}
             transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
@@ -1024,16 +1021,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
             <ChevronDown size={18} />
           </motion.div>
         </div>
-
-        {/* Hero Bottom Scrolling Ribbon (Rendered only when Coming Soon Drop Mode is ON) */}
-        <ComingSoonRibbon
-          variant="hero-bottom"
-          onActionClick={() => {
-            const target = document.getElementById("catalog-section");
-            if (target) target.scrollIntoView({ behavior: "smooth" });
-            else if (onExplore) onExplore();
-          }}
-        />
       </div>
     </section>
   );

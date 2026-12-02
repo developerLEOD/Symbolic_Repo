@@ -24,7 +24,7 @@ import {
   formatArtifactSequenceLabel
 } from "../lib/artifactService";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
-import ComingSoonRibbon, { useComingSoonCampaignState } from "./ComingSoonRibbon";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
 
 interface ProductGridProps {
@@ -292,9 +292,6 @@ export default function ProductGrid({
         showBackToHome={true}
         onBackToHome={handleBackToHome}
       />
-
-      {/* TOP SCROLLING COMING SOON RIBBON (Only when toggle is ON) */}
-      <ComingSoonRibbon variant="collection-marquee" />
 
       <div className="px-4 sm:px-8 lg:px-10 py-8 sm:py-12 space-y-8">
         {/* 1. CLEAN ARCHITECTURAL HEADER */}
@@ -781,9 +778,6 @@ export default function ProductGrid({
           </div>
         </div>
       </div>
-
-      {/* BOTTOM SCROLLING COMING SOON RIBBON (Only when toggle is ON) */}
-      <ComingSoonRibbon variant="collection-marquee" />
 
       {/* BOTTOM ORANGE TRIANGLE BOUNDARY STRIP */}
       <OrangeTriangleBoundary 

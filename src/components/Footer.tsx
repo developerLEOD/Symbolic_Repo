@@ -37,7 +37,6 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
 
   return (
     <footer className="bg-brand-surface/90 backdrop-blur-md border-t-[2.5px] border-brand-text relative">
-      <ComingSoonRibbon variant="footer-banner" />
       <div className="pt-16 pb-12">
       <div className="max-w-7xl mx-auto px-6 sm:px-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-12 pb-12 border-b-2 border-brand-text">
@@ -207,6 +206,7 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
         </div>
       </div>
       </div>
+      <ComingSoonRibbon variant="footer-banner" />
     </footer>
   );
 }

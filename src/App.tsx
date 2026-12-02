@@ -43,6 +43,7 @@ import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
 import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
+import ComingSoonIntroOverlay from "./components/ComingSoonIntroOverlay";
 
 // Wrapper for /artifacts and /artifacts/:category views
 function ArtifactsDirectoryView({
@@ -583,12 +584,26 @@ function StorefrontApp() {
     location.pathname.startsWith("/owner") ||
     location.pathname.startsWith("/avatar_graphics");
 
-  if (isLoading) {
-    return <LoadingScreen />;
-  }
-
   return (
-    <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-hidden neo-grid-backdrop">
+    <>
+      <ComingSoonIntroOverlay
+        isAppReady={!isLoading}
+        isStudioRoute={isStudioRoute}
+        onExploreDrop={() => {
+          if (location.pathname !== "/") {
+            navigate("/");
+            window.setTimeout(() => {
+              document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+            }, 220);
+          } else {
+            document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+          }
+        }}
+      />
+      {isLoading ? (
+        <LoadingScreen />
+      ) : (
+        <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-hidden neo-grid-backdrop">
       <StudioBackground currentView={location.pathname} />
       <CustomCursor />
       <ScrollToTop />
@@ -1013,7 +1028,9 @@ function StorefrontApp() {
           }}
         />
       )}
-    </div>
+        </div>
+      )}
+    </>
   );
 }
 
