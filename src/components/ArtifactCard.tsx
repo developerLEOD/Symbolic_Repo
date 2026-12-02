@@ -148,16 +148,17 @@ export default function ArtifactCard({
           delay: Math.min(index * 0.035, 0.22),
         }}
         ref={cardRef}
-        className="rounded-none border-[2.5px] border-brand-text bg-white shadow-[5px_5px_0px_#050505] relative p-4 flex items-center justify-center min-h-[340px]"
+        className="rounded-none border-[2.5px] border-brand-text bg-white shadow-[5px_5px_0px_#050505] relative flex items-stretch justify-center min-h-[340px] h-full"
         data-coming-soon-card="true"
       >
-        <span className="absolute -top-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -top-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -bottom-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -bottom-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -top-1.5 -left-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -top-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -bottom-1.5 -left-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
+        <span className="absolute -bottom-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
         <ComingSoonArtifactCover
           artifactCode={artifactSequenceLabel}
           variant="card"
+          className="flex-1 min-h-[335px]"
         />
       </motion.div>
     );
