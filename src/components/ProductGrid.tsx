@@ -26,6 +26,7 @@ import {
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { soundManager } from "../lib/soundEffects";
+import { useAuth } from "../lib/AuthContext";
 
 interface ProductGridProps {
   activeCategoryId: string | null;
@@ -45,6 +46,7 @@ export default function ProductGrid({
   refreshKey = 0, 
   onCategoriesLoaded 
 }: ProductGridProps) {
+  const { isOwner } = useAuth();
   const { enabled: comingSoonEnabled } = useComingSoonCampaignState();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
@@ -178,18 +180,19 @@ export default function ProductGrid({
         if (!hasMedium) return false;
       }
 
-      // 3. In stock only (excludes unreleased coming_soon artifacts)
+      // 3. In stock only (excludes unreleased coming_soon artifacts for public visitors)
       if (inStockOnly) {
-        if (isArtifactComingSoon(art)) return false;
+        if (!isOwner && isArtifactComingSoon(art)) return false;
         const hasStock = childSpecs.some((s) => s.availability && s.status !== "sold_out");
         if (!hasStock) return false;
       }
 
-      // Skip hidden drafts/archived artifacts from public collection
-      if (art.status === "draft" || art.status === "archived") return false;
+      // Skip archived artifacts; allow draft & coming_soon artifacts for studio owners
+      if (art.status === "archived") return false;
+      if (!isOwner && art.status === "draft") return false;
 
-      // When Coming Soon Drop Mode is OFF, hide unlaunched coming_soon teaser entries
-      if (!comingSoonEnabled && isArtifactComingSoon(art)) return false;
+      // When Coming Soon Drop Mode is OFF, hide unlaunched coming_soon teaser entries from public visitors
+      if (!isOwner && !comingSoonEnabled && isArtifactComingSoon(art)) return false;
 
       return true;
     });
@@ -223,7 +226,7 @@ export default function ProductGrid({
     }
 
     return base;
-  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, comingSoonEnabled]);
+  }, [artifacts, specimens, selectedCollection, activeMedium, inStockOnly, comingSoonEnabled, isOwner]);
 
   // Mediums (Categories)
   const mediums: { id: string | null; label: string }[] = [
@@ -549,15 +552,20 @@ export default function ProductGrid({
               {filteredArtifacts.map((art, idx) => {
                 const artifactNum = String(idx + 1).padStart(2, "0");
                 const isComingSoon = isArtifactComingSoon(art);
+                const isDraft = art.status === "draft";
+                const maskAsComingSoon = isComingSoon && !isOwner;
                 const artifactSequenceLabel = formatArtifactSequenceLabel(art, idx);
-                const childSpecs = isComingSoon
+                const childSpecs = maskAsComingSoon
                   ? []
                   : specimens.filter(
-                      (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
+                      (s) =>
+                        s.parentArtifactId === art.id ||
+                        s.parentArtifactId === art.artifactId ||
+                        art.specimenIds?.includes(s.id)
                     );
-                const isExpanded = !isComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
+                const isExpanded = !maskAsComingSoon && (expandedLedgerArtifactIds[art.id] ?? true);
 
-                if (isComingSoon) {
+                if (maskAsComingSoon) {
                   return (
                     <tr key={art.id} className="bg-white">
                       <td className="p-3.5" colSpan={5}>
@@ -605,11 +613,21 @@ export default function ProductGrid({
                             />
                           </div>
                           <div>
-                            <div className="font-black uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors flex items-center gap-2">
+                            <div className="font-black uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors flex items-center gap-2 flex-wrap">
                               <span>{art.name}</span>
                               <span className="text-[8.5px] font-bold text-brand-text/60">
                                 [{art.artifactId || `ART-${artifactNum}`}]
                               </span>
+                              {isDraft && (
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-500">
+                                  DRAFT
+                                </span>
+                              )}
+                              {isComingSoon && (
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-[#ff4500] text-white border border-brand-text">
+                                  COMING SOON
+                                </span>
+                              )}
                             </div>
                             <div className="text-[9px] text-brand-text/70 uppercase line-clamp-1 max-w-xs">
                               {art.concept || art.symbolicTagline || "Canonical Artifact"}

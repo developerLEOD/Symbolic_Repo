@@ -75,26 +75,64 @@ export default function ComingSoonIntroOverlay({
     return () => window.clearTimeout(showTimer);
   }, [isAppReady, isSynced, isDocumentLoaded, isActive, isStudioRoute]);
 
-  // Hold showcase before playing the choreographed exit (~3.8s hold + ~0.85s out animation)
+  // Hold showcase & synchronize sound effects for reveal, kinetic typography, resolve, and choreographed exit
   useEffect(() => {
     if (!isVisible) return;
 
+    const soundTimers: number[] = [];
+
+    // Trigger opening portal wave swoosh & tactile shutter sound
+    soundManager.playComingSoonReveal(0.2);
+
+    if (!shouldReduceMotion) {
+      // Synchronize subtle rising ticks with "COMING" letter entrances (280ms + 55ms * idx)
+      const totalLetters = LINE_ONE_LETTERS.length + LINE_TWO_LETTERS.length;
+      LINE_ONE_LETTERS.forEach((_, idx) => {
+        const id = window.setTimeout(() => {
+          soundManager.playKineticLetterTick(idx, totalLetters, 0.05);
+        }, 280 + idx * 55);
+        soundTimers.push(id);
+      });
+
+      // Synchronize rising ticks with "SOON" letter entrances (560ms + 65ms * idx)
+      LINE_TWO_LETTERS.forEach((_, idx) => {
+        const id = window.setTimeout(() => {
+          soundManager.playKineticLetterTick(LINE_ONE_LETTERS.length + idx, totalLetters, 0.06);
+        }, 560 + idx * 65);
+        soundTimers.push(id);
+      });
+
+      // Harmonic resolve chord when the orange divider sweep & headline settle
+      const resolveId = window.setTimeout(() => {
+        soundManager.playComingSoonResolve(0.18);
+      }, 880);
+      soundTimers.push(resolveId);
+    } else {
+      const resolveId = window.setTimeout(() => {
+        soundManager.playComingSoonResolve(0.16);
+      }, 200);
+      soundTimers.push(resolveId);
+    }
+
     const closeTimer = window.setTimeout(() => {
+      soundManager.playComingSoonExit(0.14);
       setIsVisible(false);
     }, OVERLAY_HOLD_MS);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        soundManager.playComingSoonExit(0.14);
         setIsVisible(false);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      soundTimers.forEach((id) => window.clearTimeout(id));
       window.clearTimeout(closeTimer);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isVisible]);
+  }, [isVisible, shouldReduceMotion]);
 
   const leadArtifact = comingSoonArtifacts[0] || artifacts[0] || null;
   const actualIdx = leadArtifact
@@ -113,13 +151,13 @@ export default function ComingSoonIntroOverlay({
     "Upcoming Archival Release";
 
   const handleDismiss = () => {
-    soundManager.playClick(0.08);
+    soundManager.playComingSoonExit(0.14);
     setIsVisible(false);
   };
 
   const handleExplore = (e: React.MouseEvent) => {
     e.stopPropagation();
-    soundManager.playClick(0.14);
+    soundManager.playAcquire(0.22);
     setIsVisible(false);
     if (onExploreDrop) {
       window.setTimeout(onExploreDrop, 650);
@@ -272,6 +310,7 @@ export default function ComingSoonIntroOverlay({
               e.stopPropagation();
               handleDismiss();
             }}
+            onMouseEnter={() => soundManager.playHover(0.03)}
             aria-label="Close Coming Soon overlay"
             className="absolute top-6 right-6 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-[#ff4500] text-[#050505] hover:text-white border border-[#ff4500]/30 shadow-[0_6px_20px_rgba(255,69,0,0.14)] flex items-center justify-center transition-colors cursor-pointer"
           >
@@ -472,6 +511,7 @@ export default function ComingSoonIntroOverlay({
                 whileHover={shouldReduceMotion ? undefined : { scale: 1.04, y: -1 }}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
                 onClick={handleExplore}
+                onMouseEnter={() => soundManager.playHover(0.04)}
                 className="min-h-[46px] px-8 py-3 rounded-full bg-[#ff4500] hover:bg-[#050505] text-white text-sm font-bold uppercase tracking-wider shadow-[0_12px_32px_rgba(255,69,0,0.34)] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <span>View Collection</span>
@@ -482,6 +522,7 @@ export default function ComingSoonIntroOverlay({
                 whileHover={shouldReduceMotion ? undefined : { scale: 1.03 }}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
                 onClick={handleDismiss}
+                onMouseEnter={() => soundManager.playHover(0.03)}
                 className="min-h-[46px] px-7 py-3 rounded-full bg-white hover:bg-[#ff4500]/10 text-[#050505] border border-[#050505]/20 text-sm font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Enter Site

@@ -8,6 +8,7 @@ import { soundManager } from "../lib/soundEffects";
 import { motion, AnimatePresence } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { useAuth } from "../lib/AuthContext";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -54,8 +55,11 @@ export default function ArtifactCard({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  const { isOwner } = useAuth();
   const artifactNum = String(index + 1).padStart(2, '0');
   const isComingSoon = isArtifactComingSoon(artifact);
+  const isDraft = artifact.status === "draft";
+  const maskAsComingSoon = isComingSoon && !isOwner;
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
   const childSpecimens = useMemo(() => {
     return specimens.filter(s => 
@@ -67,13 +71,13 @@ export default function ArtifactCard({
 
   // Build full multi-angle sequential list across all specimens attached to artifact
   const angleSequence = useMemo(() => {
-    if (isComingSoon) return [];
+    if (maskAsComingSoon) return [];
     return buildSpecimenAngleSequence(childSpecimens, artifact.graphic);
-  }, [childSpecimens, artifact.graphic, isComingSoon]);
+  }, [childSpecimens, artifact.graphic, maskAsComingSoon]);
 
   // Interval-driven clean cycling on hover through all specimen angles (desktop only)
   useEffect(() => {
-    if (isComingSoon || !isHovered || angleSequence.length === 0 || selectedSpecimenId !== null || (typeof window !== "undefined" && window.innerWidth < 768)) {
+    if (maskAsComingSoon || !isHovered || angleSequence.length === 0 || selectedSpecimenId !== null || (typeof window !== "undefined" && window.innerWidth < 768)) {
       setHoverCycleIndex(0);
       return;
     }
@@ -86,11 +90,11 @@ export default function ArtifactCard({
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [isHovered, angleSequence.length, selectedSpecimenId, isComingSoon]);
+  }, [isHovered, angleSequence.length, selectedSpecimenId, maskAsComingSoon]);
 
   // Pre-fetch all angle images on hover so perspective cycling is completely seamless
   useEffect(() => {
-    if (!isComingSoon && isHovered && angleSequence.length > 0) {
+    if (!maskAsComingSoon && isHovered && angleSequence.length > 0) {
       angleSequence.forEach(item => {
         if (item.image) {
           const img = new Image();
@@ -98,15 +102,15 @@ export default function ArtifactCard({
         }
       });
     }
-  }, [isHovered, angleSequence, isComingSoon]);
+  }, [isHovered, angleSequence, maskAsComingSoon]);
 
   // Determine active display item
-  const isAutoCycling = !isComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
+  const isAutoCycling = !maskAsComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
   const currentAngleItem: SpecimenAngleSequenceItem | null = isAutoCycling
     ? angleSequence[hoverCycleIndex % angleSequence.length]
     : null;
 
-  const activeSpecimen = isComingSoon
+  const activeSpecimen = maskAsComingSoon
     ? null
     : selectedSpecimenId
       ? childSpecimens.find(s => s.id === selectedSpecimenId) || null
@@ -137,7 +141,7 @@ export default function ArtifactCard({
     setSelectedSpecimenId(selectedSpecimenId === specId ? null : specId);
   };
 
-  if (isComingSoon) {
+  if (maskAsComingSoon) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 16 }}
@@ -233,10 +237,15 @@ export default function ArtifactCard({
         </div>
 
         <div className="flex items-center gap-1 font-mono text-[8.5px] font-black uppercase bg-brand-accent/10 text-brand-accent px-2.5 py-0.5 rounded-none border border-brand-accent/30">
-          {isComingSoon ? (
+          {isDraft ? (
             <>
               <Clock size={10} />
-              <span>PRE-LAUNCH</span>
+              <span>DRAFT</span>
+            </>
+          ) : isComingSoon ? (
+            <>
+              <Clock size={10} />
+              <span>COMING SOON</span>
             </>
           ) : (
             <>
@@ -252,10 +261,10 @@ export default function ArtifactCard({
         data-preview-canvas="true"
         data-specimen-preview="true"
         className={`relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none ${
-          isComingSoon ? "bg-white" : "bg-brand-bg"
+          maskAsComingSoon ? "bg-white" : "bg-brand-bg"
         } border-2 border-brand-text group/canvas mb-3`}
       >
-        {isComingSoon ? (
+        {maskAsComingSoon ? (
           <ComingSoonArtifactCover
             artifactCode={artifactSequenceLabel}
             variant="card"
@@ -391,19 +400,19 @@ export default function ArtifactCard({
               {artifact.name}
             </h3>
             <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
-              {isComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
+              {maskAsComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
             </span>
           </div>
           
           <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
-            {isComingSoon
+            {maskAsComingSoon
               ? (artifact.launchAnnouncement || artifact.shortDescription || artifact.concept || "Upcoming archival artifact release announcement.")
               : (artifact.shortDescription || artifact.concept || artifact.symbolicTagline || "Steadfast conviction materialized across multiple physical media.")}
           </p>
         </div>
 
         {/* Inside Specimen Selector: Shown IFF side-specimens-preview is null AND screen resolution is mobile phone size */}
-        {isMobile && !isComingSoon && childSpecimens.length > 0 && (
+        {isMobile && !maskAsComingSoon && childSpecimens.length > 0 && (
           <div className="border-t-2 border-brand-text/30 pt-2 space-y-1.5 bg-brand-text/5 p-2 border border-brand-text/20">
             <div className="flex items-center justify-between text-[8px] font-mono font-black uppercase text-brand-text/80">
               <span className="flex items-center gap-1">
@@ -474,7 +483,7 @@ export default function ArtifactCard({
         )}
 
         {/* Complete Set Acquisition Teaser (No price in previews) */}
-        {!isComingSoon && setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
+        {!maskAsComingSoon && setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
           <div className="bg-brand-accent/5 border border-brand-accent/30 p-1.5 flex items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent" />
@@ -494,12 +503,12 @@ export default function ArtifactCard({
             onClick={(e) => {
               e.stopPropagation();
               soundManager.playClick();
-              onClick(isComingSoon ? undefined : (selectedSpecimenId || activeSpecimen?.id || undefined));
+              onClick(maskAsComingSoon ? undefined : (selectedSpecimenId || activeSpecimen?.id || undefined));
             }}
             className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
           >
             <span className="truncate">
-              {isComingSoon
+              {maskAsComingSoon
                 ? "EXPLORE ANNOUNCEMENT"
                 : activeSpecimen
                   ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
@@ -508,7 +517,7 @@ export default function ArtifactCard({
             <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
           </button>
 
-          {!isComingSoon ? (
+          {!maskAsComingSoon ? (
             <button
               type="button"
               data-action="true"

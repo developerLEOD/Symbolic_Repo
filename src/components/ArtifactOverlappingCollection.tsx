@@ -9,6 +9,7 @@ import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/sp
 import { soundManager } from "../lib/soundEffects";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { useAuth } from "../lib/AuthContext";
 
 interface ArtifactOverlappingCollectionProps {
   artifacts?: Artifact[];
@@ -32,6 +33,7 @@ interface DisplayArtifact {
   specimens: Specimen[];
   rawEntity: Artifact | Product;
   isComingSoon?: boolean;
+  isDraft?: boolean;
   launchDate?: string;
   launchAnnouncement?: string;
 }
@@ -74,6 +76,7 @@ export default function ArtifactOverlappingCollection({
   onProductClick,
   onAcquireClick,
 }: ArtifactOverlappingCollectionProps) {
+  const { isOwner } = useAuth();
   const navigate = useNavigate();
   const triggerAcquire = useCallback((entity: Artifact | Product, specimenId?: string) => {
     if (onAcquireClick) {
@@ -123,6 +126,7 @@ export default function ArtifactOverlappingCollection({
           specimens: childSpecs,
           rawEntity: art,
           isComingSoon: isArtifactComingSoon(art),
+          isDraft: art.status === "draft",
           launchDate: art.launchDate || "",
           launchAnnouncement: art.launchAnnouncement || "",
         };
@@ -199,7 +203,8 @@ export default function ArtifactOverlappingCollection({
     }
 
     const currentItem = displayItems[activeIdx];
-    if (!currentItem || currentItem.isComingSoon || currentItem.specimens.length === 0) {
+    const currentMaskComingSoon = Boolean(currentItem?.isComingSoon) && !isOwner;
+    if (!currentItem || currentMaskComingSoon || currentItem.specimens.length === 0) {
       setDesktopHoverCycleIndex(0);
       return;
     }
@@ -654,8 +659,9 @@ export default function ArtifactOverlappingCollection({
         >
           {displayItems.map((item, idx) => {
             const isCurrent = activeMobileIdx === idx;
+            const maskAsComingSoon = Boolean(item.isComingSoon) && !isOwner;
             const itemSelectedSpecId = selectedSpecimenMap[item.id];
-            const itemActiveSpec = item.isComingSoon
+            const itemActiveSpec = maskAsComingSoon
               ? null
               : item.specimens.find((s) => s.id === itemSelectedSpecId);
             const cardImg = itemActiveSpec?.images?.[0] || itemActiveSpec?.thumbnailImage || item.graphic;
@@ -673,14 +679,14 @@ export default function ArtifactOverlappingCollection({
                 data-preview-element="true"
                 data-artifact-index={idx}
                 className={`product-card artifact-card shrink-0 w-[78vw] max-w-[320px] snap-center aspect-[4/5] ${
-                  item.isComingSoon ? "bg-white" : "bg-brand-surface"
+                  maskAsComingSoon ? "bg-white" : "bg-brand-surface"
                 } border-3 border-brand-text transition-all duration-300 relative cursor-pointer ${
                   isCurrent
                     ? "shadow-[8px_8px_0px_#050505] scale-100 ring-2 ring-brand-accent"
                     : "shadow-[3px_3px_0px_#050505] opacity-80 scale-95"
                 }`}
               >
-                {item.isComingSoon ? (
+                {maskAsComingSoon ? (
                   /* Coming Soon Cover: White bg, Black "Artifact 00x" small + Orange "COMING SOON!" big, NO watermark */
                   <ComingSoonArtifactCover
                     artifactCode={artifactSequenceLabel}
@@ -708,10 +714,20 @@ export default function ArtifactOverlappingCollection({
                     )}
 
                     {/* Top Accession Tag */}
-                    <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1">
+                    <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 flex-wrap">
                       <span className="font-mono text-[8px] font-black bg-brand-surface text-brand-text px-1.5 py-0.5 border border-brand-text">
                         {item.artifactId}
                       </span>
+                      {item.isDraft && (
+                        <span className="font-mono text-[7.5px] font-black uppercase bg-amber-100 text-amber-900 px-1.5 py-0.5 border border-amber-500">
+                          DRAFT
+                        </span>
+                      )}
+                      {item.isComingSoon && (
+                        <span className="font-mono text-[7.5px] font-black uppercase bg-[#ff4500] text-white px-1.5 py-0.5 border border-brand-text">
+                          COMING SOON
+                        </span>
+                      )}
                       {itemActiveSpec && (
                         <span className="font-mono text-[7.5px] font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text">
                           {itemActiveSpec.medium}
@@ -741,14 +757,16 @@ export default function ArtifactOverlappingCollection({
           })}
         </div>
 
-        {/* Mobile Curatorial Dossier & Specimen Selector (Omitted on Coming Soon cards) */}
-        {activeMobileItem && !activeMobileItem.isComingSoon && (
+        {/* Mobile Curatorial Dossier & Specimen Selector (Omitted on public Coming Soon cards) */}
+        {activeMobileItem && (!activeMobileItem.isComingSoon || isOwner) && (
           <div className="mx-4 p-4 bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#050505] space-y-3 font-mono">
             {/* Header: Accession & Identity */}
             <div className="flex items-center justify-between text-[8.5px] text-brand-accent font-black uppercase tracking-widest border-b-2 border-brand-text pb-1.5">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
                 ARTIFACT // {String(activeMobileIdx + 1).padStart(2, "0")}
+                {activeMobileItem.isDraft && " [DRAFT]"}
+                {activeMobileItem.isComingSoon && " [COMING SOON]"}
               </span>
               <span className="text-brand-text/70">
                 {activeMobileItem.artifactId}
@@ -770,7 +788,7 @@ export default function ArtifactOverlappingCollection({
             </p>
 
             {/* SEPARATE SPECIMENS SELECTOR OR PRE-LAUNCH ANNOUNCEMENT */}
-            {activeMobileItem.isComingSoon ? (
+            {activeMobileItem.isComingSoon && !isOwner ? (
               <div className="border-t border-brand-text/20 pt-2.5 space-y-2">
                 <div className="bg-white border-2 border-brand-text p-3 flex items-center justify-between gap-2">
                   <div className="space-y-0.5">
@@ -981,19 +999,21 @@ export default function ArtifactOverlappingCollection({
             const baseOffset = SPECIMEN_OFFSETS[idx % SPECIMEN_OFFSETS.length];
             const artifactNum = String(idx + 1).padStart(2, "0");
             const isComingSoon = Boolean(item.isComingSoon);
+            const isDraft = Boolean(item.isDraft);
+            const maskAsComingSoon = isComingSoon && !isOwner;
             const artifactSequenceLabel = formatArtifactSequenceLabel(item.rawEntity, idx);
 
-            const selectedSpecId = isComingSoon ? null : selectedSpecimenMap[item.id];
+            const selectedSpecId = maskAsComingSoon ? null : selectedSpecimenMap[item.id];
             const childSpecimens = item.specimens;
             
             // Multi-angle cycling on centered artifact
-            const itemAngleSeq = isComingSoon ? [] : buildSpecimenAngleSequence(childSpecimens, item.graphic);
-            const isAutoCycling = !isComingSoon && isCentered && itemAngleSeq.length > 0 && !selectedSpecId;
+            const itemAngleSeq = maskAsComingSoon ? [] : buildSpecimenAngleSequence(childSpecimens, item.graphic);
+            const isAutoCycling = !maskAsComingSoon && isCentered && itemAngleSeq.length > 0 && !selectedSpecId;
             const currentAngleItem = isAutoCycling
               ? itemAngleSeq[desktopHoverCycleIndex % itemAngleSeq.length]
               : null;
 
-            const activeSpecimen = isComingSoon
+            const activeSpecimen = maskAsComingSoon
               ? null
               : selectedSpecId 
                 ? item.specimens.find((s) => s.id === selectedSpecId) || null 
@@ -1066,7 +1086,7 @@ export default function ArtifactOverlappingCollection({
                   revertToDefault();
                 }}
                 onClick={() => {
-                  if (isComingSoon) {
+                  if (maskAsComingSoon) {
                     if (!isCentered) shiftToArtifact(idx, true);
                     return;
                   }
@@ -1107,14 +1127,14 @@ export default function ArtifactOverlappingCollection({
                   data-preview-canvas="true"
                   data-specimen-preview="true"
                   className={`w-full h-full relative overflow-hidden flex items-center justify-center ${
-                    isComingSoon ? "bg-white" : "bg-brand-bg"
+                    maskAsComingSoon ? "bg-white" : "bg-brand-bg"
                   } border-2 border-brand-text rounded-none transition-all duration-300 ${
                     isCentered
                       ? "shadow-[10px_10px_0px_#050505,0_0_0_1.5px_#ff4500] opacity-100"
                       : "shadow-[5px_5px_0px_#050505] opacity-100"
                   }`}
                 >
-                  {isComingSoon ? (
+                  {maskAsComingSoon ? (
                     /* Coming Soon Cover: White bg, Black "Artifact 00x" small + Orange "COMING SOON!" big stacked, NO watermark */
                     <div data-preview-canvas="true" className="w-full h-full relative flex items-center justify-center bg-white rounded-none overflow-hidden">
                       <ComingSoonArtifactCover
@@ -1156,13 +1176,23 @@ export default function ArtifactOverlappingCollection({
                       )}
 
                       {/* Top Accession & Collection Badge */}
-                      <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 font-mono">
+                      <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 font-mono flex-wrap">
                         <span className="text-[8px] font-black uppercase bg-brand-surface text-brand-text px-2 py-0.5 rounded-none border border-brand-text shadow-[1px_1px_0px_#050505]">
                           {item.artifactId}
                         </span>
                         <span className="text-[7.5px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5 rounded-none">
                           {item.collectionName?.toUpperCase() || "CANONICAL"}
                         </span>
+                        {isDraft && (
+                          <span className="text-[7.5px] font-mono font-black uppercase bg-amber-100 text-amber-900 px-2 py-0.5 rounded-none border border-amber-500 shadow-[1px_1px_0px_#050505]">
+                            DRAFT
+                          </span>
+                        )}
+                        {isComingSoon && (
+                          <span className="text-[7.5px] font-mono font-black uppercase bg-[#ff4500] text-white px-2 py-0.5 rounded-none border border-brand-text shadow-[1px_1px_0px_#050505]">
+                            COMING SOON
+                          </span>
+                        )}
                         {activeSpecimen && (
                           <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent text-white px-2 py-0.5 rounded-none border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
                             {activeSpecimen.medium}
@@ -1231,9 +1261,9 @@ export default function ArtifactOverlappingCollection({
                     </div>
                   )}
 
-                  {/* CURATORIAL ARTIFACT DOSSIER (Shown only on centered live artifacts) */}
+                  {/* CURATORIAL ARTIFACT DOSSIER (Shown on centered artifacts — unmasked for studio owners) */}
                   <AnimatePresence>
-                    {isCentered && !isComingSoon && (
+                    {isCentered && !maskAsComingSoon && (
                       <motion.div
                         initial={{ y: 24, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
@@ -1247,10 +1277,14 @@ export default function ArtifactOverlappingCollection({
                         <div className="flex items-center justify-between text-[8.5px] text-brand-accent font-black uppercase tracking-widest border-b border-brand-text/20 pb-1">
                           <span className="flex items-center gap-1">
                             <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
-                            {isComingSoon ? `PRE-LAUNCH // ${artifactSequenceLabel.toUpperCase()}` : `ARTIFACT / ${artifactNum}`}
+                            {isDraft
+                              ? `DRAFT PREVIEW // ARTIFACT / ${artifactNum}`
+                              : isComingSoon
+                                ? `COMING SOON PREVIEW // ${artifactSequenceLabel.toUpperCase()}`
+                                : `ARTIFACT / ${artifactNum}`}
                           </span>
                           <span className="text-brand-text/60 font-bold">
-                            {isComingSoon ? (item.launchDate || "RELEASING SOON") : item.artifactId}
+                            {item.artifactId}
                           </span>
                         </div>
 
@@ -1259,23 +1293,19 @@ export default function ArtifactOverlappingCollection({
                             # {item.name}
                           </h3>
                           <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
-                            {isComingSoon
-                              ? "COMING SOON!"
-                              : activeSpecimen
-                                ? activeSpecimen.medium
-                                : `${childSpecimens.length} SPECIMENS`}
+                            {activeSpecimen
+                              ? activeSpecimen.medium
+                              : `${childSpecimens.length} SPECIMENS`}
                           </span>
                         </div>
 
                         <p className="text-[9.5px] font-bold text-brand-text/80 uppercase tracking-wide line-clamp-2 leading-tight border-l-2 border-brand-accent pl-2">
-                          {isComingSoon
-                            ? (item.launchAnnouncement || item.concept || "Upcoming artifact launch announcement.")
-                            : (item.concept || item.symbolicTagline || "Steadfast conviction materialized across multiple physical media.")}
+                          {item.concept || item.symbolicTagline || "Steadfast conviction materialized across multiple physical media."}
                         </p>
                       </div>
 
                       {/* Complete Set Acquisition Bar */}
-                      {!isComingSoon && setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
+                      {setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
                         <div className="bg-brand-accent/10 border border-brand-accent/40 p-1.5 flex items-center justify-between font-mono text-[8px]">
                           <div className="flex items-center gap-1 font-black text-brand-text uppercase">
                             <Box size={10} className="text-brand-accent" />
@@ -1287,46 +1317,37 @@ export default function ArtifactOverlappingCollection({
                         </div>
                       )}
 
-                      {/* Primary Action Buttons: Explore & Acquire (or Pre-launch Notice) */}
+                      {/* Primary Action Buttons: Explore & Acquire */}
                       <div className="pt-1 flex items-stretch gap-2">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               soundManager.playClick(0.14);
-                              onProductClick(item.rawEntity, !isComingSoon ? (selectedSpecId || undefined) : undefined);
+                              onProductClick(item.rawEntity, selectedSpecId || undefined);
                             }}
                             className="flex-1 py-2 px-2.5 bg-brand-text hover:bg-brand-bg text-brand-bg hover:text-brand-text text-[9px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                           >
                             <span>
-                              {isComingSoon
-                                ? "EXPLORE ANNOUNCEMENT"
-                                : activeSpecimen
-                                  ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
-                                  : "EXPLORE ARTIFACT & SPECIMENS"}
+                              {activeSpecimen
+                                ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+                                : "EXPLORE ARTIFACT & SPECIMENS"}
                             </span>
                             <MoveRight size={11} className="shrink-0" />
                           </button>
 
-                          {!isComingSoon ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                soundManager.playClick(0.14);
-                                triggerAcquire(item.rawEntity, selectedSpecId || undefined);
-                              }}
-                              className="shrink-0 py-2 px-3 bg-brand-accent hover:bg-brand-text text-white text-[9px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-                            >
-                              <ShoppingBag size={11} className="shrink-0" />
-                              <span>ACQUIRE</span>
-                            </button>
-                          ) : (
-                            <span className="shrink-0 py-2 px-2.5 bg-white text-[#ff4500] text-[8.5px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 whitespace-nowrap">
-                              <Clock size={10} className="shrink-0" />
-                              <span>PRE-LAUNCH</span>
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              soundManager.playClick(0.14);
+                              triggerAcquire(item.rawEntity, selectedSpecId || undefined);
+                            }}
+                            className="shrink-0 py-2 px-3 bg-brand-accent hover:bg-brand-text text-white text-[9px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                          >
+                            <ShoppingBag size={11} className="shrink-0" />
+                            <span>ACQUIRE</span>
+                          </button>
                       </div>
                     </motion.div>
                   )}
@@ -1335,7 +1356,7 @@ export default function ArtifactOverlappingCollection({
 
                 {/* ORBITING SPECIMEN SATELLITES AROUND CENTERED ARTIFACT */}
                 <AnimatePresence>
-                  {isCentered && !isComingSoon && childSpecimens.length > 0 && (
+                  {isCentered && !maskAsComingSoon && childSpecimens.length > 0 && (
                     <>
                       {/* Architectural Header floating above card */}
                       <motion.div

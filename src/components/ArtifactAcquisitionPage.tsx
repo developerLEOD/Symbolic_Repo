@@ -28,6 +28,7 @@ import { soundManager } from "../lib/soundEffects";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import { useAuth } from "../lib/AuthContext";
 
 interface ArtifactAcquisitionPageProps {
   artifact?: Artifact | null;
@@ -48,6 +49,7 @@ export default function ArtifactAcquisitionPage({
   onAddToCart,
   onOpenLedger
 }: ArtifactAcquisitionPageProps) {
+  const { isOwner } = useAuth();
   const [searchParams] = useSearchParams();
   const queryMode = searchParams.get("mode");
   const querySpecimen = searchParams.get("specimen") || searchParams.get("specimenId") || initialSpecimenId;
@@ -336,7 +338,7 @@ export default function ArtifactAcquisitionPage({
     return null;
   }
 
-  if (isArtifactComingSoon(artifact)) {
+  if (isArtifactComingSoon(artifact) && !isOwner) {
     const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
     return (
       <div className="min-h-screen bg-transparent text-brand-text font-mono pb-24">

@@ -58,10 +58,12 @@ export default function ArtifactDetail({
   const navigate = useNavigate();
   
   const isComingSoon = isArtifactComingSoon(artifact);
+  const isDraft = artifact.status === "draft";
+  const maskAsComingSoon = isComingSoon && !isOwner;
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
 
-  // Available child specimens (held back while pre-launch Coming Soon)
-  const childSpecimens = isComingSoon
+  // Available child specimens (held back from public visitors while pre-launch Coming Soon)
+  const childSpecimens = maskAsComingSoon
     ? []
     : specimens.filter(s => 
         s.parentArtifactId === artifact.id || 
@@ -74,14 +76,14 @@ export default function ArtifactDetail({
 
   // Active specimen selected (can also be "central_artwork")
   const [activeSpecimenId, setActiveSpecimenId] = useState<string>(() => {
-    if (isComingSoon) return "central_artwork";
+    if (maskAsComingSoon) return "central_artwork";
     if (initialSpecimenId && childSpecimens.some(s => s.id === initialSpecimenId)) {
       return initialSpecimenId;
     }
     return childSpecimens[0]?.id || (artifact.graphic ? "central_artwork" : "");
   });
 
-  const isViewingArtwork = isComingSoon || activeSpecimenId === "central_artwork";
+  const isViewingArtwork = maskAsComingSoon || activeSpecimenId === "central_artwork";
 
   // Selected specimen object
   const activeSpecimen = isViewingArtwork 
@@ -233,7 +235,13 @@ export default function ArtifactDetail({
                   CODE: {artifact.artifactId || "SYM-ART"}
                 </span>
                 <span className="font-mono text-[9.5px] font-black uppercase text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
-                  {isComingSoon ? "COMING SOON // PRE-LAUNCH" : `${childSpecimens.length} SPECIMENS`}
+                  {maskAsComingSoon
+                    ? "COMING SOON // PRE-LAUNCH"
+                    : isDraft
+                      ? `OWNER PREVIEW // DRAFT (${childSpecimens.length} SPECIMENS)`
+                      : isComingSoon
+                        ? `OWNER PREVIEW // COMING SOON (${childSpecimens.length} SPECIMENS)`
+                        : `${childSpecimens.length} SPECIMENS`}
                 </span>
               </div>
               <h1 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
@@ -252,12 +260,12 @@ export default function ArtifactDetail({
           </div>
 
           <p className="text-xs sm:text-sm font-mono font-bold uppercase text-brand-text/80 leading-relaxed max-w-4xl">
-            {isComingSoon
+            {maskAsComingSoon
               ? (artifact.launchAnnouncement || artifact.shortDescription || artifact.concept || artifact.description)
               : (artifact.shortDescription || artifact.concept || artifact.description)}
           </p>
 
-          {isComingSoon && (
+          {maskAsComingSoon && (
             <div className="mt-4 pt-4 border-t border-brand-text/20 flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 bg-white border-2 border-brand-text px-3 py-1.5 shadow-[2px_2px_0px_#050505]">
                 <Clock size={14} className="text-[#ff4500]" />
@@ -273,7 +281,7 @@ export default function ArtifactDetail({
         </div>
 
         {/* ─── 2. SPECIMEN SELECTION TABS & MEDIUM MATRIX (HORIZONTAL PREVIEWS) ─── */}
-        {!isComingSoon && (
+        {!maskAsComingSoon && (
         <div className="mb-8">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
@@ -440,10 +448,10 @@ export default function ArtifactDetail({
                 data-preview-canvas="true"
                 data-specimen-preview="true"
                 className={`relative aspect-[4/5] ${
-                  isComingSoon ? "bg-white" : "bg-brand-surface"
+                  maskAsComingSoon ? "bg-white" : "bg-brand-surface"
                 } border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center justify-center overflow-hidden`}
               >
-                {isComingSoon ? (
+                {maskAsComingSoon ? (
                   /* Coming Soon Cover: Pure white bg, Black "Artifact 00x" + Orange "COMING SOON!", NO watermark */
                   <ComingSoonArtifactCover
                     artifactCode={artifactSequenceLabel}
