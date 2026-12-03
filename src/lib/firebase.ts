@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { getFirestore, doc, getDocFromServer } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { isFirestoreQuotaExceeded } from "./firestoreCircuitBreaker";
 
 const app = initializeApp(firebaseConfig);
 
@@ -14,6 +15,7 @@ export const auth = getAuth(app);
 
 // Connection health check path per Firebase Skill mandate
 export async function testConnection() {
+  if (isFirestoreQuotaExceeded()) return;
   try {
     await getDocFromServer(doc(db, "test", "connection"));
   } catch (error) {

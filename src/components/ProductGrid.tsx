@@ -10,7 +10,6 @@ import {
   normalizeProductCategory, 
   normalizeProductCollection, 
   isProductLive, 
-  fetchProducts,
   fetchCategories,
   getCachedProducts,
   CANONICAL_CATEGORIES
@@ -20,6 +19,7 @@ import {
   fetchSpecimens, 
   getCachedArtifacts, 
   getCachedSpecimens,
+  convertArtifactsAndSpecimensToProducts,
   isArtifactComingSoon,
   formatArtifactSequenceLabel
 } from "../lib/artifactService";
@@ -94,12 +94,12 @@ export default function ProductGrid({
   const syncArchiveData = useCallback(async () => {
     try {
       setReverifying(true);
-      const [loadedCats, prods, arts, specs] = await Promise.all([
+      const [loadedCats, arts, specs] = await Promise.all([
         fetchCategories(),
-        fetchProducts(),
         fetchArtifacts(),
         fetchSpecimens()
       ]);
+      const prods = convertArtifactsAndSpecimensToProducts(arts || [], specs || []);
 
       if (loadedCats && loadedCats.length > 0) {
         setCategories(loadedCats);

@@ -41,16 +41,27 @@ export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
   description: "Give a fellow seeker 10% acquisition concession; unlock 20% patron reward once 3 seekers join."
 };
 
+const REFERRAL_TTL_MS = 5 * 60 * 1000;
+let memoryReferralSettingsCache: ReferralSettings | null = null;
+let lastReferralFetchTime = 0;
+let hasLoadedRemoteReferralSettings = false;
+let inFlightReferralPromise: Promise<ReferralSettings> | null = null;
+
 /**
  * Get cached referral settings synchronously
  */
 export function getCachedReferralSettings(): ReferralSettings {
+  if (memoryReferralSettingsCache) {
+    return memoryReferralSettingsCache;
+  }
   if (typeof window === "undefined") return DEFAULT_REFERRAL_SETTINGS;
   try {
     const raw = localStorage.getItem(REFERRAL_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_REFERRAL_SETTINGS, ...parsed };
+      const merged = { ...DEFAULT_REFERRAL_SETTINGS, ...parsed };
+      memoryReferralSettingsCache = merged;
+      return merged;
     }
   } catch {}
   return DEFAULT_REFERRAL_SETTINGS;
@@ -60,6 +71,7 @@ export function getCachedReferralSettings(): ReferralSettings {
  * Cache referral settings locally
  */
 export function setCachedReferralSettings(settings: ReferralSettings): void {
+  memoryReferralSettingsCache = settings;
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(REFERRAL_CACHE_KEY, JSON.stringify(settings));
@@ -67,29 +79,60 @@ export function setCachedReferralSettings(settings: ReferralSettings): void {
 }
 
 /**
- * Fetch referral settings with offline fallback
+ * Fetch referral settings with TTL cache, coalescing, and offline fallback
  */
-export async function getReferralSettings(): Promise<ReferralSettings> {
+export async function getReferralSettings(forceServer: boolean = false): Promise<ReferralSettings> {
   const cached = getCachedReferralSettings();
+  const now = Date.now();
+
+  if (
+    !forceServer &&
+    memoryReferralSettingsCache &&
+    hasLoadedRemoteReferralSettings &&
+    now - lastReferralFetchTime < REFERRAL_TTL_MS
+  ) {
+    return memoryReferralSettingsCache;
+  }
+
   if (isFirestoreQuotaExceeded()) {
     return cached;
   }
 
-  try {
-    const docRef = doc(db, "settings", "referral");
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      const data = { ...DEFAULT_REFERRAL_SETTINGS, ...snap.data() } as ReferralSettings;
-      setCachedReferralSettings(data);
-      return data;
-    }
-  } catch (err) {
-    if (isQuotaError(err)) {
-      markFirestoreQuotaExceeded();
-    }
-    console.warn("Could not fetch referral settings from Firestore, using cached defaults:", err);
+  if (!forceServer && inFlightReferralPromise) {
+    return inFlightReferralPromise;
   }
-  return cached;
+
+  const run = async (): Promise<ReferralSettings> => {
+    try {
+      const docRef = doc(db, "settings", "referral");
+      const snap = await getDoc(docRef);
+      hasLoadedRemoteReferralSettings = true;
+      lastReferralFetchTime = Date.now();
+      if (snap.exists()) {
+        const data = { ...DEFAULT_REFERRAL_SETTINGS, ...snap.data() } as ReferralSettings;
+        setCachedReferralSettings(data);
+        return data;
+      }
+      memoryReferralSettingsCache = cached;
+      return cached;
+    } catch (err) {
+      if (isQuotaError(err)) {
+        markFirestoreQuotaExceeded();
+      }
+      console.warn("Could not fetch referral settings from Firestore, using cached defaults:", err);
+      return cached;
+    }
+  };
+
+  if (forceServer) {
+    return run();
+  }
+
+  inFlightReferralPromise = run().finally(() => {
+    inFlightReferralPromise = null;
+  });
+
+  return inFlightReferralPromise;
 }
 
 /**
@@ -107,6 +150,8 @@ export async function updateReferralSettings(
     updatedBy: updatedBy || current.updatedBy || "owner"
   };
 
+  lastReferralFetchTime = Date.now();
+  hasLoadedRemoteReferralSettings = true;
   setCachedReferralSettings(updated);
 
   if (!isFirestoreQuotaExceeded()) {
@@ -125,7 +170,7 @@ export async function updateReferralSettings(
 }
 
 /**
- * Subscribe to referral settings (Local-cache safe, no runaway reads)
+ * Subscribe to referral settings (Local-cache safe, TTL-coalesced, no runaway reads)
  */
 export function subscribeReferralSettings(
   callback: (settings: ReferralSettings) => void
@@ -133,9 +178,9 @@ export function subscribeReferralSettings(
   // Always emit cached settings immediately
   callback(getCachedReferralSettings());
 
-  // Optionally fetch once in background if quota is healthy
+  // Optionally fetch once per TTL window if quota is healthy
   if (!isFirestoreQuotaExceeded()) {
-    getReferralSettings().then(callback).catch(() => {});
+    getReferralSettings(false).then(callback).catch(() => {});
   }
 
   return () => {};

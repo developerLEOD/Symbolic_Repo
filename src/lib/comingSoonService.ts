@@ -29,14 +29,25 @@ function normalizeCampaign(raw: any): ComingSoonCampaignConfig {
   };
 }
 
+const CAMPAIGN_TTL_MS = 5 * 60 * 1000;
+let memoryCampaignCache: ComingSoonCampaignConfig | null = null;
+let lastCampaignFetchTime = 0;
+let hasLoadedRemoteCampaign = false;
+let inFlightCampaignPromise: Promise<ComingSoonCampaignConfig> | null = null;
+
 export function getCodeCampaignConfig(): ComingSoonCampaignConfig {
+  if (memoryCampaignCache) {
+    return memoryCampaignCache;
+  }
   if (typeof window !== "undefined") {
     try {
       const cached = localStorage.getItem(COMING_SOON_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && typeof parsed === "object") {
-          return normalizeCampaign(parsed);
+          const normalized = normalizeCampaign(parsed);
+          memoryCampaignCache = normalized;
+          return normalized;
         }
       }
     } catch {}
@@ -47,6 +58,7 @@ export function getCodeCampaignConfig(): ComingSoonCampaignConfig {
 export const getCachedComingSoonCampaign = getCodeCampaignConfig;
 
 function persistCampaignLocal(cfg: ComingSoonCampaignConfig) {
+  memoryCampaignCache = cfg;
   if (typeof window !== "undefined" && window.localStorage) {
     try {
       localStorage.setItem(COMING_SOON_CACHE_KEY, JSON.stringify(cfg));
@@ -54,64 +66,92 @@ function persistCampaignLocal(cfg: ComingSoonCampaignConfig) {
   }
 }
 
-export async function fetchComingSoonCampaign(_forceServer: boolean = false): Promise<ComingSoonCampaignConfig> {
+export async function fetchComingSoonCampaign(forceServer: boolean = false): Promise<ComingSoonCampaignConfig> {
   if (typeof window === "undefined") {
     return DEFAULT_CAMPAIGN;
   }
 
-  let best = getCodeCampaignConfig();
-
-  // 1. Check live server JSON endpoint (/api/coming-soon-config -> public/coming-soon-config.json)
-  try {
-    const resp = await fetch("/api/coming-soon-config", {
-      headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
-      cache: "no-store",
-    });
-    const contentType = resp.headers.get("content-type") || "";
-    if (resp.ok && contentType.includes("application/json")) {
-      const data = await resp.json();
-      const parsed = normalizeCampaign(data);
-      if (parsed.updatedAt >= best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
-        best = parsed;
-      }
-    }
-  } catch {}
-
-  // 2. Fallback to static /coming-soon-config.json
-  try {
-    const staticResp = await fetch("/coming-soon-config.json", {
-      headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
-      cache: "no-store",
-    });
-    const contentType = staticResp.headers.get("content-type") || "";
-    if (staticResp.ok && contentType.includes("application/json")) {
-      const data = await staticResp.json();
-      const parsed = normalizeCampaign(data);
-      if (parsed.updatedAt > best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
-        best = parsed;
-      }
-    }
-  } catch {}
-
-  // 3. Cross-browser sync via Firestore settings/coming_soon if newer
-  if (!isFirestoreQuotaExceeded()) {
-    try {
-      const snap = await getDoc(doc(db, "settings", "coming_soon"));
-      if (snap.exists()) {
-        const remote = normalizeCampaign(snap.data());
-        if (remote.updatedAt > best.updatedAt) {
-          best = remote;
-        }
-      }
-    } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-      }
-    }
+  const now = Date.now();
+  if (
+    !forceServer &&
+    memoryCampaignCache &&
+    hasLoadedRemoteCampaign &&
+    now - lastCampaignFetchTime < CAMPAIGN_TTL_MS
+  ) {
+    return memoryCampaignCache;
   }
 
-  persistCampaignLocal(best);
-  return best;
+  if (!forceServer && inFlightCampaignPromise) {
+    return inFlightCampaignPromise;
+  }
+
+  const run = async (): Promise<ComingSoonCampaignConfig> => {
+    let best = getCodeCampaignConfig();
+
+    // 1. Check live server JSON endpoint (/api/coming-soon-config -> public/coming-soon-config.json)
+    try {
+      const resp = await fetch("/api/coming-soon-config", {
+        headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+        cache: "no-store",
+      });
+      const contentType = resp.headers.get("content-type") || "";
+      if (resp.ok && contentType.includes("application/json")) {
+        const data = await resp.json();
+        const parsed = normalizeCampaign(data);
+        if (parsed.updatedAt >= best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
+          best = parsed;
+        }
+      }
+    } catch {}
+
+    // 2. Fallback to static /coming-soon-config.json
+    try {
+      const staticResp = await fetch("/coming-soon-config.json", {
+        headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+        cache: "no-store",
+      });
+      const contentType = staticResp.headers.get("content-type") || "";
+      if (staticResp.ok && contentType.includes("application/json")) {
+        const data = await staticResp.json();
+        const parsed = normalizeCampaign(data);
+        if (parsed.updatedAt > best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
+          best = parsed;
+        }
+      }
+    } catch {}
+
+    // 3. Cross-browser sync via Firestore settings/coming_soon if newer (once per TTL window or forced)
+    if (!isFirestoreQuotaExceeded()) {
+      try {
+        const snap = await getDoc(doc(db, "settings", "coming_soon"));
+        if (snap.exists()) {
+          const remote = normalizeCampaign(snap.data());
+          if (remote.updatedAt > best.updatedAt) {
+            best = remote;
+          }
+        }
+        hasLoadedRemoteCampaign = true;
+      } catch (err) {
+        if (isQuotaError(err)) {
+          markFirestoreQuotaExceeded();
+        }
+      }
+    }
+
+    lastCampaignFetchTime = Date.now();
+    hasLoadedRemoteCampaign = true;
+    persistCampaignLocal(best);
+    return best;
+  };
+
+  if (forceServer) {
+    return run();
+  }
+
+  inFlightCampaignPromise = run().finally(() => {
+    inFlightCampaignPromise = null;
+  });
+  return inFlightCampaignPromise;
 }
 
 export async function saveComingSoonCampaign(
@@ -131,6 +171,8 @@ export async function saveComingSoonCampaign(
     updatedAt: Date.now(),
   };
 
+  lastCampaignFetchTime = Date.now();
+  hasLoadedRemoteCampaign = true;
   persistCampaignLocal(next);
 
   if (typeof window !== "undefined") {

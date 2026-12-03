@@ -31,6 +31,14 @@ import {
 } from "../lib/referralService";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { soundManager } from "../lib/soundEffects";
+import {
+  isFirestoreQuotaExceeded,
+  markFirestoreQuotaExceeded,
+  isQuotaError,
+} from "../lib/firestoreCircuitBreaker";
+
+const ORDERS_CACHE_TTL_MS = 5 * 60 * 1000;
+const userOrdersMemoryCache = new Map<string, { orders: Order[]; fetchedAt: number }>();
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -200,31 +208,42 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
 
     let isMounted = true;
 
+    const cachedEntry = userOrdersMemoryCache.get(user.uid);
+    if (cachedEntry && Date.now() - cachedEntry.fetchedAt < ORDERS_CACHE_TTL_MS) {
+      setOrders(cachedEntry.orders);
+      setLoadingOrders(false);
+      return;
+    }
+
     const fetchOrders = async () => {
       setLoadingOrders(true);
       try {
         const ordersRef = collection(db, "orders");
         let rawOrders: any[] = [];
 
-        // Primary Query: Fetch orders associated with the user's UID
-        try {
-          if (user.uid) {
-            const q1 = query(ordersRef, where("userId", "==", user.uid));
-            const snap1 = await getDocs(q1);
-            rawOrders = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          }
-        } catch (err1) {
-          console.warn("Could not query orders by userId:", err1);
-        }
-
-        // Secondary Query: If user has an email and no orders by UID were found, check by customer email
-        if (rawOrders.length === 0 && user.email) {
+        if (!isFirestoreQuotaExceeded()) {
+          // Primary Query: Fetch orders associated with the user's UID
           try {
-            const q2 = query(ordersRef, where("customerInfo.email", "==", user.email));
-            const snap2 = await getDocs(q2);
-            rawOrders = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          } catch (err2) {
-            console.warn("Could not query orders by email:", err2);
+            if (user.uid) {
+              const q1 = query(ordersRef, where("userId", "==", user.uid));
+              const snap1 = await getDocs(q1);
+              rawOrders = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            }
+          } catch (err1) {
+            if (isQuotaError(err1)) markFirestoreQuotaExceeded();
+            console.warn("Could not query orders by userId:", err1);
+          }
+
+          // Secondary Query: If user has an email and no orders by UID were found, check by customer email
+          if (rawOrders.length === 0 && user.email && !isFirestoreQuotaExceeded()) {
+            try {
+              const q2 = query(ordersRef, where("customerInfo.email", "==", user.email));
+              const snap2 = await getDocs(q2);
+              rawOrders = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            } catch (err2) {
+              if (isQuotaError(err2)) markFirestoreQuotaExceeded();
+              console.warn("Could not query orders by email:", err2);
+            }
           }
         }
 
@@ -249,6 +268,8 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
 
         // Sort by createdAt descending
         safeOrders.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        userOrdersMemoryCache.set(user.uid, { orders: safeOrders, fetchedAt: Date.now() });
 
         if (isMounted) {
           setOrders(safeOrders);

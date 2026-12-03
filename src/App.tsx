@@ -415,7 +415,7 @@ function StorefrontApp() {
       console.log(`Checking Firestore Database: "${dbId}" on Project: "${projId}"`);
       const startTime = performance.now();
       try {
-        const liveArtifacts = await fetchArtifacts(true);
+        const liveArtifacts = await fetchArtifacts(false);
         const duration = Math.round(performance.now() - startTime);
         console.log(`✅ [fetchArtifacts() VERIFIED] Successfully retrieved ${liveArtifacts.length} artifacts in ${duration}ms:`);
         console.table(

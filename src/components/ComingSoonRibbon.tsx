@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Artifact, ComingSoonCampaignConfig } from "../types";
 import {
+  ARTIFACTS_CACHE_KEY,
+  CATALOG_OVERRIDES_KEY,
   fetchArtifacts,
   formatArtifactSequenceLabel,
   getCachedArtifacts,
@@ -28,13 +30,13 @@ export function useComingSoonCampaignState() {
   useEffect(() => {
     let active = true;
 
-    const syncAll = (force: boolean = false) => {
-      fetchArtifacts(force)
+    const syncAll = () => {
+      fetchArtifacts(false)
         .then((list) => {
           if (active) setArtifacts(list);
         })
         .catch(() => {});
-      fetchComingSoonCampaign(force)
+      fetchComingSoonCampaign(false)
         .then((cfg) => {
           if (active) setCampaign(cfg);
         })
@@ -44,14 +46,14 @@ export function useComingSoonCampaignState() {
         });
     };
 
-    syncAll(false);
+    syncAll();
 
     const handleArtifactsUpdated = (e: Event) => {
       const detail = (e as CustomEvent<Artifact[]>)?.detail;
       if (active && Array.isArray(detail)) {
         setArtifacts(detail);
-      } else {
-        fetchArtifacts(false).then((list) => active && setArtifacts(list)).catch(() => {});
+      } else if (active) {
+        setArtifacts(getCachedArtifacts());
       }
       if (active) setCampaign(getCachedComingSoonCampaign());
     };
@@ -73,30 +75,19 @@ export function useComingSoonCampaignState() {
         } catch {
           setCampaign(getCachedComingSoonCampaign());
         }
-      } else if (e.key === "sym_artifacts_cache_v1") {
-        fetchArtifacts(false).then((list) => active && setArtifacts(list)).catch(() => {});
-      }
-    };
-
-    const handleFocusRefresh = () => syncAll(true);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        syncAll(true);
+      } else if (e.key === ARTIFACTS_CACHE_KEY || e.key === CATALOG_OVERRIDES_KEY) {
+        setArtifacts(getCachedArtifacts());
       }
     };
 
     window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
     window.addEventListener("sym_campaign_updated", handleCampaignUpdated);
     window.addEventListener("storage", handleStorage);
-    window.addEventListener("focus", handleFocusRefresh);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       active = false;
       window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
       window.removeEventListener("sym_campaign_updated", handleCampaignUpdated);
       window.removeEventListener("storage", handleStorage);
-      window.removeEventListener("focus", handleFocusRefresh);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

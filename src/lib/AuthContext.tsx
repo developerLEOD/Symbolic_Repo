@@ -10,7 +10,7 @@ import {
   updateProfile,
   onAuthStateChanged
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { UserProfile } from "../types";
 import { generateUserReferralCode } from "./referralService";
@@ -101,6 +101,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [isQuotaExceeded, setIsQuotaExceeded] = useState<boolean>(false);
   const quotaExceededRef = useRef<boolean>(false);
+  const lastSyncedUidRef = useRef<string | null>(null);
+  const lastSyncedAtRef = useRef<number>(0);
+  const inFlightSyncRef = useRef<{ uid: string; promise: Promise<void> } | null>(null);
 
   const isOwner = Boolean(
     (user?.email && isOwnerEmail(user.email)) ||
@@ -108,12 +111,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (userProfile?.email && isOwnerEmail(userProfile.email))
   );
 
-  // Sync user profile document with robust local fallback during quota exhaustion
+  // Sync user profile document with 5-minute TTL, request coalescing, and robust local fallback
   const syncUserProfile = async (firebaseUser: User, additionalData?: Partial<UserProfile>) => {
-    try {
-      const userDocRef = doc(db, "users", firebaseUser.uid);
-      const userDoc = await getDoc(userDocRef);
-      const userRole = isOwnerEmail(firebaseUser.email) ? "admin" : "customer";
+    const now = Date.now();
+    if (
+      !additionalData &&
+      lastSyncedUidRef.current === firebaseUser.uid &&
+      now - lastSyncedAtRef.current < 5 * 60 * 1000
+    ) {
+      const cached = getCachedProfile(firebaseUser.uid);
+      if (cached) {
+        setUserProfile((prev) => prev || cached);
+        return;
+      }
+    }
+
+    if (!additionalData && inFlightSyncRef.current?.uid === firebaseUser.uid) {
+      return inFlightSyncRef.current.promise;
+    }
+
+    const executeSync = async () => {
+      try {
+        if (isFirestoreQuotaExceeded() || quotaExceededRef.current) {
+          throw new Error("Quota limit exceeded");
+        }
+        const userDocRef = doc(db, "users", firebaseUser.uid);
+        const userDoc = await getDoc(userDocRef);
+        const userRole = isOwnerEmail(firebaseUser.email) ? "admin" : "customer";
 
       if (!userDoc.exists()) {
         const generatedCode = generateUserReferralCode({
@@ -194,6 +218,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.setItem("sym_user_referral_code", userReferralCode);
         }
       }
+      lastSyncedUidRef.current = firebaseUser.uid;
+      lastSyncedAtRef.current = Date.now();
     } catch (err) {
       if (isFirestoreQuotaExceededError(err) || isQuotaError(err)) {
         markFirestoreQuotaExceeded();
@@ -241,57 +267,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem("sym_user_referral_code", fallbackCode);
       }
     }
+    };
+
+    const syncPromise = executeSync();
+    if (!additionalData) {
+      inFlightSyncRef.current = { uid: firebaseUser.uid, promise: syncPromise };
+      try {
+        await syncPromise;
+      } finally {
+        if (inFlightSyncRef.current?.promise === syncPromise) {
+          inFlightSyncRef.current = null;
+        }
+      }
+    } else {
+      await syncPromise;
+    }
   };
 
   useEffect(() => {
-    let profileUnsub: (() => void) | null = null;
-
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
-      if (profileUnsub) {
-        profileUnsub();
-        profileUnsub = null;
-      }
 
       if (currentUser) {
         await syncUserProfile(currentUser);
-
-        // Only attach live real-time listener if quota is not exceeded
-        if (!quotaExceededRef.current) {
-          try {
-            const userDocRef = doc(db, "users", currentUser.uid);
-            profileUnsub = onSnapshot(userDocRef, (snap) => {
-              if (snap.exists()) {
-                const data = snap.data() as UserProfile;
-                setUserProfile((prev) => {
-                  const updated: UserProfile = {
-                    ...(prev || {}),
-                    ...data,
-                    uid: currentUser.uid,
-                    referralsCount: typeof data.referralsCount === "number" ? data.referralsCount : 0,
-                    referralVisitsCount: typeof data.referralVisitsCount === "number" ? data.referralVisitsCount : 0
-                  };
-                  saveCachedProfile(updated);
-                  return updated;
-                });
-                if (data.referralCode && typeof window !== "undefined") {
-                  localStorage.setItem("sym_user_referral_code", data.referralCode);
-                }
-              }
-            }, (err) => {
-              if (isFirestoreQuotaExceededError(err)) {
-                setIsQuotaExceeded(true);
-                quotaExceededRef.current = true;
-                console.warn("User profile snapshot: Firestore free quota reached. Operating in offline cache mode.");
-              } else {
-                console.warn("User profile snapshot warning:", err);
-              }
-            });
-          } catch (snapshotErr) {
-            console.warn("Could not initiate profile snapshot listener:", snapshotErr);
-          }
-        }
       } else {
+        lastSyncedUidRef.current = null;
+        lastSyncedAtRef.current = 0;
         setUserProfile(null);
       }
       setLoading(false);
@@ -299,7 +300,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       unsubscribe();
-      if (profileUnsub) profileUnsub();
     };
   }, []);
 
@@ -325,6 +325,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutUser = async () => {
     await signOut(auth);
+    lastSyncedUidRef.current = null;
+    lastSyncedAtRef.current = 0;
     setUser(null);
     setUserProfile(null);
   };

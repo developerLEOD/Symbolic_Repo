@@ -670,11 +670,9 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
     };
 
     window.addEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-    window.addEventListener("focus", syncArtifacts);
     return () => {
       active = false;
       window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
-      window.removeEventListener("focus", syncArtifacts);
     };
   }, []);
 
@@ -725,17 +723,11 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       }
     };
 
-    const handleFocus = () => {
-      fetchLatest();
-    };
-
     window.addEventListener("sym_hero_config_updated", handleConfigEvent);
-    window.addEventListener("focus", handleFocus);
 
     return () => {
       mounted = false;
       window.removeEventListener("sym_hero_config_updated", handleConfigEvent);
-      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 

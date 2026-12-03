@@ -21,6 +21,8 @@ import {
   FIRESTORE_DATABASE_ID,
   FIRESTORE_PROJECT_ID
 } from "./artifactService";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "./firebase";
 import { 
   isFirestoreQuotaExceeded, 
   markFirestoreQuotaExceeded, 
@@ -305,6 +307,53 @@ export async function fetchProductVariants(productId: string): Promise<ProductVa
   }
 
   return variants;
+}
+
+const firestoreVariantsCache = new Map<string, ProductVariant[]>();
+const inFlightVariantsCache = new Map<string, Promise<ProductVariant[]>>();
+
+/**
+ * Cached lookup for legacy Firestore `/products/{id}/variants` subcollections.
+ * Skips synthetic `spec_` / `art_` IDs generated from the Artifact/Specimen model.
+ */
+export async function fetchFirestoreProductVariantsCached(productId: string): Promise<ProductVariant[]> {
+  if (!productId || productId.startsWith("spec_") || productId.startsWith("art_")) {
+    return [];
+  }
+
+  const cached = firestoreVariantsCache.get(productId);
+  if (cached) {
+    return cached;
+  }
+
+  if (isFirestoreQuotaExceeded()) {
+    return [];
+  }
+
+  const inFlight = inFlightVariantsCache.get(productId);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = (async () => {
+    try {
+      const snap = await getDocs(collection(db, "products", productId, "variants"));
+      const vars = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProductVariant));
+      firestoreVariantsCache.set(productId, vars);
+      return vars;
+    } catch (err) {
+      if (isQuotaError(err)) {
+        markFirestoreQuotaExceeded();
+      }
+      firestoreVariantsCache.set(productId, []);
+      return [];
+    } finally {
+      inFlightVariantsCache.delete(productId);
+    }
+  })();
+
+  inFlightVariantsCache.set(productId, promise);
+  return promise;
 }
 
 /**

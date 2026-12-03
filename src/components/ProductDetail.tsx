@@ -23,11 +23,9 @@ import {
   MessageCircle
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "../lib/firebase";
 import { Product, ProductVariant, CartItem } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
-import { normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
+import { fetchFirestoreProductVariantsCached, normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
 import { soundManager } from "../lib/soundEffects";
 import { PRESET_SYMBOL_KNOWLEDGE } from "../lib/symbolKnowledge";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -148,12 +146,11 @@ export default function ProductDetail({
     product.statement || 
     "STEADFAST CONVICTION, MATERIALIZED.";
 
-  // Fetch product variants from Firestore
+  // Fetch product variants from Firestore (cached, skips synthetic spec_/art_ IDs)
   useEffect(() => {
     const fetchVariants = async () => {
       try {
-        const querySnapshot = await getDocs(collection(db, "products", product.id, "variants"));
-        const vars = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductVariant));
+        const vars = await fetchFirestoreProductVariantsCached(product.id);
         setVariants(vars);
         
         if (vars.length > 0) {
