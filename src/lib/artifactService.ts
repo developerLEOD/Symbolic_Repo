@@ -955,7 +955,7 @@ let memorySpecimens: Specimen[] | null = null;
 export function getCachedArtifacts(): Artifact[] {
   const deletedSet = new Set(readLocalOverrides().deletedArtifactIds);
   if (memoryArtifacts !== null) {
-    return memoryArtifacts.filter((a) => !deletedSet.has(a.id) && !deletedSet.has(a.artifactId));
+    return memoryArtifacts.filter((a) => !deletedSet.has(a.id));
   }
   if (typeof window !== "undefined" && window.localStorage) {
     try {
@@ -963,18 +963,18 @@ export function getCachedArtifacts(): Artifact[] {
       if (saved !== null) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const filtered = parsed.filter((a: Artifact) => !deletedSet.has(a.id) && !deletedSet.has(a.artifactId));
+          const filtered = parsed.filter((a: Artifact) => !deletedSet.has(a.id));
           memoryArtifacts = filtered;
           return filtered;
         }
       }
     } catch {}
   }
-  const codeArts = getCodeArtifacts().filter((a) => !deletedSet.has(a.id) && !deletedSet.has(a.artifactId));
+  const codeArts = getCodeArtifacts().filter((a) => !deletedSet.has(a.id));
   if (codeArts && codeArts.length > 0) {
     return codeArts;
   }
-  return SEED_ARTIFACTS.filter((a) => !deletedSet.has(a.id) && !deletedSet.has(a.artifactId));
+  return SEED_ARTIFACTS.filter((a) => !deletedSet.has(a.id));
 }
 
 export function getCachedSpecimens(): Specimen[] {
@@ -1183,7 +1183,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
   // Helper to merge candidate artifact records by newest updatedAt while preserving valid images
   const mergeCandidate = (candidate: any) => {
     if (!candidate || !candidate.id) return;
-    if (deletedSet.has(candidate.id) || deletedSet.has(candidate.artifactId)) return;
+    if (deletedSet.has(candidate.id)) return;
     const prev = overrideMap.get(candidate.id);
     const prevTs = prev?.updatedAt || 0;
     const nextTs = candidate.updatedAt || 0;
@@ -1241,7 +1241,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 
   const codeIds = new Set(codeList.map((a) => a.id));
   const mergedCode = codeList
-    .filter((c) => !deletedSet.has(c.id) && !deletedSet.has(c.artifactId))
+    .filter((c) => !deletedSet.has(c.id))
     .map((c) => {
       const ov = overrideMap.get(c.id);
       if (!ov) return c;
@@ -1255,7 +1255,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 
   const extraAdded: Artifact[] = [];
   overrideMap.forEach((ov, id) => {
-    if (!codeIds.has(id) && !deletedSet.has(id) && !deletedSet.has(ov.artifactId)) {
+    if (!codeIds.has(id) && !deletedSet.has(id)) {
       extraAdded.push(normalizeArtifact(ov));
     }
   });
@@ -1421,7 +1421,7 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
   await saveCatalogOverrides((prev) => ({
     ...prev,
     deletedArtifactIds: prev.deletedArtifactIds.filter(
-      (id) => id !== sanitized.id && id !== sanitized.artifactId
+      (id) => id !== sanitized.id
     ),
     artifactOverrides: {
       ...prev.artifactOverrides,
@@ -1464,14 +1464,13 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
   const currentArts = getCachedArtifacts();
   const targetArt = currentArts.find((a) => a.id === artifactId || a.artifactId === artifactId);
-  const idsToDelete = Array.from(
-    new Set([artifactId, targetArt?.id, targetArt?.artifactId].filter(Boolean) as string[])
-  );
+  const uniqueIdToDelete = targetArt?.id || artifactId;
+  const idsToDelete = [uniqueIdToDelete];
 
   const allSpecs = getCachedSpecimens();
   const childSpecIds = cascadeDeleteSpecimens
     ? allSpecs
-        .filter((s) => idsToDelete.includes(s.parentArtifactId) || targetArt?.specimenIds?.includes(s.id))
+        .filter((s) => s.parentArtifactId === uniqueIdToDelete || s.parentArtifactId === targetArt?.artifactId || targetArt?.specimenIds?.includes(s.id))
         .map((s) => s.id)
     : [];
 
@@ -1489,7 +1488,7 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
     };
   });
 
-  const updatedArtifacts = currentArts.filter((a) => !idsToDelete.includes(a.id) && !idsToDelete.includes(a.artifactId));
+  const updatedArtifacts = currentArts.filter((a) => !idsToDelete.includes(a.id));
   saveArtifactsToCache(updatedArtifacts);
 
   if (cascadeDeleteSpecimens) {
@@ -1503,10 +1502,10 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 
   if (auth.currentUser && !isFirestoreQuotaExceeded()) {
     try {
-      await deleteDoc(doc(db, "artifacts", targetArt?.id || artifactId));
+      await deleteDoc(doc(db, "artifacts", uniqueIdToDelete));
       for (const sid of childSpecIds) {
         await deleteDoc(doc(db, "specimens", sid)).catch(() => {});
-        await deleteDoc(doc(db, "artifacts", targetArt?.id || artifactId, "specimens", sid)).catch(() => {});
+        await deleteDoc(doc(db, "artifacts", uniqueIdToDelete, "specimens", sid)).catch(() => {});
       }
     } catch (err) {
       if (isQuotaError(err)) markFirestoreQuotaExceeded();
