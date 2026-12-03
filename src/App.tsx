@@ -289,7 +289,7 @@ function StudioSubUrlRouteView({
 }: {
   categories: Category[];
   onProductPublished: () => void;
-  overrideTab?: "artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero";
+  overrideTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero";
 }) {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
@@ -302,6 +302,7 @@ function StudioSubUrlRouteView({
       onProductPublished={onProductPublished}
       categories={categories}
       initialTab={activeTab}
+      layoutMode="page"
       onTabChange={(newTab) => {
         if (newTab === "hero") navigate("/studio/hero");
         else navigate(`/studio/${newTab}`);
@@ -692,24 +693,26 @@ function StorefrontApp() {
         </div>
       )}
 
-      <Header 
-        onCartClick={() => setIsCartOpen(true)} 
-        cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
-        onOwnerClick={() => navigate("/studio")}
-        onAuthClick={() => {
-          if (user) {
-            setProfileInitialTab("orders");
-            setIsProfileOpen(true);
-          } else {
-            setAuthDefaultTab("signin");
-            setIsAuthOpen(true);
-          }
-        }}
-        onReferralClick={handleOpenReferral}
-      />
+      {!isStudioRoute && (
+        <Header 
+          onCartClick={() => setIsCartOpen(true)} 
+          cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+          onOwnerClick={() => navigate("/studio")}
+          onAuthClick={() => {
+            if (user) {
+              setProfileInitialTab("orders");
+              setIsProfileOpen(true);
+            } else {
+              setAuthDefaultTab("signin");
+              setIsAuthOpen(true);
+            }
+          }}
+          onReferralClick={handleOpenReferral}
+        />
+      )}
 
-      <div className={`${location.pathname === "/" ? "pt-0" : isComingSoonActive && !isStudioRoute ? "pt-16 sm:pt-36" : "pt-12 sm:pt-32"} relative z-10`}>
-        {location.pathname !== "/" && <Breadcrumbs categories={categories} />}
+      <div className={`${isStudioRoute || location.pathname === "/" ? "pt-0" : isComingSoonActive ? "pt-16 sm:pt-36" : "pt-12 sm:pt-32"} relative z-10`}>
+        {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main className="min-h-screen bg-transparent relative">
           <Routes location={location}>
@@ -944,19 +947,21 @@ function StorefrontApp() {
         </Routes>
       </main>
 
-      <Footer 
-        categories={categories}
-        onCategoryClick={(catId) => {
-          if (!catId) navigate("/artifacts");
-          else if (catId === "about") navigate("/about");
-          else if (catId === "manifesto" || catId === "why-merchandise") navigate("/manifesto");
-          else if (catId === "be-symbolic") navigate("/collection/be-symbolic");
-          else if (catId === "be-palestine" || catId === "palestine") navigate("/collection/be-palestine");
-          else navigate(`/artifacts/${catId}`);
-        }}
-        onOwnerClick={isOwner ? () => setIsOwnerOpen(true) : undefined} 
-        onCartClick={() => setIsCartOpen(true)}
-      />
+      {!isStudioRoute && (
+        <Footer 
+          categories={categories}
+          onCategoryClick={(catId) => {
+            if (!catId) navigate("/artifacts");
+            else if (catId === "about") navigate("/about");
+            else if (catId === "manifesto" || catId === "why-merchandise") navigate("/manifesto");
+            else if (catId === "be-symbolic") navigate("/collection/be-symbolic");
+            else if (catId === "be-palestine" || catId === "palestine") navigate("/collection/be-palestine");
+            else navigate(`/artifacts/${catId}`);
+          }}
+          onOwnerClick={isOwner ? () => setIsOwnerOpen(true) : undefined} 
+          onCartClick={() => setIsCartOpen(true)}
+        />
+      )}
       </div>
 
       {/* Legacy/in-page modal fallback if selectedProduct is ever set directly */}

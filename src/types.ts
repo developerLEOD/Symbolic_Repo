@@ -282,18 +282,57 @@ export interface CartItem {
   options?: { [key: string]: string };
 }
 
+export type OrderStatus =
+  | 'pending_wa_verification'
+  | 'wa_verified'
+  | 'pending'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export type WhatsAppVerificationStatus =
+  | 'unverified'
+  | 'awaiting_reply'
+  | 'verified'
+  | 'flagged';
+
+export interface WhatsAppVerificationInfo {
+  status: WhatsAppVerificationStatus;
+  verifiedAt?: number;
+  verifiedBy?: string;
+  lastContactedAt?: number;
+  paymentChannel?: 'IBFT' | 'Meezan' | 'Raast' | 'Nayapay' | 'COD' | 'Other';
+  paymentReference?: string;
+  messageLog?: string;
+  note?: string;
+}
+
 export interface Order {
   id: string;
-  userId?: string;
+  orderNumber?: string;
+  userId?: string | null;
   items: CartItem[];
   subtotal: number;
   shipping: number;
   discount: number;
   total: number;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  totalSavings?: number;
+  isComplimentaryShipping?: boolean;
+  status: OrderStatus;
+  paymentMethod?: string;
   createdAt: number;
-  referralCode?: string;
-  referrerUid?: string;
+  updatedAt?: number;
+  updatedBy?: string;
+  referralCode?: string | null;
+  referrerUid?: string | null;
+  isReferrerReward?: boolean;
+  whatsappVerification?: WhatsAppVerificationInfo;
+  courierName?: string;
+  trackingNumber?: string;
+  studioNotes?: string;
+  archived?: boolean;
+  source?: 'web_checkout' | 'whatsapp_manual';
   customerInfo: {
     firstName: string;
     lastName: string;

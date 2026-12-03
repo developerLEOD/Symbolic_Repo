@@ -125,6 +125,7 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
 
   return {
     id: String(raw?.id || idFallback || `ORD-${Date.now()}`),
+    orderNumber: raw?.orderNumber ? String(raw.orderNumber) : undefined,
     userId: raw?.userId ? String(raw.userId) : undefined,
     items: safeItems,
     subtotal: typeof raw?.subtotal === "number" && !isNaN(raw.subtotal) ? raw.subtotal : computedTotal,
@@ -132,6 +133,9 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
     discount: typeof raw?.discount === "number" && !isNaN(raw.discount) ? raw.discount : 0,
     total: computedTotal,
     status: (raw?.status as any) || "processing",
+    whatsappVerification: raw?.whatsappVerification,
+    courierName: raw?.courierName ? String(raw.courierName) : undefined,
+    trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
     createdAt,
     customerInfo: {
       firstName: String(raw?.customerInfo?.firstName || raw?.firstName || "CUSTODIAN"),
@@ -511,10 +515,20 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                       const statusColor = 
                         order.status === "delivered" ? "bg-green-600 text-white" :
                         order.status === "shipped" ? "bg-brand-accent text-white" :
+                        order.status === "wa_verified" ? "bg-[#25D366] text-black" :
+                        order.status === "pending_wa_verification" ? "bg-amber-500 text-black" :
                         order.status === "processing" ? "bg-amber-600 text-white" :
+                        order.status === "cancelled" ? "bg-red-600 text-white" :
                         "bg-brand-text text-brand-bg";
 
-                      const displayOrderId = (order.id || "ORD").slice(0, 10).toUpperCase();
+                      const statusLabel =
+                        order.status === "pending_wa_verification"
+                          ? "PENDING WA VERIFY"
+                          : order.status === "wa_verified"
+                          ? "WA VERIFIED"
+                          : (order.status || "processing").toUpperCase();
+
+                      const displayOrderId = (order.orderNumber || order.id || "ORD").slice(0, 14).toUpperCase();
                       const displayTotal = (order.total ?? 0).toLocaleString();
                       const safeItems = order.items || [];
                       const city = order.customerInfo?.city || "STANDARD";
@@ -533,11 +547,17 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                               <div className="flex items-center gap-1.5 text-[10px] text-brand-text/60 mt-0.5">
                                 <Clock size={11} />
                                 <span>{orderDate}</span>
+                                {order.trackingNumber && (
+                                  <span className="ml-2 font-bold text-brand-text">
+                                    &bull; {order.courierName ? `${order.courierName}: ` : "TRK: "}
+                                    {order.trackingNumber}
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <div className="flex items-center gap-3">
                               <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase border border-brand-text ${statusColor}`}>
-                                {order.status || "processing"}
+                                {statusLabel}
                               </span>
                               <span className="font-black text-sm text-brand-text">
                                 Rs. {displayTotal}

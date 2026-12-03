@@ -1,0 +1,362 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import {
+  collection,
+  getDocs,
+  doc,
+  updateDoc,
+  addDoc,
+  deleteDoc,
+} from "firebase/firestore";
+import { db } from "./firebase";
+import { Order, OrderStatus, WhatsAppVerificationInfo } from "../types";
+import { handleFirestoreError, OperationType } from "./firestoreErrors";
+import {
+  isFirestoreQuotaExceeded,
+  markFirestoreQuotaExceeded,
+  isQuotaError,
+} from "./firestoreCircuitBreaker";
+
+const STUDIO_ORDERS_CACHE_KEY = "sym_studio_cached_orders_v1";
+const ORDERS_CACHE_TTL_MS = 2 * 60 * 1000;
+const NEW_ORDER_THRESHOLD_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+
+let memoryOrdersCache: { orders: Order[]; fetchedAt: number } | null = null;
+
+function parseTimestampToMs(val: unknown): number {
+  if (!val) return Date.now();
+  if (typeof val === "number" && !isNaN(val)) return val;
+  if (typeof val === "object" && val !== null) {
+    const anyVal = val as Record<string, unknown>;
+    if (typeof anyVal.toMillis === "function") {
+      try {
+        const ms = (anyVal.toMillis as () => number)();
+        if (typeof ms === "number" && !isNaN(ms)) return ms;
+      } catch {}
+    }
+    if (typeof anyVal.toDate === "function") {
+      try {
+        const d = (anyVal.toDate as () => Date)();
+        if (d instanceof Date && !isNaN(d.getTime())) return d.getTime();
+      } catch {}
+    }
+    if (typeof anyVal.seconds === "number" && !isNaN(anyVal.seconds)) {
+      const nanos = typeof anyVal.nanoseconds === "number" ? anyVal.nanoseconds : 0;
+      return anyVal.seconds * 1000 + Math.floor(nanos / 1000000);
+    }
+  }
+  if (typeof val === "string") {
+    const parsed = Date.parse(val);
+    if (!isNaN(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
+export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
+  const safeItems = Array.isArray(raw?.items)
+    ? raw.items.map((item: any, idx: number) => ({
+        id: String(item?.id || `item-${idx}`),
+        productId: String(item?.productId || ""),
+        variantId: item?.variantId ? String(item.variantId) : undefined,
+        specimenId: item?.specimenId ? String(item.specimenId) : undefined,
+        artifactId: item?.artifactId ? String(item.artifactId) : undefined,
+        isCompleteArtifactSet: Boolean(item?.isCompleteArtifactSet),
+        isSetBundle: Boolean(item?.isSetBundle),
+        includedSpecimens: Array.isArray(item?.includedSpecimens) ? item.includedSpecimens : undefined,
+        name: String(item?.name || "SPECIMEN ARTIFACT"),
+        price: typeof item?.price === "number" && !isNaN(item.price) ? item.price : 0,
+        quantity: typeof item?.quantity === "number" && !isNaN(item.quantity) && item.quantity > 0 ? item.quantity : 1,
+        image: item?.image || item?.thumbnail || "",
+        categoryLabel: String(item?.categoryLabel || "ARTIFACT"),
+        medium: item?.medium ? String(item.medium) : undefined,
+        options: item?.options && typeof item.options === "object" ? item.options : undefined,
+      }))
+    : [];
+
+  const subtotal =
+    typeof raw?.subtotal === "number" && !isNaN(raw.subtotal)
+      ? raw.subtotal
+      : safeItems.reduce((acc, it) => acc + it.price * it.quantity, 0);
+  const shipping = typeof raw?.shipping === "number" && !isNaN(raw.shipping) ? raw.shipping : 0;
+  const discount = typeof raw?.discount === "number" && !isNaN(raw.discount) ? raw.discount : 0;
+  const total =
+    typeof raw?.total === "number" && !isNaN(raw.total)
+      ? raw.total
+      : Math.max(0, subtotal - discount + shipping);
+
+  const rawStatus = String(raw?.status || "pending_wa_verification") as OrderStatus;
+
+  const waRaw = raw?.whatsappVerification;
+  const whatsappVerification: WhatsAppVerificationInfo =
+    waRaw && typeof waRaw === "object"
+      ? {
+          status: waRaw.status || (rawStatus === "wa_verified" || rawStatus === "processing" || rawStatus === "shipped" || rawStatus === "delivered" ? "verified" : "unverified"),
+          verifiedAt: waRaw.verifiedAt ? parseTimestampToMs(waRaw.verifiedAt) : undefined,
+          verifiedBy: waRaw.verifiedBy ? String(waRaw.verifiedBy) : undefined,
+          lastContactedAt: waRaw.lastContactedAt ? parseTimestampToMs(waRaw.lastContactedAt) : undefined,
+          paymentChannel: waRaw.paymentChannel || undefined,
+          paymentReference: waRaw.paymentReference ? String(waRaw.paymentReference) : undefined,
+          messageLog: waRaw.messageLog ? String(waRaw.messageLog) : undefined,
+          note: waRaw.note ? String(waRaw.note) : undefined,
+        }
+      : {
+          status:
+            rawStatus === "wa_verified" ||
+            rawStatus === "processing" ||
+            rawStatus === "shipped" ||
+            rawStatus === "delivered"
+              ? "verified"
+              : "unverified",
+        };
+
+  return {
+    id: String(raw?.id || idFallback || `ORD-${Date.now()}`),
+    orderNumber: raw?.orderNumber ? String(raw.orderNumber) : undefined,
+    userId: raw?.userId ? String(raw.userId) : null,
+    items: safeItems,
+    subtotal,
+    shipping,
+    discount,
+    total,
+    totalSavings: typeof raw?.totalSavings === "number" ? raw.totalSavings : discount,
+    isComplimentaryShipping: Boolean(raw?.isComplimentaryShipping || shipping === 0),
+    status: rawStatus,
+    paymentMethod: raw?.paymentMethod ? String(raw.paymentMethod) : "whatsapp_interaction",
+    createdAt: parseTimestampToMs(raw?.createdAt),
+    updatedAt: raw?.updatedAt ? parseTimestampToMs(raw.updatedAt) : undefined,
+    updatedBy: raw?.updatedBy ? String(raw.updatedBy) : undefined,
+    referralCode: raw?.referralCode ? String(raw.referralCode) : null,
+    referrerUid: raw?.referrerUid ? String(raw.referrerUid) : null,
+    isReferrerReward: Boolean(raw?.isReferrerReward),
+    whatsappVerification,
+    courierName: raw?.courierName ? String(raw.courierName) : undefined,
+    trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
+    studioNotes: raw?.studioNotes ? String(raw.studioNotes) : undefined,
+    archived: Boolean(raw?.archived),
+    source: raw?.source === "whatsapp_manual" ? "whatsapp_manual" : "web_checkout",
+    customerInfo: {
+      firstName: String(raw?.customerInfo?.firstName || raw?.firstName || "CUSTODIAN"),
+      lastName: String(raw?.customerInfo?.lastName || raw?.lastName || ""),
+      email: String(raw?.customerInfo?.email || raw?.email || ""),
+      phone: raw?.customerInfo?.phone || raw?.phone || "",
+      address: String(raw?.customerInfo?.address || raw?.address || ""),
+      city: String(raw?.customerInfo?.city || raw?.city || ""),
+      zip: String(raw?.customerInfo?.zip || raw?.zip || ""),
+      country: String(raw?.customerInfo?.country || raw?.country || "Pakistan"),
+    },
+  };
+}
+
+function saveOrdersCache(orders: Order[]) {
+  memoryOrdersCache = { orders, fetchedAt: Date.now() };
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(STUDIO_ORDERS_CACHE_KEY, JSON.stringify(orders));
+    } catch {}
+  }
+}
+
+function loadOrdersCache(): Order[] {
+  if (memoryOrdersCache) return memoryOrdersCache.orders;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(STUDIO_ORDERS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map((item, idx) => normalizeOrderRecord(item, `cached-${idx}`));
+        }
+      }
+    } catch {}
+  }
+  return [];
+}
+
+/**
+ * Classifies whether an order belongs to the "Old / Historical" ledger vs "New / Active".
+ */
+export function isOldOrder(order: Order): boolean {
+  if (order.archived) return true;
+  if (order.status === "delivered" || order.status === "cancelled") return true;
+  const ageMs = Date.now() - (order.createdAt || Date.now());
+  return ageMs > NEW_ORDER_THRESHOLD_MS;
+}
+
+export function getOrderReferenceCode(order: Order): string {
+  return order.orderNumber || order.id.slice(0, 10).toUpperCase();
+}
+
+export function formatRelativeOrderAge(timestamp: number): string {
+  const diffMs = Math.max(0, Date.now() - timestamp);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "JUST NOW";
+  if (mins < 60) return `${mins}M AGO`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}H AGO`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}D AGO`;
+  const months = Math.floor(days / 30);
+  return `${months}MO AGO`;
+}
+
+/**
+ * Fetches all orders for Studio management from Firestore with local cache & quota resilience.
+ */
+export async function fetchAllOrders(forceServer: boolean = false): Promise<Order[]> {
+  if (
+    !forceServer &&
+    memoryOrdersCache &&
+    Date.now() - memoryOrdersCache.fetchedAt < ORDERS_CACHE_TTL_MS
+  ) {
+    return memoryOrdersCache.orders;
+  }
+
+  if (isFirestoreQuotaExceeded()) {
+    return loadOrdersCache();
+  }
+
+  const ordersPath = "orders";
+  try {
+    const snap = await getDocs(collection(db, ordersPath));
+    const list = snap.docs
+      .map((docSnap) => normalizeOrderRecord({ id: docSnap.id, ...docSnap.data() }, docSnap.id))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    saveOrdersCache(list);
+    return list;
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      return loadOrdersCache();
+    }
+    const msg = err?.message || "";
+    if (msg.includes("Missing or insufficient permissions")) {
+      handleFirestoreError(err, OperationType.LIST, ordersPath);
+    }
+    console.warn("Failed to fetch orders from Firestore, using cache:", err);
+    return loadOrdersCache();
+  }
+}
+
+function stripUndefinedDeep<T>(obj: T): T {
+  if (Array.isArray(obj)) {
+    return obj.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (obj && typeof obj === "object") {
+    const result: Record<string, unknown> = {};
+    Object.entries(obj as Record<string, unknown>).forEach(([k, v]) => {
+      if (v !== undefined) {
+        result[k] = stripUndefinedDeep(v);
+      }
+    });
+    return result as T;
+  }
+  return obj;
+}
+
+/**
+ * Updates order fields (status, WhatsApp verification, tracking, studio notes, archive flag).
+ */
+export async function updateOrderRecord(
+  orderId: string,
+  updates: Partial<Order>
+): Promise<Order | null> {
+  const path = `orders/${orderId}`;
+  const cleanUpdates = stripUndefinedDeep({
+    ...updates,
+    updatedAt: Date.now(),
+  });
+
+  // Optimistically update local cache
+  const current = loadOrdersCache();
+  let updatedOrder: Order | null = null;
+  const nextCache = current.map((o) => {
+    if (o.id === orderId) {
+      updatedOrder = normalizeOrderRecord({ ...o, ...cleanUpdates }, orderId);
+      return updatedOrder;
+    }
+    return o;
+  });
+  if (updatedOrder) {
+    saveOrdersCache(nextCache);
+  }
+
+  if (isFirestoreQuotaExceeded()) {
+    return updatedOrder;
+  }
+
+  try {
+    await updateDoc(doc(db, "orders", orderId), cleanUpdates as Record<string, any>);
+    return updatedOrder;
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      return updatedOrder;
+    }
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    return updatedOrder;
+  }
+}
+
+/**
+ * Creates a manual or WhatsApp-originated order directly in Firestore.
+ */
+export async function createOrderRecord(
+  payload: Omit<Order, "id">
+): Promise<Order> {
+  const path = "orders";
+  const cleanPayload = stripUndefinedDeep({
+    ...payload,
+    createdAt: payload.createdAt || Date.now(),
+    updatedAt: Date.now(),
+  });
+
+  if (isFirestoreQuotaExceeded()) {
+    const localOrder = normalizeOrderRecord({ id: `local-${Date.now()}`, ...cleanPayload });
+    const current = loadOrdersCache();
+    saveOrdersCache([localOrder, ...current]);
+    return localOrder;
+  }
+
+  try {
+    const docRef = await addDoc(collection(db, path), cleanPayload as Record<string, any>);
+    const created = normalizeOrderRecord({ id: docRef.id, ...cleanPayload }, docRef.id);
+    const current = loadOrdersCache();
+    saveOrdersCache([created, ...current]);
+    return created;
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      const localOrder = normalizeOrderRecord({ id: `local-${Date.now()}`, ...cleanPayload });
+      const current = loadOrdersCache();
+      saveOrdersCache([localOrder, ...current]);
+      return localOrder;
+    }
+    handleFirestoreError(err, OperationType.CREATE, path);
+    throw err;
+  }
+}
+
+/**
+ * Deletes an order record from Firestore and cache.
+ */
+export async function deleteOrderRecord(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  const current = loadOrdersCache();
+  saveOrdersCache(current.filter((o) => o.id !== orderId));
+
+  if (isFirestoreQuotaExceeded()) return;
+
+  try {
+    await deleteDoc(doc(db, "orders", orderId));
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      return;
+    }
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}

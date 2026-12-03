@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CartItem, Product, Specimen } from "../types";
+import { CartItem, Order, Product, Specimen } from "../types";
 import { FinancialValuationResult } from "./financialValuation";
 
 export const STUDIO_WHATSAPP_NUMBER = "923342764183";
@@ -198,6 +198,223 @@ export function buildWhatsAppCartInquiry(items: CartItem[], valuation: Financial
 }
 
 /**
+ * Normalizes a customer phone number into international WhatsApp digits (without + or spaces).
+ * Handles Pakistani local formats like 03XX-XXXXXXX -> 923XXXXXXXXX, +92..., 0092..., etc.
+ */
+export function normalizeCustomerWhatsAppPhone(phone?: string): string {
+  if (!phone) return "";
+  let digits = phone.replace(/[^\d+]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("+")) {
+    digits = digits.slice(1);
+  }
+  if (digits.startsWith("00")) {
+    digits = digits.slice(2);
+  }
+  // Local Pakistani mobile e.g. 03001234567 -> 923001234567
+  if (digits.startsWith("03") && digits.length === 11) {
+    digits = "92" + digits.slice(1);
+  } else if (digits.startsWith("3") && digits.length === 10) {
+    digits = "92" + digits;
+  }
+  return digits.replace(/\D/g, "");
+}
+
+export type StudioWhatsAppTemplateType =
+  | "verify_order"
+  | "payment_details"
+  | "payment_confirmed"
+  | "dispatched"
+  | "follow_up";
+
+/**
+ * Generates Studio-to-Customer WhatsApp verification & fulfillment messages.
+ */
+export function buildWhatsAppOrderVerificationMessage(
+  order: Order,
+  templateType: StudioWhatsAppTemplateType,
+  context?: {
+    paymentChannel?: string;
+    courierName?: string;
+    trackingNumber?: string;
+    customNote?: string;
+  }
+): string {
+  const refNo = order.orderNumber || order.id.slice(0, 10).toUpperCase();
+  const fullName = `${order.customerInfo?.firstName || ""} ${order.customerInfo?.lastName || ""}`.trim() || "Custodian";
+  const addressParts = [
+    order.customerInfo?.address,
+    order.customerInfo?.city,
+    order.customerInfo?.zip,
+    order.customerInfo?.country,
+  ]
+    .filter((v) => v && String(v).trim().length > 0)
+    .join(", ");
+
+  const itemsSummary = (order.items || [])
+    .map((item, idx) => {
+      const opts = item.options
+        ? Object.entries(item.options)
+            .filter(([, v]) => v && v !== "undefined" && v !== "null")
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(", ")
+        : "";
+      return `${idx + 1}. ${item.name}${opts ? ` (${opts})` : ""} × ${item.quantity || 1}`;
+    })
+    .join("\n");
+
+  const totalText = `Rs. ${(order.total || 0).toLocaleString()} PKR`;
+  const customSuffix = context?.customNote?.trim() ? `\n\n*STUDIO NOTE:*\n${context.customNote.trim()}` : "";
+
+  if (templateType === "verify_order") {
+    return (
+      `*SYMBOLIC // ORDER VERIFICATION REQUEST*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `We received your artifact acquisition request *#${refNo}*.\n\n` +
+      `*ORDER DETAILS:*\n` +
+      `${itemsSummary || "• Reserved Specimens"}\n\n` +
+      `*TOTAL VALUATION:* ${totalText}\n` +
+      `*DISPATCH ADDRESS:* ${addressParts || "To be confirmed"}\n\n` +
+      `Please reply *"CONFIRMED"* to verify your items, sizes, and delivery coordinates so we can proceed with allocation & settlement.${customSuffix}`
+    );
+  }
+
+  if (templateType === "payment_details") {
+    const channelLabel = context?.paymentChannel || order.whatsappVerification?.paymentChannel || "Direct IBFT / Raast / Nayapay";
+    return (
+      `*SYMBOLIC // SETTLEMENT CLEARANCE INSTRUCTIONS*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `Your artifacts for Order *#${refNo}* are reserved and ready for settlement.\n\n` +
+      `*AMOUNT DUE:* ${totalText}\n` +
+      `*PREFERRED CHANNEL:* ${channelLabel}\n\n` +
+      `Please share a screenshot or transaction reference ID here once transferred so our studio can mark your order *WHATSAPP VERIFIED* and move it to preparation.${customSuffix}`
+    );
+  }
+
+  if (templateType === "payment_confirmed") {
+    const refId = order.whatsappVerification?.paymentReference
+      ? `\n*PAYMENT REF:* ${order.whatsappVerification.paymentReference}`
+      : "";
+    return (
+      `*SYMBOLIC // ORDER VERIFIED & CONFIRMED*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `Your Order *#${refNo}* (${totalText}) has been *VERIFIED VIA WHATSAPP*.${refId}\n\n` +
+      `Our studio team is now preparing your physical artifacts under archival standards. We will notify you with your courier tracking details once dispatched.${customSuffix}`
+    );
+  }
+
+  if (templateType === "dispatched") {
+    const courier = context?.courierName || order.courierName || "Express Courier";
+    const tracking = context?.trackingNumber || order.trackingNumber || "Pending Tracking Code";
+    return (
+      `*SYMBOLIC // ARTIFACT DISPATCH NOTIFICATION*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `Your Order *#${refNo}* has been dispatched!\n\n` +
+      `*COURIER:* ${courier}\n` +
+      `*TRACKING NUMBER:* ${tracking}\n` +
+      `*DESTINATION:* ${addressParts || order.customerInfo?.city || "Your address"}\n\n` +
+      `Thank you for carrying SYMBOLIC.${customSuffix}`
+    );
+  }
+
+  return (
+    `*SYMBOLIC // STUDIO CONCIERGE FOLLOW-UP*\n` +
+    `----------------------------------------\n` +
+    `Assalamu Alaikum *${fullName}*,\n` +
+    `Following up regarding your Order *#${refNo}* (${totalText}). Please let us know if you need any assistance or confirmation on WhatsApp.${customSuffix}`
+  );
+}
+
+export interface ParsedWhatsAppOrderMessage {
+  orderNumber?: string;
+  customerName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  total?: number;
+  subtotal?: number;
+  shipping?: number;
+  discount?: number;
+  referralCode?: string;
+  items: Array<{
+    name: string;
+    medium?: string;
+    optionsText?: string;
+    quantity: number;
+    valuation: number;
+  }>;
+  rawText: string;
+}
+
+/**
+ * Parses an incoming WhatsApp order directive or verification message pasted by the studio owner.
+ */
+export function parseWhatsAppOrderDirectiveText(rawText: string): ParsedWhatsAppOrderMessage {
+  const text = rawText || "";
+  const orderMatch =
+    text.match(/ORDER REGISTRY:\*?\s*#?([A-Z0-9-]+)/i) ||
+    text.match(/#(SYM-[A-Z0-9-]+|ORD-[A-Z0-9-]+)/i) ||
+    text.match(/\b(SYM-\d{4,8})\b/i);
+
+  const nameMatch = text.match(/Name:\s*(.+)/i);
+  const phoneMatch = text.match(/(?:Contact\s*\/\s*WhatsApp|WhatsApp|Phone|Line):\s*([^\n\r]+)/i);
+  const emailMatch = text.match(/Email:\s*([^\s\n\r]+)/i);
+  const addressMatch = text.match(/Dispatch Address:\s*(.+)/i);
+
+  const parseAmount = (regex: RegExp): number | undefined => {
+    const m = text.match(regex);
+    if (!m || !m[1]) return undefined;
+    const numeric = Number(m[1].replace(/,/g, ""));
+    return isNaN(numeric) ? undefined : numeric;
+  };
+
+  const total = parseAmount(/TOTAL SETTLEMENT:\s*Rs\.?\s*([\d,]+)/i) ?? parseAmount(/TOTAL:\s*Rs\.?\s*([\d,]+)/i);
+  const subtotal = parseAmount(/Artifact Subtotal:\s*Rs\.?\s*([\d,]+)/i);
+  const discount = parseAmount(/Referral Privilege[^:]*:\s*-?Rs\.?\s*([\d,]+)/i);
+  const shipping = parseAmount(/Archival Courier Dispatch:\s*Rs\.?\s*([\d,]+)/i);
+  const referralMatch = text.match(/Referral Privilege\s*\(([^)]+)\)/i);
+
+  // Extract items block like: 1. *SUMUD* [T-SHIRT] (Size: L)\n Qty: 1 | Valuation: Rs. 3,500 PKR
+  const items: ParsedWhatsAppOrderMessage["items"] = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    const itemHeader = line.match(/^\d+\.\s*\*?([^*\[\n]+?)\*?(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]+)\))?$/);
+    if (itemHeader) {
+      const nextLine = (lines[i + 1] || "").trim();
+      const qtyMatch = nextLine.match(/Qty:\s*(\d+)/i);
+      const valMatch = nextLine.match(/Valuation:\s*Rs\.?\s*([\d,]+)/i);
+      items.push({
+        name: itemHeader[1].trim(),
+        medium: itemHeader[2]?.trim(),
+        optionsText: itemHeader[3]?.trim(),
+        quantity: qtyMatch ? Number(qtyMatch[1]) : 1,
+        valuation: valMatch ? Number(valMatch[1].replace(/,/g, "")) : 0,
+      });
+    }
+  }
+
+  return {
+    orderNumber: orderMatch?.[1]?.trim().toUpperCase(),
+    customerName: nameMatch?.[1]?.trim(),
+    phone: phoneMatch?.[1]?.trim(),
+    email: emailMatch?.[1]?.trim(),
+    address: addressMatch?.[1]?.trim(),
+    total,
+    subtotal,
+    shipping,
+    discount,
+    referralCode: referralMatch?.[1]?.trim(),
+    items,
+    rawText: text,
+  };
+}
+
+/**
  * Generates an accessible, reliable WhatsApp Web and Mobile deep-link URL.
  */
 export function getWhatsAppUrl(message: string, phone: string = STUDIO_WHATSAPP_NUMBER): string {
@@ -209,7 +426,8 @@ export function getWhatsAppUrl(message: string, phone: string = STUDIO_WHATSAPP_
  * Opens WhatsApp in a new tab/window, with graceful fallback.
  */
 export function openWhatsAppChat(message: string, phone: string = STUDIO_WHATSAPP_NUMBER): Window | null {
-  const url = getWhatsAppUrl(message, phone);
+  const cleanPhone = normalizeCustomerWhatsAppPhone(phone) || STUDIO_WHATSAPP_NUMBER;
+  const url = getWhatsAppUrl(message, cleanPhone);
   try {
     return window.open(url, "_blank", "noopener,noreferrer");
   } catch (err) {

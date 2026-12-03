@@ -161,7 +161,7 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8 font-mono">
+    <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 space-y-8 font-mono">
       {/* Top Banner & Status */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b-2 border-brand-text pb-6">
         <div>
@@ -705,7 +705,7 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+              <div className="space-y-2.5">
                 {records.map((rec) => (
                   <div
                     key={rec.id}

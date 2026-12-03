@@ -425,7 +425,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
   });
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-16">
+    <div className="space-y-8 w-full pb-16">
       {/* Header Banner */}
       <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

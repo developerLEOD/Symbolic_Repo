@@ -33,7 +33,8 @@ import {
   FolderTree,
   Compass,
   Database,
-  Radio
+  Radio,
+  ShoppingBag
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
@@ -41,6 +42,8 @@ import { Product, ProductVariant, Category, GarmentTypeConfig, ProductColorConfi
 import OwnerReferralManager from "./OwnerReferralManager";
 import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
+import OwnerOrdersManager from "./OwnerOrdersManager";
+import { fetchAllOrders } from "../lib/orderService";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
 import OwnerSpecimenEditorTab, { SpecimenEditorTarget } from "./OwnerSpecimenEditorTab";
@@ -70,8 +73,9 @@ interface OwnerProductManagerProps {
   categories: Category[];
   onViewProductInStore?: (catId?: string) => void;
   initialEditProductId?: string | null;
-  initialTab?: "artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero";
+  initialTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero";
   onTabChange?: (tab: string) => void;
+  layoutMode?: "page" | "modal";
 }
 
 // Pre-curated SYMBOLIC editorial asset images for quick photo selection
@@ -89,13 +93,15 @@ export default function OwnerProductManager({
   onViewProductInStore,
   initialEditProductId,
   initialTab,
-  onTabChange
+  onTabChange,
+  layoutMode = "modal"
 }: OwnerProductManagerProps) {
   const { user, isOwner, signInWithGoogle, signOutUser, formatAuthError } = useAuth();
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
+  const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
+  const [pendingOrdersWaCount, setPendingOrdersWaCount] = useState<number>(0);
 
   useEffect(() => {
     if (initialTab && initialTab !== activeTab) {
@@ -103,7 +109,23 @@ export default function OwnerProductManager({
     }
   }, [initialTab]);
 
-  const setActiveTab = (tab: "artifacts" | "specimens" | "upload" | "catalog" | "referrals" | "taxonomy" | "hero") => {
+  useEffect(() => {
+    if (!isOwner) return;
+    fetchAllOrders(false)
+      .then((list) => {
+        const pending = list.filter(
+          (o) =>
+            o.status !== "cancelled" &&
+            (o.status === "pending_wa_verification" ||
+              o.whatsappVerification?.status === "unverified" ||
+              o.whatsappVerification?.status === "awaiting_reply")
+        ).length;
+        setPendingOrdersWaCount(pending);
+      })
+      .catch(() => {});
+  }, [isOwner]);
+
+  const setActiveTab = (tab: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero") => {
     setActiveTabState(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -815,11 +837,19 @@ export default function OwnerProductManager({
   const liveCount = existingProducts.filter(p => p.availability).length;
   const draftCount = existingProducts.filter(p => !p.availability).length;
 
+  const isPageLayout = layoutMode === "page" && activeTab !== "hero";
+
   return (
-    <div className="fixed inset-0 z-[100] bg-brand-bg text-brand-text flex flex-col overflow-hidden font-mono selection:bg-brand-text selection:text-brand-bg">
+    <div
+      className={
+        isPageLayout
+          ? "min-h-screen w-full bg-brand-bg text-brand-text flex flex-col font-mono selection:bg-brand-text selection:text-brand-bg"
+          : "fixed inset-0 z-[100] w-full bg-brand-bg text-brand-text flex flex-col overflow-y-auto font-mono selection:bg-brand-text selection:text-brand-bg"
+      }
+    >
       {/* Top Bar (Hidden when in Studio Hero full-viewport view) */}
       {activeTab !== "hero" && (
-        <header className="min-h-16 border-b-2 border-brand-text bg-brand-bg/95 backdrop-blur-md px-2 sm:px-6 py-1.5 sm:py-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto max-w-full scrollbar-none shrink-0 z-20 select-none">
+        <header className="sticky top-0 w-full min-h-16 border-b-2 border-brand-text bg-brand-bg/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30 select-none">
         {/* Left: Merged Symbolic Brand & Exit Button */}
         <div className="flex items-center gap-2 sm:gap-4 shrink-0 min-w-0">
           <button 
@@ -845,7 +875,7 @@ export default function OwnerProductManager({
             </div>
           </button>
 
-          <div className="hidden xl:flex items-center gap-2 shrink-0">
+          <div className="hidden 2xl:flex items-center gap-2 shrink-0">
             <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30 whitespace-nowrap">
               STUDIO REGISTRY
             </span>
@@ -855,8 +885,8 @@ export default function OwnerProductManager({
           </div>
         </div>
 
-        {/* Center: Clean Segmented Mode Switcher */}
-        <div className="flex items-center bg-brand-surface border-2 border-brand-text p-1 shadow-[2px_2px_0px_#050505] shrink-0 overflow-x-auto max-w-full flex-nowrap scrollbar-none">
+        {/* Center: Screen-Width Adaptive Segmented Mode Switcher */}
+        <div className="flex flex-wrap items-center bg-brand-surface border-2 border-brand-text p-1 shadow-[2px_2px_0px_#050505] gap-0.5 max-w-full">
           <button
             type="button"
             onClick={() => setActiveTab("artifacts")}
@@ -905,7 +935,7 @@ export default function OwnerProductManager({
           <button
             type="button"
             onClick={() => { setActiveTab("catalog"); loadExistingProducts(); }}
-            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 ${
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "catalog" 
                 ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
@@ -916,8 +946,25 @@ export default function OwnerProductManager({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("orders")}
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === "orders" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
+            }`}
+          >
+            <ShoppingBag size={12} className="shrink-0 text-brand-accent" />
+            <span>ORDERS</span>
+            {pendingOrdersWaCount > 0 && (
+              <span className="px-1.5 py-0.2 text-[9px] font-black bg-brand-accent text-white border border-brand-text leading-tight">
+                {pendingOrdersWaCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("referrals")}
-            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 ${
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "referrals" 
                 ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
@@ -1029,6 +1076,8 @@ export default function OwnerProductManager({
                   ? "SPECIMENS // ACTIVE"
                   : activeTab === "artifacts"
                   ? "ARTIFACTS // ACTIVE"
+                  : activeTab === "orders"
+                  ? "ORDERS // LIVE LEDGER"
                   : activeTab === "taxonomy"
                   ? "TAXONOMY // ACTIVE"
                   : "REFERRAL LOGIC // ACTIVE"}
@@ -1046,7 +1095,7 @@ export default function OwnerProductManager({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className={`absolute top-24 left-1/2 -translate-x-1/2 z-[110] px-6 py-3 border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center gap-3 text-xs font-black uppercase tracking-wider ${notification.type === "success" ? "bg-brand-text text-brand-bg" : "bg-red-600 text-white"}`}
+            className={`fixed top-20 left-1/2 -translate-x-1/2 z-[150] px-6 py-3 border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center gap-3 text-xs font-black uppercase tracking-wider ${notification.type === "success" ? "bg-brand-text text-brand-bg" : "bg-red-600 text-white"}`}
           >
             {notification.type === "success" ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
             {notification.message}
@@ -1054,10 +1103,10 @@ export default function OwnerProductManager({
         )}
       </AnimatePresence>
 
-      {/* Content Area */}
-      <div className="flex-grow overflow-y-auto">
+      {/* Content Area — Free vertical flow & full screen-width adaptive */}
+      <div className="w-full flex-1">
         {activeTab === "artifacts" ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+          <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8">
             <OwnerArtifactSpecimenStudio
               onDataChanged={() => {
                 loadExistingProducts();
@@ -1080,7 +1129,7 @@ export default function OwnerProductManager({
             />
           </div>
         ) : activeTab === "specimens" ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+          <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8">
             <OwnerSpecimenEditorTab
               targetSelection={specimenEditorTarget}
               onDataChanged={() => {
@@ -1090,9 +1139,17 @@ export default function OwnerProductManager({
             />
           </div>
         ) : activeTab === "taxonomy" ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+          <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8">
             <OwnerTaxonomyManager />
           </div>
+        ) : activeTab === "orders" ? (
+          <OwnerOrdersManager
+            onNotify={(type, message) => {
+              setNotification({ type, message });
+              setTimeout(() => setNotification(null), 4000);
+            }}
+            onOrdersCountChange={({ pendingWa }) => setPendingOrdersWaCount(pendingWa)}
+          />
         ) : activeTab === "referrals" ? (
           <OwnerReferralManager
             onNotify={(type, message) => {
@@ -1112,7 +1169,7 @@ export default function OwnerProductManager({
           />
         ) : activeTab === "catalog" ? (
           /* Catalog View */
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
+          <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 space-y-8">
             {/* Header and Stats */}
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-brand-text pb-6">
@@ -1528,7 +1585,7 @@ export default function OwnerProductManager({
           </div>
         ) : (
           /* Upload Form + Live Preview Split Layout */
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
+          <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 space-y-8">
             {editingProductId && (
               <div className="flex items-center justify-between p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand-text">
@@ -2369,7 +2426,7 @@ export default function OwnerProductManager({
                     </div>
                   ) : (
                     /* Detail Modal Preview */
-                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] space-y-4 max-h-[620px] overflow-y-auto">
+                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] space-y-4">
                       <div className="flex items-center justify-between border-b-2 border-brand-text pb-2">
                         <span className="text-[8px] font-mono font-black uppercase tracking-wider opacity-60">
                           // CUSTOMER MODAL INSPECTOR

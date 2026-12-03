@@ -435,5 +435,6 @@ export function formatRouteName(pathname: string): string {
   }
   if (pathname === "/about") return "ABOUT SYMBOLIC";
   if (pathname === "/manifesto" || pathname === "/why-merchandise") return "THE PHILOSOPHY";
+  if (pathname === "/studio/orders") return "STUDIO // ORDERS";
   return pathname.replace("/", "").replace(/-/g, " ").toUpperCase() || "SYMBOLIC";
 }
