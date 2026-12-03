@@ -36,9 +36,9 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
   };
 
   return (
-    <footer className="bg-brand-surface/90 backdrop-blur-md border-t-[2.5px] border-brand-text relative">
+    <footer className="w-full max-w-none bg-brand-surface/90 backdrop-blur-md border-t-[2.5px] border-brand-text relative">
       <div className="pt-16 pb-12">
-      <div className="max-w-7xl mx-auto px-6 sm:px-10">
+      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-12 pb-12 border-b-2 border-brand-text">
           <div className="md:col-span-6 space-y-6">
             <div className="flex items-center gap-3">

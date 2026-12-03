@@ -32,6 +32,7 @@ export default function ArtifactCard({
   const [selectedSpecimenId, setSelectedSpecimenId] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hoverLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isMobile, setIsMobile] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       return window.innerWidth < 768;
@@ -43,6 +44,9 @@ export default function ArtifactCard({
     return () => {
       if (hoverTimerRef.current) {
         clearTimeout(hoverTimerRef.current);
+      }
+      if (hoverLeaveTimerRef.current) {
+        clearTimeout(hoverLeaveTimerRef.current);
       }
     };
   }, []);
@@ -202,6 +206,10 @@ export default function ArtifactCard({
       data-preview-element="true"
       onClick={handleCardClick}
       onMouseEnter={() => {
+        if (hoverLeaveTimerRef.current) {
+          clearTimeout(hoverLeaveTimerRef.current);
+          hoverLeaveTimerRef.current = null;
+        }
         if (hoverTimerRef.current) {
           clearTimeout(hoverTimerRef.current);
         }
@@ -215,8 +223,14 @@ export default function ArtifactCard({
           clearTimeout(hoverTimerRef.current);
           hoverTimerRef.current = null;
         }
-        setIsHovered(false);
-        setSelectedSpecimenId(null);
+        if (hoverLeaveTimerRef.current) {
+          clearTimeout(hoverLeaveTimerRef.current);
+        }
+        hoverLeaveTimerRef.current = setTimeout(() => {
+          hoverLeaveTimerRef.current = null;
+          setIsHovered(false);
+          setSelectedSpecimenId(null);
+        }, 400);
       }}
     >
       {/* Corner Crosshairs */}

@@ -21,11 +21,15 @@ export default function SpecimenCard({
   const [isHovered, setIsHovered] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hoverLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (hoverTimerRef.current) {
         clearTimeout(hoverTimerRef.current);
+      }
+      if (hoverLeaveTimerRef.current) {
+        clearTimeout(hoverLeaveTimerRef.current);
       }
     };
   }, []);
@@ -99,6 +103,10 @@ export default function SpecimenCard({
         onClick();
       }}
       onMouseEnter={() => {
+        if (hoverLeaveTimerRef.current) {
+          clearTimeout(hoverLeaveTimerRef.current);
+          hoverLeaveTimerRef.current = null;
+        }
         if (hoverTimerRef.current) {
           clearTimeout(hoverTimerRef.current);
         }
@@ -112,8 +120,14 @@ export default function SpecimenCard({
           clearTimeout(hoverTimerRef.current);
           hoverTimerRef.current = null;
         }
-        setIsHovered(false);
-        setActiveImageIndex(0);
+        if (hoverLeaveTimerRef.current) {
+          clearTimeout(hoverLeaveTimerRef.current);
+        }
+        hoverLeaveTimerRef.current = setTimeout(() => {
+          hoverLeaveTimerRef.current = null;
+          setIsHovered(false);
+          setActiveImageIndex(0);
+        }, 400);
       }}
     >
       {/* Corner crosshairs */}

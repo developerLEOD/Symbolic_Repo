@@ -257,6 +257,7 @@ export default function ArtifactOverlappingCollection({
   const isScrollingRef = useRef(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastWheelTimeRef = useRef<number>(0);
+  const hoverLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const markScrollActive = useCallback(() => {
     isScrollingRef.current = true;
@@ -342,6 +343,9 @@ export default function ArtifactOverlappingCollection({
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
       }
+      if (hoverLeaveTimerRef.current) {
+        clearTimeout(hoverLeaveTimerRef.current);
+      }
       cancelWheelAnimation();
     };
   }, [cancelWheelAnimation]);
@@ -353,6 +357,13 @@ export default function ArtifactOverlappingCollection({
     updateScrollBounds();
     return () => el.removeEventListener("scroll", updateScrollBounds);
   }, [displayItems, updateScrollBounds]);
+
+  const cancelHoverLeaveTimer = useCallback(() => {
+    if (hoverLeaveTimerRef.current) {
+      clearTimeout(hoverLeaveTimerRef.current);
+      hoverLeaveTimerRef.current = null;
+    }
+  }, []);
 
   // Step smoothly to a specific artifact by index, LERPing it directly into center without activating preview by default
   const shiftToArtifact = useCallback((targetIdx: number, activatePreview = false) => {
@@ -368,6 +379,7 @@ export default function ArtifactOverlappingCollection({
         const targetScroll = cardCenter - desktopContainer.clientWidth / 2;
 
         if (activatePreview) {
+          cancelHoverLeaveTimer();
           setActiveIdx(targetIdx);
           setScatterVisibleIdx(targetIdx);
         }
@@ -375,14 +387,26 @@ export default function ArtifactOverlappingCollection({
         lerpScrollTo(targetScroll);
       }
     }
-  }, [displayItems.length, lerpScrollTo, markScrollActive]);
+  }, [displayItems.length, lerpScrollTo, markScrollActive, cancelHoverLeaveTimer]);
 
-  // Revert back to default layout immediately with zero delay (no forced container re-centering)
+  // Revert back to default layout (no forced container re-centering)
   const revertToDefault = useCallback(() => {
+    cancelHoverLeaveTimer();
     setActiveIdx(null);
     setScatterVisibleIdx(null);
     setSelectedSpecimenMap({});
-  }, []);
+  }, [cancelHoverLeaveTimer]);
+
+  // Delayed revert (0.4s) after cursor moves away from artifact hover state
+  const scheduleRevertToDefault = useCallback(() => {
+    cancelHoverLeaveTimer();
+    hoverLeaveTimerRef.current = setTimeout(() => {
+      hoverLeaveTimerRef.current = null;
+      setActiveIdx(null);
+      setScatterVisibleIdx(null);
+      setSelectedSpecimenMap({});
+    }, 400);
+  }, [cancelHoverLeaveTimer]);
 
   // Initial mount & resize centering for default state
   useEffect(() => {
@@ -409,91 +433,61 @@ export default function ArtifactOverlappingCollection({
     activeIdxRef.current = activeIdx;
   }, [activeIdx]);
 
-  // Wheel scroll listener: strictly ignores cursor on sides/whitespace so standard page scroll remains intact
-  // and preview is NEVER activated by scrolling (strictly hover sensitive)
+  // Wheel scroll listener: never traps normal vertical page scroll!
+  // Only smooth-pans horizontally on two-finger horizontal trackpad swipes (deltaX) or Shift+Wheel.
   useEffect(() => {
+    const sectionEl = sectionRef.current;
+    if (!sectionEl) return;
+
     const handleWheel = (e: WheelEvent) => {
-      const sectionEl = sectionRef.current;
       const desktopContainer = containerRef.current;
       const mobileContainer = mobileContainerRef.current;
-
       const targetEl = e.target as HTMLElement | null;
       if (!targetEl) return;
 
-      // When the cursor is on the sides, margins, headers, or empty whitespace (not directly over an artifact card),
-      // allow native vertical page scroll and NEVER trigger any carousel movement or preview activation.
-      const isInsideCard = Boolean(targetEl.closest(".artifact-card, .specimen-card, .mobile-artifact-card"));
-      if (!isInsideCard) {
+      const isHorizontalIntent =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 || (e.shiftKey && Math.abs(e.deltaY) > 0);
+      if (!isHorizontalIntent) {
         return;
       }
 
-      const isInsideDesktop = sectionEl && sectionEl.contains(targetEl);
-      const isInsideMobile = mobileContainer && mobileContainer.contains(targetEl);
+      const rawDelta = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(rawDelta) < 4) return;
 
-      if (!isInsideDesktop && !isInsideMobile) {
-        return;
-      }
+      if (desktopContainer && desktopContainer.contains(targetEl)) {
+        const currentTarget =
+          targetScrollRef.current !== null ? targetScrollRef.current : desktopContainer.scrollLeft;
+        const maxScroll = desktopContainer.scrollWidth - desktopContainer.clientWidth;
+        if (maxScroll <= 0) return;
 
-      const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (Math.abs(rawDelta) < 6) return;
-
-      if (isInsideDesktop && desktopContainer) {
-        // Find closest artifact index from current scroll position
-        const containerCenter = desktopContainer.scrollLeft + desktopContainer.clientWidth / 2;
-        let closestIdx = 0;
-        let minDistance = Infinity;
-
-        itemRefs.current.forEach((el, idx) => {
-          if (!el) return;
-          const cardCenter = el.offsetLeft + el.offsetWidth / 2;
-          const dist = Math.abs(containerCenter - cardCenter);
-          if (dist < minDistance) {
-            minDistance = dist;
-            closestIdx = idx;
-          }
-        });
-
-        const direction = rawDelta > 0 ? 1 : -1;
-        const nextIdx = closestIdx + direction;
-
-        // Boundary check: If user reached edge in the direction of scroll, allow native page scroll
-        if (nextIdx < 0 || nextIdx >= displayItems.length) {
+        // If already at edge scrolling further out, release back to browser
+        if ((currentTarget <= 1 && rawDelta < 0) || (currentTarget >= maxScroll - 1 && rawDelta > 0)) {
           return;
         }
 
         e.preventDefault();
-
-        const now = Date.now();
-        if (now - lastWheelTimeRef.current < 250) {
-          return;
-        }
-        lastWheelTimeRef.current = now;
         markScrollActive();
 
-        soundManager.playToggle(0.04);
-        // Scroll without activating preview (preview is ONLY hover sensitive)
-        shiftToArtifact(nextIdx, false);
-      } else if (isInsideMobile && mobileContainer) {
-        const currentMobileIdx = activeMobileIdx;
-        const direction = rawDelta > 0 ? 1 : -1;
-        const nextIdx = currentMobileIdx + direction;
-        if (nextIdx < 0 || nextIdx >= displayItems.length) {
+        // Smooth cumulative horizontal inertia pan rather than discrete 250ms stepped jumps
+        const nextTarget = Math.max(0, Math.min(maxScroll, currentTarget + rawDelta * 1.15));
+        lerpScrollTo(nextTarget);
+      } else if (mobileContainer && mobileContainer.contains(targetEl)) {
+        const maxScroll = mobileContainer.scrollWidth - mobileContainer.clientWidth;
+        if (maxScroll <= 0) return;
+        const current = mobileContainer.scrollLeft;
+        if ((current <= 1 && rawDelta < 0) || (current >= maxScroll - 1 && rawDelta > 0)) {
           return;
         }
         e.preventDefault();
-        const targetCard = mobileCardRefs.current[nextIdx];
-        if (targetCard) {
-          targetCard.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-          setActiveMobileIdx(nextIdx);
-        }
+        mobileContainer.scrollLeft = Math.max(0, Math.min(maxScroll, current + rawDelta));
       }
     };
 
-    window.addEventListener("wheel", handleWheel, { passive: false });
+    sectionEl.addEventListener("wheel", handleWheel, { passive: false });
     return () => {
-      window.removeEventListener("wheel", handleWheel);
+      sectionEl.removeEventListener("wheel", handleWheel);
     };
-  }, [displayItems.length, shiftToArtifact, activeMobileIdx, markScrollActive]);
+  }, [displayItems.length, lerpScrollTo, markScrollActive]);
 
   // Smooth desktop manual pan without activating preview
   const handlePan = (direction: "left" | "right") => {
@@ -935,7 +929,7 @@ export default function ArtifactOverlappingCollection({
   return (
     <div
       ref={sectionRef}
-      onMouseLeave={revertToDefault}
+      onMouseLeave={scheduleRevertToDefault}
       className="relative w-full overflow-hidden select-none py-4"
     >
       {/* Desktop Exhibition Controls */}
@@ -1061,6 +1055,7 @@ export default function ArtifactOverlappingCollection({
                   itemRefs.current[idx] = el;
                 }}
                 onMouseEnter={() => {
+                  cancelHoverLeaveTimer();
                   // If user is actively dragging or scrolling, ignore hover
                   if (isDragging || isScrollingRef.current) {
                     return;
@@ -1082,8 +1077,8 @@ export default function ArtifactOverlappingCollection({
                   if (relatedEl && relatedEl instanceof Element && (relatedEl.closest(".artifact-card") || relatedEl.closest(".specimen-card"))) {
                     return;
                   }
-                  // Immediately revert to default layout with zero delay
-                  revertToDefault();
+                  // Hold hover state for 0.4s after cursor leaves before reverting layout
+                  scheduleRevertToDefault();
                 }}
                 onClick={() => {
                   if (maskAsComingSoon) {
@@ -1405,6 +1400,7 @@ export default function ArtifactOverlappingCollection({
                             whileHover={{ scale: 1.04, zIndex: 60, transition: { duration: 0.12 } }}
                             whileTap={{ scale: 0.98 }}
                             onMouseEnter={() => {
+                              cancelHoverLeaveTimer();
                               if (isDragging || isScrollingRef.current) {
                                 return;
                               }

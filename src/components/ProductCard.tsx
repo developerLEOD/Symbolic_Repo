@@ -110,16 +110,16 @@ export default function ProductCard({
       clearTimeout(enterTimerRef.current);
       enterTimerRef.current = null;
     }
-    setIsHovered(false);
-    setActiveImageIndex(0);
 
-    // Snappy, clean exit buffer
     if (leaveTimerRef.current) {
       clearTimeout(leaveTimerRef.current);
     }
     leaveTimerRef.current = setTimeout(() => {
+      leaveTimerRef.current = null;
+      setIsHovered(false);
+      setActiveImageIndex(0);
       setShowAngles(false);
-    }, 120);
+    }, 400);
   };
 
   return (

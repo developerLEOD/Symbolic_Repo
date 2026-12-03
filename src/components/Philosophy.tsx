@@ -29,8 +29,8 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
   ];
 
   return (
-    <section className="py-20 bg-brand-surface/50 backdrop-blur-sm border-b-2 border-brand-text px-6 sm:px-10">
-      <div className="max-w-7xl mx-auto space-y-12">
+    <section className="w-full max-w-none py-20 bg-brand-surface/50 backdrop-blur-sm border-b-2 border-brand-text px-4 sm:px-8 lg:px-12 xl:px-16">
+      <div className="w-full max-w-none space-y-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-brand-text pb-4 gap-4">
           <div>
             <span className="font-mono text-xs font-black uppercase text-brand-accent tracking-widest bg-brand-accent/10 px-3 py-1 rounded-none border border-brand-accent/30 inline-block">

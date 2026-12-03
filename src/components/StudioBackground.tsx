@@ -222,14 +222,29 @@ export default function StudioBackground({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && window.matchMedia) {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    const update = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+
   // Repetition array to guarantee seamless horizontal coverage across displays
   const repeatLong = Array.from({ length: 8 });
 
   return (
     <div
       aria-hidden="true"
-      style={spaceGroteskStyle}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk"
+      style={{ ...spaceGroteskStyle, contain: "strict" }}
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu will-change-transform"
     >
       {/* ─── Architectural Registration Crosshairs in Space Grotesk ─── */}
       <div 
@@ -270,10 +285,10 @@ export default function StudioBackground({
           </div>
         </div>
       ) : (
-        <div className="hidden md:flex absolute inset-0 items-center justify-center opacity-70">
+        <div className="hidden md:flex absolute inset-0 items-center justify-center opacity-70 pointer-events-none">
           <div 
-            style={spaceGroteskStyle}
-            className="relative w-[340vw] h-[340vh] -rotate-[18deg] flex flex-col justify-center gap-4 sm:gap-6 lg:gap-8 font-space-grotesk"
+            style={{ ...spaceGroteskStyle, contain: "layout style paint" }}
+            className="relative w-[340vw] h-[340vh] -rotate-[18deg] flex flex-col justify-center gap-4 sm:gap-6 lg:gap-8 font-space-grotesk transform-gpu will-change-transform"
           >
 
           {/* ROW 1: Spaced Micro-Spec Track */}
@@ -285,7 +300,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-b border-brand-text/[0.05] pb-1.5"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 240, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18"
             >
@@ -317,7 +332,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
           >
             <motion.div
-              animate={{ x: ["-30%", "0%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
               transition={{ duration: 260, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl select-none"
             >
@@ -349,7 +364,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 250, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-8 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18"
             >
@@ -376,7 +391,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden py-1 border-y border-brand-text/[0.05]"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 230, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black select-none text-brand-text/10 text-5xl sm:text-7xl md:text-8xl lg:text-[8vw]"
             >
@@ -408,7 +423,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
           >
             <motion.div
-              animate={{ x: ["-30%", "0%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
               transition={{ duration: 270, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 whitespace-nowrap font-bold text-2xl sm:text-4xl lg:text-5xl lowercase select-none text-brand-text/12"
             >
@@ -434,7 +449,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden py-2 sm:py-3 border-y border-brand-text/[0.07]"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 220, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 sm:gap-16 whitespace-nowrap font-black select-none text-brand-text/14 text-6xl sm:text-8xl md:text-9xl lg:text-[10vw] xl:text-[11.5vw]"
             >
@@ -478,7 +493,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
           >
             <motion.div
-              animate={{ x: ["-30%", "0%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
               transition={{ duration: 280, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 whitespace-nowrap font-bold text-3xl sm:text-5xl lg:text-6xl select-none"
             >
@@ -504,7 +519,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 260, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-bold select-none text-4xl sm:text-6xl md:text-7xl lg:text-8xl"
             >
@@ -536,7 +551,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
           >
             <motion.div
-              animate={{ x: ["-30%", "0%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
               transition={{ duration: 290, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18"
             >
@@ -574,7 +589,7 @@ export default function StudioBackground({
             className="w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
           >
             <motion.div
-              animate={{ x: ["0%", "-30%"] }}
+              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
               transition={{ duration: 300, ease: "linear", repeat: Infinity }}
               className="flex items-center gap-10 whitespace-nowrap text-[10px] sm:text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18"
             >

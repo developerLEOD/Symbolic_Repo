@@ -65,7 +65,7 @@ export default function FeaturedObject({ product, onViewProduct, onAddToCart }: 
 
   return (
     <section 
-      className="py-20 px-6 sm:px-10 max-w-7xl mx-auto border-b-2 border-brand-text"
+      className="w-full max-w-none py-20 px-4 sm:px-8 lg:px-12 xl:px-16 border-b-2 border-brand-text"
     >
       <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-brand-text pb-4 mb-10 gap-4">
         <div>

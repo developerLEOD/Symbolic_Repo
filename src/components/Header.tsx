@@ -43,34 +43,40 @@ export default function Header({
     location.pathname.startsWith("/avatar_graphics");
   const showTopOffset = isComingSoonActive && !isStudioRoute;
 
-  // Detect when the screen is in THE COLLECTION SECTION and hide header all the time
+  // Detect when the screen is in THE COLLECTION SECTION & header compact threshold using RAF-throttled reads
   useEffect(() => {
-    const checkCollectionSectionInView = () => {
+    let scrollRafId: number | null = null;
+
+    const evaluateScrollState = () => {
+      scrollRafId = null;
+      const nextScrolled = window.scrollY > 20;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
       const collectionSection =
         document.getElementById("catalog-section") ||
         document.querySelector("[data-collection-section='true']");
 
       if (!collectionSection) {
-        setIsInCollectionSection(false);
+        setIsInCollectionSection((prev) => (prev ? false : prev));
         return;
       }
 
       const rect = collectionSection.getBoundingClientRect();
       const windowHeight = window.innerHeight || document.documentElement.clientHeight;
-
-      // Active in view if collection top has reached viewing area and bottom hasn't scrolled away
       const inView = rect.top < windowHeight * 0.85 && rect.bottom > 70;
-      setIsInCollectionSection(inView);
+      setIsInCollectionSection((prev) => (prev === inView ? prev : inView));
     };
 
-    checkCollectionSectionInView();
-
-    const handleScrollAndCheck = () => {
-      checkCollectionSectionInView();
+    const scheduleCheck = () => {
+      if (scrollRafId === null) {
+        scrollRafId = requestAnimationFrame(evaluateScrollState);
+      }
     };
 
-    window.addEventListener("scroll", handleScrollAndCheck, { passive: true });
-    window.addEventListener("resize", handleScrollAndCheck, { passive: true });
+    evaluateScrollState();
+
+    window.addEventListener("scroll", scheduleCheck, { passive: true });
+    window.addEventListener("resize", scheduleCheck, { passive: true });
 
     let observer: IntersectionObserver | null = null;
     const target =
@@ -78,25 +84,21 @@ export default function Header({
       document.querySelector("[data-collection-section='true']");
 
     if (target && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        () => {
-          checkCollectionSectionInView();
-        },
-        {
-          root: null,
-          rootMargin: "-70px 0px -70px 0px",
-          threshold: [0, 0.05, 0.1, 0.25, 0.5, 0.75, 1],
-        }
-      );
+      observer = new IntersectionObserver(scheduleCheck, {
+        root: null,
+        rootMargin: "-70px 0px -70px 0px",
+        threshold: [0, 0.1, 0.5, 1],
+      });
       observer.observe(target);
     }
 
-    const timer = window.setTimeout(checkCollectionSectionInView, 120);
-    const timer2 = window.setTimeout(checkCollectionSectionInView, 400);
+    const timer = window.setTimeout(evaluateScrollState, 120);
+    const timer2 = window.setTimeout(evaluateScrollState, 400);
 
     return () => {
-      window.removeEventListener("scroll", handleScrollAndCheck);
-      window.removeEventListener("resize", handleScrollAndCheck);
+      window.removeEventListener("scroll", scheduleCheck);
+      window.removeEventListener("resize", scheduleCheck);
+      if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
       if (observer) observer.disconnect();
       window.clearTimeout(timer);
       window.clearTimeout(timer2);
@@ -116,7 +118,7 @@ export default function Header({
 
     const handleMouseOver = (e: MouseEvent) => {
       if (isProductElement(e.target)) {
-        setIsProductHovered(true);
+        setIsProductHovered((prev) => (prev ? prev : true));
       }
     };
 
@@ -124,7 +126,7 @@ export default function Header({
       if (e.relatedTarget && isProductElement(e.relatedTarget)) {
         return;
       }
-      setIsProductHovered(false);
+      setIsProductHovered((prev) => (prev ? false : prev));
     };
 
     window.addEventListener("mouseover", handleMouseOver, { passive: true });
@@ -153,18 +155,6 @@ export default function Header({
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
@@ -233,7 +223,7 @@ export default function Header({
     <motion.header 
       initial={false}
       animate={{ y: "0%", opacity: 1, scale: 1 }}
-      className={`fixed ${showTopOffset ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-all select-none ${
+      className={`fixed ${showTopOffset ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-[background-color,height,border-color,box-shadow] duration-200 select-none ${
         scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
       }`}
     >

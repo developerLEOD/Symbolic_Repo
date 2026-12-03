@@ -44,6 +44,13 @@ import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import ComingSoonIntroOverlay from "./components/ComingSoonIntroOverlay";
+import {
+  initSmoothScroll,
+  destroySmoothScroll,
+  setSmoothScrollPaused,
+  smoothScrollToElement,
+  smoothScrollToTop,
+} from "./lib/smoothScroll";
 
 // Wrapper for /artifacts and /artifacts/:category views
 function ArtifactsDirectoryView({
@@ -71,7 +78,7 @@ function ArtifactsDirectoryView({
   return (
     <div className="pt-2 sm:pt-4">
       {/* Top Breadcrumb & Back to Homepage Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-2 sm:mb-4">
+      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 mb-2 sm:mb-4">
         <div className="flex items-center justify-between py-2 sm:py-2.5 px-3 sm:px-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <button
             type="button"
@@ -153,7 +160,7 @@ function CollectionDirectoryView({
   return (
     <div className="pt-2 sm:pt-4">
       {/* Top Breadcrumb & Back to Homepage Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-2 sm:mb-4">
+      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 mb-2 sm:mb-4">
         <div className="flex items-center justify-between py-2 sm:py-2.5 px-3 sm:px-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <button
             type="button"
@@ -237,8 +244,7 @@ function HomeView({
     <>
       <Hero 
         onExplore={() => {
-          const el = document.getElementById("catalog-section");
-          if (el) el.scrollIntoView({ behavior: "smooth" });
+          smoothScrollToElement("catalog-section");
         }} 
         onAbout={() => navigate("/about")}
         onWhy={() => navigate("/manifesto")} 
@@ -488,6 +494,37 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_hero_config_updated", handleConfigUpdate);
   }, []);
 
+  // Initialize Lenis smooth wheel scrolling across the storefront
+  useEffect(() => {
+    initSmoothScroll();
+    return () => {
+      destroySmoothScroll();
+    };
+  }, []);
+
+  // Pause document smooth scrolling while fullscreen modals/overlays are active
+  useEffect(() => {
+    const hasBlockingOverlay =
+      isLoading ||
+      isTransitioning ||
+      isCartOpen ||
+      isCheckoutOpen ||
+      isAuthOpen ||
+      isProfileOpen ||
+      isOwnerOpen ||
+      Boolean(selectedProduct);
+    setSmoothScrollPaused(hasBlockingOverlay);
+  }, [
+    isLoading,
+    isTransitioning,
+    isCartOpen,
+    isCheckoutOpen,
+    isAuthOpen,
+    isProfileOpen,
+    isOwnerOpen,
+    selectedProduct,
+  ]);
+
   const handleAddToCart = (item: CartItem) => {
     setCart(prev => {
       const existing = prev.find(i => i.id === item.id);
@@ -593,17 +630,17 @@ function StorefrontApp() {
           if (location.pathname !== "/") {
             navigate("/");
             window.setTimeout(() => {
-              document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+              smoothScrollToElement("catalog-section");
             }, 220);
           } else {
-            document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+            smoothScrollToElement("catalog-section");
           }
         }}
       />
       {isLoading ? (
         <LoadingScreen />
       ) : (
-        <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-hidden neo-grid-backdrop">
+        <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
       <StudioBackground currentView={location.pathname} />
       <CustomCursor />
       <ScrollToTop />
@@ -615,10 +652,10 @@ function StorefrontApp() {
             if (location.pathname !== "/") {
               navigate("/");
               setTimeout(() => {
-                document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+                smoothScrollToElement("catalog-section");
               }, 200);
             } else {
-              document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+              smoothScrollToElement("catalog-section");
             }
           }}
         />
@@ -628,7 +665,7 @@ function StorefrontApp() {
         isActive={isTransitioning}
         destinationName={destinationName}
         onCover={() => {
-          window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+          smoothScrollToTop(true);
         }}
         onComplete={() => {
           setIsTransitioning(false);

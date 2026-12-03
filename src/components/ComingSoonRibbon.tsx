@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Artifact, ComingSoonCampaignConfig } from "../types";
+import { smoothScrollToElement } from "../lib/smoothScroll";
 import {
   ARTIFACTS_CACHE_KEY,
   CATALOG_OVERRIDES_KEY,
@@ -216,10 +217,7 @@ export default function ComingSoonRibbon({
       onActionClick();
       return;
     }
-    const target = document.getElementById("catalog-section");
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth" });
-    }
+    smoothScrollToElement("catalog-section");
   };
 
   return (

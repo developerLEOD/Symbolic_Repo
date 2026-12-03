@@ -56,9 +56,9 @@ export default function SystemSpec() {
     <section 
       id="system-specifications"
       aria-label="Symbolic Architecture System Specifications"
-      className="py-20 bg-brand-bg border-b-2 border-brand-text px-4 sm:px-8 select-none"
+      className="w-full max-w-none py-20 bg-brand-bg border-b-2 border-brand-text px-4 sm:px-8 lg:px-12 xl:px-16 select-none"
     >
-      <div className="max-w-7xl mx-auto space-y-12">
+      <div className="w-full max-w-none space-y-12">
         {/* Header Block */}
         <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-brand-text pb-4 gap-4">
           <div>

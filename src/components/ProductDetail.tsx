@@ -195,9 +195,15 @@ export default function ProductDetail({
       }
     };
 
+    let scrollRafId: number | null = null;
     const handleScroll = () => {
-      const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      setShowStickyAcquire(scrollTop > 500);
+      if (scrollRafId !== null) return;
+      scrollRafId = requestAnimationFrame(() => {
+        scrollRafId = null;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const shouldShow = scrollTop > 500;
+        setShowStickyAcquire((prev) => (prev === shouldShow ? prev : shouldShow));
+      });
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -206,6 +212,7 @@ export default function ProductDetail({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll);
+      if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
     };
   }, [images.length, showFullscreenImage, showSizeGuide, onClose]);
 

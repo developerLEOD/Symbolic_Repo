@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useMotionValue } from "motion/react";
 
 interface ClickBurst {
   id: number;
@@ -17,7 +17,8 @@ interface BoundaryTarget {
 }
 
 export default function CustomCursor() {
-  const [position, setPosition] = useState({ x: -100, y: -100 });
+  const dotX = useMotionValue(-100);
+  const dotY = useMotionValue(-100);
   const [boundaryTarget, setBoundaryTarget] = useState<BoundaryTarget | null>(null);
   const [isClicked, setIsClicked] = useState(false);
   const [isOverOrange, setIsOverOrange] = useState(false);
@@ -25,10 +26,13 @@ export default function CustomCursor() {
   const [bursts, setBursts] = useState<ClickBurst[]>([]);
   const [isVisible, setIsVisible] = useState(false);
 
-  const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const scrollDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverRafRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
   const lastPointRef = useRef({ x: -100, y: -100 });
   const activeElementRef = useRef<HTMLElement | null>(null);
+  const lastBoundaryRef = useRef<BoundaryTarget | null>(null);
 
   useEffect(() => {
     // Only bypass if strictly a mobile phone with touch-only interface (no mouse/pointer)
@@ -42,6 +46,23 @@ export default function CustomCursor() {
     setIsVisible(true);
     document.documentElement.classList.add("custom-cursor-active");
     document.body.classList.add("custom-cursor-active");
+
+    const commitBoundary = (next: BoundaryTarget | null) => {
+      const prev = lastBoundaryRef.current;
+      if (prev === null && next === null) return;
+      if (
+        prev &&
+        next &&
+        Math.abs(prev.x - next.x) < 0.5 &&
+        Math.abs(prev.y - next.y) < 0.5 &&
+        prev.width === next.width &&
+        prev.height === next.height
+      ) {
+        return;
+      }
+      lastBoundaryRef.current = next;
+      setBoundaryTarget(next);
+    };
 
     const checkOrangeBackground = (el: HTMLElement | null): boolean => {
       if (!el) return false;
@@ -124,7 +145,7 @@ export default function CustomCursor() {
     };
 
     const resetIdleTimer = () => {
-      setIsIdle(false);
+      setIsIdle((prev) => (prev ? false : prev));
       if (idleTimerRef.current) {
         clearTimeout(idleTimerRef.current);
       }
@@ -140,27 +161,21 @@ export default function CustomCursor() {
         el.classList.contains("artifact-card") ||
         el.hasAttribute("data-artifact-card")
       );
-      // Increased distance on artifact hover: +12px (6px breathing space on each corner)
       return isArtifactOrCard ? 12 : 8;
     };
 
     const updateHoverAtPoint = (clientX: number, clientY: number) => {
-      lastPointRef.current = { x: clientX, y: clientY };
       if (clientX < 0 || clientY < 0) return;
       const target = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
       if (!target) {
-        setBoundaryTarget(null);
         activeElementRef.current = null;
+        commitBoundary(null);
         return;
       }
 
       const overOrange = checkOrangeBackground(target);
-      setIsOverOrange(overOrange);
+      setIsOverOrange((prev) => (prev === overOrange ? prev : overOrange));
 
-      // Identify element to expand the cursor boundaries to:
-      // 1. Button or interactive action element
-      // 2. Artifact card, Specimen card, or Product card
-      // 3. Featured object or preview canvas
       const buttonEl = target.closest("button, a, [role='button'], [data-cursor-expand='true']") as HTMLElement | null;
       const cardEl = target.closest(
         ".artifact-card, [data-artifact-card='true'], [data-product-card='true'], .specimen-card, .featured-product, [data-featured-object], [data-preview-canvas]"
@@ -172,17 +187,10 @@ export default function CustomCursor() {
         activeElementRef.current = elementToExpand;
         const rect = elementToExpand.getBoundingClientRect();
         if (rect.width > 8 && rect.height > 8) {
-          const isArtifact = Boolean(
-            cardEl ||
-            elementToExpand.classList.contains("artifact-card") ||
-            elementToExpand.hasAttribute("data-artifact-card")
-          );
           const paddingOffset = getPaddingOffset(elementToExpand);
-          const targetX = rect.left + rect.width / 2;
-          const targetY = rect.top + rect.height / 2;
-          setBoundaryTarget({
-            x: targetX,
-            y: targetY,
+          commitBoundary({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
             width: Math.round(rect.width + paddingOffset),
             height: Math.round(rect.height + paddingOffset),
           });
@@ -191,42 +199,48 @@ export default function CustomCursor() {
       }
 
       activeElementRef.current = null;
-      setBoundaryTarget(null);
+      commitBoundary(null);
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      setIsVisible(true);
-      setPosition({ x: e.clientX, y: e.clientY });
+      dotX.set(e.clientX);
+      dotY.set(e.clientY);
+      lastPointRef.current = { x: e.clientX, y: e.clientY };
+      setIsVisible((prev) => (prev ? prev : true));
       resetIdleTimer();
-      updateHoverAtPoint(e.clientX, e.clientY);
+
+      if (hoverRafRef.current === null) {
+        hoverRafRef.current = requestAnimationFrame(() => {
+          hoverRafRef.current = null;
+          updateHoverAtPoint(lastPointRef.current.x, lastPointRef.current.y);
+        });
+      }
     };
 
     const onScrollOrShift = () => {
-      if (activeElementRef.current && activeElementRef.current.isConnected) {
-        const rect = activeElementRef.current.getBoundingClientRect();
-        const isArtifact = Boolean(
-          activeElementRef.current.closest(".artifact-card, [data-artifact-card='true'], [data-product-card='true'], .specimen-card") ||
-          activeElementRef.current.classList.contains("artifact-card") ||
-          activeElementRef.current.hasAttribute("data-artifact-card")
-        );
-        const paddingOffset = getPaddingOffset(activeElementRef.current);
-        const targetX = rect.left + rect.width / 2;
-        const targetY = rect.top + rect.height / 2;
-        setBoundaryTarget({
-          x: targetX,
-          y: targetY,
-          width: Math.round(rect.width + paddingOffset),
-          height: Math.round(rect.height + paddingOffset),
+      if (scrollRafRef.current === null && activeElementRef.current && activeElementRef.current.isConnected) {
+        scrollRafRef.current = requestAnimationFrame(() => {
+          scrollRafRef.current = null;
+          const el = activeElementRef.current;
+          if (!el || !el.isConnected) return;
+          const rect = el.getBoundingClientRect();
+          const paddingOffset = getPaddingOffset(el);
+          commitBoundary({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            width: Math.round(rect.width + paddingOffset),
+            height: Math.round(rect.height + paddingOffset),
+          });
         });
       }
 
-      // Automatically refresh hover state immediately when scroll finishes without waiting for cursor to move
+      // Refresh hovered target gently when scroll settles
       if (scrollDebounceTimerRef.current) {
         clearTimeout(scrollDebounceTimerRef.current);
       }
       scrollDebounceTimerRef.current = setTimeout(() => {
         updateHoverAtPoint(lastPointRef.current.x, lastPointRef.current.y);
-      }, 50);
+      }, 90);
     };
 
     const onMouseDown = (e: MouseEvent) => {
@@ -278,10 +292,12 @@ export default function CustomCursor() {
       window.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("mouseleave", onMouseLeave);
       document.removeEventListener("mouseenter", onMouseEnter);
+      if (hoverRafRef.current !== null) cancelAnimationFrame(hoverRafRef.current);
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       if (scrollDebounceTimerRef.current) clearTimeout(scrollDebounceTimerRef.current);
     };
-  }, []);
+  }, [dotX, dotY]);
 
   useEffect(() => {
     if (bursts.length === 0) return;
@@ -322,8 +338,8 @@ export default function CustomCursor() {
       {/* EXPANDED BOUNDARY CORNERS FRAME: Expands directly to the boundary corners of the hovered element */}
       <motion.div
         animate={{
-          left: boundaryTarget ? boundaryTarget.x : position.x,
-          top: boundaryTarget ? boundaryTarget.y : position.y,
+          left: boundaryTarget ? boundaryTarget.x : dotX.get(),
+          top: boundaryTarget ? boundaryTarget.y : dotY.get(),
           width: boundaryTarget ? boundaryTarget.width : 22,
           height: boundaryTarget ? boundaryTarget.height : 22,
           opacity: boundaryTarget ? 1 : 0,
@@ -345,11 +361,15 @@ export default function CustomCursor() {
         <div className={`absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 pointer-events-none ${cornerColorClass}`} />
       </motion.div>
 
-      {/* MOUSE POINTER CORE DOT: 100% strictly follows mouse position with zero snapping */}
+      {/* MOUSE POINTER CORE DOT: 100% strictly follows mouse position with GPU composited transforms */}
       <motion.div
         style={{
-          left: position.x,
-          top: position.y,
+          left: 0,
+          top: 0,
+          x: dotX,
+          y: dotY,
+          translateX: "-50%",
+          translateY: "-50%",
         }}
         animate={{
           scale: isClicked ? 0.75 : boundaryTarget ? 0.9 : isIdle ? [0.85, 1.15, 0.85] : 1,
@@ -365,7 +385,7 @@ export default function CustomCursor() {
           backgroundColor: { duration: 0.1 },
           boxShadow: { duration: 0.1 },
         }}
-        className="fixed -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 pointer-events-none z-[9999]"
+        className="fixed w-2.5 h-2.5 pointer-events-none z-[9999] will-change-transform"
       />
     </div>
   );
