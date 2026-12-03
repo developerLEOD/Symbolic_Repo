@@ -156,7 +156,10 @@ export default function ProductGrid({
 
       // Child specimens
       const childSpecs = specimens.filter(
-        (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
+        (s) =>
+          s.parentArtifactId === art.id ||
+          s.parentArtifactId === art.artifactId ||
+          art.specimenIds?.includes(s.id)
       );
 
       // 2. Medium filter
@@ -164,6 +167,8 @@ export default function ProductGrid({
         const targetMed = activeMedium.toLowerCase();
         const hasMedium = childSpecs.some((s) => {
           const med = (s.medium || "").toLowerCase();
+          const cat = (s.mediumCategory || "").toLowerCase();
+          if (cat === targetMed) return true;
           if (targetMed === "wear") return med.includes("t-shirt") || med.includes("tee") || med.includes("hoodie") || med.includes("sleeve") || med.includes("wear");
           if (targetMed === "carry") return med.includes("tote") || med.includes("bag") || med.includes("carry");
           if (targetMed === "headwear") return med.includes("cap") || med.includes("hat") || med.includes("head");

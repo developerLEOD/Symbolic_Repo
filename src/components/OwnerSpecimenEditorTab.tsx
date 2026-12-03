@@ -195,6 +195,8 @@ export default function OwnerSpecimenEditorTab({
   const selectedArtifactIdRef = useRef<string>("");
   const isCreatingNewRef = useRef<boolean>(false);
   const isDirtyRef = useRef<boolean>(false);
+  const isSavingRef = useRef<boolean>(false);
+  const lastHandledTargetNonceRef = useRef<number | undefined>(undefined);
 
   selectedSpecimenIdRef.current = selectedSpecimenId;
   selectedArtifactIdRef.current = selectedArtifactId;
@@ -341,9 +343,11 @@ export default function OwnerSpecimenEditorTab({
   useEffect(() => {
     loadData();
     const onArtifactsUpdated = () => {
+      if (isSavingRef.current) return;
       loadData(false, undefined, true);
     };
     const onStorageChange = (e: StorageEvent) => {
+      if (isSavingRef.current) return;
       if (e.key === CATALOG_OVERRIDES_KEY) {
         loadData(false, undefined, true);
       }
@@ -356,9 +360,17 @@ export default function OwnerSpecimenEditorTab({
     };
   }, []);
 
-  // Respond to navigation from Artifacts Studio
+  // Respond to navigation from Artifacts Studio (fires once per targetSelection nonce)
   useEffect(() => {
-    if (!targetSelection || loading) return;
+    if (!targetSelection || loading || isSavingRef.current) return;
+    if (
+      targetSelection.nonce !== undefined &&
+      lastHandledTargetNonceRef.current === targetSelection.nonce
+    ) {
+      return;
+    }
+    lastHandledTargetNonceRef.current = targetSelection.nonce;
+
     if (targetSelection.artifactId) {
       setSelectedArtifactId(targetSelection.artifactId);
     }
@@ -487,6 +499,7 @@ export default function OwnerSpecimenEditorTab({
       return false;
     }
 
+    isSavingRef.current = true;
     setSaving(true);
     soundManager.playClick(0.16);
     try {
@@ -530,6 +543,7 @@ export default function OwnerSpecimenEditorTab({
 
       const saved = await saveSpecimen(payload);
       soundManager.playSuccess(0.14);
+      openSpecimenInEditor(saved, artifacts);
       showNotification(
         "success",
         `Saved ${saved.medium} (${saved.images.length} image${saved.images.length === 1 ? "" : "s"}) under ${parentArt.name}.`
@@ -542,6 +556,7 @@ export default function OwnerSpecimenEditorTab({
       showNotification("error", "Could not save specimen: " + (err?.message || "Unknown error"));
       return false;
     } finally {
+      isSavingRef.current = false;
       setSaving(false);
     }
   };
@@ -759,9 +774,20 @@ export default function OwnerSpecimenEditorTab({
     const resolvedCategory = explicitCategory || normalizeCategoryKey(medCfg.category);
 
     if (applyDefaults) {
-      const nextSizes = medCfg.defaultSizes || ["S", "M", "L", "XL"];
+      const nextSizes = medCfg.defaultSizes || ["One Size"];
       const nextCut = medCfg.defaultGarmentTypes?.[0] || draft.type || "Standard";
-      const nextPrice = medCfg.defaultPrice || draft.price || 4200;
+      const nextPrice = medCfg.defaultPrice || draft.price || 2500;
+      const artCode = (activeParentArtifact?.artifactId || "SYM")
+        .replace(/[^A-Z0-9-]/gi, "")
+        .toUpperCase();
+      const medCode = (mediumName || "SPC")
+        .replace(/[^A-Z0-9]/gi, "")
+        .slice(0, 3)
+        .toUpperCase() || "SPC";
+      const suffixMatch = (draft.sku || "").match(/-(\d{2,4})$/);
+      const suffix = suffixMatch ? suffixMatch[1] : String(Math.floor(10 + Math.random() * 89));
+      const nextSku = isCreatingNew ? `${artCode}-${medCode}-${suffix}` : draft.sku;
+
       setPricePkrText(pkrToInputString(nextPrice));
       setDraft({
         ...draft,
@@ -769,9 +795,17 @@ export default function OwnerSpecimenEditorTab({
         mediumCategory: resolvedCategory,
         type: nextCut,
         garmentType: nextCut,
+        sku: nextSku,
         price: nextPrice,
         availableSizes: nextSizes,
-        material: medCfg.defaultMaterial || draft.material,
+        material: medCfg.defaultMaterial ?? draft.material,
+        weight: medCfg.defaultWeight ?? draft.weight,
+        fit: medCfg.defaultFit ?? draft.fit,
+        printMethod: medCfg.defaultPrintMethod ?? draft.printMethod,
+        finish: medCfg.defaultFinish ?? "",
+        dimensions: medCfg.defaultDimensions ?? "",
+        capacity: medCfg.defaultCapacity ?? "",
+        careInstructions: medCfg.defaultCareInstructions ?? draft.careInstructions,
       });
     } else {
       setDraft({

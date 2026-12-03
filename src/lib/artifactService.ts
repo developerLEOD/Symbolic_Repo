@@ -107,29 +107,79 @@ const EMPTY_OVERRIDES: CatalogOverridesState = {
   updatedAt: 0,
 };
 
+let memoryOverridesCache: CatalogOverridesState | null = null;
+
 function readLocalOverrides(): CatalogOverridesState {
+  if (memoryOverridesCache) {
+    return memoryOverridesCache;
+  }
   if (typeof window === "undefined" || !window.localStorage) return { ...EMPTY_OVERRIDES };
   try {
     const raw = localStorage.getItem(CATALOG_OVERRIDES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
+      const loaded: CatalogOverridesState = {
         artifactOverrides: parsed.artifactOverrides && typeof parsed.artifactOverrides === "object" ? parsed.artifactOverrides : {},
         deletedArtifactIds: Array.isArray(parsed.deletedArtifactIds) ? parsed.deletedArtifactIds : [],
         specimenOverrides: parsed.specimenOverrides && typeof parsed.specimenOverrides === "object" ? parsed.specimenOverrides : {},
         deletedSpecimenIds: Array.isArray(parsed.deletedSpecimenIds) ? parsed.deletedSpecimenIds : [],
         updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
       };
+      memoryOverridesCache = loaded;
+      return loaded;
     }
   } catch {}
   return { ...EMPTY_OVERRIDES };
 }
 
 function writeLocalOverrides(state: CatalogOverridesState) {
+  memoryOverridesCache = state;
   if (typeof window === "undefined" || !window.localStorage) return;
+  const serialized = JSON.stringify(state);
   try {
-    localStorage.setItem(CATALOG_OVERRIDES_KEY, JSON.stringify(state));
-  } catch {}
+    localStorage.setItem(CATALOG_OVERRIDES_KEY, serialized);
+  } catch {
+    try {
+      // Clear large legacy/redundant caches first so authoritative overrides fit
+      localStorage.removeItem("sym_products_cache_v2");
+      localStorage.removeItem(SPECIMENS_CACHE_KEY);
+      localStorage.removeItem(ARTIFACTS_CACHE_KEY);
+      localStorage.setItem(CATALOG_OVERRIDES_KEY, serialized);
+    } catch {}
+  }
+}
+
+function stripOversizedDataImagesForSummaryDoc(state: CatalogOverridesState): CatalogOverridesState {
+  const cleanRecord = <T extends Record<string, any>>(rec: T): T => {
+    const copy: any = { ...rec };
+    if (typeof copy.graphic === "string" && copy.graphic.startsWith("data:image/")) {
+      delete copy.graphic;
+    }
+    if (typeof copy.thumbnailImage === "string" && copy.thumbnailImage.startsWith("data:image/")) {
+      delete copy.thumbnailImage;
+    }
+    if (Array.isArray(copy.images)) {
+      copy.images = copy.images.filter((img: any) => typeof img === "string" && !img.startsWith("data:image/"));
+    }
+    copy.__omittedDataImages = true;
+    return copy;
+  };
+
+  const artifactOverrides: Record<string, Artifact> = {};
+  Object.entries(state.artifactOverrides || {}).forEach(([k, v]) => {
+    artifactOverrides[k] = cleanRecord(v);
+  });
+
+  const specimenOverrides: Record<string, Specimen> = {};
+  Object.entries(state.specimenOverrides || {}).forEach(([k, v]) => {
+    specimenOverrides[k] = cleanRecord(v);
+  });
+
+  return {
+    ...state,
+    artifactOverrides,
+    specimenOverrides,
+  };
 }
 
 async function fetchCatalogOverrides(): Promise<CatalogOverridesState> {
@@ -145,13 +195,14 @@ async function fetchCatalogOverrides(): Promise<CatalogOverridesState> {
       const ct = resp.headers.get("content-type") || "";
       if (resp.ok && ct.includes("application/json")) {
         const data = await resp.json();
-        if (data && typeof data === "object" && (typeof data.updatedAt === "number" ? data.updatedAt : 0) >= best.updatedAt) {
+        const incomingTs = typeof data?.updatedAt === "number" ? data.updatedAt : 0;
+        if (data && typeof data === "object" && incomingTs > best.updatedAt) {
           best = {
             artifactOverrides: data.artifactOverrides && typeof data.artifactOverrides === "object" ? data.artifactOverrides : {},
             deletedArtifactIds: Array.isArray(data.deletedArtifactIds) ? data.deletedArtifactIds : [],
             specimenOverrides: data.specimenOverrides && typeof data.specimenOverrides === "object" ? data.specimenOverrides : {},
             deletedSpecimenIds: Array.isArray(data.deletedSpecimenIds) ? data.deletedSpecimenIds : [],
-            updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : 0,
+            updatedAt: incomingTs,
           };
         }
       }
@@ -168,13 +219,47 @@ async function fetchCatalogOverrides(): Promise<CatalogOverridesState> {
       const snap = await getDoc(doc(db, "settings", "catalog_overrides"));
       if (snap.exists()) {
         const remote = snap.data() as any;
-        if ((typeof remote.updatedAt === "number" ? remote.updatedAt : 0) > best.updatedAt) {
+        const remoteTs = typeof remote.updatedAt === "number" ? remote.updatedAt : Date.now();
+        if (remoteTs > best.updatedAt) {
+          const mergedArtifacts = { ...best.artifactOverrides };
+          Object.entries(remote.artifactOverrides || {}).forEach(([k, v]: [string, any]) => {
+            if (!v) return;
+            const prev = mergedArtifacts[k];
+            if (v.__omittedDataImages && prev) {
+              mergedArtifacts[k] = {
+                ...prev,
+                ...v,
+                graphic: v.graphic || prev.graphic,
+                thumbnailImage: v.thumbnailImage || prev.thumbnailImage,
+                images: Array.isArray(v.images) && v.images.length > 0 ? v.images : prev.images,
+              };
+            } else {
+              mergedArtifacts[k] = v;
+            }
+          });
+
+          const mergedSpecimens = { ...best.specimenOverrides };
+          Object.entries(remote.specimenOverrides || {}).forEach(([k, v]: [string, any]) => {
+            if (!v) return;
+            const prev = mergedSpecimens[k];
+            if (v.__omittedDataImages && prev) {
+              mergedSpecimens[k] = {
+                ...prev,
+                ...v,
+                thumbnailImage: v.thumbnailImage || prev.thumbnailImage,
+                images: Array.isArray(v.images) && v.images.length > 0 ? v.images : prev.images,
+              };
+            } else {
+              mergedSpecimens[k] = v;
+            }
+          });
+
           best = {
-            artifactOverrides: remote.artifactOverrides && typeof remote.artifactOverrides === "object" ? remote.artifactOverrides : {},
-            deletedArtifactIds: Array.isArray(remote.deletedArtifactIds) ? remote.deletedArtifactIds : [],
-            specimenOverrides: remote.specimenOverrides && typeof remote.specimenOverrides === "object" ? remote.specimenOverrides : {},
-            deletedSpecimenIds: Array.isArray(remote.deletedSpecimenIds) ? remote.deletedSpecimenIds : [],
-            updatedAt: typeof remote.updatedAt === "number" ? remote.updatedAt : Date.now(),
+            artifactOverrides: mergedArtifacts,
+            deletedArtifactIds: Array.isArray(remote.deletedArtifactIds) ? remote.deletedArtifactIds : best.deletedArtifactIds,
+            specimenOverrides: mergedSpecimens,
+            deletedSpecimenIds: Array.isArray(remote.deletedSpecimenIds) ? remote.deletedSpecimenIds : best.deletedSpecimenIds,
+            updatedAt: remoteTs,
           };
         }
       }
@@ -209,7 +294,12 @@ async function saveCatalogOverrides(updater: (prev: CatalogOverridesState) => Ca
 
   if (!isFirestoreQuotaExceeded() && auth.currentUser) {
     try {
-      await setDoc(doc(db, "settings", "catalog_overrides"), cleanUndefined(next), { merge: true });
+      const cleanedFull = cleanUndefined(next);
+      const estimatedBytes = JSON.stringify(cleanedFull).length;
+      const remotePayload = estimatedBytes > 750000
+        ? cleanUndefined(stripOversizedDataImagesForSummaryDoc(next))
+        : cleanedFull;
+      await setDoc(doc(db, "settings", "catalog_overrides"), remotePayload, { merge: true });
     } catch (err) {
       if (isQuotaError(err)) markFirestoreQuotaExceeded();
     }
@@ -230,6 +320,11 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "wear",
     description: "Heavyweight Boxy Drop-Shoulder combed jersey armor.",
     defaultGarmentTypes: ["Drop Shoulder", "Oversized Fit", "Regular Boxy Cut"],
+    defaultMaterial: "400 GSM 100% Combed Organic Cotton",
+    defaultWeight: "400 GSM Heavyweight",
+    defaultFit: "Boxy Drop Shoulder",
+    defaultPrintMethod: "High-Density Screen Print",
+    defaultCareInstructions: "Machine wash cold inside out // Air dry",
     defaultSizes: ["S", "M", "L", "XL", "2XL"],
     defaultPrice: 4200
   },
@@ -239,6 +334,11 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "wear",
     description: "Dense 450 GSM double-faced French Terry pullover with crossover hood.",
     defaultGarmentTypes: ["Heavyweight 450 GSM", "Double-Faced Fleece"],
+    defaultMaterial: "450 GSM Double-Faced French Terry",
+    defaultWeight: "450 GSM Heavyweight Fleece",
+    defaultFit: "Structured Boxy Pullover",
+    defaultPrintMethod: "Puff & High-Density Screen Matrix",
+    defaultCareInstructions: "Cold gentle wash // Hang dry",
     defaultSizes: ["S", "M", "L", "XL"],
     defaultPrice: 7500
   },
@@ -248,6 +348,11 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "wear",
     description: "320 GSM interlock thermal long-sleeve with rib-knit cuffs.",
     defaultGarmentTypes: ["Boxy Ribbed Cuff", "Relaxed Crewneck"],
+    defaultMaterial: "320 GSM Combed Interlock Cotton",
+    defaultWeight: "320 GSM Interlock Thermal",
+    defaultFit: "Relaxed Boxy Long Sleeve",
+    defaultPrintMethod: "High-Density Screen Print",
+    defaultCareInstructions: "Machine wash cold // Dry flat",
     defaultSizes: ["S", "M", "L", "XL"],
     defaultPrice: 5000
   },
@@ -257,6 +362,12 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "headwear",
     description: "Structured 6-panel brushed cotton twill with tonal embroidery & brass clasp.",
     defaultGarmentTypes: ["Structured 6-Panel", "Unstructured Low-Profile"],
+    defaultMaterial: "100% Heavy Brushed Cotton Twill",
+    defaultWeight: "280 GSM Structured Crown",
+    defaultFit: "Adjustable Brass Tension Clasp",
+    defaultPrintMethod: "Direct Satin Stitch Embroidery",
+    defaultFinish: "Washed Twill // Matte Brass Clasp",
+    defaultCareInstructions: "Spot clean with cold damp cloth",
     defaultSizes: ["One Size // Adjustable Brass Clasp"],
     defaultPrice: 2500
   },
@@ -266,6 +377,13 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "vessels",
     description: "380ml dense high-fired artisan stoneware with debossed insignia.",
     defaultGarmentTypes: ["Dense Artisan Stoneware", "Matte Ceramic Studio Cup"],
+    defaultMaterial: "1,280°C High-Fired Dense Stoneware Clay",
+    defaultWeight: "420g Heavy Base",
+    defaultFit: "Ergonomic Studio Grip",
+    defaultPrintMethod: "Kiln-Fired Debossed Glaze Insignia",
+    defaultCapacity: "380ml / 13oz",
+    defaultFinish: "Matte Basalt Mineral Glaze",
+    defaultCareInstructions: "Dishwasher & microwave safe // Hand wash recommended",
     defaultSizes: ["380ml / 13oz"],
     defaultPrice: 1800
   },
@@ -275,26 +393,45 @@ export const CANONICAL_SPECIMEN_MEDIUMS: SpecimenMediumConfig[] = [
     category: "carry",
     description: "18 oz heavy industrial cotton canvas utility field carrier.",
     defaultGarmentTypes: ["18oz Heavy Cotton Canvas", "Structured Field Carrier"],
+    defaultMaterial: "18oz Heavy Industrial Duck Canvas",
+    defaultWeight: "510 GSM Reinforced Weave",
+    defaultFit: "Wide-Webbing Shoulder Field Carry",
+    defaultPrintMethod: "Industrial Discharge Screen Print",
+    defaultDimensions: "42cm x 38cm x 12cm Gusset",
+    defaultFinish: "Reinforced Bar-Tack Stitch // Internal Pocket",
+    defaultCareInstructions: "Spot clean only // Do not wring",
     defaultSizes: ["Standard Utility // 42cm x 38cm"],
     defaultPrice: 3200
   }
 ];
 
 export function getMediumConfig(mediumName: string): SpecimenMediumConfig {
-  const normalized = (mediumName || "").toLowerCase().trim().replace(/\s+/g, "-");
-  const found = CANONICAL_SPECIMEN_MEDIUMS.find(m => 
-    m.id === normalized || 
-    m.name.toLowerCase() === (mediumName || "").toLowerCase() ||
-    (mediumName || "").toLowerCase().includes(m.name.toLowerCase())
+  const raw = (mediumName || "").toLowerCase().trim();
+  const normalized = raw.replace(/\s+/g, "-");
+  const singular = normalized.replace(/s$/, "");
+  const found = CANONICAL_SPECIMEN_MEDIUMS.find(m =>
+    m.id === normalized ||
+    m.id === singular ||
+    m.name.toLowerCase() === raw ||
+    raw.includes(m.name.toLowerCase()) ||
+    (m.id === "p-cap" && (raw === "cap" || raw === "caps" || raw.includes("cap"))) ||
+    (m.id === "tote-bag" && (raw === "tote" || raw === "totes" || raw.includes("tote") || raw === "bag" || raw === "bags")) ||
+    (m.id === "mug" && (raw.includes("mug") || raw.includes("cup") || raw.includes("vessel")))
   );
   if (found) return found;
 
   return {
     id: normalized || "custom-medium",
     name: mediumName || "Custom Medium",
-    category: "wear",
+    category: raw.includes("cap") || raw.includes("hat") || raw.includes("beanie")
+      ? "headwear"
+      : raw.includes("tote") || raw.includes("bag") || raw.includes("pouch") || raw.includes("wallet")
+      ? "carry"
+      : raw.includes("mug") || raw.includes("cup") || raw.includes("bottle") || raw.includes("vessel")
+      ? "vessels"
+      : "wear",
     defaultSizes: ["One Size"],
-    defaultPrice: 2000
+    defaultPrice: 2500
   };
 }
 
@@ -869,8 +1006,8 @@ export function saveArtifactsToCache(artifacts: Artifact[]) {
   memoryArtifacts = Array.isArray(artifacts) ? artifacts : [];
   if (typeof window !== "undefined" && window.localStorage) {
     try {
-      localStorage.setItem(ARTIFACTS_CACHE_KEY, JSON.stringify(memoryArtifacts));
       localStorage.removeItem("sym_products_cache_v2");
+      localStorage.setItem(ARTIFACTS_CACHE_KEY, JSON.stringify(memoryArtifacts));
     } catch {}
   }
 }
@@ -879,8 +1016,8 @@ export function saveSpecimensToCache(specimens: Specimen[]) {
   memorySpecimens = Array.isArray(specimens) ? specimens : [];
   if (typeof window !== "undefined" && window.localStorage) {
     try {
-      localStorage.setItem(SPECIMENS_CACHE_KEY, JSON.stringify(memorySpecimens));
       localStorage.removeItem("sym_products_cache_v2");
+      localStorage.setItem(SPECIMENS_CACHE_KEY, JSON.stringify(memorySpecimens));
     } catch {}
   }
 }
@@ -1043,29 +1180,64 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 
   const overrideMap = new Map<string, Artifact>();
 
-  // First seed from localStorage cache if any
+  // Helper to merge candidate artifact records by newest updatedAt while preserving valid images
+  const mergeCandidate = (candidate: any) => {
+    if (!candidate || !candidate.id) return;
+    if (deletedSet.has(candidate.id) || deletedSet.has(candidate.artifactId)) return;
+    const prev = overrideMap.get(candidate.id);
+    const prevTs = prev?.updatedAt || 0;
+    const nextTs = candidate.updatedAt || 0;
+    if (!prev) {
+      overrideMap.set(candidate.id, candidate);
+      return;
+    }
+    if (nextTs >= prevTs) {
+      const hasNextImages = Array.isArray(candidate.images) && candidate.images.some((i: string) => i && i !== heroImage);
+      overrideMap.set(candidate.id, {
+        ...prev,
+        ...candidate,
+        graphic: candidate.graphic || prev.graphic,
+        thumbnailImage: candidate.thumbnailImage || prev.thumbnailImage,
+        images: hasNextImages ? candidate.images : prev.images,
+      });
+    } else if (!prev.images?.length && Array.isArray(candidate.images) && candidate.images.length > 0) {
+      overrideMap.set(candidate.id, {
+        ...prev,
+        graphic: prev.graphic || candidate.graphic,
+        thumbnailImage: prev.thumbnailImage || candidate.thumbnailImage,
+        images: candidate.images,
+      });
+    }
+  };
+
+  // Seed from in-memory / localStorage cache
+  if (memoryArtifacts && memoryArtifacts.length > 0) {
+    memoryArtifacts.forEach(mergeCandidate);
+  }
   if (typeof window !== "undefined" && window.localStorage) {
     try {
       const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((p: Artifact) => {
-            if (p && p.id && !deletedSet.has(p.id) && !deletedSet.has(p.artifactId)) {
-              overrideMap.set(p.id, p);
-            }
-          });
-        }
+        if (Array.isArray(parsed)) parsed.forEach(mergeCandidate);
       }
     } catch {}
   }
 
-  // Authoritative JSON overrides win
-  Object.values(overrides.artifactOverrides || {}).forEach((ov) => {
-    if (ov && ov.id && !deletedSet.has(ov.id) && !deletedSet.has(ov.artifactId)) {
-      overrideMap.set(ov.id, ov);
+  // Query Firestore artifacts collection so newly created or updated artifacts persist everywhere
+  if (!isFirestoreQuotaExceeded()) {
+    try {
+      const snap = await getDocs(collection(db, "artifacts"));
+      snap.forEach((docSnap) => {
+        mergeCandidate({ id: docSnap.id, ...docSnap.data() });
+      });
+    } catch (err) {
+      if (isQuotaError(err)) markFirestoreQuotaExceeded();
     }
-  });
+  }
+
+  // Merge catalog_overrides JSON / memory overrides
+  Object.values(overrides.artifactOverrides || {}).forEach(mergeCandidate);
 
   const codeIds = new Set(codeList.map((a) => a.id));
   const mergedCode = codeList
@@ -1100,7 +1272,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
     count: artifacts.length,
     databaseId: FIRESTORE_DATABASE_ID,
     projectId: FIRESTORE_PROJECT_ID,
-    isQuotaExceeded: false,
+    isQuotaExceeded: isFirestoreQuotaExceeded(),
     docIds: artifacts.map(a => a.id),
     docNames: artifacts.map(a => a.name),
     durationMs,
@@ -1108,24 +1280,12 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
   };
   broadcastDiagnostic(diag);
 
-  console.group(`🏛️ [artifactService] fetchArtifacts() -> CODE REPOSITORY (${artifacts.length} artifacts in ${durationMs}ms)`);
-  console.log(`Source: /src/Artifacts/ + /public/artifacts-overrides.json`);
-  console.table(artifacts.map(a => ({
-    id: a.id,
-    artifactId: a.artifactId,
-    name: a.name,
-    collection: a.collectionName,
-    specimens: a.specimenIds?.length || 0,
-    status: a.status
-  })));
-  console.groupEnd();
-
   return artifacts;
 }
 
 /**
- * Fetch all Specimens directly from the Code Repository (/src/Artifacts)
- * Merges overrides & filters deleted specimen IDs cleanly.
+ * Fetch all Specimens directly from the Code Repository (/src/Artifacts),
+ * Firestore (`specimens` collection), local overrides, and localStorage/memory caches.
  */
 export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
   const now = Date.now();
@@ -1140,27 +1300,60 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
   const deletedArts = new Set(overrides.deletedArtifactIds);
 
   const overrideMap = new Map<string, Specimen>();
+
+  const mergeSpecimenCandidate = (candidate: any) => {
+    if (!candidate || !candidate.id) return;
+    if (deletedSet.has(candidate.id) || deletedArts.has(candidate.parentArtifactId)) return;
+    const prev = overrideMap.get(candidate.id);
+    const prevTs = prev?.updatedAt || 0;
+    const nextTs = candidate.updatedAt || 0;
+    if (!prev) {
+      overrideMap.set(candidate.id, candidate);
+      return;
+    }
+    if (nextTs >= prevTs) {
+      const hasNextImages = Array.isArray(candidate.images) && candidate.images.some((i: string) => i && i !== heroImage);
+      overrideMap.set(candidate.id, {
+        ...prev,
+        ...candidate,
+        thumbnailImage: candidate.thumbnailImage || prev.thumbnailImage,
+        images: hasNextImages ? candidate.images : prev.images,
+      });
+    } else if ((!prev.images || prev.images.length === 0) && Array.isArray(candidate.images) && candidate.images.length > 0) {
+      overrideMap.set(candidate.id, {
+        ...prev,
+        thumbnailImage: prev.thumbnailImage || candidate.thumbnailImage,
+        images: candidate.images,
+      });
+    }
+  };
+
+  if (memorySpecimens && memorySpecimens.length > 0) {
+    memorySpecimens.forEach(mergeSpecimenCandidate);
+  }
   if (typeof window !== "undefined" && window.localStorage) {
     try {
       const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((p: Specimen) => {
-            if (p && p.id && !deletedSet.has(p.id)) {
-              overrideMap.set(p.id, p);
-            }
-          });
-        }
+        if (Array.isArray(parsed)) parsed.forEach(mergeSpecimenCandidate);
       }
     } catch {}
   }
 
-  Object.values(overrides.specimenOverrides || {}).forEach((ov) => {
-    if (ov && ov.id && !deletedSet.has(ov.id)) {
-      overrideMap.set(ov.id, ov);
+  // Query Firestore specimens collection so P-Caps, Tote Bags, and other newly created specimens sync reliably
+  if (!isFirestoreQuotaExceeded()) {
+    try {
+      const snap = await getDocs(collection(db, "specimens"));
+      snap.forEach((docSnap) => {
+        mergeSpecimenCandidate({ id: docSnap.id, ...docSnap.data() });
+      });
+    } catch (err) {
+      if (isQuotaError(err)) markFirestoreQuotaExceeded();
     }
-  });
+  }
+
+  Object.values(overrides.specimenOverrides || {}).forEach(mergeSpecimenCandidate);
 
   const codeIds = new Set(allCodeSpecs.map((s) => s.id));
   const mergedCode = allCodeSpecs
@@ -1219,44 +1412,36 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 /**
  * Save an Artifact to Firestore and update cache
  */
-export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
+export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = false): Promise<Artifact> {
   const rawCopy: any = { ...artifact };
   delete rawCopy.specimens;
   const normalized = normalizeArtifact({ ...rawCopy, updatedAt: Date.now() });
+  const sanitized = await sanitizeArtifactForFirestore(normalized);
 
   await saveCatalogOverrides((prev) => ({
     ...prev,
     deletedArtifactIds: prev.deletedArtifactIds.filter(
-      (id) => id !== normalized.id && id !== normalized.artifactId
+      (id) => id !== sanitized.id && id !== sanitized.artifactId
     ),
     artifactOverrides: {
       ...prev.artifactOverrides,
-      [normalized.id]: normalized,
+      [sanitized.id]: sanitized,
     },
   }));
 
   // Update in-memory and local storage immediately for responsive UI
   const current = getCachedArtifacts();
-  const index = current.findIndex(a => a.id === normalized.id);
-  const updated = index >= 0 
-    ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
-    : [...current, normalized];
+  const index = current.findIndex(a => a.id === sanitized.id);
+  const updated = index >= 0
+    ? [...current.slice(0, index), sanitized, ...current.slice(index + 1)]
+    : [...current, sanitized];
   saveArtifactsToCache(updated);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
-  }
 
-  // If quota is exceeded, update local cache and skip remote Firestore write
-  if (isFirestoreQuotaExceeded()) {
-    console.warn("Firestore daily write quota reached. Artifact saved in local JSON/storage.");
-    return normalized;
-  }
-
-  if (auth.currentUser) {
+  // If quota is exceeded, skip remote Firestore write
+  if (!isFirestoreQuotaExceeded() && auth.currentUser) {
     try {
-      const sanitized = await sanitizeArtifactForFirestore(normalized);
       const cleaned = cleanUndefined(sanitized);
-      await setDoc(doc(db, "artifacts", normalized.id), cleaned, { merge: true });
+      await setDoc(doc(db, "artifacts", sanitized.id), cleaned, { merge: true });
     } catch (err) {
       if (isQuotaError(err)) {
         markFirestoreQuotaExceeded();
@@ -1266,7 +1451,11 @@ export async function saveArtifact(artifact: Artifact): Promise<Artifact> {
     }
   }
 
-  return normalized;
+  if (!suppressEvent && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
+  }
+
+  return sanitized;
 }
 
 /**
@@ -1330,51 +1519,46 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
+  const sanitized = await sanitizeSpecimenForFirestore(normalized);
 
   await saveCatalogOverrides((prev) => ({
     ...prev,
-    deletedSpecimenIds: prev.deletedSpecimenIds.filter((id) => id !== normalized.id),
+    deletedSpecimenIds: prev.deletedSpecimenIds.filter((id) => id !== sanitized.id),
     specimenOverrides: {
       ...prev.specimenOverrides,
-      [normalized.id]: normalized,
+      [sanitized.id]: sanitized,
     },
   }));
 
   // Update specimen cache immediately for responsive UI
   const currentSpecimens = getCachedSpecimens();
-  const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
+  const specIndex = currentSpecimens.findIndex(s => s.id === sanitized.id);
   const updatedSpecimens = specIndex >= 0
-    ? [...currentSpecimens.slice(0, specIndex), normalized, ...currentSpecimens.slice(specIndex + 1)]
-    : [...currentSpecimens, normalized];
+    ? [...currentSpecimens.slice(0, specIndex), sanitized, ...currentSpecimens.slice(specIndex + 1)]
+    : [...currentSpecimens, sanitized];
   saveSpecimensToCache(updatedSpecimens);
 
-  // Update parent Artifact's specimenIds list if not present
-  if (normalized.parentArtifactId) {
+  // Update parent Artifact's specimenIds list if not present (suppress duplicate event)
+  if (sanitized.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
-    const parent = currentArtifacts.find(a => a.id === normalized.parentArtifactId);
-    if (parent && !parent.specimenIds.includes(normalized.id)) {
+    const parent = currentArtifacts.find(a => a.id === sanitized.parentArtifactId || a.artifactId === sanitized.parentArtifactId);
+    if (parent && !parent.specimenIds.includes(sanitized.id)) {
       const updatedParent: Artifact = {
         ...parent,
-        specimenIds: [...parent.specimenIds, normalized.id],
+        specimenIds: [...parent.specimenIds, sanitized.id],
         updatedAt: Date.now()
       };
-      await saveArtifact(updatedParent);
+      await saveArtifact(updatedParent, true);
     }
-  }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
   }
 
   if (!isFirestoreQuotaExceeded() && auth.currentUser) {
     try {
-      const sanitized = await sanitizeSpecimenForFirestore(normalized);
       const cleaned = cleanUndefined(sanitized);
-
-      await setDoc(doc(db, "specimens", normalized.id), cleaned, { merge: true });
-      if (normalized.parentArtifactId) {
+      await setDoc(doc(db, "specimens", sanitized.id), cleaned, { merge: true });
+      if (sanitized.parentArtifactId) {
         await setDoc(
-          doc(db, "artifacts", normalized.parentArtifactId, "specimens", normalized.id),
+          doc(db, "artifacts", sanitized.parentArtifactId, "specimens", sanitized.id),
           cleaned,
           { merge: true }
         ).catch(() => {});
@@ -1382,11 +1566,17 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     } catch (err) {
       if (isQuotaError(err)) {
         markFirestoreQuotaExceeded();
+      } else {
+        console.warn("Firestore specimen write skipped/fallback:", err);
       }
     }
   }
 
-  return normalized;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
+  }
+
+  return sanitized;
 }
 
 /**
@@ -1623,9 +1813,11 @@ export async function fetchArtifactById(artifactId: string): Promise<Artifact | 
  * Fetch specimens belonging to a parent artifact
  */
 export async function fetchSpecimensByArtifactId(artifactId: string): Promise<Specimen[]> {
-  const all = await fetchSpecimens();
-  return all.filter(s => 
-    s.parentArtifactId === artifactId
+  const [artifacts, all] = await Promise.all([fetchArtifacts(), fetchSpecimens()]);
+  const art = artifacts.find(a => a.id === artifactId || a.artifactId === artifactId);
+  return all.filter(s =>
+    s.parentArtifactId === artifactId ||
+    (art ? (s.parentArtifactId === art.id || s.parentArtifactId === art.artifactId || art.specimenIds?.includes(s.id)) : false)
   );
 }
 

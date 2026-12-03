@@ -105,7 +105,10 @@ export default function ArtifactOverlappingCollection({
     if (artifacts && artifacts.length > 0) {
       return artifacts.map((art) => {
         const childSpecs = specimens.filter(
-          (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
+          (s) =>
+            s.parentArtifactId === art.id ||
+            s.parentArtifactId === art.artifactId ||
+            art.specimenIds?.includes(s.id)
         );
         return {
           id: art.id,

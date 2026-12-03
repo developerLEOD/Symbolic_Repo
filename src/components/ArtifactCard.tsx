@@ -60,9 +60,10 @@ export default function ArtifactCard({
   const childSpecimens = useMemo(() => {
     return specimens.filter(s => 
       s.parentArtifactId === artifact.id || 
+      s.parentArtifactId === artifact.artifactId ||
       artifact.specimenIds?.includes(s.id)
     );
-  }, [specimens, artifact.id, artifact.specimenIds]);
+  }, [specimens, artifact.id, artifact.artifactId, artifact.specimenIds]);
 
   // Build full multi-angle sequential list across all specimens attached to artifact
   const angleSequence = useMemo(() => {

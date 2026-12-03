@@ -72,6 +72,13 @@ export interface SpecimenMediumConfig {
   defaultGarmentTypes?: string[];
   defaultType?: string;
   defaultMaterial?: string;
+  defaultWeight?: string;
+  defaultFit?: string;
+  defaultPrintMethod?: string;
+  defaultDimensions?: string;
+  defaultCapacity?: string;
+  defaultCareInstructions?: string;
+  defaultFinish?: string;
   defaultSizes?: string[];
   defaultPrice?: number;
 }
