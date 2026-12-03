@@ -369,28 +369,60 @@ export async function sanitizeArtifactForFirestore(artifact: Artifact): Promise<
 
 /**
  * Sanitizes and optimizes a Specimen payload before writing to Firestore.
+ * Supports multi-image galleries while keeping total document size safely under Firestore's 1MB limit.
  */
 export async function sanitizeSpecimenForFirestore(specimen: Specimen): Promise<Specimen> {
   const result: Specimen = { ...specimen };
 
-  if (result.thumbnailImage && result.thumbnailImage.startsWith("data:image/")) {
-    result.thumbnailImage = await compressDataUrl(result.thumbnailImage, 640, 0.85);
-  }
-
   if (Array.isArray(result.images) && result.images.length > 0) {
     const optimizedImages: string[] = [];
-    const imageCandidates = result.images.slice(0, 5);
-    
+    const imageCandidates = result.images.slice(0, 10);
+    const perImageDim = imageCandidates.length > 4 ? 1100 : 1400;
+    const perImageQuality = imageCandidates.length > 4 ? 0.80 : 0.85;
+
     for (const img of imageCandidates) {
       if (!img) continue;
       if (img.startsWith("data:image/")) {
-        const compressed = await compressDataUrl(img, 1600, 0.88);
+        const compressed = await compressDataUrl(img, perImageDim, perImageQuality);
         optimizedImages.push(compressed);
       } else {
         optimizedImages.push(img);
       }
     }
     result.images = Array.from(new Set(optimizedImages));
+  }
+
+  if (result.thumbnailImage && result.thumbnailImage.startsWith("data:image/")) {
+    if (result.thumbnailImage === specimen.images?.[0] && result.images?.[0]) {
+      result.thumbnailImage = result.images[0];
+    } else {
+      result.thumbnailImage = await compressDataUrl(result.thumbnailImage, 640, 0.82);
+    }
+  }
+
+  // Adaptive size guard to prevent exceeding Firestore's 1MB document limit when many images are uploaded
+  try {
+    let rawPayload = JSON.stringify(result);
+    if (rawPayload.length > 820000 && Array.isArray(result.images)) {
+      result.images = await Promise.all(
+        result.images.map((img) =>
+          img.startsWith("data:image/") ? compressDataUrl(img, 880, 0.72) : Promise.resolve(img)
+        )
+      );
+      if (result.thumbnailImage && result.thumbnailImage.startsWith("data:image/")) {
+        result.thumbnailImage = result.images[0] || (await compressDataUrl(result.thumbnailImage, 480, 0.72));
+      }
+      rawPayload = JSON.stringify(result);
+    }
+    if (rawPayload.length > 900000 && Array.isArray(result.images)) {
+      result.images = await Promise.all(
+        result.images.map((img) =>
+          img.startsWith("data:image/") ? compressDataUrl(img, 640, 0.65) : Promise.resolve(img)
+        )
+      );
+    }
+  } catch {
+    // Ignore stringify check errors
   }
 
   return result;

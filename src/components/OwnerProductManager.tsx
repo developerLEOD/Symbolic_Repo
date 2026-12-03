@@ -43,7 +43,7 @@ import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
-import OwnerSpecimenEditorTab from "./OwnerSpecimenEditorTab";
+import OwnerSpecimenEditorTab, { SpecimenEditorTarget } from "./OwnerSpecimenEditorTab";
 import VariantMatrixManager, { 
   DEFAULT_GARMENT_TYPES, 
   PRESET_COLORS, 
@@ -126,6 +126,7 @@ export default function OwnerProductManager({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productToDelete, setProductToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
+  const [specimenEditorTarget, setSpecimenEditorTarget] = useState<SpecimenEditorTarget | null>(null);
 
   // Form State
   const [name, setName] = useState("");
@@ -1067,11 +1068,21 @@ export default function OwnerProductManager({
                   onViewProductInStore(artId);
                 }
               }}
+              onOpenSpecimenEditor={(artifactId, specimenId, createNew) => {
+                setSpecimenEditorTarget({
+                  artifactId,
+                  specimenId,
+                  createNew,
+                  nonce: Date.now(),
+                });
+                setActiveTab("specimens");
+              }}
             />
           </div>
         ) : activeTab === "specimens" ? (
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
             <OwnerSpecimenEditorTab
+              targetSelection={specimenEditorTarget}
               onDataChanged={() => {
                 loadExistingProducts();
                 onProductPublished();

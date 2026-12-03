@@ -52,22 +52,20 @@ import LiquidCarveButton from "./LiquidCarveButton";
 interface OwnerArtifactSpecimenStudioProps {
   onDataChanged?: () => void;
   onViewArtifactInStore?: (artifactId: string) => void;
+  onOpenSpecimenEditor?: (artifactId: string, specimenId?: string, createNew?: boolean) => void;
 }
 
 export default function OwnerArtifactSpecimenStudio({
   onDataChanged,
-  onViewArtifactInStore
+  onViewArtifactInStore,
+  onOpenSpecimenEditor
 }: OwnerArtifactSpecimenStudioProps) {
   const [artifactsWithSpecs, setArtifactsWithSpecs] = useState<ArtifactWithSpecimens[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeArtifactId, setActiveArtifactId] = useState<string | null>(null);
 
-  // Edit / Create modal states
+  // Edit / Create artifact modal state
   const [editingArtifact, setEditingArtifact] = useState<Partial<Artifact> | null>(null);
-  const [editingSpecimen, setEditingSpecimen] = useState<{
-    specimen: Partial<Specimen>;
-    parentArtifact: Artifact;
-  } | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -358,28 +356,6 @@ export default function OwnerArtifactSpecimenStudio({
     }
   };
 
-  const handleSaveSpecimen = async () => {
-    if (!editingSpecimen || !editingSpecimen.specimen.medium) {
-      showNotification("error", "Specimen medium and price are required.");
-      return;
-    }
-
-    setSaving(true);
-    soundManager.playClick(0.16);
-    try {
-      await saveSpecimen(editingSpecimen.specimen as Specimen);
-      showNotification("success", `Specimen saved under "${editingSpecimen.parentArtifact.name}".`);
-      setEditingSpecimen(null);
-      await loadData();
-      if (onDataChanged) onDataChanged();
-    } catch (err: any) {
-      console.error("Error saving specimen:", err);
-      showNotification("error", "Could not save specimen: " + (err?.message || "Unknown error"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleDeleteSpecimen = async (specimenId: string) => {
     soundManager.playClick(0.14);
     setDeletingId(specimenId);
@@ -399,7 +375,7 @@ export default function OwnerArtifactSpecimenStudio({
 
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    target: "artifact_graphic" | "artifact_image" | "specimen_image"
+    target: "artifact_graphic" | "artifact_image"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -413,14 +389,6 @@ export default function OwnerArtifactSpecimenStudio({
           ...prev, 
           images: [...(prev?.images || []), dataUrl] 
         }));
-      } else if (target === "specimen_image" && editingSpecimen) {
-        setEditingSpecimen(prev => prev ? ({
-          ...prev,
-          specimen: {
-            ...prev.specimen,
-            images: [...(prev.specimen.images || []), dataUrl]
-          }
-        }) : null);
       }
       showNotification("success", "Image asset compressed and staged.");
     } catch (err: any) {
@@ -668,22 +636,9 @@ export default function OwnerArtifactSpecimenStudio({
                     type="button"
                     onClick={() => {
                       soundManager.playClick(0.12);
-                      const defaultMedium = CANONICAL_SPECIMEN_MEDIUMS[0];
-                      setEditingSpecimen({
-                        parentArtifact: art,
-                        specimen: {
-                          id: `spec_${Date.now()}`,
-                          parentArtifactId: art.id,
-                          medium: defaultMedium.name,
-                          mediumCategory: defaultMedium.category,
-                          sku: `${art.artifactId || "SYM"}-${defaultMedium.name.slice(0, 3).toUpperCase()}`,
-                          price: defaultMedium.defaultPrice || 4200,
-                          inventory: 25,
-                          availability: true,
-                          status: "available",
-                          images: [art.graphic || "/Logo_NoName.jpg"]
-                        }
-                      });
+                      if (onOpenSpecimenEditor) {
+                        onOpenSpecimenEditor(art.id, undefined, true);
+                      }
                     }}
                     className="px-3 py-1.5 bg-brand-accent text-white font-mono text-xs font-black uppercase border border-brand-text cursor-pointer flex items-center gap-1.5 shadow-[2px_2px_0px_#050505]"
                   >
@@ -700,8 +655,8 @@ export default function OwnerArtifactSpecimenStudio({
                           <span className="font-mono text-xs font-black uppercase text-brand-accent">
                             {spec.medium}
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-brand-text/70">
-                            ${(spec.price / 100).toFixed(2)}
+                          <span className="font-mono text-[10px] font-bold text-brand-text/70 tabular-nums">
+                            PKR {(spec.price || 0).toLocaleString()}
                           </span>
                         </div>
                         <div className="font-mono text-[10px] text-brand-text/60">
@@ -712,11 +667,13 @@ export default function OwnerArtifactSpecimenStudio({
                             type="button"
                             onClick={() => {
                               soundManager.playClick(0.1);
-                              setEditingSpecimen({ parentArtifact: art, specimen: spec });
+                              if (onOpenSpecimenEditor) {
+                                onOpenSpecimenEditor(art.id, spec.id, false);
+                              }
                             }}
                             className="px-2.5 py-1 bg-brand-surface border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer hover:bg-brand-text hover:text-brand-bg"
                           >
-                            EDIT
+                            EDIT IN TAB
                           </button>
                           {confirmDeleteSpecimenId === spec.id ? (
                             <div className="flex items-center gap-1">
@@ -964,146 +921,6 @@ export default function OwnerArtifactSpecimenStudio({
                   className="px-5 py-2 bg-brand-accent hover:bg-black text-white font-mono font-black uppercase border border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer"
                 >
                   {saving ? "SAVING..." : "SAVE ARTIFACT"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit / Create Specimen Modal */}
-      {editingSpecimen && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-brand-bg border-4 border-brand-text w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-[10px_10px_0px_#050505] p-6 space-y-6">
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-4">
-              <h3 className="font-mono text-lg font-black uppercase text-brand-text">
-                SPECIMEN // {editingSpecimen.parentArtifact.name || "ARTIFACT"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingSpecimen(null)}
-                className="p-1.5 bg-brand-surface border border-brand-text cursor-pointer hover:bg-brand-text hover:text-brand-bg"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="space-y-4 font-mono text-xs">
-              <div>
-                <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                  Specimen Medium
-                </label>
-                <select
-                  value={editingSpecimen.specimen.medium || "T-Shirt"}
-                  onChange={(e) => {
-                    const medName = e.target.value;
-                    const medCfg = CANONICAL_SPECIMEN_MEDIUMS.find(m => m.name === medName) || CANONICAL_SPECIMEN_MEDIUMS[0];
-                    setEditingSpecimen({
-                      ...editingSpecimen,
-                      specimen: {
-                        ...editingSpecimen.specimen,
-                        medium: medCfg.name,
-                        mediumCategory: medCfg.category,
-                        price: medCfg.defaultPrice || 4200,
-                        availableSizes: medCfg.defaultSizes || ["S", "M", "L", "XL"]
-                      }
-                    });
-                  }}
-                  className="w-full bg-brand-surface border border-brand-text p-2 font-mono font-bold"
-                >
-                  {CANONICAL_SPECIMEN_MEDIUMS.map(m => (
-                    <option key={m.id} value={m.name}>{m.name.toUpperCase()} ({m.category.toUpperCase()})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                    Price (Cents, e.g. 4200 = $42.00)
-                  </label>
-                  <input
-                    type="number"
-                    value={editingSpecimen.specimen.price || 4200}
-                    onChange={(e) => setEditingSpecimen({
-                      ...editingSpecimen,
-                      specimen: { ...editingSpecimen.specimen, price: parseInt(e.target.value, 10) || 0 }
-                    })}
-                    className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                    Inventory Quantity
-                  </label>
-                  <input
-                    type="number"
-                    value={editingSpecimen.specimen.inventory ?? 25}
-                    onChange={(e) => setEditingSpecimen({
-                      ...editingSpecimen,
-                      specimen: { ...editingSpecimen.specimen, inventory: parseInt(e.target.value, 10) || 0 }
-                    })}
-                    className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                  SKU Code
-                </label>
-                <input
-                  type="text"
-                  value={editingSpecimen.specimen.sku || ""}
-                  onChange={(e) => setEditingSpecimen({
-                    ...editingSpecimen,
-                    specimen: { ...editingSpecimen.specimen, sku: e.target.value }
-                  })}
-                  className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-[10px] text-brand-text/70 uppercase block mb-1">
-                  Color / Finish
-                </label>
-                <input
-                  type="text"
-                  value={editingSpecimen.specimen.color || ""}
-                  onChange={(e) => setEditingSpecimen({
-                    ...editingSpecimen,
-                    specimen: { ...editingSpecimen.specimen, color: e.target.value }
-                  })}
-                  className="w-full bg-brand-surface border border-brand-text p-2 font-mono"
-                  placeholder="Charcoal Black"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t-2 border-brand-text pt-4">
-              <button
-                type="button"
-                onClick={() => editingSpecimen && copySpecimenJson(editingSpecimen.specimen)}
-                className="px-3 py-2 border border-brand-accent text-brand-accent hover:bg-brand-accent hover:text-white font-mono text-xs uppercase flex items-center gap-1.5 cursor-pointer"
-              >
-                <Copy size={13} />
-                <span>COPY SPECIMEN JSON</span>
-              </button>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setEditingSpecimen(null)}
-                  className="px-4 py-2 bg-brand-surface border border-brand-text cursor-pointer hover:bg-brand-text hover:text-brand-bg"
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSaveSpecimen}
-                  className="px-5 py-2 bg-brand-accent hover:bg-black text-white font-mono font-black uppercase border border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer"
-                >
-                  {saving ? "SAVING..." : "SAVE SPECIMEN"}
                 </button>
               </div>
             </div>
