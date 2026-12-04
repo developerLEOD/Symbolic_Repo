@@ -270,9 +270,9 @@
         "stickToBottom": true,
         "mobileEnabled": true,
         "mobilePosX": 2,
-        "mobilePosY": 50,
+        "mobilePosY": 48,
         "mobileRotation": 0,
-        "mobileSize": 355,
+        "mobileSize": 380,
         "mobileStickToBottom": true
       },
       {
@@ -297,7 +297,8 @@
         "mobilePosY": 50,
         "mobileRotation": 0,
         "mobileSize": 380,
-        "mobileStickToBottom": true
+        "mobileStickToBottom": true,
+        "deviceTarget": "desktop"
       },
       {
         "id": "graphic_1796351229864",
@@ -317,10 +318,10 @@
         "serialNumber": "SYM-AV-05",
         "stickToBottom": true,
         "mobileEnabled": true,
-        "mobilePosX": 5,
+        "mobilePosX": -2,
         "mobilePosY": 50,
         "mobileRotation": 0,
-        "mobileSize": 350,
+        "mobileSize": 380,
         "mobileStickToBottom": true
       },
       {
@@ -343,7 +344,7 @@
         "mobileEnabled": true,
         "mobilePosX": 2,
         "mobilePosY": 50,
-        "mobileSize": 370
+        "mobileSize": 400
       },
       {
         "id": "graphic_1796351563990",
@@ -487,9 +488,9 @@
       "stickToBottom": true,
       "mobileEnabled": true,
       "mobilePosX": 2,
-      "mobilePosY": 50,
+      "mobilePosY": 48,
       "mobileRotation": 0,
-      "mobileSize": 355,
+      "mobileSize": 380,
       "mobileStickToBottom": true
     },
     {
@@ -514,7 +515,8 @@
       "mobilePosY": 50,
       "mobileRotation": 0,
       "mobileSize": 380,
-      "mobileStickToBottom": true
+      "mobileStickToBottom": true,
+      "deviceTarget": "desktop"
     },
     {
       "id": "graphic_1796351229864",
@@ -534,10 +536,10 @@
       "serialNumber": "SYM-AV-05",
       "stickToBottom": true,
       "mobileEnabled": true,
-      "mobilePosX": 5,
+      "mobilePosX": -2,
       "mobilePosY": 50,
       "mobileRotation": 0,
-      "mobileSize": 350,
+      "mobileSize": 380,
       "mobileStickToBottom": true
     },
     {
@@ -560,7 +562,7 @@
       "mobileEnabled": true,
       "mobilePosX": 2,
       "mobilePosY": 50,
-      "mobileSize": 370
+      "mobileSize": 400
     },
     {
       "id": "graphic_1796351563990",
