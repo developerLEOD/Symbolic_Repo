@@ -4,7 +4,6 @@ import { Artifact, ComingSoonCampaignConfig } from "../types";
 import { smoothScrollToElement } from "../lib/smoothScroll";
 import {
   ARTIFACTS_CACHE_KEY,
-  CATALOG_OVERRIDES_KEY,
   fetchArtifacts,
   formatArtifactSequenceLabel,
   getCachedArtifacts,
@@ -76,7 +75,7 @@ export function useComingSoonCampaignState() {
         } catch {
           setCampaign(getCachedComingSoonCampaign());
         }
-      } else if (e.key === ARTIFACTS_CACHE_KEY || e.key === CATALOG_OVERRIDES_KEY) {
+      } else if (e.key === ARTIFACTS_CACHE_KEY) {
         setArtifacts(getCachedArtifacts());
       }
     };

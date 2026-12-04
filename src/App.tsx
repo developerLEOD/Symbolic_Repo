@@ -416,7 +416,7 @@ function StorefrontApp() {
   useEffect(() => {
     const verifyArtifactsOnStartup = async () => {
       console.group("🏛️ [SYMBOLIC APPLET INIT] Diagnostic Verification: fetchArtifacts()");
-      console.log("Loading Artifacts from Code Repository (/src/Artifacts) + GitHub JSON (/public/artifacts-overrides.json)");
+      console.log("Loading Artifacts directly from per-folder /src/Artifacts/<artifact>/artifact.json (zero overrides, zero Firestore)");
       const startTime = performance.now();
       try {
         const liveArtifacts = await fetchArtifacts(false);

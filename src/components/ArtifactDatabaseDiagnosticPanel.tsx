@@ -15,8 +15,8 @@ import {
   subscribeArtifactDiagnostic, 
   ArtifactFetchDiagnostic,
   ARTIFACTS_REPO_PATH,
-  ARTIFACTS_OVERRIDES_PATH,
-  getLocalCatalogOverridesSnapshot
+  buildGitHubArtifactJson,
+  getArtifactJsonFilePath
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
@@ -79,13 +79,12 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     const current = diagnostic?.artifacts || [];
     console.group("🏛️ [SYMBOLIC DIAGNOSTIC DUMP] Current Artifacts in Code Repository & JSON");
     console.log("Code Repo Path:", ARTIFACTS_REPO_PATH);
-    console.log("Overrides JSON Path:", ARTIFACTS_OVERRIDES_PATH);
     console.log("Diagnostic Summary:", diagnostic);
     console.table(current.map(a => ({
       id: a.id,
       artifactId: a.artifactId,
       name: a.name,
-      inscription: a.inscription,
+      jsonPath: getArtifactJsonFilePath(a),
       collection: a.collectionName,
       specimensCount: a.specimenIds?.length || 0,
       status: a.status
@@ -97,21 +96,25 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     setTimeout(() => setCopyFeedback(false), 2500);
   };
 
-  const handleCopyOverridesJson = () => {
+  const handleCopyRepoManifestJson = async () => {
     soundManager.playClick(0.08);
-    const snapshot = getLocalCatalogOverridesSnapshot();
+    const current = diagnostic?.artifacts || [];
+    const byFolder: Record<string, any> = {};
+    current.forEach((art) => {
+      byFolder[getArtifactJsonFilePath(art)] = buildGitHubArtifactJson(art);
+    });
     try {
-      navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(byFolder, null, 2));
       setCopiedJsonFeedback(true);
       setTimeout(() => setCopiedJsonFeedback(false), 2500);
     } catch {}
   };
 
   const artifactCount = diagnostic?.count ?? diagnostic?.artifacts?.length ?? 0;
-  const sourceLabel = diagnostic?.source === "github_json_overrides"
-    ? "CODE REPO + GITHUB JSON OVERRIDES"
+  const sourceLabel = diagnostic?.source === "live_repo_disk"
+    ? "LIVE DISK (/src/Artifacts/*)"
     : diagnostic?.source === "code_repository"
-    ? "CODE REPOSITORY (/src/Artifacts)"
+    ? "BUNDLED REPO (/src/Artifacts/*)"
     : diagnostic?.source === "in_memory_cache" 
     ? "IN-MEMORY CACHE (TTL)" 
     : diagnostic?.source === "local_storage" 
@@ -185,8 +188,8 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                 <span className="text-brand-accent">{ARTIFACTS_REPO_PATH}</span>
               </div>
               <div className="text-[9.5px] font-mono text-brand-text/75 break-all">
-                <strong className="text-brand-text/60">OVERRIDES JSON: </strong>
-                <span>{ARTIFACTS_OVERRIDES_PATH}</span>
+                <strong className="text-brand-text/60">MODE: </strong>
+                <span>PER-FOLDER artifact.json / specimen.json (NO OVERRIDES)</span>
               </div>
             </div>
 
@@ -271,7 +274,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   disabled={isVerifying}
                   onClick={handleRunLiveTest}
                   className="px-3 py-1.5 bg-brand-accent text-white hover:bg-black font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Re-scan /src/Artifacts and /public/artifacts-overrides.json"
+                  title="Re-scan individual folders in /src/Artifacts"
                 >
                   <RefreshCw size={11} className={isVerifying ? "animate-spin" : ""} />
                   <span>{isVerifying ? "RELOADING REPO..." : "RELOAD REPO"}</span>
@@ -279,9 +282,9 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
                 <button
                   type="button"
-                  onClick={handleCopyOverridesJson}
+                  onClick={handleCopyRepoManifestJson}
                   className="px-2.5 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Copy /public/artifacts-overrides.json payload"
+                  title="Copy per-folder artifact.json summary keyed by repo path"
                 >
                   {copiedJsonFeedback ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
                   <span>{copiedJsonFeedback ? "COPIED JSON!" : "COPY JSON"}</span>

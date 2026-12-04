@@ -19,17 +19,27 @@ import {
   ArtifactStatus,
   SpecimenStatus
 } from "../types";
-import { getCodeArtifacts, getCodeSpecimens, refreshCodeCatalog } from "./codeArtifactLoader";
+import {
+  getCodeArtifacts,
+  getCodeSpecimens,
+  refreshCodeCatalog,
+  hydrateArtifactsRepoSnapshot,
+  slugifyFolderName,
+  registerArtifactFolder,
+  registerSpecimenFolder,
+  registerImageFilename,
+  getArtifactFolderForId,
+  getSpecimenFolderForId,
+  getOriginalImageFilename,
+} from "./codeArtifactLoader";
 
 export const ARTIFACTS_REPO_PATH = "/src/Artifacts";
-export const ARTIFACTS_OVERRIDES_PATH = "/public/artifacts-overrides.json";
 
 export interface ArtifactFetchDiagnostic {
   timestamp: number;
-  source: "code_repository" | "github_json_overrides" | "in_memory_cache" | "local_storage" | "seed_fallback";
+  source: "code_repository" | "live_repo_disk" | "in_memory_cache" | "local_storage" | "seed_fallback";
   count: number;
   repositoryPath: string;
-  overridesPath: string;
   docIds: string[];
   docNames: string[];
   error?: string | null;
@@ -67,80 +77,91 @@ function broadcastDiagnostic(diag: ArtifactFetchDiagnostic) {
 // Fallback assets
 const heroImage = "/Logo_NoName.jpg";
 
-export const ARTIFACTS_CACHE_KEY = "symbolic_artifacts_github_json_v1";
-export const SPECIMENS_CACHE_KEY = "symbolic_specimens_github_json_v1";
-export const CATALOG_OVERRIDES_KEY = "sym_catalog_overrides_v1";
+export const ARTIFACTS_CACHE_KEY = "symbolic_artifacts_repo_v2";
+export const SPECIMENS_CACHE_KEY = "symbolic_specimens_repo_v2";
 
-interface CatalogOverridesState {
-  artifactOverrides: Record<string, Artifact>;
-  deletedArtifactIds: string[];
-  specimenOverrides: Record<string, Specimen>;
-  deletedSpecimenIds: string[];
-  updatedAt: number;
-}
-
-const EMPTY_OVERRIDES: CatalogOverridesState = {
-  artifactOverrides: {},
-  deletedArtifactIds: [],
-  specimenOverrides: {},
-  deletedSpecimenIds: [],
-  updatedAt: 0,
-};
-
-let memoryOverridesCache: CatalogOverridesState | null = null;
-
-function readLocalOverrides(): CatalogOverridesState {
-  if (memoryOverridesCache) {
-    return memoryOverridesCache;
-  }
-  if (typeof window === "undefined" || !window.localStorage) return { ...EMPTY_OVERRIDES };
+// Clean up any legacy override storage key once on startup
+if (typeof window !== "undefined" && window.localStorage) {
   try {
-    const raw = localStorage.getItem(CATALOG_OVERRIDES_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const loaded: CatalogOverridesState = {
-        artifactOverrides: parsed.artifactOverrides && typeof parsed.artifactOverrides === "object" ? parsed.artifactOverrides : {},
-        deletedArtifactIds: Array.isArray(parsed.deletedArtifactIds) ? parsed.deletedArtifactIds : [],
-        specimenOverrides: parsed.specimenOverrides && typeof parsed.specimenOverrides === "object" ? parsed.specimenOverrides : {},
-        deletedSpecimenIds: Array.isArray(parsed.deletedSpecimenIds) ? parsed.deletedSpecimenIds : [],
-        updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
-      };
-      memoryOverridesCache = loaded;
-      return loaded;
-    }
+    localStorage.removeItem("sym_catalog_overrides_v1");
   } catch {}
-  return { ...EMPTY_OVERRIDES };
 }
 
-function writeLocalOverrides(state: CatalogOverridesState) {
-  memoryOverridesCache = state;
-  if (typeof window === "undefined" || !window.localStorage) return;
-  const serialized = JSON.stringify(state);
-  try {
-    localStorage.setItem(CATALOG_OVERRIDES_KEY, serialized);
-  } catch {
-    try {
-      // Clear large legacy/redundant caches first so authoritative overrides fit
-      localStorage.removeItem("sym_products_cache_v2");
-      localStorage.removeItem(SPECIMENS_CACHE_KEY);
-      localStorage.removeItem(ARTIFACTS_CACHE_KEY);
-      localStorage.setItem(CATALOG_OVERRIDES_KEY, serialized);
-    } catch {}
+export function getArtifactFolderSlug(art: Partial<Artifact>): string {
+  const existing = getArtifactFolderForId(art.id) || getArtifactFolderForId(art.artifactId);
+  if (existing) return existing;
+  return slugifyFolderName(art.name || art.artifactId || art.id || "artifact", "artifact");
+}
+
+export function getSpecimenFolderSlug(spec: Partial<Specimen>): string {
+  const existing = getSpecimenFolderForId(spec.id);
+  if (existing?.specimenFolder) return existing.specimenFolder;
+  return slugifyFolderName(spec.medium || spec.sku || spec.id || "specimen", "specimen");
+}
+
+export function getArtifactFolderPath(art: Partial<Artifact>): string {
+  return `src/Artifacts/${getArtifactFolderSlug(art)}`;
+}
+
+export function getArtifactJsonFilePath(art: Partial<Artifact>): string {
+  return `${getArtifactFolderPath(art)}/artifact.json`;
+}
+
+export function getSpecimenFolderPath(
+  spec: Partial<Specimen>,
+  parentArtifact?: Partial<Artifact> | null
+): string {
+  const existing = getSpecimenFolderForId(spec.id);
+  if (existing) {
+    return `src/Artifacts/${existing.artifactFolder}/${existing.specimenFolder}`;
   }
+  const artFolder = parentArtifact
+    ? getArtifactFolderSlug(parentArtifact)
+    : getArtifactFolderForId(spec.parentArtifactId) ||
+      slugifyFolderName(spec.artifactName || spec.parentArtifactId || "artifact", "artifact");
+  const specFolder = getSpecimenFolderSlug(spec);
+  return `src/Artifacts/${artFolder}/${specFolder}`;
 }
 
-let lastOverridesFetchTime = 0;
-let hasLoadedRemoteOverrides = false;
-let inFlightOverridesPromise: Promise<CatalogOverridesState> | null = null;
+export function getSpecimenJsonFilePath(
+  spec: Partial<Specimen>,
+  parentArtifact?: Partial<Artifact> | null
+): string {
+  return `${getSpecimenFolderPath(spec, parentArtifact)}/specimen.json`;
+}
 
-export function getLocalCatalogOverridesSnapshot(): CatalogOverridesState {
-  return readLocalOverrides();
+function resolveImageRefForJson(img: string | undefined, fallbackFilename: string): string {
+  if (!img || img === "/Logo_NoName.jpg") return fallbackFilename;
+  if (img.startsWith("data:image/")) return fallbackFilename;
+
+  // Prefer exact original filename mapped from /src/Artifacts/
+  const original = getOriginalImageFilename(img);
+  if (original) return original;
+
+  // Keep external URLs or /uploads/ references untouched
+  if (/^https?:\/\//i.test(img) || img.startsWith("/uploads/") || img.startsWith("/assets/hero/")) {
+    return img;
+  }
+
+  // Vite hashed build asset (/assets/IMG_3150-abc123.png) not in map
+  if (img.startsWith("/assets/")) return fallbackFilename;
+
+  // Bare filename already
+  return img.split("?")[0];
 }
 
 export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, any> {
   const statusVal: ArtifactStatus =
     art.status || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
   const isComing = statusVal === "coming_soon";
+
+  const existingGraphicName =
+    art.graphic && art.graphic !== "/Logo_NoName.jpg"
+      ? getOriginalImageFilename(art.graphic) ||
+        (!art.graphic.startsWith("data:image/") && !art.graphic.startsWith("/assets/")
+          ? art.graphic.split("?")[0]
+          : null)
+      : null;
 
   return {
     id: art.id || `art_${Date.now()}`,
@@ -158,9 +179,10 @@ export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, 
     collectionName: art.collectionName || "Be Symbolic",
     tags: Array.isArray(art.tags) && art.tags.length > 0 ? art.tags : ["Series 01"],
     status: statusVal,
-    isComingSoon: isComing,
-    launchDate: art.launchDate || "",
-    launchAnnouncement: art.launchAnnouncement || "",
+    ...(isComing ? { isComingSoon: true } : {}),
+    ...(art.launchDate ? { launchDate: art.launchDate } : {}),
+    ...(art.launchAnnouncement ? { launchAnnouncement: art.launchAnnouncement } : {}),
+    ...(existingGraphicName ? { previewGraphic: existingGraphicName } : {}),
     order: typeof art.order === "number" ? art.order : 1,
     setDiscountPercentage:
       typeof art.setDiscountPercentage === "number"
@@ -176,33 +198,21 @@ export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, 
 
 export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string, any> {
   const rawImages = Array.isArray(spec.images)
-    ? spec.images.filter(Boolean)
-    : spec.thumbnailImage
+    ? spec.images.filter((i) => Boolean(i) && i !== "/Logo_NoName.jpg")
+    : spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.jpg"
     ? [spec.thumbnailImage]
     : [];
 
   const cleanImages =
     rawImages.length > 0
-      ? rawImages.map((img, idx) => {
-          if (
-            !img ||
-            img.startsWith("data:image/") ||
-            img === "/Logo_NoName.jpg" ||
-            img.startsWith("/assets/") ||
-            img.includes("/Artifacts/")
-          ) {
-            return idx === 0 ? "preview.png" : `angle-${idx + 1}.png`;
-          }
-          return img;
-        })
+      ? rawImages.map((img, idx) =>
+          resolveImageRefForJson(img, idx === 0 ? "preview.png" : `angle-${idx + 1}.png`)
+        )
       : ["preview.png"];
 
   const previewRef =
-    spec.thumbnailImage &&
-    !spec.thumbnailImage.startsWith("data:image/") &&
-    spec.thumbnailImage !== "/Logo_NoName.jpg" &&
-    !spec.thumbnailImage.includes("/Artifacts/")
-      ? spec.thumbnailImage
+    spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.jpg"
+      ? resolveImageRefForJson(spec.thumbnailImage, cleanImages[0] || "preview.png")
       : cleanImages[0] || "preview.png";
 
   return {
@@ -241,90 +251,59 @@ export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string,
   };
 }
 
-async function fetchCatalogOverrides(forceRemote: boolean = false): Promise<CatalogOverridesState> {
-  const best = readLocalOverrides();
-  if (typeof window === "undefined") return best;
+let lastRepoSnapshotTime = 0;
+let inFlightRepoSnapshotPromise: Promise<{
+  source: "live_repo_disk" | "code_repository";
+  artifacts: Artifact[];
+  specimens: Specimen[];
+}> | null = null;
 
-  const now = Date.now();
-  if (!forceRemote && hasLoadedRemoteOverrides && now - lastOverridesFetchTime < ARTIFACTS_TTL_MS) {
-    return best;
+async function loadAuthoritativeRepoCatalog(forceDisk: boolean = false): Promise<{
+  source: "live_repo_disk" | "code_repository";
+  artifacts: Artifact[];
+  specimens: Specimen[];
+}> {
+  if (!forceDisk && inFlightRepoSnapshotPromise) {
+    return inFlightRepoSnapshotPromise;
   }
 
-  if (!forceRemote && inFlightOverridesPromise) {
-    return inFlightOverridesPromise;
-  }
-
-  const run = async (): Promise<CatalogOverridesState> => {
-    let currentBest = readLocalOverrides();
-
-    const tryJsonFetch = async (url: string) => {
+  const run = async () => {
+    if (typeof window !== "undefined") {
       try {
-        const resp = await fetch(url, {
+        const resp = await fetch("/api/artifacts-repo", {
           headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
           cache: "no-store",
         });
         const ct = resp.headers.get("content-type") || "";
         if (resp.ok && ct.includes("application/json")) {
           const data = await resp.json();
-          const incomingTs = typeof data?.updatedAt === "number" ? data.updatedAt : 0;
-          if (data && typeof data === "object" && incomingTs > currentBest.updatedAt) {
-            currentBest = {
-              artifactOverrides: data.artifactOverrides && typeof data.artifactOverrides === "object" ? data.artifactOverrides : {},
-              deletedArtifactIds: Array.isArray(data.deletedArtifactIds) ? data.deletedArtifactIds : [],
-              specimenOverrides: data.specimenOverrides && typeof data.specimenOverrides === "object" ? data.specimenOverrides : {},
-              deletedSpecimenIds: Array.isArray(data.deletedSpecimenIds) ? data.deletedSpecimenIds : [],
-              updatedAt: incomingTs,
+          if (data?.exists === true && Array.isArray(data.artifacts)) {
+            const hydrated = hydrateArtifactsRepoSnapshot(data);
+            lastRepoSnapshotTime = Date.now();
+            return {
+              source: "live_repo_disk" as const,
+              artifacts: hydrated.artifacts,
+              specimens: hydrated.specimens,
             };
           }
         }
       } catch {}
-    };
-
-    await tryJsonFetch("/api/artifacts-overrides");
-    if (currentBest.updatedAt === 0) {
-      await tryJsonFetch("/artifacts-overrides.json");
     }
 
-    writeLocalOverrides(currentBest);
-    lastOverridesFetchTime = Date.now();
-    hasLoadedRemoteOverrides = true;
-    return currentBest;
+    const code = refreshCodeCatalog();
+    lastRepoSnapshotTime = Date.now();
+    return {
+      source: "code_repository" as const,
+      artifacts: code.artifacts,
+      specimens: code.specimens,
+    };
   };
 
-  inFlightOverridesPromise = run().finally(() => {
-    inFlightOverridesPromise = null;
+  inFlightRepoSnapshotPromise = run().finally(() => {
+    inFlightRepoSnapshotPromise = null;
   });
 
-  return inFlightOverridesPromise;
-}
-
-async function saveCatalogOverrides(
-  updater: (prev: CatalogOverridesState) => CatalogOverridesState
-): Promise<CatalogOverridesState> {
-  const prev = readLocalOverrides();
-  const next = updater({
-    artifactOverrides: { ...prev.artifactOverrides },
-    deletedArtifactIds: [...prev.deletedArtifactIds],
-    specimenOverrides: { ...prev.specimenOverrides },
-    deletedSpecimenIds: [...prev.deletedSpecimenIds],
-    updatedAt: prev.updatedAt,
-  });
-  next.updatedAt = Date.now();
-  writeLocalOverrides(next);
-  lastOverridesFetchTime = next.updatedAt;
-  hasLoadedRemoteOverrides = true;
-
-  if (typeof window !== "undefined") {
-    try {
-      await fetch("/api/artifacts-overrides", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
-      });
-    } catch {}
-  }
-
-  return next;
+  return inFlightRepoSnapshotPromise;
 }
 
 let lastArtifactsFetchTime = 0;
@@ -976,53 +955,25 @@ let memoryArtifacts: Artifact[] | null = null;
 let memorySpecimens: Specimen[] | null = null;
 
 export function getCachedArtifacts(): Artifact[] {
-  const deletedSet = new Set(readLocalOverrides().deletedArtifactIds);
   if (memoryArtifacts !== null) {
-    return memoryArtifacts.filter((a) => !deletedSet.has(a.id));
+    return memoryArtifacts;
   }
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const filtered = parsed.filter((a: Artifact) => !deletedSet.has(a.id));
-          memoryArtifacts = filtered;
-          return filtered;
-        }
-      }
-    } catch {}
-  }
-  const codeArts = getCodeArtifacts().filter((a) => !deletedSet.has(a.id));
+  const codeArts = getCodeArtifacts();
   if (codeArts && codeArts.length > 0) {
     return codeArts;
   }
-  return SEED_ARTIFACTS.filter((a) => !deletedSet.has(a.id));
+  return SEED_ARTIFACTS;
 }
 
 export function getCachedSpecimens(): Specimen[] {
-  const deletedSet = new Set(readLocalOverrides().deletedSpecimenIds);
   if (memorySpecimens !== null) {
-    return memorySpecimens.filter((s) => !deletedSet.has(s.id));
+    return memorySpecimens;
   }
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const filtered = parsed.filter((s: Specimen) => !deletedSet.has(s.id));
-          memorySpecimens = filtered;
-          return filtered;
-        }
-      }
-    } catch {}
-  }
-  const codeSpecs = getCodeSpecimens().filter((s) => !deletedSet.has(s.id));
+  const codeSpecs = getCodeSpecimens();
   if (codeSpecs && codeSpecs.length > 0) {
     return codeSpecs;
   }
-  return SEED_SPECIMENS.filter((s) => !deletedSet.has(s.id));
+  return SEED_SPECIMENS;
 }
 
 export function saveArtifactsToCache(artifacts: Artifact[]) {
@@ -1168,14 +1119,19 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
 }
 
 /**
- * Fetch all Artifacts directly from the Code Repository (/src/Artifacts)
- * and merge any GitHub JSON overrides (/public/artifacts-overrides.json).
+ * Fetch all Artifacts directly from individual `/src/Artifacts/<folder>/artifact.json` files.
+ * Zero override files, zero Firestore.
  */
 export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
   const startTime = performance.now();
   const now = Date.now();
 
-  if (!forceServer && memoryArtifacts !== null && hasLoadedRemoteArtifacts && now - lastArtifactsFetchTime < ARTIFACTS_TTL_MS) {
+  if (
+    !forceServer &&
+    memoryArtifacts !== null &&
+    hasLoadedRemoteArtifacts &&
+    now - lastArtifactsFetchTime < ARTIFACTS_TTL_MS
+  ) {
     return memoryArtifacts;
   }
 
@@ -1184,100 +1140,26 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
   }
 
   const run = async (): Promise<Artifact[]> => {
-    if (forceServer) {
-      refreshCodeCatalog();
-    }
+    const repo = await loadAuthoritativeRepoCatalog(forceServer);
+    const artifacts = [...repo.artifacts].sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 
-    const codeList = getCodeArtifacts();
-    const overrides = await fetchCatalogOverrides(forceServer);
-    const deletedSet = new Set(overrides.deletedArtifactIds);
-
-    const overrideMap = new Map<string, Artifact>();
-
-    const mergeCandidate = (candidate: any) => {
-      if (!candidate || !candidate.id) return;
-      if (deletedSet.has(candidate.id)) return;
-      const prev = overrideMap.get(candidate.id);
-      const prevTs = prev?.updatedAt || 0;
-      const nextTs = candidate.updatedAt || 0;
-      if (!prev) {
-        overrideMap.set(candidate.id, candidate);
-        return;
-      }
-      if (nextTs >= prevTs) {
-        const hasNextImages = Array.isArray(candidate.images) && candidate.images.some((i: string) => i && i !== heroImage);
-        overrideMap.set(candidate.id, {
-          ...prev,
-          ...candidate,
-          graphic: candidate.graphic || prev.graphic,
-          thumbnailImage: candidate.thumbnailImage || prev.thumbnailImage,
-          images: hasNextImages ? candidate.images : prev.images,
-        });
-      } else if (!prev.images?.length && Array.isArray(candidate.images) && candidate.images.length > 0) {
-        overrideMap.set(candidate.id, {
-          ...prev,
-          graphic: prev.graphic || candidate.graphic,
-          thumbnailImage: prev.thumbnailImage || candidate.thumbnailImage,
-          images: candidate.images,
-        });
-      }
-    };
-
-    if (memoryArtifacts && memoryArtifacts.length > 0) {
-      memoryArtifacts.forEach(mergeCandidate);
-    }
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        const saved = localStorage.getItem(ARTIFACTS_CACHE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) parsed.forEach(mergeCandidate);
-        }
-      } catch {}
-    }
-
-    // Merge GitHub / public artifacts-overrides.json overrides
-    Object.values(overrides.artifactOverrides || {}).forEach(mergeCandidate);
-
-    const codeIds = new Set(codeList.map((a) => a.id));
-    const mergedCode = codeList
-      .filter((c) => !deletedSet.has(c.id))
-      .map((c) => {
-        const ov = overrideMap.get(c.id);
-        if (!ov) return c;
-        return normalizeArtifact({
-          ...c,
-          ...ov,
-          graphic: ov.graphic || c.graphic,
-          images: ov.images?.length ? ov.images : c.images,
-        });
-      });
-
-    const extraAdded: Artifact[] = [];
-    overrideMap.forEach((ov, id) => {
-      if (!codeIds.has(id) && !deletedSet.has(id)) {
-        extraAdded.push(normalizeArtifact(ov));
-      }
-    });
-
-    const artifacts = [...mergedCode, ...extraAdded];
-    artifacts.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
     saveArtifactsToCache(artifacts);
+    saveSpecimensToCache(repo.specimens);
     lastArtifactsFetchTime = Date.now();
+    lastSpecimensFetchTime = lastArtifactsFetchTime;
     hasLoadedRemoteArtifacts = true;
+    hasLoadedRemoteSpecimens = true;
 
     const durationMs = Math.round(performance.now() - startTime);
-    const hasOverrides = Object.keys(overrides.artifactOverrides || {}).length > 0;
     const diag: ArtifactFetchDiagnostic = {
       timestamp: lastArtifactsFetchTime,
-      source: hasOverrides ? "github_json_overrides" : "code_repository",
+      source: repo.source,
       count: artifacts.length,
       repositoryPath: ARTIFACTS_REPO_PATH,
-      overridesPath: ARTIFACTS_OVERRIDES_PATH,
-      docIds: artifacts.map(a => a.id),
-      docNames: artifacts.map(a => a.name),
+      docIds: artifacts.map((a) => a.id),
+      docNames: artifacts.map((a) => a.name),
       durationMs,
-      artifacts
+      artifacts,
     };
     broadcastDiagnostic(diag);
 
@@ -1296,13 +1178,18 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 }
 
 /**
- * Fetch all Specimens directly from the Code Repository (/src/Artifacts)
- * and GitHub JSON overrides (/public/artifacts-overrides.json).
+ * Fetch all Specimens directly from individual `/src/Artifacts/<artifact>/<specimen>/specimen.json` files.
+ * Zero override files, zero Firestore.
  */
 export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
   const now = Date.now();
 
-  if (!forceServer && memorySpecimens !== null && hasLoadedRemoteSpecimens && now - lastSpecimensFetchTime < ARTIFACTS_TTL_MS) {
+  if (
+    !forceServer &&
+    memorySpecimens !== null &&
+    hasLoadedRemoteSpecimens &&
+    now - lastSpecimensFetchTime < ARTIFACTS_TTL_MS
+  ) {
     return parentArtifactId
       ? memorySpecimens.filter((s) => s.parentArtifactId === parentArtifactId)
       : memorySpecimens;
@@ -1314,84 +1201,14 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
     }
 
     const run = async (): Promise<Specimen[]> => {
-      if (forceServer) {
-        refreshCodeCatalog();
-      }
-
-      const allCodeSpecs = getCodeSpecimens();
-      const overrides = await fetchCatalogOverrides(forceServer);
-      const deletedSet = new Set(overrides.deletedSpecimenIds);
-      const deletedArts = new Set(overrides.deletedArtifactIds);
-
-      const overrideMap = new Map<string, Specimen>();
-
-      const mergeSpecimenCandidate = (candidate: any) => {
-        if (!candidate || !candidate.id) return;
-        if (deletedSet.has(candidate.id) || deletedArts.has(candidate.parentArtifactId)) return;
-        const prev = overrideMap.get(candidate.id);
-        const prevTs = prev?.updatedAt || 0;
-        const nextTs = candidate.updatedAt || 0;
-        if (!prev) {
-          overrideMap.set(candidate.id, candidate);
-          return;
-        }
-        if (nextTs >= prevTs) {
-          const hasNextImages = Array.isArray(candidate.images) && candidate.images.some((i: string) => i && i !== heroImage);
-          overrideMap.set(candidate.id, {
-            ...prev,
-            ...candidate,
-            thumbnailImage: candidate.thumbnailImage || prev.thumbnailImage,
-            images: hasNextImages ? candidate.images : prev.images,
-          });
-        } else if ((!prev.images || prev.images.length === 0) && Array.isArray(candidate.images) && candidate.images.length > 0) {
-          overrideMap.set(candidate.id, {
-            ...prev,
-            thumbnailImage: prev.thumbnailImage || candidate.thumbnailImage,
-            images: candidate.images,
-          });
-        }
-      };
-
-      if (memorySpecimens && memorySpecimens.length > 0) {
-        memorySpecimens.forEach(mergeSpecimenCandidate);
-      }
-      if (typeof window !== "undefined" && window.localStorage) {
-        try {
-          const saved = localStorage.getItem(SPECIMENS_CACHE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) parsed.forEach(mergeSpecimenCandidate);
-          }
-        } catch {}
-      }
-
-      Object.values(overrides.specimenOverrides || {}).forEach(mergeSpecimenCandidate);
-
-      const codeIds = new Set(allCodeSpecs.map((s) => s.id));
-      const mergedCode = allCodeSpecs
-        .filter((c) => !deletedSet.has(c.id) && !deletedArts.has(c.parentArtifactId))
-        .map((c) => {
-          const ov = overrideMap.get(c.id);
-          if (!ov) return c;
-          return normalizeSpecimen({
-            ...c,
-            ...ov,
-            images: ov.images?.length ? ov.images : c.images,
-          });
-        });
-
-      const extraAdded: Specimen[] = [];
-      overrideMap.forEach((ov, id) => {
-        if (!codeIds.has(id) && !deletedSet.has(id) && !deletedArts.has(ov.parentArtifactId)) {
-          extraAdded.push(normalizeSpecimen(ov));
-        }
-      });
-
-      const allSpecimens = [...mergedCode, ...extraAdded];
-      saveSpecimensToCache(allSpecimens);
-      lastSpecimensFetchTime = Date.now();
+      const repo = await loadAuthoritativeRepoCatalog(forceServer);
+      saveArtifactsToCache(repo.artifacts);
+      saveSpecimensToCache(repo.specimens);
+      lastArtifactsFetchTime = Date.now();
+      lastSpecimensFetchTime = lastArtifactsFetchTime;
+      hasLoadedRemoteArtifacts = true;
       hasLoadedRemoteSpecimens = true;
-      return allSpecimens;
+      return repo.specimens;
     };
 
     if (forceServer) {
@@ -1417,45 +1234,79 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
   const artifacts = await fetchArtifacts();
   const allSpecimens = await fetchSpecimens();
 
-  const artifact = artifacts.find(a => a.id === artifactId || a.artifactId === artifactId);
+  const artifact = artifacts.find((a) => a.id === artifactId || a.artifactId === artifactId);
   if (!artifact) return null;
 
-  const childSpecimens = allSpecimens.filter(s => 
-    s.parentArtifactId === artifact.id || 
-    s.parentArtifactId === artifact.artifactId ||
-    artifact.specimenIds?.includes(s.id)
+  const childSpecimens = allSpecimens.filter(
+    (s) =>
+      s.parentArtifactId === artifact.id ||
+      s.parentArtifactId === artifact.artifactId ||
+      artifact.specimenIds?.includes(s.id)
   );
 
   return {
     ...artifact,
-    specimens: childSpecimens
+    specimens: childSpecimens,
   };
 }
 
 /**
- * Save an Artifact to GitHub JSON overrides (/api/artifacts-overrides) and update cache
+ * Save a single Artifact directly to `/src/Artifacts/<folder>/artifact.json` (+ its uploaded graphic image).
  */
 export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = false): Promise<Artifact> {
   const rawCopy: any = { ...artifact };
   delete rawCopy.specimens;
   const normalized = normalizeArtifact({ ...rawCopy, updatedAt: Date.now() });
+  const folder = getArtifactFolderSlug(normalized);
+  const artifactJson = buildGitHubArtifactJson(normalized);
+  const graphicDataUrl =
+    typeof normalized.graphic === "string" && normalized.graphic.startsWith("data:image/")
+      ? normalized.graphic
+      : undefined;
 
-  await saveCatalogOverrides((prev) => ({
-    ...prev,
-    deletedArtifactIds: prev.deletedArtifactIds.filter(
-      (id) => id !== normalized.id
-    ),
-    artifactOverrides: {
-      ...prev.artifactOverrides,
-      [normalized.id]: normalized,
-    },
-  }));
+  let resolvedGraphic = normalized.graphic;
+  let resolvedFolder = folder;
+
+  if (typeof window !== "undefined") {
+    try {
+      const resp = await fetch("/api/artifacts-repo/artifact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          folder,
+          artifactJson,
+          graphicDataUrl,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.folder) resolvedFolder = data.folder;
+        if (data?.graphicUrl && data?.savedGraphicFilename) {
+          resolvedGraphic = data.graphicUrl;
+          registerImageFilename(data.graphicUrl, data.savedGraphicFilename);
+        }
+      }
+    } catch {}
+  }
+
+  registerArtifactFolder(normalized.id, resolvedFolder);
+
+  const finalArtifact: Artifact = {
+    ...normalized,
+    graphic: resolvedGraphic,
+    thumbnailImage: resolvedGraphic,
+    images:
+      normalized.images?.length && resolvedGraphic !== normalized.graphic
+        ? [resolvedGraphic, ...normalized.images.slice(1)]
+        : normalized.images,
+  };
 
   const current = getCachedArtifacts();
-  const index = current.findIndex(a => a.id === normalized.id);
-  const updated = index >= 0
-    ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
-    : [...current, normalized];
+  const index = current.findIndex((a) => a.id === finalArtifact.id);
+  const updated =
+    index >= 0
+      ? [...current.slice(0, index), finalArtifact, ...current.slice(index + 1)]
+      : [...current, finalArtifact];
   saveArtifactsToCache(updated);
   lastArtifactsFetchTime = Date.now();
   hasLoadedRemoteArtifacts = true;
@@ -1464,46 +1315,41 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
   }
 
-  return normalized;
+  return finalArtifact;
 }
 
 /**
- * Delete an Artifact from GitHub JSON overrides and optionally cascade delete its child Specimens
+ * Delete an Artifact folder `/src/Artifacts/<folder>/` (which also removes its child specimen folders).
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
   const currentArts = getCachedArtifacts();
   const targetArt = currentArts.find((a) => a.id === artifactId || a.artifactId === artifactId);
   const uniqueIdToDelete = targetArt?.id || artifactId;
-  const idsToDelete = [uniqueIdToDelete];
+  const folder = targetArt ? getArtifactFolderSlug(targetArt) : getArtifactFolderForId(uniqueIdToDelete);
 
-  const allSpecs = getCachedSpecimens();
-  const childSpecIds = cascadeDeleteSpecimens
-    ? allSpecs
-        .filter((s) => s.parentArtifactId === uniqueIdToDelete || s.parentArtifactId === targetArt?.artifactId || targetArt?.specimenIds?.includes(s.id))
-        .map((s) => s.id)
-    : [];
+  if (typeof window !== "undefined") {
+    try {
+      await fetch("/api/artifacts-repo/artifact", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: uniqueIdToDelete, folder }),
+      });
+    } catch {}
+  }
 
-  await saveCatalogOverrides((prev) => {
-    const nextArtOverrides = { ...prev.artifactOverrides };
-    idsToDelete.forEach((id) => delete nextArtOverrides[id]);
-    const nextSpecOverrides = { ...prev.specimenOverrides };
-    childSpecIds.forEach((sid) => delete nextSpecOverrides[sid]);
-    return {
-      ...prev,
-      artifactOverrides: nextArtOverrides,
-      deletedArtifactIds: Array.from(new Set([...prev.deletedArtifactIds, ...idsToDelete])),
-      specimenOverrides: nextSpecOverrides,
-      deletedSpecimenIds: Array.from(new Set([...prev.deletedSpecimenIds, ...childSpecIds])),
-    };
-  });
-
-  const updatedArtifacts = currentArts.filter((a) => !idsToDelete.includes(a.id));
+  const updatedArtifacts = currentArts.filter((a) => a.id !== uniqueIdToDelete);
   saveArtifactsToCache(updatedArtifacts);
   lastArtifactsFetchTime = Date.now();
   hasLoadedRemoteArtifacts = true;
 
   if (cascadeDeleteSpecimens) {
-    const updatedSpecimens = allSpecs.filter((s) => !childSpecIds.includes(s.id) && !idsToDelete.includes(s.parentArtifactId));
+    const allSpecs = getCachedSpecimens();
+    const updatedSpecimens = allSpecs.filter(
+      (s) =>
+        s.parentArtifactId !== uniqueIdToDelete &&
+        s.parentArtifactId !== targetArt?.artifactId &&
+        !targetArt?.specimenIds?.includes(s.id)
+    );
     saveSpecimensToCache(updatedSpecimens);
     lastSpecimensFetchTime = Date.now();
     hasLoadedRemoteSpecimens = true;
@@ -1515,81 +1361,138 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 }
 
 /**
- * Save a Specimen to GitHub JSON overrides (/api/artifacts-overrides) and update cache
+ * Save a single Specimen directly to `/src/Artifacts/<artifact>/<specimen>/specimen.json`
+ * (+ saves any newly uploaded photos straight into that folder).
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
+  const currentArtifacts = getCachedArtifacts();
+  const parent = currentArtifacts.find(
+    (a) => a.id === normalized.parentArtifactId || a.artifactId === normalized.parentArtifactId
+  );
 
-  await saveCatalogOverrides((prev) => ({
-    ...prev,
-    deletedSpecimenIds: prev.deletedSpecimenIds.filter((id) => id !== normalized.id),
-    specimenOverrides: {
-      ...prev.specimenOverrides,
-      [normalized.id]: normalized,
-    },
-  }));
+  const existingLoc = getSpecimenFolderForId(normalized.id);
+  const artifactFolder =
+    (parent ? getArtifactFolderSlug(parent) : null) ||
+    existingLoc?.artifactFolder ||
+    getArtifactFolderForId(normalized.parentArtifactId) ||
+    slugifyFolderName(normalized.artifactName || normalized.parentArtifactId || "artifact", "artifact");
+  const specimenFolder =
+    (existingLoc && existingLoc.artifactFolder === artifactFolder ? existingLoc.specimenFolder : null) ||
+    slugifyFolderName(normalized.medium || normalized.sku || normalized.id, "specimen");
+
+  const specimenJson = buildGitHubSpecimenJson(normalized);
+
+  const imagesPayload = (normalized.images || [])
+    .filter((img) => Boolean(img) && img !== "/Logo_NoName.jpg")
+    .map((img, idx) => {
+      if (img.startsWith("data:image/")) {
+        return { ref: img, filename: idx === 0 ? "preview" : `angle-${idx + 1}` };
+      }
+      const original = getOriginalImageFilename(img);
+      return { ref: original || img };
+    });
+
+  let finalImages = normalized.images;
+  let resolvedArtFolder = artifactFolder;
+  let resolvedSpecFolder = specimenFolder;
+
+  if (typeof window !== "undefined") {
+    try {
+      const resp = await fetch("/api/artifacts-repo/specimen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          artifactId: parent?.id || normalized.parentArtifactId,
+          artifactFolder,
+          specimenFolder,
+          specimenJson,
+          imagesPayload,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.artifactFolder) resolvedArtFolder = data.artifactFolder;
+        if (data?.specimenFolder) resolvedSpecFolder = data.specimenFolder;
+        if (Array.isArray(data?.imageUrls) && data.imageUrls.length > 0) {
+          finalImages = data.imageUrls;
+          if (Array.isArray(data.images)) {
+            data.imageUrls.forEach((url: string, i: number) => {
+              if (data.images[i]) registerImageFilename(url, data.images[i]);
+            });
+          }
+        }
+      }
+    } catch {}
+  }
+
+  registerSpecimenFolder(normalized.id, resolvedArtFolder, resolvedSpecFolder);
+
+  const finalSpecimen: Specimen = {
+    ...normalized,
+    images: finalImages.length > 0 ? finalImages : normalized.images,
+    thumbnailImage: finalImages[0] || normalized.thumbnailImage,
+  };
 
   const currentSpecimens = getCachedSpecimens();
-  const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
-  const updatedSpecimens = specIndex >= 0
-    ? [...currentSpecimens.slice(0, specIndex), normalized, ...currentSpecimens.slice(specIndex + 1)]
-    : [...currentSpecimens, normalized];
+  const specIndex = currentSpecimens.findIndex((s) => s.id === finalSpecimen.id);
+  const updatedSpecimens =
+    specIndex >= 0
+      ? [...currentSpecimens.slice(0, specIndex), finalSpecimen, ...currentSpecimens.slice(specIndex + 1)]
+      : [...currentSpecimens, finalSpecimen];
   saveSpecimensToCache(updatedSpecimens);
   lastSpecimensFetchTime = Date.now();
   hasLoadedRemoteSpecimens = true;
 
-  if (normalized.parentArtifactId) {
-    const currentArtifacts = getCachedArtifacts();
-    const parent = currentArtifacts.find(a => a.id === normalized.parentArtifactId || a.artifactId === normalized.parentArtifactId);
-    if (parent && !parent.specimenIds.includes(normalized.id)) {
-      const updatedParent: Artifact = {
-        ...parent,
-        specimenIds: [...parent.specimenIds, normalized.id],
-        updatedAt: Date.now()
-      };
-      await saveArtifact(updatedParent, true);
-    }
+  // Update parent specimenIds in memory (artifact.json auto-discovers child folders on load)
+  if (parent && !parent.specimenIds.includes(finalSpecimen.id)) {
+    const updatedArts = currentArtifacts.map((a) =>
+      a.id === parent.id ? { ...a, specimenIds: [...a.specimenIds, finalSpecimen.id] } : a
+    );
+    saveArtifactsToCache(updatedArts);
   }
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
   }
 
-  return normalized;
+  return finalSpecimen;
 }
 
 /**
- * Delete a Specimen from GitHub JSON overrides and local cache
+ * Delete a Specimen folder `/src/Artifacts/<artifact>/<specimen>/`
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
-  const spec = getCachedSpecimens().find(s => s.id === specimenId);
+  const spec = getCachedSpecimens().find((s) => s.id === specimenId);
+  const loc = getSpecimenFolderForId(specimenId);
 
-  await saveCatalogOverrides((prev) => {
-    const nextSpecOverrides = { ...prev.specimenOverrides };
-    delete nextSpecOverrides[specimenId];
-    return {
-      ...prev,
-      specimenOverrides: nextSpecOverrides,
-      deletedSpecimenIds: Array.from(new Set([...prev.deletedSpecimenIds, specimenId])),
-    };
-  });
+  if (typeof window !== "undefined") {
+    try {
+      await fetch("/api/artifacts-repo/specimen", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: specimenId,
+          artifactFolder: loc?.artifactFolder,
+          specimenFolder: loc?.specimenFolder,
+        }),
+      });
+    } catch {}
+  }
 
-  const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
+  const updatedSpecimens = getCachedSpecimens().filter((s) => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
   lastSpecimensFetchTime = Date.now();
   hasLoadedRemoteSpecimens = true;
 
   if (spec?.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
-    const parent = currentArtifacts.find(a => a.id === spec.parentArtifactId);
-    if (parent && parent.specimenIds.includes(specimenId)) {
-      const updatedParent: Artifact = {
-        ...parent,
-        specimenIds: parent.specimenIds.filter(id => id !== specimenId),
-        updatedAt: Date.now()
-      };
-      await saveArtifact(updatedParent);
-    }
+    const updatedArts = currentArtifacts.map((a) =>
+      a.id === spec.parentArtifactId
+        ? { ...a, specimenIds: a.specimenIds.filter((id) => id !== specimenId) }
+        : a
+    );
+    saveArtifactsToCache(updatedArts);
   }
 
   if (typeof window !== "undefined") {

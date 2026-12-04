@@ -15,11 +15,13 @@ import {
   deleteArtifact, 
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
-  CATALOG_OVERRIDES_KEY,
+  ARTIFACTS_CACHE_KEY,
   isArtifactComingSoon,
-  getLocalCatalogOverridesSnapshot,
   buildGitHubArtifactJson,
-  buildGitHubSpecimenJson
+  buildGitHubSpecimenJson,
+  getArtifactJsonFilePath,
+  getSpecimenJsonFilePath,
+  getArtifactFolderPath
 } from "../lib/artifactService";
 import { 
   getCachedComingSoonCampaign, 
@@ -97,7 +99,7 @@ export default function OwnerArtifactSpecimenStudio({
       loadData();
     };
     const onStorageChange = (e: StorageEvent) => {
-      if (e.key === CATALOG_OVERRIDES_KEY) {
+      if (e.key === ARTIFACTS_CACHE_KEY) {
         loadData();
       }
     };
@@ -116,12 +118,13 @@ export default function OwnerArtifactSpecimenStudio({
     setTimeout(() => setNotification(null), 3500);
   };
 
-  const copySpecimenJson = async (spec: Partial<Specimen>) => {
+  const copySpecimenJson = async (spec: Partial<Specimen>, parentArt?: Partial<Artifact>) => {
     const jsonToCopy = buildGitHubSpecimenJson(spec);
+    const targetPath = getSpecimenJsonFilePath(spec, parentArt);
     try {
       await navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", "COPIED SPECIMEN.JSON // PASTE INTO /src/Artifacts/[artifact]/[specimen]/specimen.json");
+      showNotification("success", `COPIED // PASTE INTO ${targetPath}`);
     } catch {
       showNotification("error", "Could not write specimen JSON to clipboard.");
     }
@@ -129,23 +132,13 @@ export default function OwnerArtifactSpecimenStudio({
 
   const copyArtifactJson = async (art: Partial<Artifact>) => {
     const jsonToCopy = buildGitHubArtifactJson(art);
+    const targetPath = getArtifactJsonFilePath(art);
     try {
       await navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", "COPIED ARTIFACT.JSON // PASTE INTO /src/Artifacts/[artifact]/artifact.json");
+      showNotification("success", `COPIED // PASTE INTO ${targetPath}`);
     } catch {
       showNotification("error", "Could not write artifact JSON to clipboard.");
-    }
-  };
-
-  const copyOverridesSnapshotJson = async () => {
-    const snapshot = getLocalCatalogOverridesSnapshot();
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
-      soundManager.playSuccess(0.12);
-      showNotification("success", "COPIED ARTIFACTS-OVERRIDES.JSON // PASTE INTO /public/artifacts-overrides.json");
-    } catch {
-      showNotification("error", "Could not write overrides JSON to clipboard.");
     }
   };
 
@@ -409,16 +402,6 @@ export default function OwnerArtifactSpecimenStudio({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={copyOverridesSnapshotJson}
-            className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5"
-            title="Copy full /public/artifacts-overrides.json snapshot for GitHub"
-          >
-            <Copy size={14} />
-            <span>COPY JSON</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => loadData(true)}
             disabled={loading}
             className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
@@ -560,6 +543,9 @@ export default function OwnerArtifactSpecimenStudio({
                     <p className="font-mono text-xs text-brand-text/70 mt-0.5 line-clamp-1">
                       {art.shortDescription || art.description || "No description provided."}
                     </p>
+                    <p className="font-mono text-[10px] text-brand-text/50 mt-0.5">
+                      {getArtifactFolderPath(art)}/artifact.json
+                    </p>
                   </div>
                 </div>
 
@@ -581,7 +567,7 @@ export default function OwnerArtifactSpecimenStudio({
                     type="button"
                     onClick={() => copyArtifactJson(art)}
                     className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
-                    title="Copy artifact.json for /src/Artifacts/"
+                    title={`Copy ${getArtifactJsonFilePath(art)}`}
                   >
                     <Copy size={13} />
                     <span>COPY JSON</span>
@@ -674,9 +660,9 @@ export default function OwnerArtifactSpecimenStudio({
                         <div className="flex items-center justify-end gap-2 pt-1 border-t border-brand-text/10">
                           <button
                             type="button"
-                            onClick={() => copySpecimenJson(spec)}
+                            onClick={() => copySpecimenJson(spec, art)}
                             className="px-2 py-1 bg-brand-surface border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer hover:bg-brand-text hover:text-brand-bg flex items-center gap-1"
-                            title="Copy specimen.json for /src/Artifacts/"
+                            title={`Copy ${getSpecimenJsonFilePath(spec, art)}`}
                           >
                             <Copy size={10} />
                             <span>JSON</span>

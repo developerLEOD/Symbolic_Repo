@@ -67,10 +67,10 @@ import {
 } from "../lib/productService";
 import {
   ARTIFACTS_REPO_PATH,
-  ARTIFACTS_OVERRIDES_PATH,
-  getLocalCatalogOverridesSnapshot,
   buildGitHubArtifactJson,
-  buildGitHubSpecimenJson
+  buildGitHubSpecimenJson,
+  getArtifactJsonFilePath,
+  getSpecimenJsonFilePath
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
@@ -549,61 +549,89 @@ export default function OwnerProductManager({
     }, 4500);
   };
 
-  const handleCopyCatalogJson = async () => {
+  const handleCopyProductJson = async (prod: Product) => {
     try {
-      const snapshot = getLocalCatalogOverridesSnapshot();
-      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      const specimenPayload = buildGitHubSpecimenJson({
+        id: prod.id,
+        parentArtifactId: prod.parentArtifactId,
+        artifactName: prod.name,
+        medium: (prod.medium || prod.artifactType || "T-Shirt") as any,
+        sku: prod.sku,
+        price: prod.price,
+        inventory: prod.inventory,
+        availability: prod.availability,
+        color: prod.color,
+        availableSizes: prod.availableSizes,
+        material: prod.material,
+        weight: prod.weight,
+        dimensions: prod.dimensions,
+        capacity: prod.capacity,
+        careInstructions: prod.careInstructions,
+        thumbnailImage: prod.thumbnailImage,
+        images: prod.images,
+      });
+      const targetPath = getSpecimenJsonFilePath({
+        id: prod.id,
+        parentArtifactId: prod.parentArtifactId,
+        artifactName: prod.name,
+        medium: (prod.medium || prod.artifactType || "T-Shirt") as any,
+        sku: prod.sku,
+      });
+      await navigator.clipboard.writeText(JSON.stringify(specimenPayload, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", `COPIED OVERRIDES JSON // PASTE INTO ${ARTIFACTS_OVERRIDES_PATH}`);
+      showNotification("success", `COPIED // PASTE INTO ${targetPath}`);
     } catch {
-      showNotification("error", "Could not write catalog JSON to clipboard.");
+      showNotification("error", "Could not write JSON to clipboard.");
     }
   };
 
   const handleCopyDraftJson = async () => {
     try {
       const prodId = editingProductId || (sku ? sku.toLowerCase().replace(/[^a-z0-9_-]/g, "-") : `prod-${Date.now()}`);
+      const artDraft = {
+        id: prodId,
+        artifactId: sku.trim() || prodId.toUpperCase(),
+        name: name.trim() || "UNTITLED ARTIFACT",
+        description: description.trim(),
+        inscription: inscription.trim() || undefined,
+        pillar1Represents: pillar1Represents.trim() || undefined,
+        pillar2WhyChosen: pillar2WhyChosen.trim() || undefined,
+        pillar3Communicates: pillar3Communicates.trim() || undefined,
+        pillar4WearerCarries: pillar4WearerCarries.trim() || undefined,
+        symbolicTagline: symbolicTagline.trim() || undefined,
+        collectionName: collectionName.trim() || undefined,
+        tags: artifactTags && artifactTags.length > 0 ? artifactTags : undefined,
+      };
+      const specDraft = {
+        id: prodId,
+        artifactName: name.trim() || "UNTITLED ARTIFACT",
+        medium: (artifactType.trim() || "T-Shirt") as any,
+        sku: sku.trim() || `SYM-${Date.now()}`,
+        price: Number(price) || 0,
+        inventory: Number(inventory) || 0,
+        availability: Boolean(availability),
+        color: color.trim() || "Charcoal Black",
+        availableSizes: hasVariants ? availableSizes : undefined,
+        material: material.trim() || undefined,
+        weight: weight.trim() || undefined,
+        dimensions: dimensions.trim() || undefined,
+        capacity: capacity.trim() || undefined,
+        careInstructions: careInstructions.trim() || undefined,
+        images,
+      };
       const payload = {
-        artifact: buildGitHubArtifactJson({
-          id: prodId,
-          artifactId: sku.trim() || prodId.toUpperCase(),
-          name: name.trim() || "UNTITLED ARTIFACT",
-          description: description.trim(),
-          inscription: inscription.trim() || undefined,
-          pillar1Represents: pillar1Represents.trim() || undefined,
-          pillar2WhyChosen: pillar2WhyChosen.trim() || undefined,
-          pillar3Communicates: pillar3Communicates.trim() || undefined,
-          pillar4WearerCarries: pillar4WearerCarries.trim() || undefined,
-          symbolicTagline: symbolicTagline.trim() || undefined,
-          collectionName: collectionName.trim() || undefined,
-          tags: artifactTags && artifactTags.length > 0 ? artifactTags : undefined,
-        }),
-        specimen: buildGitHubSpecimenJson({
-          id: prodId,
-          medium: (artifactType.trim() || "T-Shirt") as any,
-          sku: sku.trim() || `SYM-${Date.now()}`,
-          price: Number(price) || 0,
-          inventory: Number(inventory) || 0,
-          availability: Boolean(availability),
-          color: color.trim() || "Charcoal Black",
-          availableSizes: hasVariants ? availableSizes : undefined,
-          material: material.trim() || undefined,
-          weight: weight.trim() || undefined,
-          dimensions: dimensions.trim() || undefined,
-          capacity: capacity.trim() || undefined,
-          careInstructions: careInstructions.trim() || undefined,
-          images,
-        }),
+        [getArtifactJsonFilePath(artDraft)]: buildGitHubArtifactJson(artDraft),
+        [getSpecimenJsonFilePath(specDraft, artDraft)]: buildGitHubSpecimenJson(specDraft),
       };
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", `COPIED DRAFT JSON // READY FOR ${ARTIFACTS_REPO_PATH}`);
+      showNotification("success", `COPIED FOLDER JSON // ${getArtifactJsonFilePath(artDraft)}`);
     } catch {
       showNotification("error", "Could not write draft JSON to clipboard.");
     }
   };
 
-  // Submit product to GitHub JSON overrides (/public/artifacts-overrides.json)
+  // Submit product directly to its per-folder JSON under /src/Artifacts/
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -688,7 +716,7 @@ export default function OwnerProductManager({
       }
     } catch (err) {
       console.error(err);
-      showNotification("error", "Failed to save product to repository JSON overrides. Check console logs.");
+      showNotification("error", "Failed to save product to /src/Artifacts folder. Check console logs.");
     } finally {
       setIsSubmitting(false);
     }
@@ -1121,19 +1149,10 @@ export default function OwnerProductManager({
             <>
               <button
                 type="button"
-                onClick={handleCopyCatalogJson}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0 cursor-pointer"
-                title={`Copy full ${ARTIFACTS_OVERRIDES_PATH} snapshot`}
-              >
-                <Copy size={12} className="shrink-0" />
-                <span className="hidden sm:inline">COPY JSON</span>
-              </button>
-              <button
-                type="button"
                 onClick={() => handleAutomatedSync(false)}
                 disabled={isSyncing}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                title={`Reloads ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
+                title={`Reloads individual artifact.json & specimen.json folders under ${ARTIFACTS_REPO_PATH}`}
               >
                 <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
                 <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "SYNC REPO"}</span>
@@ -1268,27 +1287,16 @@ export default function OwnerProductManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  {/* Sync Button: reloads code repository (/src/Artifacts) and JSON overrides */}
+                  {/* Sync Button: reloads per-folder /src/Artifacts JSON */}
                   <button
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
-                    title={`Reloads ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
+                    title={`Reloads individual folders under ${ARTIFACTS_REPO_PATH}`}
                   >
                     <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "SYNCING REPO JSON..." : "SYNC REPO JSON"}</span>
-                  </button>
-
-                  {/* Copy Overrides JSON */}
-                  <button
-                    type="button"
-                    onClick={handleCopyCatalogJson}
-                    className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
-                    title={`Copy ${ARTIFACTS_OVERRIDES_PATH} snapshot for GitHub`}
-                  >
-                    <Copy size={12} />
-                    <span>COPY JSON</span>
+                    <span>{isSyncing ? "SYNCING REPO..." : "SYNC REPO FOLDERS"}</span>
                   </button>
 
                   {/* Auto-Sync (60s) Periodic Automation Toggle */}
@@ -1303,7 +1311,7 @@ export default function OwnerProductManager({
                         ? "bg-emerald-500 text-black border-brand-text" 
                         : "bg-brand-surface text-brand-text/75 hover:text-brand-text"
                     }`}
-                    title="Automatically reload GitHub JSON overrides every 60 seconds while viewing catalog"
+                    title="Automatically reload /src/Artifacts folders every 60 seconds while viewing catalog"
                   >
                     <Radio size={12} className={autoSyncEnabled ? "animate-pulse text-black" : "text-brand-text/50"} />
                     <span>AUTO-SYNC (60S): {autoSyncEnabled ? "ON" : "OFF"}</span>
@@ -1335,12 +1343,12 @@ export default function OwnerProductManager({
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-brand-bg border border-brand-text">
                     <Database size={13} className="text-brand-accent shrink-0" />
                     <span className="font-black text-[10px] tracking-wider text-brand-text truncate max-w-[260px] sm:max-w-none">
-                      REPO: {ARTIFACTS_REPO_PATH}
+                      REPO: {ARTIFACTS_REPO_PATH}/&lt;artifact&gt;/artifact.json
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[10px] font-black tracking-wider">
                     <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`} />
-                    <span>{isSyncing ? "SYNCING LIVE..." : "GITHUB JSON // ACTIVE"}</span>
+                    <span>{isSyncing ? "SYNCING LIVE..." : "PER-FOLDER JSON // NO OVERRIDES"}</span>
                   </div>
                   {lastSyncTime ? (
                     <span className="text-[10px] font-bold text-brand-text/70 uppercase">
@@ -1348,7 +1356,7 @@ export default function OwnerProductManager({
                     </span>
                   ) : (
                     <span className="text-[10px] text-brand-text/50 uppercase">
-                      OVERRIDES: {ARTIFACTS_OVERRIDES_PATH}
+                      EACH ARTIFACT OWNS ITS OWN FOLDER &amp; IMAGES
                     </span>
                   )}
                 </div>
@@ -1359,10 +1367,10 @@ export default function OwnerProductManager({
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
-                    title={`Force reload of ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
+                    title={`Force reload of all folders under ${ARTIFACTS_REPO_PATH}`}
                   >
                     <RefreshCw size={11} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "UPDATING LOCAL CACHE..." : "RELOAD REPO & OVERRIDES"}</span>
+                    <span>{isSyncing ? "RELOADING FOLDERS..." : "RELOAD REPO FOLDERS"}</span>
                   </button>
                 </div>
               </div>
@@ -1565,6 +1573,14 @@ export default function OwnerProductManager({
                           </td>
                           <td className="p-3.5 text-right space-x-2">
                             <button
+                              type="button"
+                              onClick={() => handleCopyProductJson(prod)}
+                              className="px-2 py-1 bg-brand-surface text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                              title="Copy this specimen's individual specimen.json"
+                            >
+                              JSON
+                            </button>
+                            <button
                               onClick={() => startEditProduct(prod)}
                               className="px-2.5 py-1 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-neutral-800"
                             >
@@ -1652,6 +1668,15 @@ export default function OwnerProductManager({
 
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
+                          onClick={() => handleCopyProductJson(prod)}
+                          className="px-2 py-1.5 bg-brand-bg text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1 cursor-pointer"
+                          title="Copy this specimen's individual specimen.json"
+                        >
+                          <Copy size={10} />
+                          <span>JSON</span>
+                        </button>
+                        <button
                           onClick={() => startEditProduct(prod)}
                           className="px-2.5 py-1.5 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-neutral-800 transition-all flex items-center gap-1"
                           title="Edit Specimen"
@@ -1706,7 +1731,7 @@ export default function OwnerProductManager({
                       {editingProductId ? `UPDATE "${name || "OBJECT"}"` : "DEPLOY SPECIMEN TO CATALOG"}
                     </h4>
                     <p className="text-xs text-brand-text/70">
-                      Save changes directly to GitHub JSON overrides ({ARTIFACTS_OVERRIDES_PATH}) and storefront cache.
+                      Save directly into this artifact&apos;s own folder under {ARTIFACTS_REPO_PATH} (JSON + image files, no override files).
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2665,7 +2690,7 @@ export default function OwnerProductManager({
                 <p className="text-xs text-brand-text/80 leading-relaxed">
                   Are you certain you want to permanently remove <strong className="text-brand-text font-black">"{productToDelete.name}"</strong> from the store catalog?
                 </p>
-                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION REMOVES THE ITEM FROM REPOSITORY OVERRIDES JSON</p>
+                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION REMOVES THIS ITEM&apos;S FOLDER FROM /src/Artifacts</p>
               </div>
             </div>
 
@@ -2724,7 +2749,7 @@ export default function OwnerProductManager({
                 {editingProductId ? "UPDATING ARCHIVAL SPECIMEN" : "MANIFESTING PHYSICAL SPECIMEN"}
               </h3>
               <p className="text-[10px] font-bold text-brand-text/70 uppercase">
-                {name || "PHYSICAL SPECIMEN"} // SAVING TO GITHUB JSON OVERRIDES
+                {name || "PHYSICAL SPECIMEN"} // SAVING TO /src/Artifacts FOLDER
               </p>
             </div>
 
@@ -2733,7 +2758,7 @@ export default function OwnerProductManager({
             </div>
 
             <div className="text-[8.5px] text-brand-text/60 uppercase flex items-center justify-between pt-1 border-t border-brand-text/20">
-              <span>STORAGE: GITHUB JSON &bull; LOCAL OVERRIDES</span>
+              <span>STORAGE: PER-FOLDER /src/Artifacts JSON</span>
               <span className="font-bold text-brand-accent">PROCESSING...</span>
             </div>
           </div>

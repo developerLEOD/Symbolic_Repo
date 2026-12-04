@@ -7,11 +7,11 @@ import {
   deleteSpecimen,
   toggleSpecimenAvailability,
   CANONICAL_SPECIMEN_MEDIUMS,
-  CATALOG_OVERRIDES_KEY,
+  SPECIMENS_CACHE_KEY,
   getMediumConfig,
   isArtifactComingSoon,
   buildGitHubSpecimenJson,
-  getLocalCatalogOverridesSnapshot,
+  getSpecimenJsonFilePath,
 } from "../lib/artifactService";
 import { fetchTaxonomyCatalog, DEFAULT_CLASSIFICATIONS } from "../lib/taxonomyService";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
@@ -350,7 +350,7 @@ export default function OwnerSpecimenEditorTab({
     };
     const onStorageChange = (e: StorageEvent) => {
       if (isSavingRef.current) return;
-      if (e.key === CATALOG_OVERRIDES_KEY) {
+      if (e.key === SPECIMENS_CACHE_KEY) {
         loadData(false, undefined, true);
       }
     };
@@ -846,20 +846,10 @@ export default function OwnerSpecimenEditorTab({
   const copySpecimenJson = async (spec: Partial<Specimen>) => {
     try {
       const cleanJson = buildGitHubSpecimenJson(spec);
+      const targetPath = getSpecimenJsonFilePath(spec, activeParentArtifact);
       await navigator.clipboard.writeText(JSON.stringify(cleanJson, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", "Copied clean specimen.json for /src/Artifacts/[artifact]/[specimen]/specimen.json.");
-    } catch {
-      showNotification("error", "Clipboard write failed.");
-    }
-  };
-
-  const copyOverridesJson = async () => {
-    try {
-      const snapshot = getLocalCatalogOverridesSnapshot();
-      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
-      soundManager.playSuccess(0.12);
-      showNotification("success", "Copied full artifacts-overrides.json snapshot for /public/artifacts-overrides.json.");
+      showNotification("success", `Copied specimen JSON — paste into ${targetPath}`);
     } catch {
       showNotification("error", "Clipboard write failed.");
     }
@@ -941,16 +931,6 @@ export default function OwnerSpecimenEditorTab({
               })}
             </select>
           )}
-
-          <button
-            type="button"
-            onClick={copyOverridesJson}
-            className="px-3.5 py-2 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-bold uppercase border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
-            title="Copy full /public/artifacts-overrides.json snapshot"
-          >
-            <Copy size={13} />
-            <span>Copy All JSON</span>
-          </button>
 
           <button
             type="button"
@@ -1231,7 +1211,7 @@ export default function OwnerSpecimenEditorTab({
                   type="button"
                   onClick={() => copySpecimenJson(draft)}
                   className="px-3 py-2 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text text-xs font-bold uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                  title="Copy clean GitHub specimen.json"
+                  title={`Copy ${getSpecimenJsonFilePath(draft, activeParentArtifact)}`}
                 >
                   <Copy size={13} />
                   <span>Copy JSON</span>

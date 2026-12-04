@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * SYMBOLIC MUSLIMS — Product Service & Catalog Interface
- * Bridges the GitHub Code Repository (/src/Artifacts) & JSON Overrides with storefront Product models.
+ * Bridges the per-folder GitHub Code Repository (/src/Artifacts) with storefront Product models.
  */
 
 import { Product, ProductVariant, Category } from "../types";
@@ -18,7 +18,6 @@ import {
   saveArtifact,
   saveSpecimen,
   ARTIFACTS_REPO_PATH,
-  ARTIFACTS_OVERRIDES_PATH,
 } from "./artifactService";
 
 export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.jpg";
@@ -128,7 +127,6 @@ export interface CatalogSyncResult {
   durationMs: number;
   source: "code_repository" | "cache_or_fallback";
   repositoryPath: string;
-  overridesPath: string;
   products: Product[];
   error?: string | null;
 }
@@ -156,13 +154,13 @@ export async function fetchProducts(forceServer: boolean = false): Promise<Produ
 }
 
 /**
- * Re-reads /src/Artifacts and /public/artifacts-overrides.json, updating local cache and UI.
+ * Re-reads individual artifact.json and specimen.json folders under /src/Artifacts.
  */
 export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult> {
   const startTime = performance.now();
   const now = Date.now();
-  console.group("🔄 [CATALOG SYNC] Reloading GitHub Code Repository & JSON Overrides...");
-  console.log(`Source: ${ARTIFACTS_REPO_PATH} + ${ARTIFACTS_OVERRIDES_PATH}`);
+  console.group("🔄 [CATALOG SYNC] Reloading per-folder /src/Artifacts repository...");
+  console.log(`Source: ${ARTIFACTS_REPO_PATH} (per-folder JSON, zero overrides)`);
 
   try {
     const [freshArtifacts, freshSpecimens] = await Promise.all([
@@ -202,7 +200,6 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       durationMs,
       source: "code_repository",
       repositoryPath: ARTIFACTS_REPO_PATH,
-      overridesPath: ARTIFACTS_OVERRIDES_PATH,
       products
     };
   } catch (err: any) {
@@ -219,7 +216,6 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       durationMs,
       source: "cache_or_fallback",
       repositoryPath: ARTIFACTS_REPO_PATH,
-      overridesPath: ARTIFACTS_OVERRIDES_PATH,
       products: fallbackProducts,
       error: err?.message || String(err)
     };
