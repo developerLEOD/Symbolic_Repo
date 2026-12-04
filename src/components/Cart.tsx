@@ -3,7 +3,7 @@ import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Chec
 import { motion, AnimatePresence } from "motion/react";
 import { CartItem, ProductVariant, ReferralSettings } from "../types";
 import { soundManager } from "../lib/soundEffects";
-import { fetchFirestoreProductVariantsCached, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
+import { fetchProductVariantsCached, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
 import { calculateFinancialValuation } from "../lib/financialValuation";
 import { subscribeReferralSettings, validateReferralCode } from "../lib/referralService";
 import { buildWhatsAppCartInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -30,7 +30,7 @@ export default function Cart({
   onRemove, 
   onCheckout 
 }: CartProps) {
-  // Cache of product variants fetched from Firestore
+  // Cache of product variants from local repository
   const [productVariantsMap, setProductVariantsMap] = useState<Record<string, ProductVariant[]>>({});
   const [itemToRemove, setItemToRemove] = useState<string | null>(null);
   const [referralSettings, setReferralSettings] = useState<ReferralSettings | null>(null);
@@ -86,7 +86,7 @@ export default function Cart({
     return () => unsubscribe();
   }, [isOpen, valuation.subtotal]);
 
-  // Fetch Firestore variants for products in cart if available
+  // Fetch local variants for products in cart if available
   useEffect(() => {
     if (!isOpen || items.length === 0) return;
 
@@ -97,7 +97,7 @@ export default function Cart({
       for (const item of items) {
         if (!newMap[item.productId]) {
           try {
-            const vars = await fetchFirestoreProductVariantsCached(item.productId);
+            const vars = await fetchProductVariantsCached(item.productId);
             newMap[item.productId] = vars;
             updated = true;
           } catch (err) {

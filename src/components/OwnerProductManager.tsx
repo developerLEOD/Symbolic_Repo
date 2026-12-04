@@ -34,7 +34,8 @@ import {
   Compass,
   Database,
   Radio,
-  ShoppingBag
+  ShoppingBag,
+  Copy
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
@@ -64,7 +65,13 @@ import {
   syncDatabaseCatalogWithCache,
   CatalogSyncResult
 } from "../lib/productService";
-import { FIRESTORE_DATABASE_ID, FIRESTORE_PROJECT_ID } from "../lib/artifactService";
+import {
+  ARTIFACTS_REPO_PATH,
+  ARTIFACTS_OVERRIDES_PATH,
+  getLocalCatalogOverridesSnapshot,
+  buildGitHubArtifactJson,
+  buildGitHubSpecimenJson
+} from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 
 interface OwnerProductManagerProps {
@@ -260,7 +267,7 @@ export default function OwnerProductManager({
     }
   };
 
-  // Automated sync button handler: forces live re-fetch from Firestore collections & products, updates local cache
+  // Automated sync button handler: reloads GitHub code repository (/src/Artifacts) and JSON overrides, updates local cache
   const handleAutomatedSync = async (isBackground = false) => {
     if (isSyncing) return;
     setIsSyncing(true);
@@ -279,7 +286,7 @@ export default function OwnerProductManager({
           soundManager.playSuccess(0.15);
           setNotification({
             type: "success",
-            message: `FIRESTORE SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) RETRIEVED IN ${result.durationMs}ms`
+            message: `REPO JSON SYNC COMPLETE // ${result.productsCount} OBJECTS (${result.artifactsCount} ARTIFACTS, ${result.specimensCount} SPECIMENS) LOADED IN ${result.durationMs}ms`
           });
           setTimeout(() => setNotification(null), 5000);
         }
@@ -287,7 +294,7 @@ export default function OwnerProductManager({
         if (!isBackground) {
           setNotification({
             type: "error",
-            message: `SYNC NOTICE // ${result.error || "Using cached database state"}`
+            message: `SYNC NOTICE // ${result.error || "Using cached repository JSON state"}`
           });
           setTimeout(() => setNotification(null), 5000);
         }
@@ -297,7 +304,7 @@ export default function OwnerProductManager({
       if (!isBackground) {
         setNotification({
           type: "error",
-          message: `SYNC FAILED // ${err?.message || "Could not query Firestore"}`
+          message: `SYNC FAILED // ${err?.message || "Could not reload repository JSON"}`
         });
         setTimeout(() => setNotification(null), 5000);
       }
@@ -311,7 +318,7 @@ export default function OwnerProductManager({
   useEffect(() => {
     if (activeTab !== "catalog" || !autoSyncEnabled) return;
     const interval = setInterval(() => {
-      console.log("⏰ [AUTO-SYNC] Running background periodic sync with Firestore...");
+      console.log("⏰ [AUTO-SYNC] Running background periodic sync with repository JSON...");
       handleAutomatedSync(true);
     }, 60000);
     return () => clearInterval(interval);
@@ -542,7 +549,61 @@ export default function OwnerProductManager({
     }, 4500);
   };
 
-  // Submit product to Firestore
+  const handleCopyCatalogJson = async () => {
+    try {
+      const snapshot = getLocalCatalogOverridesSnapshot();
+      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      soundManager.playSuccess(0.12);
+      showNotification("success", `COPIED OVERRIDES JSON // PASTE INTO ${ARTIFACTS_OVERRIDES_PATH}`);
+    } catch {
+      showNotification("error", "Could not write catalog JSON to clipboard.");
+    }
+  };
+
+  const handleCopyDraftJson = async () => {
+    try {
+      const prodId = editingProductId || (sku ? sku.toLowerCase().replace(/[^a-z0-9_-]/g, "-") : `prod-${Date.now()}`);
+      const payload = {
+        artifact: buildGitHubArtifactJson({
+          id: prodId,
+          artifactId: sku.trim() || prodId.toUpperCase(),
+          name: name.trim() || "UNTITLED ARTIFACT",
+          description: description.trim(),
+          inscription: inscription.trim() || undefined,
+          pillar1Represents: pillar1Represents.trim() || undefined,
+          pillar2WhyChosen: pillar2WhyChosen.trim() || undefined,
+          pillar3Communicates: pillar3Communicates.trim() || undefined,
+          pillar4WearerCarries: pillar4WearerCarries.trim() || undefined,
+          symbolicTagline: symbolicTagline.trim() || undefined,
+          collectionName: collectionName.trim() || undefined,
+          tags: artifactTags && artifactTags.length > 0 ? artifactTags : undefined,
+        }),
+        specimen: buildGitHubSpecimenJson({
+          id: prodId,
+          medium: (artifactType.trim() || "T-Shirt") as any,
+          sku: sku.trim() || `SYM-${Date.now()}`,
+          price: Number(price) || 0,
+          inventory: Number(inventory) || 0,
+          availability: Boolean(availability),
+          color: color.trim() || "Charcoal Black",
+          availableSizes: hasVariants ? availableSizes : undefined,
+          material: material.trim() || undefined,
+          weight: weight.trim() || undefined,
+          dimensions: dimensions.trim() || undefined,
+          capacity: capacity.trim() || undefined,
+          careInstructions: careInstructions.trim() || undefined,
+          images,
+        }),
+      };
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+      soundManager.playSuccess(0.12);
+      showNotification("success", `COPIED DRAFT JSON // READY FOR ${ARTIFACTS_REPO_PATH}`);
+    } catch {
+      showNotification("error", "Could not write draft JSON to clipboard.");
+    }
+  };
+
+  // Submit product to GitHub JSON overrides (/public/artifacts-overrides.json)
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -627,7 +688,7 @@ export default function OwnerProductManager({
       }
     } catch (err) {
       console.error(err);
-      showNotification("error", "Failed to save product to Firestore. Check console logs.");
+      showNotification("error", "Failed to save product to repository JSON overrides. Check console logs.");
     } finally {
       setIsSubmitting(false);
     }
@@ -1029,6 +1090,15 @@ export default function OwnerProductManager({
                 </>
               )}
               <button
+                type="button"
+                onClick={handleCopyDraftJson}
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0 cursor-pointer"
+                title={`Copy clean artifact & specimen JSON for ${ARTIFACTS_REPO_PATH}`}
+              >
+                <Copy size={12} className="shrink-0" />
+                <span className="hidden sm:inline">COPY JSON</span>
+              </button>
+              <button
                 type="submit"
                 form="owner-product-form"
                 disabled={isSubmitting}
@@ -1051,13 +1121,22 @@ export default function OwnerProductManager({
             <>
               <button
                 type="button"
+                onClick={handleCopyCatalogJson}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0 cursor-pointer"
+                title={`Copy full ${ARTIFACTS_OVERRIDES_PATH} snapshot`}
+              >
+                <Copy size={12} className="shrink-0" />
+                <span className="hidden sm:inline">COPY JSON</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => handleAutomatedSync(false)}
                 disabled={isSyncing}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                title={`Forces live re-fetch from Firestore database ${FIRESTORE_DATABASE_ID} and updates local cache`}
+                title={`Reloads ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
               >
                 <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "AUTO-SYNC DB"}</span>
+                <span className="hidden xs:inline">{isSyncing ? "SYNCING..." : "SYNC REPO"}</span>
                 <span className="xs:hidden">{isSyncing ? "..." : "SYNC"}</span>
               </button>
               <button
@@ -1178,7 +1257,7 @@ export default function OwnerProductManager({
                     <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/20">
                       LIVE ARCHIVE
                     </span>
-                    <span className="text-[10px] text-brand-text/60">FIRESTORE ENGINE</span>
+                    <span className="text-[10px] text-brand-text/60">GITHUB JSON ENGINE</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-mono font-black uppercase tracking-tight text-brand-text">
                     MERCHANDISE ARCHIVE CATALOG
@@ -1189,16 +1268,27 @@ export default function OwnerProductManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  {/* Automated Sync Button: forces live re-fetch from Firestore collections & products, updates local cache */}
+                  {/* Sync Button: reloads code repository (/src/Artifacts) and JSON overrides */}
                   <button
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
-                    title={`Forces live re-fetch from Firestore collections ('artifacts' and 'specimens') on database ${FIRESTORE_DATABASE_ID} and updates local cache`}
+                    title={`Reloads ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
                   >
                     <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "SYNCING FIRESTORE..." : "AUTO-SYNC FIRESTORE"}</span>
+                    <span>{isSyncing ? "SYNCING REPO JSON..." : "SYNC REPO JSON"}</span>
+                  </button>
+
+                  {/* Copy Overrides JSON */}
+                  <button
+                    type="button"
+                    onClick={handleCopyCatalogJson}
+                    className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
+                    title={`Copy ${ARTIFACTS_OVERRIDES_PATH} snapshot for GitHub`}
+                  >
+                    <Copy size={12} />
+                    <span>COPY JSON</span>
                   </button>
 
                   {/* Auto-Sync (60s) Periodic Automation Toggle */}
@@ -1213,7 +1303,7 @@ export default function OwnerProductManager({
                         ? "bg-emerald-500 text-black border-brand-text" 
                         : "bg-brand-surface text-brand-text/75 hover:text-brand-text"
                     }`}
-                    title="Automatically sync with Firestore every 60 seconds while viewing catalog"
+                    title="Automatically reload GitHub JSON overrides every 60 seconds while viewing catalog"
                   >
                     <Radio size={12} className={autoSyncEnabled ? "animate-pulse text-black" : "text-brand-text/50"} />
                     <span>AUTO-SYNC (60S): {autoSyncEnabled ? "ON" : "OFF"}</span>
@@ -1239,18 +1329,18 @@ export default function OwnerProductManager({
                 </div>
               </div>
 
-              {/* Database Live State & Automated Sync Console Banner */}
+              {/* Repository JSON State & Automated Sync Console Banner */}
               <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs font-mono">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-brand-bg border border-brand-text">
                     <Database size={13} className="text-brand-accent shrink-0" />
                     <span className="font-black text-[10px] tracking-wider text-brand-text truncate max-w-[260px] sm:max-w-none">
-                      DB: {FIRESTORE_DATABASE_ID}
+                      REPO: {ARTIFACTS_REPO_PATH}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[10px] font-black tracking-wider">
                     <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`} />
-                    <span>{isSyncing ? "SYNCING LIVE..." : "TRUE DB STATE // ACTIVE"}</span>
+                    <span>{isSyncing ? "SYNCING LIVE..." : "GITHUB JSON // ACTIVE"}</span>
                   </div>
                   {lastSyncTime ? (
                     <span className="text-[10px] font-bold text-brand-text/70 uppercase">
@@ -1258,7 +1348,7 @@ export default function OwnerProductManager({
                     </span>
                   ) : (
                     <span className="text-[10px] text-brand-text/50 uppercase">
-                      LOCAL CACHE ACTIVE // READY TO SYNC
+                      OVERRIDES: {ARTIFACTS_OVERRIDES_PATH}
                     </span>
                   )}
                 </div>
@@ -1269,10 +1359,10 @@ export default function OwnerProductManager({
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
-                    title="Force a complete re-fetch of Firestore collections ('artifacts' and 'specimens') and update local cache"
+                    title={`Force reload of ${ARTIFACTS_REPO_PATH} and ${ARTIFACTS_OVERRIDES_PATH} into local cache`}
                   >
                     <RefreshCw size={11} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "UPDATING LOCAL CACHE..." : "FORCE RE-FETCH & UPDATE CACHE"}</span>
+                    <span>{isSyncing ? "UPDATING LOCAL CACHE..." : "RELOAD REPO & OVERRIDES"}</span>
                   </button>
                 </div>
               </div>
@@ -1616,26 +1706,37 @@ export default function OwnerProductManager({
                       {editingProductId ? `UPDATE "${name || "OBJECT"}"` : "DEPLOY SPECIMEN TO CATALOG"}
                     </h4>
                     <p className="text-xs text-brand-text/70">
-                      Sync changes directly with Firestore database and customer storefront.
+                      Save changes directly to GitHub JSON overrides ({ARTIFACTS_OVERRIDES_PATH}) and storefront cache.
                     </p>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="bg-brand-accent text-white px-6 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[3px_3px_0px_#050505] disabled:opacity-50 shrink-0"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <RefreshCw size={13} className="animate-spin" />
-                        <span>SAVING...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check size={14} />
-                        <span>{editingProductId ? "SAVE SPECIMEN" : "PUBLISH TO STORE"}</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCopyDraftJson}
+                      className="bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg px-4 py-3 text-xs font-mono font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer"
+                      title={`Copy draft JSON for ${ARTIFACTS_REPO_PATH}`}
+                    >
+                      <Copy size={13} />
+                      <span>COPY JSON</span>
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="bg-brand-accent text-white px-6 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[3px_3px_0px_#050505] disabled:opacity-50 shrink-0"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <RefreshCw size={13} className="animate-spin" />
+                          <span>SAVING...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check size={14} />
+                          <span>{editingProductId ? "SAVE SPECIMEN" : "PUBLISH TO STORE"}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {/* 1. Identity & Classification */}
@@ -2564,7 +2665,7 @@ export default function OwnerProductManager({
                 <p className="text-xs text-brand-text/80 leading-relaxed">
                   Are you certain you want to permanently remove <strong className="text-brand-text font-black">"{productToDelete.name}"</strong> from the store catalog?
                 </p>
-                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION PERMANENTLY PURGES THE ITEM FROM FIRESTORE</p>
+                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION REMOVES THE ITEM FROM REPOSITORY OVERRIDES JSON</p>
               </div>
             </div>
 
@@ -2623,7 +2724,7 @@ export default function OwnerProductManager({
                 {editingProductId ? "UPDATING ARCHIVAL SPECIMEN" : "MANIFESTING PHYSICAL SPECIMEN"}
               </h3>
               <p className="text-[10px] font-bold text-brand-text/70 uppercase">
-                {name || "PHYSICAL SPECIMEN"} // COMMITTING TO CLOUD FIRESTORE REGISTRY
+                {name || "PHYSICAL SPECIMEN"} // SAVING TO GITHUB JSON OVERRIDES
               </p>
             </div>
 
@@ -2632,7 +2733,7 @@ export default function OwnerProductManager({
             </div>
 
             <div className="text-[8.5px] text-brand-text/60 uppercase flex items-center justify-between pt-1 border-t border-brand-text/20">
-              <span>STORAGE: FIRESTORE &bull; REALTIME CACHE</span>
+              <span>STORAGE: GITHUB JSON &bull; LOCAL OVERRIDES</span>
               <span className="font-bold text-brand-accent">PROCESSING...</span>
             </div>
           </div>

@@ -11,17 +11,6 @@
  */
 
 import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  setDoc, 
-  deleteDoc, 
-  query, 
-  where 
-} from "firebase/firestore";
-import { auth, db } from "./firebase";
-import { 
   Artifact, 
   Specimen, 
   ArtifactWithSpecimens, 
@@ -30,26 +19,17 @@ import {
   ArtifactStatus,
   SpecimenStatus
 } from "../types";
-import { sanitizeArtifactForFirestore, sanitizeSpecimenForFirestore } from "./imageOptimization";
-import { PRESET_SYMBOL_KNOWLEDGE } from "./symbolKnowledge";
-import { 
-  isFirestoreQuotaExceeded, 
-  markFirestoreQuotaExceeded, 
-  isQuotaError 
-} from "./firestoreCircuitBreaker";
-import firebaseConfig from "../../firebase-applet-config.json";
 import { getCodeArtifacts, getCodeSpecimens, refreshCodeCatalog } from "./codeArtifactLoader";
 
-export const FIRESTORE_DATABASE_ID = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
-export const FIRESTORE_PROJECT_ID = firebaseConfig.projectId || "gen-lang-client-0709348781";
+export const ARTIFACTS_REPO_PATH = "/src/Artifacts";
+export const ARTIFACTS_OVERRIDES_PATH = "/public/artifacts-overrides.json";
 
 export interface ArtifactFetchDiagnostic {
   timestamp: number;
-  source: "code_repository" | "firestore_live" | "in_memory_cache" | "local_storage" | "seed_fallback";
+  source: "code_repository" | "github_json_overrides" | "in_memory_cache" | "local_storage" | "seed_fallback";
   count: number;
-  databaseId: string;
-  projectId: string;
-  isQuotaExceeded: boolean;
+  repositoryPath: string;
+  overridesPath: string;
   docIds: string[];
   docNames: string[];
   error?: string | null;
@@ -87,8 +67,8 @@ function broadcastDiagnostic(diag: ArtifactFetchDiagnostic) {
 // Fallback assets
 const heroImage = "/Logo_NoName.jpg";
 
-export const ARTIFACTS_CACHE_KEY = `symbolic_artifacts_${FIRESTORE_DATABASE_ID}`;
-export const SPECIMENS_CACHE_KEY = `symbolic_specimens_${FIRESTORE_DATABASE_ID}`;
+export const ARTIFACTS_CACHE_KEY = "symbolic_artifacts_github_json_v1";
+export const SPECIMENS_CACHE_KEY = "symbolic_specimens_github_json_v1";
 export const CATALOG_OVERRIDES_KEY = "sym_catalog_overrides_v1";
 
 interface CatalogOverridesState {
@@ -149,45 +129,120 @@ function writeLocalOverrides(state: CatalogOverridesState) {
   }
 }
 
-function stripOversizedDataImagesForSummaryDoc(state: CatalogOverridesState): CatalogOverridesState {
-  const cleanRecord = <T extends Record<string, any>>(rec: T): T => {
-    const copy: any = { ...rec };
-    if (typeof copy.graphic === "string" && copy.graphic.startsWith("data:image/")) {
-      delete copy.graphic;
-    }
-    if (typeof copy.thumbnailImage === "string" && copy.thumbnailImage.startsWith("data:image/")) {
-      delete copy.thumbnailImage;
-    }
-    if (Array.isArray(copy.images)) {
-      copy.images = copy.images.filter((img: any) => typeof img === "string" && !img.startsWith("data:image/"));
-    }
-    copy.__omittedDataImages = true;
-    return copy;
-  };
-
-  const artifactOverrides: Record<string, Artifact> = {};
-  Object.entries(state.artifactOverrides || {}).forEach(([k, v]) => {
-    artifactOverrides[k] = cleanRecord(v);
-  });
-
-  const specimenOverrides: Record<string, Specimen> = {};
-  Object.entries(state.specimenOverrides || {}).forEach(([k, v]) => {
-    specimenOverrides[k] = cleanRecord(v);
-  });
-
-  return {
-    ...state,
-    artifactOverrides,
-    specimenOverrides,
-  };
-}
-
 let lastOverridesFetchTime = 0;
 let hasLoadedRemoteOverrides = false;
 let inFlightOverridesPromise: Promise<CatalogOverridesState> | null = null;
 
+export function getLocalCatalogOverridesSnapshot(): CatalogOverridesState {
+  return readLocalOverrides();
+}
+
+export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, any> {
+  const statusVal: ArtifactStatus =
+    art.status || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
+  const isComing = statusVal === "coming_soon";
+
+  return {
+    id: art.id || `art_${Date.now()}`,
+    artifactId: art.artifactId || "SYM-01",
+    name: art.name || "UNTITLED ARTIFACT",
+    shortDescription: art.shortDescription || "",
+    description: art.description || "",
+    concept: art.concept || "",
+    inscription: art.inscription || "",
+    pillar1Represents: art.pillar1Represents || "",
+    pillar2WhyChosen: art.pillar2WhyChosen || "",
+    pillar3Communicates: art.pillar3Communicates || "",
+    pillar4WearerCarries: art.pillar4WearerCarries || "",
+    symbolicTagline: art.symbolicTagline || "",
+    collectionName: art.collectionName || "Be Symbolic",
+    tags: Array.isArray(art.tags) && art.tags.length > 0 ? art.tags : ["Series 01"],
+    status: statusVal,
+    isComingSoon: isComing,
+    launchDate: art.launchDate || "",
+    launchAnnouncement: art.launchAnnouncement || "",
+    order: typeof art.order === "number" ? art.order : 1,
+    setDiscountPercentage:
+      typeof art.setDiscountPercentage === "number"
+        ? art.setDiscountPercentage
+        : typeof art.completeSetDiscountPercent === "number"
+        ? art.completeSetDiscountPercent
+        : 10,
+    ...(typeof art.setPriceOverride === "number" && art.setPriceOverride > 0
+      ? { setPriceOverride: art.setPriceOverride }
+      : {}),
+  };
+}
+
+export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string, any> {
+  const rawImages = Array.isArray(spec.images)
+    ? spec.images.filter(Boolean)
+    : spec.thumbnailImage
+    ? [spec.thumbnailImage]
+    : [];
+
+  const cleanImages =
+    rawImages.length > 0
+      ? rawImages.map((img, idx) => {
+          if (
+            !img ||
+            img.startsWith("data:image/") ||
+            img === "/Logo_NoName.jpg" ||
+            img.startsWith("/assets/") ||
+            img.includes("/Artifacts/")
+          ) {
+            return idx === 0 ? "preview.png" : `angle-${idx + 1}.png`;
+          }
+          return img;
+        })
+      : ["preview.png"];
+
+  const previewRef =
+    spec.thumbnailImage &&
+    !spec.thumbnailImage.startsWith("data:image/") &&
+    spec.thumbnailImage !== "/Logo_NoName.jpg" &&
+    !spec.thumbnailImage.includes("/Artifacts/")
+      ? spec.thumbnailImage
+      : cleanImages[0] || "preview.png";
+
+  return {
+    id: spec.id || `spec_${Date.now()}`,
+    medium: spec.medium || "T-Shirt",
+    mediumCategory: spec.mediumCategory || getMediumConfig(spec.medium || "T-Shirt").category,
+    type: spec.type || spec.garmentType || "Standard",
+    sku: spec.sku || "SYM-01-SPC",
+    price: typeof spec.price === "number" ? spec.price : 4200,
+    inventory: typeof spec.inventory === "number" ? spec.inventory : 50,
+    availability: spec.availability !== false,
+    status: spec.status || (spec.availability === false ? "sold_out" : "available"),
+    color: spec.color || "Charcoal Black",
+    colorHex: spec.colorHex || "#1C1C1C",
+    availableColors:
+      Array.isArray(spec.availableColors) && spec.availableColors.length > 0
+        ? spec.availableColors
+        : [{ id: "default", name: spec.color || "Charcoal Black", hex: spec.colorHex || "#1C1C1C" }],
+    availableSizes:
+      Array.isArray(spec.availableSizes) && spec.availableSizes.length > 0
+        ? spec.availableSizes
+        : ["S", "M", "L", "XL"],
+    material: spec.material || "",
+    weight: spec.weight || "",
+    fabricGsm: spec.fabricGsm || "",
+    fit: spec.fit || "",
+    printMethod: spec.printMethod || "",
+    edition: spec.edition || "050 SPECIMENS // SERIES 01",
+    editionDetails: spec.editionDetails || "",
+    careInstructions: spec.careInstructions || "",
+    finish: spec.finish || "",
+    dimensions: spec.dimensions || "",
+    capacity: spec.capacity || "",
+    previewImage: previewRef,
+    images: cleanImages,
+  };
+}
+
 async function fetchCatalogOverrides(forceRemote: boolean = false): Promise<CatalogOverridesState> {
-  let best = readLocalOverrides();
+  const best = readLocalOverrides();
   if (typeof window === "undefined") return best;
 
   const now = Date.now();
@@ -230,60 +285,6 @@ async function fetchCatalogOverrides(forceRemote: boolean = false): Promise<Cata
       await tryJsonFetch("/artifacts-overrides.json");
     }
 
-    if (!isFirestoreQuotaExceeded()) {
-      try {
-        const snap = await getDoc(doc(db, "settings", "catalog_overrides"));
-        if (snap.exists()) {
-          const remote = snap.data() as any;
-          const remoteTs = typeof remote.updatedAt === "number" ? remote.updatedAt : Date.now();
-          if (remoteTs > currentBest.updatedAt) {
-            const mergedArtifacts = { ...currentBest.artifactOverrides };
-            Object.entries(remote.artifactOverrides || {}).forEach(([k, v]: [string, any]) => {
-              if (!v) return;
-              const prev = mergedArtifacts[k];
-              if (v.__omittedDataImages && prev) {
-                mergedArtifacts[k] = {
-                  ...prev,
-                  ...v,
-                  graphic: v.graphic || prev.graphic,
-                  thumbnailImage: v.thumbnailImage || prev.thumbnailImage,
-                  images: Array.isArray(v.images) && v.images.length > 0 ? v.images : prev.images,
-                };
-              } else {
-                mergedArtifacts[k] = v;
-              }
-            });
-
-            const mergedSpecimens = { ...currentBest.specimenOverrides };
-            Object.entries(remote.specimenOverrides || {}).forEach(([k, v]: [string, any]) => {
-              if (!v) return;
-              const prev = mergedSpecimens[k];
-              if (v.__omittedDataImages && prev) {
-                mergedSpecimens[k] = {
-                  ...prev,
-                  ...v,
-                  thumbnailImage: v.thumbnailImage || prev.thumbnailImage,
-                  images: Array.isArray(v.images) && v.images.length > 0 ? v.images : prev.images,
-                };
-              } else {
-                mergedSpecimens[k] = v;
-              }
-            });
-
-            currentBest = {
-              artifactOverrides: mergedArtifacts,
-              deletedArtifactIds: Array.isArray(remote.deletedArtifactIds) ? remote.deletedArtifactIds : currentBest.deletedArtifactIds,
-              specimenOverrides: mergedSpecimens,
-              deletedSpecimenIds: Array.isArray(remote.deletedSpecimenIds) ? remote.deletedSpecimenIds : currentBest.deletedSpecimenIds,
-              updatedAt: remoteTs,
-            };
-          }
-        }
-      } catch (err) {
-        if (isQuotaError(err)) markFirestoreQuotaExceeded();
-      }
-    }
-
     writeLocalOverrides(currentBest);
     lastOverridesFetchTime = Date.now();
     hasLoadedRemoteOverrides = true;
@@ -298,8 +299,7 @@ async function fetchCatalogOverrides(forceRemote: boolean = false): Promise<Cata
 }
 
 async function saveCatalogOverrides(
-  updater: (prev: CatalogOverridesState) => CatalogOverridesState,
-  syncDeletionTombstonesToFirestore: boolean = false
+  updater: (prev: CatalogOverridesState) => CatalogOverridesState
 ): Promise<CatalogOverridesState> {
   const prev = readLocalOverrides();
   const next = updater({
@@ -322,24 +322,6 @@ async function saveCatalogOverrides(
         body: JSON.stringify(next),
       });
     } catch {}
-  }
-
-  // Only sync lightweight deletion tombstones to settings/catalog_overrides so deletes propagate cross-browser
-  // without duplicating full image-heavy documents that already live in /artifacts/{id} and /specimens/{id}.
-  if (syncDeletionTombstonesToFirestore && !isFirestoreQuotaExceeded() && auth.currentUser) {
-    try {
-      await setDoc(
-        doc(db, "settings", "catalog_overrides"),
-        {
-          deletedArtifactIds: next.deletedArtifactIds,
-          deletedSpecimenIds: next.deletedSpecimenIds,
-          updatedAt: next.updatedAt,
-        },
-        { merge: true }
-      );
-    } catch (err) {
-      if (isQuotaError(err)) markFirestoreQuotaExceeded();
-    }
   }
 
   return next;
@@ -1063,23 +1045,7 @@ export function saveSpecimensToCache(specimens: Specimen[]) {
   }
 }
 
-/**
- * Clean undefined values before writing to Firestore
- */
-function cleanUndefined(obj: any): any {
-  if (Array.isArray(obj)) {
-    return obj.map(cleanUndefined);
-  }
-  if (obj !== null && typeof obj === "object") {
-    return Object.entries(obj).reduce((acc: any, [key, value]) => {
-      if (value !== undefined) {
-        acc[key] = cleanUndefined(value);
-      }
-      return acc;
-    }, {});
-  }
-  return obj;
-}
+
 
 /**
  * Determines whether an Artifact (or projected entity) is in the pre-launch Coming Soon stage
@@ -1203,8 +1169,7 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
 
 /**
  * Fetch all Artifacts directly from the Code Repository (/src/Artifacts)
- * Loads instant code-defined artifacts and merges any local storage customisations.
- * Pass forceServer = true to re-parse the code catalog.
+ * and merge any GitHub JSON overrides (/public/artifacts-overrides.json).
  */
 export async function fetchArtifacts(forceServer: boolean = false): Promise<Artifact[]> {
   const startTime = performance.now();
@@ -1223,14 +1188,12 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
       refreshCodeCatalog();
     }
 
-    // 1. Primary source: Code repository (/src/Artifacts/)
     const codeList = getCodeArtifacts();
     const overrides = await fetchCatalogOverrides(forceServer);
     const deletedSet = new Set(overrides.deletedArtifactIds);
 
     const overrideMap = new Map<string, Artifact>();
 
-    // Helper to merge candidate artifact records by newest updatedAt while preserving valid images
     const mergeCandidate = (candidate: any) => {
       if (!candidate || !candidate.id) return;
       if (deletedSet.has(candidate.id)) return;
@@ -1260,7 +1223,6 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
       }
     };
 
-    // Seed from in-memory / localStorage cache
     if (memoryArtifacts && memoryArtifacts.length > 0) {
       memoryArtifacts.forEach(mergeCandidate);
     }
@@ -1274,20 +1236,7 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
       } catch {}
     }
 
-    // Query Firestore artifacts collection once per TTL window (or when forced)
-    if (!isFirestoreQuotaExceeded()) {
-      try {
-        const snap = await getDocs(collection(db, "artifacts"));
-        snap.forEach((docSnap) => {
-          mergeCandidate({ id: docSnap.id, ...docSnap.data() });
-        });
-        hasLoadedRemoteArtifacts = true;
-      } catch (err) {
-        if (isQuotaError(err)) markFirestoreQuotaExceeded();
-      }
-    }
-
-    // Merge catalog_overrides JSON / memory overrides
+    // Merge GitHub / public artifacts-overrides.json overrides
     Object.values(overrides.artifactOverrides || {}).forEach(mergeCandidate);
 
     const codeIds = new Set(codeList.map((a) => a.id));
@@ -1318,13 +1267,13 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
     hasLoadedRemoteArtifacts = true;
 
     const durationMs = Math.round(performance.now() - startTime);
+    const hasOverrides = Object.keys(overrides.artifactOverrides || {}).length > 0;
     const diag: ArtifactFetchDiagnostic = {
       timestamp: lastArtifactsFetchTime,
-      source: "code_repository",
+      source: hasOverrides ? "github_json_overrides" : "code_repository",
       count: artifacts.length,
-      databaseId: FIRESTORE_DATABASE_ID,
-      projectId: FIRESTORE_PROJECT_ID,
-      isQuotaExceeded: isFirestoreQuotaExceeded(),
+      repositoryPath: ARTIFACTS_REPO_PATH,
+      overridesPath: ARTIFACTS_OVERRIDES_PATH,
       docIds: artifacts.map(a => a.id),
       docNames: artifacts.map(a => a.name),
       durationMs,
@@ -1347,8 +1296,8 @@ export async function fetchArtifacts(forceServer: boolean = false): Promise<Arti
 }
 
 /**
- * Fetch all Specimens directly from the Code Repository (/src/Artifacts),
- * Firestore (`specimens` collection), local overrides, and localStorage/memory caches.
+ * Fetch all Specimens directly from the Code Repository (/src/Artifacts)
+ * and GitHub JSON overrides (/public/artifacts-overrides.json).
  */
 export async function fetchSpecimens(parentArtifactId?: string, forceServer: boolean = false): Promise<Specimen[]> {
   const now = Date.now();
@@ -1414,19 +1363,6 @@ export async function fetchSpecimens(parentArtifactId?: string, forceServer: boo
             if (Array.isArray(parsed)) parsed.forEach(mergeSpecimenCandidate);
           }
         } catch {}
-      }
-
-      // Query Firestore specimens collection once per TTL window (or when forced)
-      if (!isFirestoreQuotaExceeded()) {
-        try {
-          const snap = await getDocs(collection(db, "specimens"));
-          snap.forEach((docSnap) => {
-            mergeSpecimenCandidate({ id: docSnap.id, ...docSnap.data() });
-          });
-          hasLoadedRemoteSpecimens = true;
-        } catch (err) {
-          if (isQuotaError(err)) markFirestoreQuotaExceeded();
-        }
       }
 
       Object.values(overrides.specimenOverrides || {}).forEach(mergeSpecimenCandidate);
@@ -1497,58 +1433,42 @@ export async function fetchArtifactWithSpecimens(artifactId: string): Promise<Ar
 }
 
 /**
- * Save an Artifact to Firestore and update cache
+ * Save an Artifact to GitHub JSON overrides (/api/artifacts-overrides) and update cache
  */
 export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = false): Promise<Artifact> {
   const rawCopy: any = { ...artifact };
   delete rawCopy.specimens;
   const normalized = normalizeArtifact({ ...rawCopy, updatedAt: Date.now() });
-  const sanitized = await sanitizeArtifactForFirestore(normalized);
 
   await saveCatalogOverrides((prev) => ({
     ...prev,
     deletedArtifactIds: prev.deletedArtifactIds.filter(
-      (id) => id !== sanitized.id
+      (id) => id !== normalized.id
     ),
     artifactOverrides: {
       ...prev.artifactOverrides,
-      [sanitized.id]: sanitized,
+      [normalized.id]: normalized,
     },
   }));
 
-  // Update in-memory and local storage immediately for responsive UI
   const current = getCachedArtifacts();
-  const index = current.findIndex(a => a.id === sanitized.id);
+  const index = current.findIndex(a => a.id === normalized.id);
   const updated = index >= 0
-    ? [...current.slice(0, index), sanitized, ...current.slice(index + 1)]
-    : [...current, sanitized];
+    ? [...current.slice(0, index), normalized, ...current.slice(index + 1)]
+    : [...current, normalized];
   saveArtifactsToCache(updated);
   lastArtifactsFetchTime = Date.now();
   hasLoadedRemoteArtifacts = true;
-
-  // If quota is exceeded, skip remote Firestore write
-  if (!isFirestoreQuotaExceeded() && auth.currentUser) {
-    try {
-      const cleaned = cleanUndefined(sanitized);
-      await setDoc(doc(db, "artifacts", sanitized.id), cleaned, { merge: true });
-    } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-      } else {
-        console.warn("Firestore artifact write skipped/fallback:", err);
-      }
-    }
-  }
 
   if (!suppressEvent && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updated }));
   }
 
-  return sanitized;
+  return normalized;
 }
 
 /**
- * Delete an Artifact and optionally cascade delete its child Specimens
+ * Delete an Artifact from GitHub JSON overrides and optionally cascade delete its child Specimens
  */
 export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens = true): Promise<void> {
   const currentArts = getCachedArtifacts();
@@ -1575,7 +1495,7 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
       specimenOverrides: nextSpecOverrides,
       deletedSpecimenIds: Array.from(new Set([...prev.deletedSpecimenIds, ...childSpecIds])),
     };
-  }, true);
+  });
 
   const updatedArtifacts = currentArts.filter((a) => !idsToDelete.includes(a.id));
   saveArtifactsToCache(updatedArtifacts);
@@ -1592,69 +1512,42 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated", { detail: updatedArtifacts }));
   }
-
-  if (auth.currentUser && !isFirestoreQuotaExceeded()) {
-    try {
-      await deleteDoc(doc(db, "artifacts", uniqueIdToDelete));
-      for (const sid of childSpecIds) {
-        await deleteDoc(doc(db, "specimens", sid)).catch(() => {});
-      }
-    } catch (err) {
-      if (isQuotaError(err)) markFirestoreQuotaExceeded();
-    }
-  }
 }
 
 /**
- * Save a Specimen to overrides JSON, local cache, and Firestore
+ * Save a Specimen to GitHub JSON overrides (/api/artifacts-overrides) and update cache
  */
 export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const normalized = normalizeSpecimen({ ...specimen, updatedAt: Date.now() });
-  const sanitized = await sanitizeSpecimenForFirestore(normalized);
 
   await saveCatalogOverrides((prev) => ({
     ...prev,
-    deletedSpecimenIds: prev.deletedSpecimenIds.filter((id) => id !== sanitized.id),
+    deletedSpecimenIds: prev.deletedSpecimenIds.filter((id) => id !== normalized.id),
     specimenOverrides: {
       ...prev.specimenOverrides,
-      [sanitized.id]: sanitized,
+      [normalized.id]: normalized,
     },
   }));
 
-  // Update specimen cache immediately for responsive UI
   const currentSpecimens = getCachedSpecimens();
-  const specIndex = currentSpecimens.findIndex(s => s.id === sanitized.id);
+  const specIndex = currentSpecimens.findIndex(s => s.id === normalized.id);
   const updatedSpecimens = specIndex >= 0
-    ? [...currentSpecimens.slice(0, specIndex), sanitized, ...currentSpecimens.slice(specIndex + 1)]
-    : [...currentSpecimens, sanitized];
+    ? [...currentSpecimens.slice(0, specIndex), normalized, ...currentSpecimens.slice(specIndex + 1)]
+    : [...currentSpecimens, normalized];
   saveSpecimensToCache(updatedSpecimens);
   lastSpecimensFetchTime = Date.now();
   hasLoadedRemoteSpecimens = true;
 
-  // Update parent Artifact's specimenIds list if not present (suppress duplicate event)
-  if (sanitized.parentArtifactId) {
+  if (normalized.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
-    const parent = currentArtifacts.find(a => a.id === sanitized.parentArtifactId || a.artifactId === sanitized.parentArtifactId);
-    if (parent && !parent.specimenIds.includes(sanitized.id)) {
+    const parent = currentArtifacts.find(a => a.id === normalized.parentArtifactId || a.artifactId === normalized.parentArtifactId);
+    if (parent && !parent.specimenIds.includes(normalized.id)) {
       const updatedParent: Artifact = {
         ...parent,
-        specimenIds: [...parent.specimenIds, sanitized.id],
+        specimenIds: [...parent.specimenIds, normalized.id],
         updatedAt: Date.now()
       };
       await saveArtifact(updatedParent, true);
-    }
-  }
-
-  if (!isFirestoreQuotaExceeded() && auth.currentUser) {
-    try {
-      const cleaned = cleanUndefined(sanitized);
-      await setDoc(doc(db, "specimens", sanitized.id), cleaned, { merge: true });
-    } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-      } else {
-        console.warn("Firestore specimen write skipped/fallback:", err);
-      }
     }
   }
 
@@ -1662,11 +1555,11 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
   }
 
-  return sanitized;
+  return normalized;
 }
 
 /**
- * Delete a Specimen from overrides JSON, local cache, and Firestore
+ * Delete a Specimen from GitHub JSON overrides and local cache
  */
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find(s => s.id === specimenId);
@@ -1679,14 +1572,13 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
       specimenOverrides: nextSpecOverrides,
       deletedSpecimenIds: Array.from(new Set([...prev.deletedSpecimenIds, specimenId])),
     };
-  }, true);
+  });
 
   const updatedSpecimens = getCachedSpecimens().filter(s => s.id !== specimenId);
   saveSpecimensToCache(updatedSpecimens);
   lastSpecimensFetchTime = Date.now();
   hasLoadedRemoteSpecimens = true;
 
-  // Remove from parent artifact's specimenIds
   if (spec?.parentArtifactId) {
     const currentArtifacts = getCachedArtifacts();
     const parent = currentArtifacts.find(a => a.id === spec.parentArtifactId);
@@ -1702,14 +1594,6 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
-  }
-
-  if (auth.currentUser && !isFirestoreQuotaExceeded()) {
-    try {
-      await deleteDoc(doc(db, "specimens", specimenId));
-    } catch (err) {
-      if (isQuotaError(err)) markFirestoreQuotaExceeded();
-    }
   }
 }
 
@@ -1869,10 +1753,7 @@ export function projectArtifactToProduct(artifact: Artifact, specimens: Specimen
 }
 
 /**
- * Automatic Migration & Initialization:
- * 1. Checks if Firestore has artifacts.
- * 2. If empty, seeds the canonical artifacts & specimens (including SUMUD, STATUS: RESISTING, etc.).
- * 3. Scans any legacy products and converts them into artifacts & specimens.
+ * Initialize Artifacts & Specimens strictly from the /src/Artifacts code repository.
  */
 export async function initializeAndMigrateArtifacts(): Promise<{
   artifacts: Artifact[];

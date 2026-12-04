@@ -3,31 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * SYMBOLIC MUSLIMS — Product Service & Catalog Interface
- * Bridges the Artifact & Specimen architecture with the storefront Product presentation models.
+ * Bridges the GitHub Code Repository (/src/Artifacts) & JSON Overrides with storefront Product models.
  */
 
 import { Product, ProductVariant, Category } from "../types";
-import { 
-  fetchArtifacts, 
-  fetchSpecimens, 
-  getCachedArtifacts, 
-  getCachedSpecimens, 
+import {
+  fetchArtifacts,
+  fetchSpecimens,
+  getCachedArtifacts,
+  getCachedSpecimens,
   convertArtifactsAndSpecimensToProducts,
   deleteArtifact,
   deleteSpecimen,
   saveArtifact,
   saveSpecimen,
-  CANONICAL_SPECIMEN_MEDIUMS,
-  FIRESTORE_DATABASE_ID,
-  FIRESTORE_PROJECT_ID
+  ARTIFACTS_REPO_PATH,
+  ARTIFACTS_OVERRIDES_PATH,
 } from "./artifactService";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "./firebase";
-import { 
-  isFirestoreQuotaExceeded, 
-  markFirestoreQuotaExceeded, 
-  isQuotaError 
-} from "./firestoreCircuitBreaker";
 
 export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.jpg";
 
@@ -45,7 +37,7 @@ export const CANONICAL_COLLECTIONS: { id: string; label: string }[] = [
   { id: "series-01", label: "SERIES 01" }
 ];
 
-export const PRODUCTS_CACHE_KEY = `sym_products_${FIRESTORE_DATABASE_ID}`;
+export const PRODUCTS_CACHE_KEY = "sym_products_github_json_v1";
 
 /**
  * Normalizes product category taxonomy
@@ -134,16 +126,15 @@ export interface CatalogSyncResult {
   specimensCount: number;
   productsCount: number;
   durationMs: number;
-  source: "firestore_live" | "cache_or_fallback";
-  databaseId: string;
-  projectId: string;
+  source: "code_repository" | "cache_or_fallback";
+  repositoryPath: string;
+  overridesPath: string;
   products: Product[];
   error?: string | null;
 }
 
 /**
- * Fetch all products from Artifact & Specimen engine.
- * Pass forceServer = true to bypass memory/local cache and re-query Firestore directly.
+ * Fetch all products from the GitHub Code Repository & JSON overrides engine.
  */
 export async function fetchProducts(forceServer: boolean = false): Promise<Product[]> {
   try {
@@ -159,33 +150,28 @@ export async function fetchProducts(forceServer: boolean = false): Promise<Produ
     }
     return products;
   } catch (err) {
-    console.warn("Could not fetch products live, using cached products:", err);
+    console.warn("Could not fetch products from code repository, using cached products:", err);
     return getCachedProducts();
   }
 }
 
 /**
- * Force a full automated sync of Firestore collections and products.
- * Updates in-memory stores and local storage cache, ensuring the UI reflects
- * the true database state.
+ * Re-reads /src/Artifacts and /public/artifacts-overrides.json, updating local cache and UI.
  */
 export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult> {
   const startTime = performance.now();
   const now = Date.now();
-  console.group("🔄 [CATALOG SYNC] Starting Full Automated Firestore Sync...");
-  console.log(`Targeting Database: ${FIRESTORE_DATABASE_ID} (Project: ${FIRESTORE_PROJECT_ID})`);
+  console.group("🔄 [CATALOG SYNC] Reloading GitHub Code Repository & JSON Overrides...");
+  console.log(`Source: ${ARTIFACTS_REPO_PATH} + ${ARTIFACTS_OVERRIDES_PATH}`);
 
   try {
-    // 1. Force re-fetch from Firestore collections "artifacts" & "specimens"
     const [freshArtifacts, freshSpecimens] = await Promise.all([
       fetchArtifacts(true),
       fetchSpecimens(undefined, true)
     ]);
 
-    // 2. Synthesize store products from the true database state
     const products = convertArtifactsAndSpecimensToProducts(freshArtifacts, freshSpecimens);
 
-    // 3. Update localStorage products cache
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(products));
@@ -195,7 +181,7 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
             count: products.length,
             artifactsCount: freshArtifacts.length,
             specimensCount: freshSpecimens.length,
-            databaseId: FIRESTORE_DATABASE_ID
+            repositoryPath: ARTIFACTS_REPO_PATH
           }
         }));
       } catch (cacheErr) {
@@ -204,16 +190,7 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
     }
 
     const durationMs = Math.round(performance.now() - startTime);
-    console.log(`✅ [CATALOG SYNC COMPLETE] ${products.length} products (${freshArtifacts.length} artifacts, ${freshSpecimens.length} specimens) in ${durationMs}ms`);
-    console.table(products.map(p => ({
-      id: p.id,
-      name: p.name,
-      category: p.category,
-      collection: p.collectionName,
-      price: p.price,
-      inventory: p.inventory,
-      availability: p.availability
-    })));
+    console.log(`✅ [CATALOG SYNC COMPLETE] ${products.length} objects (${freshArtifacts.length} artifacts, ${freshSpecimens.length} specimens) in ${durationMs}ms`);
     console.groupEnd();
 
     return {
@@ -223,14 +200,14 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       specimensCount: freshSpecimens.length,
       productsCount: products.length,
       durationMs,
-      source: "firestore_live",
-      databaseId: FIRESTORE_DATABASE_ID,
-      projectId: FIRESTORE_PROJECT_ID,
+      source: "code_repository",
+      repositoryPath: ARTIFACTS_REPO_PATH,
+      overridesPath: ARTIFACTS_OVERRIDES_PATH,
       products
     };
   } catch (err: any) {
     const durationMs = Math.round(performance.now() - startTime);
-    console.error("❌ [CATALOG SYNC ERROR] Failed to sync with Firestore:", err);
+    console.error("❌ [CATALOG SYNC ERROR] Failed to reload repository JSON:", err);
     console.groupEnd();
     const fallbackProducts = getCachedProducts();
     return {
@@ -241,8 +218,8 @@ export async function syncDatabaseCatalogWithCache(): Promise<CatalogSyncResult>
       productsCount: fallbackProducts.length,
       durationMs,
       source: "cache_or_fallback",
-      databaseId: FIRESTORE_DATABASE_ID,
-      projectId: FIRESTORE_PROJECT_ID,
+      repositoryPath: ARTIFACTS_REPO_PATH,
+      overridesPath: ARTIFACTS_OVERRIDES_PATH,
       products: fallbackProducts,
       error: err?.message || String(err)
     };
@@ -278,14 +255,13 @@ export async function fetchProductBySlugOrId(idOrSlug: string): Promise<Product 
 }
 
 /**
- * Fetch variants for a product
+ * Fetch variants for a product from local Artifact/Specimen catalog (zero Firestore)
  */
 export async function fetchProductVariants(productId: string): Promise<ProductVariant[]> {
   const cached = getCachedProducts();
   const product = cached.find(p => p.id === productId);
   if (!product) return [];
 
-  // Generate variants from available sizes & colors
   const variants: ProductVariant[] = [];
   const sizes = product.availableSizes && product.availableSizes.length > 0 ? product.availableSizes : ["One Size"];
   const colors = product.availableColors && product.availableColors.length > 0 ? product.availableColors : [{ id: "standard", name: product.color || "Standard", hex: product.colorHex || "#1C1C1C" }];
@@ -309,59 +285,23 @@ export async function fetchProductVariants(productId: string): Promise<ProductVa
   return variants;
 }
 
-const firestoreVariantsCache = new Map<string, ProductVariant[]>();
-const inFlightVariantsCache = new Map<string, Promise<ProductVariant[]>>();
-
 /**
- * Cached lookup for legacy Firestore `/products/{id}/variants` subcollections.
- * Skips synthetic `spec_` / `art_` IDs generated from the Artifact/Specimen model.
+ * Zero-Firestore compatibility helper for ProductDetail/Cart variant lookup.
+ * Always resolves strictly without querying Firestore.
  */
-export async function fetchFirestoreProductVariantsCached(productId: string): Promise<ProductVariant[]> {
-  if (!productId || productId.startsWith("spec_") || productId.startsWith("art_")) {
-    return [];
-  }
-
-  const cached = firestoreVariantsCache.get(productId);
-  if (cached) {
-    return cached;
-  }
-
-  if (isFirestoreQuotaExceeded()) {
-    return [];
-  }
-
-  const inFlight = inFlightVariantsCache.get(productId);
-  if (inFlight) {
-    return inFlight;
-  }
-
-  const promise = (async () => {
-    try {
-      const snap = await getDocs(collection(db, "products", productId, "variants"));
-      const vars = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProductVariant));
-      firestoreVariantsCache.set(productId, vars);
-      return vars;
-    } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-      }
-      firestoreVariantsCache.set(productId, []);
-      return [];
-    } finally {
-      inFlightVariantsCache.delete(productId);
-    }
-  })();
-
-  inFlightVariantsCache.set(productId, promise);
-  return promise;
+export async function fetchProductVariantsCached(_productId: string): Promise<ProductVariant[]> {
+  return [];
 }
 
+/** Backward-compatible alias (zero-Firestore) */
+export const fetchFirestoreProductVariantsCached = fetchProductVariantsCached;
+
 /**
- * Save product with variants (Owner action)
+ * Save product with variants to GitHub JSON overrides (Owner action)
  */
 export async function saveProductWithVariants(
   productData: Partial<Product>,
-  variantsData?: Partial<ProductVariant>[]
+  _variantsData?: Partial<ProductVariant>[]
 ): Promise<Product> {
   const isSpecimen = Boolean(productData.parentArtifactId);
 
@@ -422,7 +362,7 @@ export async function saveProductWithVariants(
 }
 
 /**
- * Delete product and its variants
+ * Delete product and its variants from GitHub JSON overrides
  */
 export async function deleteProductAndVariants(productId: string): Promise<void> {
   const cached = getCachedProducts();
@@ -436,7 +376,7 @@ export async function deleteProductAndVariants(productId: string): Promise<void>
 }
 
 /**
- * Toggle product availability status
+ * Toggle product availability status in GitHub JSON overrides
  */
 export async function toggleProductAvailability(productId: string, availability: boolean): Promise<void> {
   const cached = getCachedProducts();

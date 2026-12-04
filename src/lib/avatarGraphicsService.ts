@@ -2,13 +2,11 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * 
- * SYMBOLIC MUSLIMS — Avatar Graphics Database Service
- * Manages custom Avatar graphic assets in Firestore database (`avatar_graphics` collection)
- * with real-time cross-app synchronization.
+ * SYMBOLIC MUSLIMS — Hero Graphics Upload & Asset Service
+ * Zero-Firestore asset handler: uploads graphics directly to /public/uploads/hero/
+ * and resolves static code repository assets.
  */
 
-import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from "firebase/firestore";
-import { db } from "./firebase";
 import { AvatarGraphic } from "../types";
 import { compressDataUrl, processFileToCompressedDataUrl } from "./imageOptimization";
 import { getSourceAppIdentifier } from "./heroService";
@@ -18,45 +16,23 @@ export const AVATAR_GRAPHICS_CACHE_KEY = "sym_avatar_graphics_catalog_v1";
 
 export const DEFAULT_DATABASE_AVATARS: AvatarGraphic[] = [];
 
-/**
- * Retrieves bundled avatar graphics catalog
- */
 export function getCachedAvatarGraphics(): AvatarGraphic[] {
   return DEFAULT_DATABASE_AVATARS;
 }
 
-/**
- * No-op cache setter (localStorage removed per architectural mandate)
- */
 export function setCachedAvatarGraphics(_graphics: AvatarGraphic[]): void {
-  // Local storage completely disabled for avatar graphics
+  // Handled via GitHub hero-config.json
 }
 
-/**
- * Real-time listener for the Avatar Graphics database collection.
- * Auto-seeds default graphics if collection is empty.
- */
 export function subscribeAvatarGraphics(
   onUpdate: (graphics: AvatarGraphic[]) => void
 ): () => void {
-  // Use local cache / default graphics to guarantee zero Firestore read/write quota consumption
-  const cached = getCachedAvatarGraphics();
-  onUpdate(cached);
+  onUpdate(getCachedAvatarGraphics());
   return () => {};
 }
 
-/**
- * Seeds default Avatar graphics into Firestore database if empty
- */
 export async function seedDefaultAvatarGraphics(): Promise<void> {
-  try {
-    for (const item of DEFAULT_DATABASE_AVATARS) {
-      const docRef = doc(db, AVATAR_GRAPHICS_COLLECTION, item.id);
-      await setDoc(docRef, item, { merge: true });
-    }
-  } catch (err) {
-    console.warn("Could not seed default avatar graphics to Firestore:", err);
-  }
+  // Zero-Firestore: Hero graphics are stored in /public/assets/hero and /public/hero-config.json
 }
 
 /**
@@ -120,7 +96,7 @@ export async function addAvatarGraphicToDatabase(params: {
   const graphicId = `avg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const sourceApp = getSourceAppIdentifier();
 
-  const record: AvatarGraphic = {
+  return {
     id: graphicId,
     name: params.name || uploadResult.name || "Custom Avatar Graphic",
     url: finalUrl,
@@ -130,35 +106,8 @@ export async function addAvatarGraphicToDatabase(params: {
     createdBy: params.createdByEmail || "owner",
     sourceApp,
   };
-
-  // 1. Update local cache immediately
-  const current = getCachedAvatarGraphics();
-  const updated = [record, ...current.filter((g) => g.id !== graphicId)];
-  setCachedAvatarGraphics(updated);
-
-  // 2. Save directly to Firestore database collection `/avatar_graphics/{graphicId}`
-  try {
-    const docRef = doc(db, AVATAR_GRAPHICS_COLLECTION, graphicId);
-    await setDoc(docRef, record, { merge: true });
-  } catch (err) {
-    console.warn("Could not save to Firestore avatar_graphics collection:", err);
-  }
-
-  return record;
 }
 
-/**
- * Deletes an Avatar Graphic from the Firestore database permanently
- */
-export async function deleteAvatarGraphicFromDatabase(graphicId: string): Promise<void> {
-  try {
-    const docRef = doc(db, AVATAR_GRAPHICS_COLLECTION, graphicId);
-    await deleteDoc(docRef);
-  } catch (err) {
-    console.error("Error deleting avatar graphic from Firestore database:", err);
-  }
-
-  const current = getCachedAvatarGraphics();
-  const updated = current.filter((g) => g.id !== graphicId);
-  setCachedAvatarGraphics(updated);
+export async function deleteAvatarGraphicFromDatabase(_graphicId: string): Promise<void> {
+  // Zero-Firestore: graphics are managed directly in /public/hero-config.json
 }

@@ -321,13 +321,14 @@ export default function HeroSidePanel({
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err: any) {
       console.error("Save hero JSON config error:", err);
-      alert("Hero Config Save Note: " + (err?.message || "Could not save to JSON file."));
+      setStepProgressStatus("Hero Config Save Note: " + (err?.message || "Could not save to hero-config.json."));
+      setTimeout(() => setStepProgressStatus(""), 4000);
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Import saved JSON configuration file directly into database and apply
+  // Import saved hero-config.json file and apply to Main Hero
   const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;

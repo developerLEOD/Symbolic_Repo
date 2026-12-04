@@ -22,7 +22,9 @@ import {
   ExternalLink,
   Flame,
   ArrowRight,
-  Globe
+  Globe,
+  Copy,
+  Check
 } from "lucide-react";
 import { ReferralSettings, ReferralRecord } from "../types";
 import { 
@@ -45,6 +47,7 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
   const [settings, setSettings] = useState<ReferralSettings>(DEFAULT_REFERRAL_SETTINGS);
   const [records, setRecords] = useState<ReferralRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
 
   // Live simulation calculator
   const [simCartSubtotal, setSimCartSubtotal] = useState<number>(3500);
@@ -91,6 +94,17 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
       onNotify("error", err?.message || "Failed to update referral parameters.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCopyReferralJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify({ settings, records }, null, 2));
+      setCopiedJson(true);
+      onNotify("success", "Copied referral settings & records JSON to clipboard.");
+      setTimeout(() => setCopiedJson(false), 2000);
+    } catch {
+      onNotify("error", "Could not write referral JSON to clipboard.");
     }
   };
 
@@ -187,6 +201,16 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
             <span className={`w-2 h-2 rounded-full ${settings.isEnabled ? "bg-white animate-pulse" : "bg-zinc-500"}`} />
             {settings.isEnabled ? "PROGRAM LIVE & ACTIVE" : "PROGRAM SUSPENDED"}
           </div>
+
+          <button
+            type="button"
+            onClick={handleCopyReferralJson}
+            className="bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg px-3.5 py-2 text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Copy referral settings and records JSON to clipboard"
+          >
+            {copiedJson ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+            <span>{copiedJson ? "COPIED!" : "COPY JSON"}</span>
+          </button>
 
           <button
             type="button"

@@ -1085,7 +1085,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             type="button"
             onClick={() => jsonFileInputRef.current?.click()}
             className="p-1 bg-brand-accent text-white hover:bg-black border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-1.5 shadow-[1px_1px_0px_#050505]"
-            title="Upload saved JSON file directly into Database and apply to Main Hero"
+            title="Upload saved hero-config.json and apply to Main Hero"
           >
             <Upload size={11} />
             <span className="hidden sm:inline">UPLOAD JSON</span>

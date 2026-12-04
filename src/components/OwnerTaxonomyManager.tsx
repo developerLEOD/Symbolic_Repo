@@ -16,7 +16,8 @@ import {
   AlertCircle,
   HelpCircle,
   Search,
-  Hash
+  Hash,
+  Copy
 } from "lucide-react";
 import { 
   ArtifactClassification, 
@@ -418,6 +419,21 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
     setConfirmDeleteState(null);
   };
 
+  const [copiedJson, setCopiedJson] = useState(false);
+
+  const handleCopyTaxonomyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(catalog, null, 2));
+      setCopiedJson(true);
+      setSaveMessage({ type: "success", text: "Taxonomy catalog JSON copied to clipboard." });
+      setTimeout(() => setCopiedJson(false), 2000);
+      setTimeout(() => setSaveMessage(null), 3500);
+    } catch {
+      setSaveMessage({ type: "error", text: "Could not write taxonomy JSON to clipboard." });
+      setTimeout(() => setSaveMessage(null), 3500);
+    }
+  };
+
   const filteredTags = catalog.tags.filter(t => {
     if (!tagSearch.trim()) return true;
     const q = tagSearch.toLowerCase();
@@ -441,7 +457,17 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopyTaxonomyJson}
+            className="px-3.5 py-2 text-xs font-mono font-bold uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#050505] cursor-pointer"
+            title="Copy taxonomy hierarchy JSON to clipboard"
+          >
+            {copiedJson ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+            <span>{copiedJson ? "COPIED!" : "COPY JSON"}</span>
+          </button>
+
           <button
             type="button"
             onClick={loadTaxonomy}

@@ -834,6 +834,20 @@ export default function OwnerOrdersManager({
     }
   };
 
+  const [copiedOrdersJson, setCopiedOrdersJson] = useState(false);
+
+  const handleCopyOrdersJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(filteredOrders, null, 2));
+      soundManager.playSuccess(0.12);
+      setCopiedOrdersJson(true);
+      onNotify("success", `Copied ${filteredOrders.length} order(s) JSON to clipboard.`);
+      setTimeout(() => setCopiedOrdersJson(false), 2000);
+    } catch {
+      onNotify("error", "Could not write orders JSON to clipboard.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-4 font-mono">
@@ -900,6 +914,17 @@ export default function OwnerOrdersManager({
           >
             <Plus size={12} />
             <span>LOG WA ORDER</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyOrdersJson}
+            disabled={filteredOrders.length === 0}
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-40"
+            title="Copy filtered orders JSON to clipboard"
+          >
+            {copiedOrdersJson ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+            <span>{copiedOrdersJson ? "COPIED!" : "COPY JSON"}</span>
           </button>
 
           <button

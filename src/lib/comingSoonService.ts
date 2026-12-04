@@ -1,11 +1,4 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
 import { ComingSoonCampaignConfig } from "../types";
-import {
-  isFirestoreQuotaExceeded,
-  markFirestoreQuotaExceeded,
-  isQuotaError,
-} from "./firestoreCircuitBreaker";
 
 export const COMING_SOON_CACHE_KEY = "sym_coming_soon_campaign";
 
@@ -27,6 +20,14 @@ function normalizeCampaign(raw: any): ComingSoonCampaignConfig {
     bannerText: typeof data.bannerText === "string" ? data.bannerText : "",
     updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : DEFAULT_CAMPAIGN.updatedAt,
   };
+}
+
+export function buildComingSoonConfigJson(cfg?: Partial<ComingSoonCampaignConfig>): ComingSoonCampaignConfig {
+  return normalizeCampaign({
+    ...getCodeCampaignConfig(),
+    ...(cfg || {}),
+    updatedAt: cfg?.updatedAt ?? Date.now(),
+  });
 }
 
 const CAMPAIGN_TTL_MS = 5 * 60 * 1000;
@@ -120,24 +121,6 @@ export async function fetchComingSoonCampaign(forceServer: boolean = false): Pro
       }
     } catch {}
 
-    // 3. Cross-browser sync via Firestore settings/coming_soon if newer (once per TTL window or forced)
-    if (!isFirestoreQuotaExceeded()) {
-      try {
-        const snap = await getDoc(doc(db, "settings", "coming_soon"));
-        if (snap.exists()) {
-          const remote = normalizeCampaign(snap.data());
-          if (remote.updatedAt > best.updatedAt) {
-            best = remote;
-          }
-        }
-        hasLoadedRemoteCampaign = true;
-      } catch (err) {
-        if (isQuotaError(err)) {
-          markFirestoreQuotaExceeded();
-        }
-      }
-    }
-
     lastCampaignFetchTime = Date.now();
     hasLoadedRemoteCampaign = true;
     persistCampaignLocal(best);
@@ -187,17 +170,6 @@ export async function saveComingSoonCampaign(
         body: JSON.stringify(next),
       });
     } catch {}
-  }
-
-  // Persist to Firestore settings/coming_soon for cross-device / production domain sync
-  if (!isFirestoreQuotaExceeded() && auth.currentUser) {
-    try {
-      await setDoc(doc(db, "settings", "coming_soon"), next, { merge: true });
-    } catch (err) {
-      if (isQuotaError(err)) {
-        markFirestoreQuotaExceeded();
-      }
-    }
   }
 
   return next;

@@ -25,7 +25,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { Product, ProductVariant, CartItem } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
-import { fetchFirestoreProductVariantsCached, normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
+import { fetchProductVariantsCached, normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
 import { soundManager } from "../lib/soundEffects";
 import { PRESET_SYMBOL_KNOWLEDGE } from "../lib/symbolKnowledge";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -146,11 +146,11 @@ export default function ProductDetail({
     product.statement || 
     "STEADFAST CONVICTION, MATERIALIZED.";
 
-  // Fetch product variants from Firestore (cached, skips synthetic spec_/art_ IDs)
+  // Fetch product variants from local repository/catalog
   useEffect(() => {
     const fetchVariants = async () => {
       try {
-        const vars = await fetchFirestoreProductVariantsCached(product.id);
+        const vars = await fetchProductVariantsCached(product.id);
         setVariants(vars);
         
         if (vars.length > 0) {
@@ -160,7 +160,7 @@ export default function ProductDetail({
           if (vars[0].option3Name) initialOptions[vars[0].option3Name] = vars[0].option3Value!;
           setSelectedOptions(initialOptions);
         } else {
-          // If no variants in Firestore and item is wearable, provide standard size default
+          // If no variants defined and item is wearable, provide standard size default
           if (mediumType === "WEAR") {
             setSelectedOptions({ Size: "M" });
           }

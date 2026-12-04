@@ -16,12 +16,16 @@ import {
   deleteSpecimen, 
   CANONICAL_SPECIMEN_MEDIUMS,
   CATALOG_OVERRIDES_KEY,
-  isArtifactComingSoon
+  isArtifactComingSoon,
+  getLocalCatalogOverridesSnapshot,
+  buildGitHubArtifactJson,
+  buildGitHubSpecimenJson
 } from "../lib/artifactService";
 import { 
   getCachedComingSoonCampaign, 
   fetchComingSoonCampaign, 
-  saveComingSoonCampaign 
+  saveComingSoonCampaign,
+  buildComingSoonConfigJson
 } from "../lib/comingSoonService";
 import { soundManager } from "../lib/soundEffects";
 import { 
@@ -112,75 +116,51 @@ export default function OwnerArtifactSpecimenStudio({
     setTimeout(() => setNotification(null), 3500);
   };
 
-  const copySpecimenJson = (spec: Partial<Specimen>) => {
-    const jsonToCopy = {
-      id: spec.id || `spec_${Date.now()}`,
-      medium: spec.medium || "Hoodie",
-      mediumCategory: spec.mediumCategory || "wear",
-      type: spec.type || spec.garmentType || "Heavyweight 450 GSM",
-      sku: spec.sku || "SYM-01-HOD",
-      price: spec.price || 7500,
-      inventory: spec.inventory ?? 50,
-      availability: spec.availability ?? true,
-      status: spec.status || "available",
-      color: spec.color || "Charcoal Black",
-      colorHex: spec.colorHex || "#1C1C1C",
-      availableColors: spec.availableColors || [
-        { id: "charcoal", name: spec.color || "Charcoal Black", hex: spec.colorHex || "#1C1C1C" }
-      ],
-      availableSizes: spec.availableSizes || ["S", "M", "L", "XL"],
-      material: spec.material || "Combed Cotton",
-      weight: spec.weight || "450 GSM",
-      fabricGsm: spec.fabricGsm || "450",
-      fit: spec.fit || "Boxy Drop Shoulder",
-      printMethod: spec.printMethod || "High-Density Puff & Screen Print",
-      edition: spec.edition || "050 SPECIMENS // SERIES 01",
-      editionDetails: spec.editionDetails || "Archival Studio Allocation",
-      careInstructions: spec.careInstructions || "Machine wash cold inside out // Air dry",
-      finish: spec.finish || "",
-      dimensions: spec.dimensions || "",
-      capacity: spec.capacity || "",
-      previewImage: "preview.png",
-      images: ["preview.png"]
-    };
+  const copySpecimenJson = async (spec: Partial<Specimen>) => {
+    const jsonToCopy = buildGitHubSpecimenJson(spec);
     try {
-      navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", "COPIED SPECIMEN.JSON TO CLIPBOARD // PASTE INTO /src/Artifacts/[artifact]/[specimen]/");
+      showNotification("success", "COPIED SPECIMEN.JSON // PASTE INTO /src/Artifacts/[artifact]/[specimen]/specimen.json");
     } catch {
-      showNotification("error", "Could not write to clipboard.");
+      showNotification("error", "Could not write specimen JSON to clipboard.");
     }
   };
 
-  const copyArtifactJson = (art: Partial<Artifact>) => {
-    const jsonToCopy = {
-      id: art.id || `art_${Date.now()}`,
-      artifactId: art.artifactId || "SYM-01",
-      name: art.name || "ARTIFACT",
-      shortDescription: art.shortDescription || "",
-      description: art.description || "",
-      concept: art.concept || "",
-      inscription: art.inscription || "",
-      pillar1Represents: art.pillar1Represents || "",
-      pillar2WhyChosen: art.pillar2WhyChosen || "",
-      pillar3Communicates: art.pillar3Communicates || "",
-      pillar4WearerCarries: art.pillar4WearerCarries || "",
-      symbolicTagline: art.symbolicTagline || "",
-      collectionName: art.collectionName || "Be Palestine",
-      tags: art.tags || ["Series 01"],
-      status: art.status || "coming_soon",
-      isComingSoon: art.status === "coming_soon" || Boolean(art.isComingSoon),
-      launchDate: art.launchDate || "",
-      launchAnnouncement: art.launchAnnouncement || "",
-      order: art.order || 1,
-      setDiscountPercentage: art.setDiscountPercentage || 10
-    };
+  const copyArtifactJson = async (art: Partial<Artifact>) => {
+    const jsonToCopy = buildGitHubArtifactJson(art);
     try {
-      navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
       soundManager.playSuccess(0.12);
-      showNotification("success", "COPIED ARTIFACT.JSON TO CLIPBOARD // PASTE INTO /src/Artifacts/[artifact]/");
+      showNotification("success", "COPIED ARTIFACT.JSON // PASTE INTO /src/Artifacts/[artifact]/artifact.json");
     } catch {
-      showNotification("error", "Could not write to clipboard.");
+      showNotification("error", "Could not write artifact JSON to clipboard.");
+    }
+  };
+
+  const copyOverridesSnapshotJson = async () => {
+    const snapshot = getLocalCatalogOverridesSnapshot();
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      soundManager.playSuccess(0.12);
+      showNotification("success", "COPIED ARTIFACTS-OVERRIDES.JSON // PASTE INTO /public/artifacts-overrides.json");
+    } catch {
+      showNotification("error", "Could not write overrides JSON to clipboard.");
+    }
+  };
+
+  const copyComingSoonJson = async () => {
+    const cfg = buildComingSoonConfigJson({
+      ...campaign,
+      targetArtifactId: nextArtifactCandidate?.id || campaign.targetArtifactId || "",
+      bannerText: typeof bannerDraft === "string" ? bannerDraft.trim() : "",
+    });
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(cfg, null, 2));
+      soundManager.playSuccess(0.12);
+      showNotification("success", "COPIED COMING-SOON-CONFIG.JSON // PASTE INTO /public/coming-soon-config.json");
+    } catch {
+      showNotification("error", "Could not write coming soon JSON to clipboard.");
     }
   };
 
@@ -429,6 +409,16 @@ export default function OwnerArtifactSpecimenStudio({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
+            onClick={copyOverridesSnapshotJson}
+            className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5"
+            title="Copy full /public/artifacts-overrides.json snapshot for GitHub"
+          >
+            <Copy size={14} />
+            <span>COPY JSON</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => loadData(true)}
             disabled={loading}
             className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
@@ -507,6 +497,15 @@ export default function OwnerArtifactSpecimenStudio({
           />
           <button
             type="button"
+            onClick={copyComingSoonJson}
+            className="px-3.5 py-1.5 bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg font-mono text-xs font-black uppercase border border-brand-text cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+            title="Copy /public/coming-soon-config.json for GitHub"
+          >
+            <Copy size={12} />
+            <span>COPY JSON</span>
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               soundManager.playClick(0.12);
               const saved = await saveComingSoonCampaign({
@@ -515,7 +514,7 @@ export default function OwnerArtifactSpecimenStudio({
                 bannerText: bannerDraft.trim(),
               });
               setCampaign(saved);
-              showNotification("success", "Scrolling ribbon text saved.");
+              showNotification("success", "Scrolling ribbon text saved to coming-soon-config.json.");
             }}
             className="px-4 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-xs font-black uppercase border border-brand-text cursor-pointer shrink-0"
           >
@@ -576,6 +575,16 @@ export default function OwnerArtifactSpecimenStudio({
                   >
                     {isComing ? <Rocket size={13} /> : <Clock size={13} />}
                     <span>{isComing ? "LAUNCH LIVE" : "SET COMING SOON"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => copyArtifactJson(art)}
+                    className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                    title="Copy artifact.json for /src/Artifacts/"
+                  >
+                    <Copy size={13} />
+                    <span>COPY JSON</span>
                   </button>
 
                   <button
@@ -663,6 +672,15 @@ export default function OwnerArtifactSpecimenStudio({
                           SKU: {spec.sku} // QTY: {spec.inventory}
                         </div>
                         <div className="flex items-center justify-end gap-2 pt-1 border-t border-brand-text/10">
+                          <button
+                            type="button"
+                            onClick={() => copySpecimenJson(spec)}
+                            className="px-2 py-1 bg-brand-surface border border-brand-text font-mono text-[10px] font-black uppercase cursor-pointer hover:bg-brand-text hover:text-brand-bg flex items-center gap-1"
+                            title="Copy specimen.json for /src/Artifacts/"
+                          >
+                            <Copy size={10} />
+                            <span>JSON</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => {

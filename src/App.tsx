@@ -40,7 +40,6 @@ import { soundManager } from "./lib/soundEffects";
 import ReferralNotification from "./components/ReferralNotification";
 import ArtifactDatabaseDiagnosticPanel from "./components/ArtifactDatabaseDiagnosticPanel";
 import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
-import firebaseConfig from "../firebase-applet-config.json";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import ComingSoonIntroOverlay from "./components/ComingSoonIntroOverlay";
@@ -416,10 +415,8 @@ function StorefrontApp() {
   // Diagnostic verification step in App.tsx that outputs contents of fetchArtifacts() upon initialization
   useEffect(() => {
     const verifyArtifactsOnStartup = async () => {
-      const dbId = (firebaseConfig as any).firestoreDatabaseId || "ai-studio-thewisdomlounges-09c3c7a7-cb51-4db8-8c7f-e9bf914e0d10";
-      const projId = firebaseConfig.projectId || "gen-lang-client-0709348781";
       console.group("🏛️ [SYMBOLIC APPLET INIT] Diagnostic Verification: fetchArtifacts()");
-      console.log(`Checking Firestore Database: "${dbId}" on Project: "${projId}"`);
+      console.log("Loading Artifacts from Code Repository (/src/Artifacts) + GitHub JSON (/public/artifacts-overrides.json)");
       const startTime = performance.now();
       try {
         const liveArtifacts = await fetchArtifacts(false);
@@ -436,9 +433,9 @@ function StorefrontApp() {
             status: a.status
           }))
         );
-        console.log("Raw artifacts payload from database:", liveArtifacts);
+        console.log("Raw artifacts payload:", liveArtifacts);
       } catch (err) {
-        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from database:", err);
+        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from code repository:", err);
       }
       console.groupEnd();
     };
@@ -1045,7 +1042,7 @@ function StorefrontApp() {
         isHomepage={location.pathname === "/"}
       />
 
-      {/* Firestore Artifacts & Database Diagnostic Verification Panel (Owner Only) */}
+      {/* Code Repository & GitHub JSON Artifacts Diagnostic Panel (Owner Only) */}
       {isOwner && (
         <ArtifactDatabaseDiagnosticPanel 
           onOpenStudio={() => navigate("/studio/artifacts")}
