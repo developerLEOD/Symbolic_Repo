@@ -1,0 +1,40 @@
+{
+  "id": "spec_1796395365489",
+  "medium": "P-Cap",
+  "mediumCategory": "headwear",
+  "type": "Structured 6-Panel",
+  "sku": "SYM-02-PCA-31",
+  "price": 1060,
+  "inventory": 5,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "One Size // Adjustable Brass Clasp"
+  ],
+  "material": "100% Heavy Brushed Cotton Twill",
+  "weight": "280 GSM Structured Crown",
+  "fabricGsm": "",
+  "fit": "Adjustable Brass Tension Clasp",
+  "printMethod": "Direct Satin Stitch Embroidery",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Spot clean with cold damp cloth",
+  "finish": "Washed Twill // Matte Brass Clasp",
+  "dimensions": "",
+  "capacity": "",
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp",
+    "angle-3.webp"
+  ]
+}
