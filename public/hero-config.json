@@ -267,7 +267,13 @@
         "border": false,
         "assetPath": "/assets/hero/avatar/Avatar5.png",
         "serialNumber": "SYM-AV-07",
-        "stickToBottom": true
+        "stickToBottom": true,
+        "mobileEnabled": true,
+        "mobilePosX": 2,
+        "mobilePosY": 50,
+        "mobileRotation": 0,
+        "mobileSize": 355,
+        "mobileStickToBottom": true
       },
       {
         "id": "graphic_1796351172824",
@@ -285,7 +291,13 @@
         "border": false,
         "assetPath": "/assets/hero/avatar/Avatar1.png",
         "serialNumber": "SYM-AV-03",
-        "stickToBottom": true
+        "stickToBottom": true,
+        "mobileEnabled": true,
+        "mobilePosX": 1,
+        "mobilePosY": 50,
+        "mobileRotation": 0,
+        "mobileSize": 380,
+        "mobileStickToBottom": true
       },
       {
         "id": "graphic_1796351229864",
@@ -303,7 +315,13 @@
         "border": false,
         "assetPath": "/assets/hero/avatar/Avatar3.png",
         "serialNumber": "SYM-AV-05",
-        "stickToBottom": true
+        "stickToBottom": true,
+        "mobileEnabled": true,
+        "mobilePosX": 5,
+        "mobilePosY": 50,
+        "mobileRotation": 0,
+        "mobileSize": 350,
+        "mobileStickToBottom": true
       },
       {
         "id": "graphic_1796351273702",
@@ -321,7 +339,11 @@
         "border": false,
         "assetPath": "/assets/hero/avatar/Avatar4.png",
         "serialNumber": "SYM-AV-06",
-        "stickToBottom": true
+        "stickToBottom": true,
+        "mobileEnabled": true,
+        "mobilePosX": 2,
+        "mobilePosY": 50,
+        "mobileSize": 370
       },
       {
         "id": "graphic_1796351563990",
@@ -358,7 +380,8 @@
         "border": false,
         "assetPath": "/assets/hero/avatar/P2.png",
         "serialNumber": "SYM-AV-14",
-        "stickToBottom": true
+        "stickToBottom": true,
+        "deviceTarget": "desktop"
       }
     ],
     "textObjects": [],
@@ -461,7 +484,13 @@
       "border": false,
       "assetPath": "/assets/hero/avatar/Avatar5.png",
       "serialNumber": "SYM-AV-07",
-      "stickToBottom": true
+      "stickToBottom": true,
+      "mobileEnabled": true,
+      "mobilePosX": 2,
+      "mobilePosY": 50,
+      "mobileRotation": 0,
+      "mobileSize": 355,
+      "mobileStickToBottom": true
     },
     {
       "id": "graphic_1796351172824",
@@ -479,7 +508,13 @@
       "border": false,
       "assetPath": "/assets/hero/avatar/Avatar1.png",
       "serialNumber": "SYM-AV-03",
-      "stickToBottom": true
+      "stickToBottom": true,
+      "mobileEnabled": true,
+      "mobilePosX": 1,
+      "mobilePosY": 50,
+      "mobileRotation": 0,
+      "mobileSize": 380,
+      "mobileStickToBottom": true
     },
     {
       "id": "graphic_1796351229864",
@@ -497,7 +532,13 @@
       "border": false,
       "assetPath": "/assets/hero/avatar/Avatar3.png",
       "serialNumber": "SYM-AV-05",
-      "stickToBottom": true
+      "stickToBottom": true,
+      "mobileEnabled": true,
+      "mobilePosX": 5,
+      "mobilePosY": 50,
+      "mobileRotation": 0,
+      "mobileSize": 350,
+      "mobileStickToBottom": true
     },
     {
       "id": "graphic_1796351273702",
@@ -515,7 +556,11 @@
       "border": false,
       "assetPath": "/assets/hero/avatar/Avatar4.png",
       "serialNumber": "SYM-AV-06",
-      "stickToBottom": true
+      "stickToBottom": true,
+      "mobileEnabled": true,
+      "mobilePosX": 2,
+      "mobilePosY": 50,
+      "mobileSize": 370
     },
     {
       "id": "graphic_1796351563990",
@@ -540,8 +585,8 @@
       "id": "graphic_1796352212691",
       "avatarUrl": "/assets/hero/avatar/P2.png",
       "avatarAlt": "P2",
-      "posX": 50,
-      "posY": 50,
+      "posX": 18,
+      "posY": 46,
       "size": 1000,
       "rotation": 0,
       "opacity": 1,
@@ -552,7 +597,8 @@
       "border": false,
       "assetPath": "/assets/hero/avatar/P2.png",
       "serialNumber": "SYM-AV-14",
-      "stickToBottom": true
+      "stickToBottom": true,
+      "deviceTarget": "desktop"
     }
   ],
   "slideshowEnabled": true,
