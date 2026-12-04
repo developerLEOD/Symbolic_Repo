@@ -1756,6 +1756,11 @@ export default function HeroSidePanel({
 
                     {/* Position D-Pad */}
                     <div className="space-y-2">
+                      {isMobileMode && activeLayerId === "mid" && isGraphicSelected && (
+                        <div className="p-2 bg-brand-accent/10 border border-brand-accent text-[7.5px] font-mono font-bold text-brand-accent uppercase leading-snug">
+                          AUTO-CENTERED ON MOBILE: Avatar graphics align horizontally in the middle and anchor to the bottom, overriding manual X,Y coordinates.
+                        </div>
+                      )}
                       <div className="flex items-center justify-between text-[8px] font-black uppercase opacity-60">
                         <span>{isMobileMode ? "MOBILE COORDINATES (X / Y %)" : "PC COORDINATES (X / Y %)"}</span>
                         <div className="flex items-center gap-1">

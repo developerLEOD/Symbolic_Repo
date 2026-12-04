@@ -175,6 +175,7 @@ interface LayerGraphicSlideProps {
   stickToBottomOffset?: number;
   mobileStickToBottomOffset?: number;
   isMobile?: boolean;
+  isAvatarLayer?: boolean;
 }
 
 function LayerGraphicItem({ 
@@ -187,7 +188,8 @@ function LayerGraphicItem({
   stickToBottom,
   stickToBottomOffset,
   mobileStickToBottomOffset,
-  isMobile 
+  isMobile,
+  isAvatarLayer
 }: LayerGraphicSlideProps) {
   // Check device target visibility
   const target = item.deviceTarget || "both";
@@ -195,6 +197,7 @@ function LayerGraphicItem({
   if (target === "mobile" && !isMobile) return null;
 
   // Resolve responsive coordinates & size
+  const isMobileAvatarCentered = Boolean(isMobile && isAvatarLayer);
   const useMobile = Boolean(isMobile && item.mobileEnabled);
   const finalPosX = useMobile ? (item.mobilePosX ?? item.posX) : item.posX;
   const finalPosY = useMobile ? (item.mobilePosY ?? item.posY) : item.posY;
@@ -236,7 +239,16 @@ function LayerGraphicItem({
       transition={animTransition}
       className="absolute flex flex-col items-center select-none"
       style={
-        finalStickToBottom
+        isMobileAvatarCentered
+          ? {
+              left: 0,
+              right: 0,
+              bottom: 0,
+              top: "auto",
+              transformOrigin: "bottom center",
+              zIndex: zIndex,
+            }
+          : finalStickToBottom
           ? {
               left: `${finalPosX}%`,
               bottom: isMobile ? `${5 + baseOffset}px` : `${baseOffset}px`,
@@ -255,13 +267,16 @@ function LayerGraphicItem({
       }
     >
       <motion.div
-        animate={
-          !item.disableIdleAnimation && item.hoverEffect === "float"
-            ? { y: [0, -10, 0] }
-            : !item.disableIdleAnimation && item.hoverEffect === "pulse"
-            ? { scale: [1, 1.025, 1] }
-            : {}
-        }
+        animate={{
+          ...(
+            !item.disableIdleAnimation && item.hoverEffect === "float"
+              ? { y: [0, -10, 0] }
+              : !item.disableIdleAnimation && item.hoverEffect === "pulse"
+              ? { scale: [1, 1.025, 1] }
+              : {}
+          ),
+          ...(isMobileAvatarCentered && finalRotation ? { rotate: finalRotation } : {}),
+        }}
         transition={{
           repeat: !item.disableIdleAnimation ? Infinity : 0,
           duration: item.hoverEffect === "float" ? 3.5 : 2.5,
@@ -274,6 +289,7 @@ function LayerGraphicItem({
         }
         onMouseEnter={() => soundManager.playHover(0.04)}
         className="flex flex-col items-center"
+        style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
       >
         <div
           className={`relative select-none transition-all duration-300 ${
@@ -284,6 +300,7 @@ function LayerGraphicItem({
           style={{
             width: item.border || item.shadow ? `clamp(30px, ${finalSize}px, 92vw)` : "auto",
             height: item.border || item.shadow ? `clamp(30px, ${finalSize}px, 92vw)` : "auto",
+            maxWidth: isMobileAvatarCentered ? "100%" : undefined,
             overflow: "visible",
           }}
         >
@@ -296,6 +313,7 @@ function LayerGraphicItem({
             decoding="async"
             style={{
               width: `clamp(30px, ${finalSize}px, 92vw)`,
+              maxWidth: isMobileAvatarCentered ? "100%" : undefined,
               height: "auto",
             }}
             className={`${item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"} select-none pointer-events-none drop-shadow-lg`}
@@ -304,10 +322,10 @@ function LayerGraphicItem({
           {showCoordinates && (
             <>
               <div className="absolute top-1 left-1.5 font-mono text-[7px] sm:text-[8px] font-black text-black/70 bg-white/75 px-1 pointer-events-none">
-                +{finalPosX}X
+                {isMobileAvatarCentered ? "CENTER (M)" : `+${finalPosX}X`}
               </div>
               <div className="absolute bottom-1 right-1.5 font-mono text-[7px] sm:text-[8px] font-black text-black/70 bg-white/75 px-1 pointer-events-none">
-                +{finalPosY}Y
+                {isMobileAvatarCentered ? "BOT (M)" : `+${finalPosY}Y`}
               </div>
             </>
           )}
@@ -517,6 +535,7 @@ function SingleLayerRenderer({
                 stickToBottomOffset={visibleGraphics[safeSlideIndex].stickToBottomOffset ?? layer.stickToBottomOffset}
                 mobileStickToBottomOffset={visibleGraphics[safeSlideIndex].mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
                 isMobile={isMobile}
+                isAvatarLayer={layer.id === "mid"}
               />
             )}
           </AnimatePresence>
@@ -537,6 +556,7 @@ function SingleLayerRenderer({
               stickToBottomOffset={item.stickToBottomOffset ?? layer.stickToBottomOffset}
               mobileStickToBottomOffset={item.mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
               isMobile={isMobile}
+              isAvatarLayer={layer.id === "mid"}
             />
           ))}
         </>

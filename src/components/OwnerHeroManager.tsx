@@ -619,6 +619,8 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             ? (item.mobileStickToBottomOffset ?? item.stickToBottomOffset ?? layer.mobileStickToBottomOffset ?? layer.stickToBottomOffset ?? 0)
             : (item.stickToBottomOffset ?? layer.stickToBottomOffset ?? 0);
 
+          const isMobileAvatarCentered = Boolean(isMobileMode && layer.id === "mid");
+
           return (
             <motion.div
               key={`${layer.id}-${item.id}-${previewKey}`}
@@ -632,7 +634,16 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
               transition={getTransitionSettings(item.transitionSpeed || "smooth")}
               className="absolute flex flex-col items-center cursor-grab active:cursor-grabbing"
               style={
-                effectiveStickBottom
+                isMobileAvatarCentered
+                  ? {
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      top: "auto",
+                      transformOrigin: "bottom center",
+                      zIndex: zIndex,
+                    }
+                  : effectiveStickBottom
                   ? {
                       left: `${effectivePosX}%`,
                       bottom: isMobileMode ? `${5 + baseOffset}px` : `${baseOffset}px`,
@@ -658,19 +669,23 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
               }}
             >
               <motion.div
-                animate={
-                  !item.disableIdleAnimation && item.hoverEffect === "float"
-                    ? { y: [0, -8, 0] }
-                    : !item.disableIdleAnimation && item.hoverEffect === "pulse"
-                    ? { scale: [1, 1.025, 1] }
-                    : {}
-                }
+                animate={{
+                  ...(
+                    !item.disableIdleAnimation && item.hoverEffect === "float"
+                      ? { y: [0, -8, 0] }
+                      : !item.disableIdleAnimation && item.hoverEffect === "pulse"
+                      ? { scale: [1, 1.025, 1] }
+                      : {}
+                  ),
+                  ...(isMobileAvatarCentered && effectiveRotation ? { rotate: effectiveRotation } : {}),
+                }}
                 transition={{
                   repeat: Infinity,
                   duration: item.hoverEffect === "float" ? 3.2 : 2.4,
                   ease: "easeInOut",
                 }}
                 className="flex flex-col items-center relative group"
+                style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
               >
                 {isSelected && (
                   <div className="absolute -inset-3 rounded-sm border-2 border-dashed border-brand-accent pointer-events-none animate-pulse z-40">
@@ -787,6 +802,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                   style={{
                     width: item.border || item.shadow ? `${Math.round(effectiveSize)}px` : "auto",
                     height: item.border || item.shadow ? `${Math.round(effectiveSize)}px` : "auto",
+                    maxWidth: isMobileAvatarCentered ? "100%" : undefined,
                     overflow: "visible",
                   }}
                 >
@@ -796,6 +812,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                     referrerPolicy="no-referrer"
                     style={{
                       width: `${Math.round(effectiveSize)}px`,
+                      maxWidth: isMobileAvatarCentered ? "100%" : undefined,
                       height: "auto",
                     }}
                     className={`${item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"} select-none pointer-events-none drop-shadow-md`}
@@ -804,10 +821,10 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                   {config.showCoordinates && (
                     <>
                       <div className="absolute top-1 left-1.5 font-mono text-[7px] font-black text-black/60 bg-white/70 px-1 pointer-events-none">
-                        +{effectivePosX}X{isMobileMode && item.mobileEnabled ? " (M)" : ""}
+                        {isMobileAvatarCentered ? "CENTER (M)" : `+${effectivePosX}X${isMobileMode && item.mobileEnabled ? " (M)" : ""}`}
                       </div>
                       <div className="absolute bottom-1 right-1.5 font-mono text-[7px] font-black text-black/60 bg-white/70 px-1 pointer-events-none">
-                        +{effectivePosY}Y
+                        {isMobileAvatarCentered ? "BOT (M)" : `+${effectivePosY}Y`}
                       </div>
                     </>
                   )}
@@ -1014,7 +1031,9 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
           <span>
             {previewDeviceMode === "mobile" ? (
               <span className="text-[#FF4500] font-black">
-                [📱 MOBILE] POS: X:{getActiveObjectValue("mobilePosX", getActiveObjectValue("posX", 50))}%, Y:{getActiveObjectValue("mobilePosY", getActiveObjectValue("posY", 50))}%
+                {activeLayerId === "mid" && activeObjectId !== "hero_buttons"
+                  ? "[📱 MOBILE] AUTO-CENTERED (X,Y OVERRIDDEN)"
+                  : `[📱 MOBILE] POS: X:${getActiveObjectValue("mobilePosX", getActiveObjectValue("posX", 50))}%, Y:${getActiveObjectValue("mobilePosY", getActiveObjectValue("posY", 50))}%`}
               </span>
             ) : (
               <span>
