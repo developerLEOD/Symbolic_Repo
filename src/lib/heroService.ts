@@ -19,6 +19,7 @@
 
 import { CustomHeroConfig, HeroLayerConfig, BackdropConfig, HeroButtonsConfig, GraphicObject } from "../types";
 import bundledDefaultConfig from "../data/heroConfig.json";
+import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
 
 export interface ScannedHeroGraphic {
   id: string;
@@ -444,13 +445,26 @@ export async function saveHeroConfig(
     // 1. Dispatch window event for instant in-memory update across Main Hero & Studio
     window.dispatchEvent(new CustomEvent("sym_hero_config_updated", { detail: payload }));
 
-    // 2. Persist strictly into the single JSON file on disk via server API
+    // 2. Persist strictly into the single JSON file on disk (+ GitHub auto-commit) via server API
     try {
-      await fetch("/api/hero-config", {
+      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
+      const resp = await fetch("/api/hero-config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
+      const ct = resp.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const data = await resp.json();
+        if (resp.ok && data?.github) {
+          recordGitHubSyncResult(data.github, "save hero-config.json");
+        } else if (!resp.ok) {
+          recordGitHubSyncResult(
+            { enabled: true, committed: false, error: data?.error || `Hero save failed (HTTP ${resp.status})` },
+            "save hero-config.json"
+          );
+        }
+      }
     } catch (err) {
       console.warn("Could not save to /api/hero-config:", err);
     }

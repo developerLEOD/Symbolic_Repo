@@ -7,7 +7,10 @@ import {
   Copy,
   Check,
   X,
-  Activity
+  Activity,
+  GitBranch,
+  UploadCloud,
+  ExternalLink
 } from "lucide-react";
 import { 
   fetchArtifacts, 
@@ -18,6 +21,14 @@ import {
   buildGitHubArtifactJson,
   getArtifactJsonFilePath
 } from "../lib/artifactService";
+import {
+  fetchGitHubSyncStatus,
+  getLastGitHubSyncResult,
+  pushWorkspaceToGitHub,
+  subscribeGitHubSync,
+  type GitHubSyncEvent,
+  type GitHubSyncStatus,
+} from "../lib/githubSyncClient";
 import { soundManager } from "../lib/soundEffects";
 
 interface ArtifactDatabaseDiagnosticPanelProps {
@@ -30,6 +41,11 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
   const [isVerifying, setIsVerifying] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [copiedJsonFeedback, setCopiedJsonFeedback] = useState(false);
+  const [ghStatus, setGhStatus] = useState<GitHubSyncStatus | null>(null);
+  const [isCheckingGh, setIsCheckingGh] = useState(false);
+  const [isPushingGh, setIsPushingGh] = useState(false);
+  const [lastSync, setLastSync] = useState<GitHubSyncEvent | null>(() => getLastGitHubSyncResult());
+  const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
     const unsub = subscribeArtifactDiagnostic((diag) => {
@@ -43,11 +59,64 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     };
     window.addEventListener("sym_artifact_diagnostic_updated", handleCustomEvent);
 
+    let toastTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsubSync = subscribeGitHubSync((ev) => {
+      setLastSync(ev);
+      if (ev.committed || ev.error) {
+        setShowToast(true);
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => setShowToast(false), 6000);
+      }
+    });
+
+    fetchGitHubSyncStatus(false)
+      .then((s) => setGhStatus(s))
+      .catch(() => {});
+
     return () => {
       unsub();
+      unsubSync();
+      if (toastTimer) clearTimeout(toastTimer);
       window.removeEventListener("sym_artifact_diagnostic_updated", handleCustomEvent);
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchGitHubSyncStatus(false)
+        .then((s) => setGhStatus(s))
+        .catch(() => {});
+    }
+  }, [isOpen]);
+
+  const handleVerifyGitHub = async () => {
+    setIsCheckingGh(true);
+    soundManager.playClick(0.1);
+    try {
+      const result = await fetchGitHubSyncStatus(true);
+      setGhStatus(result);
+    } catch {
+      setGhStatus({
+        configured: false,
+        branch: "main",
+        verified: false,
+        error: "Could not reach /api/github-status.",
+      });
+    } finally {
+      setIsCheckingGh(false);
+    }
+  };
+
+  const handlePushAllToGitHub = async () => {
+    setIsPushingGh(true);
+    soundManager.playClick(0.12);
+    try {
+      const ev = await pushWorkspaceToGitHub();
+      setLastSync(ev);
+    } finally {
+      setIsPushingGh(false);
+    }
+  };
 
   const handleRunLiveTest = async () => {
     setIsVerifying(true);
@@ -123,6 +192,48 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
   return (
     <div className="fixed bottom-3 left-3 z-[90] font-mono select-none">
+      {/* Live GitHub commit feedback toast when panel is collapsed */}
+      {!isOpen && showToast && lastSync && (
+        <div
+          className={`mb-2 max-w-[340px] border-2 px-3 py-2 text-[9.5px] shadow-[3px_3px_0px_#050505] flex items-start justify-between gap-2 ${
+            lastSync.committed
+              ? "bg-emerald-50 border-emerald-700 text-emerald-950"
+              : "bg-amber-50 border-amber-700 text-amber-950"
+          }`}
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div className="font-black uppercase tracking-wider">
+              {lastSync.committed
+                ? `COMMITTED TO GITHUB (${lastSync.sha?.slice(0, 7) || "OK"})`
+                : "GITHUB SYNC NOTICE"}
+            </div>
+            <div className="truncate opacity-85">
+              {lastSync.committed
+                ? `${lastSync.action || lastSync.message || "Saved"} · ${lastSync.filesChanged ?? 1} file(s)`
+                : lastSync.error || lastSync.message}
+            </div>
+            {lastSync.commitUrl && lastSync.commitUrl.startsWith("https://github.com/") && (
+              <a
+                href={lastSync.commitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline font-bold uppercase text-[8.5px]"
+              >
+                VIEW COMMIT <ExternalLink size={9} />
+              </a>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowToast(false)}
+            className="p-0.5 opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+            aria-label="Dismiss sync notice"
+          >
+            <X size={11} />
+          </button>
+        </div>
+      )}
+
       {/* Floating Mini Badge Indicator */}
       {!isOpen && (
         <button
@@ -140,7 +251,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
               REPO DIAGNOSTIC // {artifactCount} ARTIFACTS
             </span>
             <span className="text-[7.5px] opacity-70 uppercase tracking-widest -mt-0.5">
-              GITHUB JSON // VERIFIED
+              {ghStatus?.configured ? `GITHUB AUTO-COMMIT // ${ghStatus.branch}` : "LOCAL DISK // SET GITHUB ENV"}
             </span>
           </div>
           <ChevronUp size={12} className="text-brand-accent group-hover:text-brand-bg shrink-0 ml-1" />
@@ -190,6 +301,125 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
               <div className="text-[9.5px] font-mono text-brand-text/75 break-all">
                 <strong className="text-brand-text/60">MODE: </strong>
                 <span>PER-FOLDER artifact.json / specimen.json (NO OVERRIDES)</span>
+              </div>
+            </div>
+
+            {/* GitHub API Auto-Commit Status & One-Click Sync */}
+            <div className="bg-brand-surface border border-brand-text p-2.5 space-y-2 shadow-[2px_2px_0px_#050505]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/70 flex items-center gap-1.5">
+                  <GitBranch size={11} className="text-brand-accent" />
+                  GITHUB API AUTO-COMMIT
+                </span>
+                <span
+                  className={`text-[8px] font-black uppercase px-2 py-0.5 border ${
+                    ghStatus?.verified
+                      ? "bg-emerald-100 text-emerald-900 border-emerald-600"
+                      : ghStatus?.configured
+                      ? "bg-sky-100 text-sky-900 border-sky-600"
+                      : "bg-amber-100 text-amber-900 border-amber-600"
+                  }`}
+                >
+                  {ghStatus?.verified
+                    ? "VERIFIED // READY"
+                    : ghStatus?.configured
+                    ? "CONFIGURED"
+                    : "NOT CONFIGURED"}
+                </span>
+              </div>
+
+              {ghStatus?.configured ? (
+                <div className="text-[9.5px] font-mono space-y-0.5 break-all">
+                  <div>
+                    <strong className="text-brand-text/60">TARGET: </strong>
+                    <span className="font-bold">
+                      {ghStatus.owner && ghStatus.repo
+                        ? `${ghStatus.owner}/${ghStatus.repo}`
+                        : "Configured on server"}{" "}
+                      ({ghStatus.branch})
+                    </span>
+                  </div>
+                  <div className="text-[8.5px] text-brand-text/65">
+                    Every Studio save/delete auto-commits JSON + images as 1 commit.
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[9px] font-mono text-brand-text/80 space-y-1">
+                  <p>
+                    Saving writes locally only until server env vars are set
+                    {ghStatus?.missing && ghStatus.missing.length > 0
+                      ? `: ${ghStatus.missing.join(", ")}`
+                      : " (GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH)"}
+                    .
+                  </p>
+                </div>
+              )}
+
+              {(ghStatus?.error || ghStatus?.configError) && (
+                <div className="bg-amber-50 border border-amber-600 px-2 py-1 text-[9px] text-amber-950 font-bold break-words">
+                  {ghStatus.error || ghStatus.configError}
+                </div>
+              )}
+
+              {lastSync && (
+                <div
+                  className={`border px-2 py-1.5 text-[9px] space-y-0.5 ${
+                    lastSync.committed
+                      ? "bg-emerald-50 border-emerald-600 text-emerald-950"
+                      : lastSync.noChanges
+                      ? "bg-brand-bg border-brand-text/40 text-brand-text/80"
+                      : "bg-amber-50 border-amber-600 text-amber-950"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 font-black uppercase text-[8.5px]">
+                    <span>
+                      {lastSync.committed
+                        ? `LAST COMMIT: ${lastSync.sha?.slice(0, 7) || "OK"} (${lastSync.filesChanged ?? 1} FILE${(lastSync.filesChanged ?? 1) === 1 ? "" : "S"})`
+                        : lastSync.noChanges
+                        ? "LAST SYNC: ALREADY UP TO DATE"
+                        : lastSync.enabled
+                        ? "LAST SYNC: FAILED"
+                        : "LAST SAVE: LOCAL DISK ONLY"}
+                    </span>
+                    {lastSync.commitUrl && lastSync.commitUrl.startsWith("https://github.com/") && (
+                      <a
+                        href={lastSync.commitUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 underline hover:text-brand-accent"
+                      >
+                        OPEN <ExternalLink size={9} />
+                      </a>
+                    )}
+                  </div>
+                  {(lastSync.error || lastSync.message) && (
+                    <div className="break-words opacity-90">{lastSync.error || lastSync.message}</div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  disabled={isCheckingGh}
+                  onClick={handleVerifyGitHub}
+                  className="px-2.5 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Verify server GITHUB_TOKEN, repo, branch, and write permission"
+                >
+                  <RefreshCw size={10} className={isCheckingGh ? "animate-spin" : ""} />
+                  <span>{isCheckingGh ? "VERIFYING..." : "VERIFY GITHUB"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isPushingGh || !ghStatus?.configured}
+                  onClick={handlePushAllToGitHub}
+                  className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  title="Push current local /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
+                >
+                  <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
+                  <span>{isPushingGh ? "PUSHING..." : "PUSH ALL TO GITHUB"}</span>
+                </button>
               </div>
             </div>
 

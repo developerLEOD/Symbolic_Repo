@@ -1,4 +1,5 @@
 import { ComingSoonCampaignConfig } from "../types";
+import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
 
 export const COMING_SOON_CACHE_KEY = "sym_coming_soon_campaign";
 
@@ -162,13 +163,26 @@ export async function saveComingSoonCampaign(
     window.dispatchEvent(new CustomEvent("sym_campaign_updated", { detail: next }));
     window.dispatchEvent(new CustomEvent("sym_artifacts_updated"));
 
-    // Persist to disk JSON via /api/coming-soon-config (public/coming-soon-config.json)
+    // Persist to disk JSON (+ GitHub auto-commit) via /api/coming-soon-config
     try {
-      await fetch("/api/coming-soon-config", {
+      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
+      const resp = await fetch("/api/coming-soon-config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(next),
       });
+      const ct = resp.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const data = await resp.json();
+        if (resp.ok && data?.github) {
+          recordGitHubSyncResult(data.github, "save coming-soon-config.json");
+        } else if (!resp.ok) {
+          recordGitHubSyncResult(
+            { enabled: true, committed: false, error: data?.error || `Save failed (HTTP ${resp.status})` },
+            "save coming-soon-config.json"
+          );
+        }
+      }
     } catch {}
   }
 

@@ -10,6 +10,7 @@
 import { AvatarGraphic } from "../types";
 import { compressDataUrl, processFileToCompressedDataUrl } from "./imageOptimization";
 import { getSourceAppIdentifier } from "./heroService";
+import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
 
 export const AVATAR_GRAPHICS_COLLECTION = "avatar_graphics";
 export const AVATAR_GRAPHICS_CACHE_KEY = "sym_avatar_graphics_catalog_v1";
@@ -57,19 +58,30 @@ export async function uploadHeroGraphicFile(
   }
 
   try {
+    const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
     const res = await fetch("/api/upload-hero-graphic", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         dataUrl: compressedDataUrl,
         filename: baseFilename,
         name: name || baseFilename,
       }),
     });
-    if (res.ok) {
+    const ct = res.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
       const data = await res.json();
-      if (data.url) {
+      if (res.ok && data?.url) {
+        if (data.github) {
+          recordGitHubSyncResult(data.github, `upload ${data.filename || "hero graphic"}`);
+        }
         return { url: data.url, name: data.name || baseFilename };
+      }
+      if (!res.ok) {
+        recordGitHubSyncResult(
+          { enabled: true, committed: false, error: data?.error || `Upload failed (HTTP ${res.status})` },
+          "upload hero graphic"
+        );
       }
     }
   } catch (err) {

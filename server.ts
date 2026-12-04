@@ -28,56 +28,159 @@ export const ai = process.env.GEMINI_API_KEY
   : null;
 
 import fs from "fs";
+import {
+  getGitHubConfigStatus,
+  verifyGitHubAccess,
+  commitChangesToGitHub,
+  syncWorkspaceToGitHub,
+  type GitHubFileUpsert,
+} from "./server/githubSync.ts";
+import { requireOwnerAuth, verifyOwnerFromRequest } from "./server/ownerAuth.ts";
 
-// Ensure separate directory for uploaded hero graphics exists
-const heroUploadsDir = path.resolve(__dirname, "public", "uploads", "hero");
-if (!fs.existsSync(heroUploadsDir)) {
-  fs.mkdirSync(heroUploadsDir, { recursive: true });
+function tryWriteFile(targetPath: string, data: Buffer | string): boolean {
+  try {
+    const dir = path.dirname(targetPath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    if (Buffer.isBuffer(data)) {
+      fs.writeFileSync(targetPath, data);
+    } else {
+      fs.writeFileSync(targetPath, data, "utf-8");
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
+
+function tryRemoveDir(targetDir: string): boolean {
+  try {
+    if (fs.existsSync(targetDir)) {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+// Ensure separate directory for uploaded hero graphics exists (safe on read-only hosts)
+const heroUploadsDir = path.resolve(__dirname, "public", "uploads", "hero");
+try {
+  if (!fs.existsSync(heroUploadsDir)) {
+    fs.mkdirSync(heroUploadsDir, { recursive: true });
+  }
+} catch {}
 
 // Serve /uploads statically in all environments
 app.use("/uploads", express.static(path.resolve(__dirname, "public", "uploads")));
 
-// Upload Hero Graphic to dedicated directory /public/uploads/hero
-app.post("/api/upload-hero-graphic", (req, res) => {
+// Safe GitHub Auto-Commit status endpoint (NEVER returns GITHUB_TOKEN)
+app.get("/api/github-status", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  const wantsVerify = req.query.verify === "1" || req.query.verify === "true";
+  const authCheck = await verifyOwnerFromRequest(req);
+
+  if (wantsVerify) {
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({ error: authCheck.error });
+    }
+    const result = await verifyGitHubAccess();
+    return res.json(result);
+  }
+
+  const status = getGitHubConfigStatus();
+  if (!authCheck.ok) {
+    return res.json({
+      configured: status.configured,
+      branch: status.branch,
+    });
+  }
+  return res.json(status);
+});
+
+// One-click full sync of local Studio workspace files to GitHub in 1 single commit
+app.post("/api/github-sync-workspace", requireOwnerAuth, async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
-    const { dataUrl, filename, name } = req.body;
+    const github = await syncWorkspaceToGitHub(__dirname);
+    if (!github.enabled) {
+      return res.status(400).json({
+        success: false,
+        error: github.error || "GitHub environment variables are not configured on the server.",
+        github,
+      });
+    }
+    if (!github.committed && !github.noChanges) {
+      return res.status(502).json({
+        success: false,
+        error: github.error || "GitHub workspace sync failed.",
+        github,
+      });
+    }
+    return res.json({ success: true, github });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Workspace sync failed" });
+  }
+});
+
+// Upload Hero Graphic to dedicated directory /public/uploads/hero (+ auto-commit to GitHub)
+app.post("/api/upload-hero-graphic", requireOwnerAuth, async (req, res) => {
+  try {
+    const { dataUrl, filename, name } = req.body || {};
     if (!dataUrl || typeof dataUrl !== "string") {
       return res.status(400).json({ error: "Missing dataUrl" });
     }
 
-    // Extract base64
-    const matches = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-    let buffer: Buffer;
-    let ext = "webp";
-
-    if (matches && matches.length === 3) {
-      const mime = matches[1];
-      if (mime.includes("png")) ext = "png";
-      else if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
-      else if (mime.includes("webp")) ext = "webp";
-      buffer = Buffer.from(matches[2], "base64");
-    } else {
-      buffer = Buffer.from(dataUrl, "base64");
+    // Strict allowlisted raster image data URL parsing
+    const matches = dataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!matches || matches.length !== 3) {
+      return res.status(400).json({ error: "Invalid image format. Allowed: PNG, JPEG, WEBP." });
     }
 
-    const cleanName = (name || filename || "graphic")
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, "_")
-      .slice(0, 32);
-    const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
-    const targetFilePath = path.join(heroUploadsDir, uniqueFilename);
+    const mime = matches[1].toLowerCase();
+    let ext = "webp";
+    if (mime.includes("png")) ext = "png";
+    else if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
+    else if (mime.includes("webp")) ext = "webp";
 
-    fs.writeFileSync(targetFilePath, buffer);
+    const buffer = Buffer.from(matches[2], "base64");
+    if (buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
+      return res.status(400).json({ error: "Image payload empty or exceeds 20MB limit." });
+    }
+
+    const cleanName =
+      String(name || filename || "graphic")
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 32) || "graphic";
+    const uniqueFilename = `hero_${Date.now()}_${cleanName}.${ext}`;
+    const targetFilePath = path.resolve(heroUploadsDir, uniqueFilename);
+    if (!targetFilePath.startsWith(heroUploadsDir + path.sep)) {
+      return res.status(400).json({ error: "Invalid upload filename." });
+    }
+
+    const diskWritten = tryWriteFile(targetFilePath, buffer);
 
     // Sync to dist/uploads/hero if dist exists
     const distHeroDir = path.resolve(__dirname, "dist", "uploads", "hero");
-    try {
-      if (!fs.existsSync(distHeroDir)) {
-        fs.mkdirSync(distHeroDir, { recursive: true });
-      }
-      fs.writeFileSync(path.join(distHeroDir, uniqueFilename), buffer);
-    } catch {}
+    const distTargetPath = path.resolve(distHeroDir, uniqueFilename);
+    if (distTargetPath.startsWith(distHeroDir + path.sep)) {
+      tryWriteFile(distTargetPath, buffer);
+    }
+
+    const github = await commitChangesToGitHub({
+      message: `chore(hero): upload graphic ${uniqueFilename}`,
+      upserts: [
+        {
+          repoPath: `public/uploads/hero/${uniqueFilename}`,
+          content: buffer,
+        },
+      ],
+    });
 
     const fileUrl = `/uploads/hero/${uniqueFilename}`;
     return res.json({
@@ -85,9 +188,11 @@ app.post("/api/upload-hero-graphic", (req, res) => {
       url: fileUrl,
       filename: uniqueFilename,
       name: name || cleanName,
+      diskWritten,
+      github,
     });
   } catch (err: any) {
-    console.error("Upload error:", err);
+    console.error("Upload error:", err?.message || err);
     return res.status(500).json({ error: err?.message || "Upload failed" });
   }
 });
@@ -217,10 +322,10 @@ app.get("/api/hero-config", (_req, res) => {
   }
 });
 
-app.post("/api/hero-config", (req, res) => {
+app.post("/api/hero-config", requireOwnerAuth, async (req, res) => {
   try {
     const payload = req.body;
-    if (!payload || typeof payload !== "object") {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       return res.status(400).json({ error: "Invalid hero config payload" });
     }
 
@@ -238,21 +343,29 @@ app.post("/api/hero-config", (req, res) => {
       updatedAt: Date.now(),
     };
 
-    const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
+    const jsonString = JSON.stringify(payloadWithTimestamp, null, 2) + "\n";
 
-    // Save to public/hero-config.json
-    fs.writeFileSync(publicPath, jsonString, "utf-8");
+    // Save to public/hero-config.json (safe on read-only hosts)
+    const diskWritten = tryWriteFile(publicPath, jsonString);
 
     // In production or if dist exists, sync to dist
     const distPath = path.resolve(__dirname, "dist", "hero-config.json");
-    try {
-      if (fs.existsSync(path.dirname(distPath))) {
-        fs.writeFileSync(distPath, jsonString, "utf-8");
-      }
-    } catch {}
+    if (fs.existsSync(path.dirname(distPath))) {
+      tryWriteFile(distPath, jsonString);
+    }
+
+    const github = await commitChangesToGitHub({
+      message: "chore(hero): update public/hero-config.json",
+      upserts: [
+        {
+          repoPath: "public/hero-config.json",
+          content: jsonString,
+        },
+      ],
+    });
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp });
+    return res.json({ success: true, config: payloadWithTimestamp, diskWritten, github });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save hero config" });
   }
@@ -284,10 +397,10 @@ app.get("/api/coming-soon-config", (_req, res) => {
   }
 });
 
-app.post("/api/coming-soon-config", (req, res) => {
+app.post("/api/coming-soon-config", requireOwnerAuth, async (req, res) => {
   try {
     const payload = req.body;
-    if (!payload || typeof payload !== "object") {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       return res.status(400).json({ error: "Invalid coming soon config payload" });
     }
 
@@ -306,18 +419,26 @@ app.post("/api/coming-soon-config", (req, res) => {
       updatedAt: Date.now(),
     };
 
-    const jsonString = JSON.stringify(payloadWithTimestamp, null, 2);
-    fs.writeFileSync(publicPath, jsonString, "utf-8");
+    const jsonString = JSON.stringify(payloadWithTimestamp, null, 2) + "\n";
+    const diskWritten = tryWriteFile(publicPath, jsonString);
 
     const distPath = path.resolve(__dirname, "dist", "coming-soon-config.json");
-    try {
-      if (fs.existsSync(path.dirname(distPath))) {
-        fs.writeFileSync(distPath, jsonString, "utf-8");
-      }
-    } catch {}
+    if (fs.existsSync(path.dirname(distPath))) {
+      tryWriteFile(distPath, jsonString);
+    }
+
+    const github = await commitChangesToGitHub({
+      message: "chore(studio): update public/coming-soon-config.json",
+      upserts: [
+        {
+          repoPath: "public/coming-soon-config.json",
+          content: jsonString,
+        },
+      ],
+    });
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp });
+    return res.json({ success: true, config: payloadWithTimestamp, diskWritten, github });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save coming soon config" });
   }
@@ -496,15 +617,11 @@ app.get("/api/artifacts-repo", (_req, res) => {
 });
 
 // Save a single Artifact directly to /src/Artifacts/<folder>/artifact.json (+ graphic image if uploaded)
-app.post("/api/artifacts-repo/artifact", (req, res) => {
+app.post("/api/artifacts-repo/artifact", requireOwnerAuth, async (req, res) => {
   try {
     const { folder, artifactJson, graphicDataUrl, graphicFilename } = req.body || {};
-    if (!artifactJson || typeof artifactJson !== "object") {
+    if (!artifactJson || typeof artifactJson !== "object" || Array.isArray(artifactJson)) {
       return res.status(400).json({ error: "Missing artifactJson payload" });
-    }
-
-    if (!fs.existsSync(artifactsRootDir)) {
-      fs.mkdirSync(artifactsRootDir, { recursive: true });
     }
 
     const existingFolder = findExistingArtifactFolderById(artifactJson.id);
@@ -516,11 +633,9 @@ app.post("/api/artifacts-repo/artifact", (req, res) => {
     if (!targetDir) {
       return res.status(400).json({ error: "Invalid artifact folder name" });
     }
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
 
     const payloadToWrite: Record<string, any> = { ...artifactJson };
+    const upserts: GitHubFileUpsert[] = [];
     let savedGraphicFilename: string | null = null;
     let graphicUrl: string | null = null;
 
@@ -534,7 +649,11 @@ app.post("/api/artifacts-repo/artifact", (req, res) => {
         );
         const imgTarget = resolveSafeArtifactPath(targetFolder, savedGraphicFilename);
         if (imgTarget) {
-          fs.writeFileSync(imgTarget, decoded.buffer);
+          tryWriteFile(imgTarget, decoded.buffer);
+          upserts.push({
+            repoPath: `src/Artifacts/${targetFolder}/${savedGraphicFilename}`,
+            content: decoded.buffer,
+          });
           payloadToWrite.previewGraphic = savedGraphicFilename;
           graphicUrl = `/api/artifacts-media/${encodeURIComponent(targetFolder)}/${encodeURIComponent(savedGraphicFilename)}?t=${Date.now()}`;
         }
@@ -545,7 +664,19 @@ app.post("/api/artifacts-repo/artifact", (req, res) => {
     if (!jsonTarget) {
       return res.status(400).json({ error: "Invalid artifact.json path" });
     }
-    fs.writeFileSync(jsonTarget, JSON.stringify(payloadToWrite, null, 2) + "\n", "utf-8");
+    const jsonString = JSON.stringify(payloadToWrite, null, 2) + "\n";
+    const diskWritten = tryWriteFile(jsonTarget, jsonString);
+
+    upserts.push({
+      repoPath: `src/Artifacts/${targetFolder}/artifact.json`,
+      content: jsonString,
+    });
+
+    const label = String(payloadToWrite.name || targetFolder).slice(0, 48);
+    const github = await commitChangesToGitHub({
+      message: `chore(artifacts): save ${label} (${targetFolder})`,
+      upserts,
+    });
 
     res.setHeader("Cache-Control", "no-store");
     return res.json({
@@ -554,14 +685,16 @@ app.post("/api/artifacts-repo/artifact", (req, res) => {
       jsonPath: `src/Artifacts/${targetFolder}/artifact.json`,
       savedGraphicFilename,
       graphicUrl,
+      diskWritten,
+      github,
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save artifact.json" });
   }
 });
 
-// Delete an Artifact folder from /src/Artifacts/<folder>/
-app.delete("/api/artifacts-repo/artifact", (req, res) => {
+// Delete an Artifact folder from /src/Artifacts/<folder>/ (+ GitHub branch)
+app.delete("/api/artifacts-repo/artifact", requireOwnerAuth, async (req, res) => {
   try {
     const { id, folder } = req.body || {};
     const existingFolder = findExistingArtifactFolderById(id);
@@ -570,21 +703,38 @@ app.delete("/api/artifacts-repo/artifact", (req, res) => {
       return res.status(404).json({ error: "Artifact folder not found" });
     }
     const targetDir = resolveSafeArtifactPath(targetFolder);
-    if (!targetDir || !fs.existsSync(targetDir)) {
+    if (!targetDir) {
+      return res.status(400).json({ error: "Invalid artifact folder name" });
+    }
+
+    const existedOnDisk = fs.existsSync(targetDir);
+    const diskDeleted = existedOnDisk ? tryRemoveDir(targetDir) : false;
+
+    const github = await commitChangesToGitHub({
+      message: `chore(artifacts): delete artifact ${targetFolder}`,
+      deletePrefixes: [`src/Artifacts/${targetFolder}`],
+    });
+
+    if (!existedOnDisk && !github.committed && !github.noChanges && !github.enabled) {
       return res.status(404).json({ error: "Artifact folder does not exist" });
     }
-    fs.rmSync(targetDir, { recursive: true, force: true });
-    return res.json({ success: true, deletedFolder: targetFolder });
+
+    return res.json({
+      success: true,
+      deletedFolder: targetFolder,
+      diskDeleted,
+      github,
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete artifact folder" });
   }
 });
 
 // Save a single Specimen directly to /src/Artifacts/<artifact>/<specimen>/specimen.json (+ uploaded images)
-app.post("/api/artifacts-repo/specimen", (req, res) => {
+app.post("/api/artifacts-repo/specimen", requireOwnerAuth, async (req, res) => {
   try {
     const { artifactId, artifactFolder, specimenFolder, specimenJson, imagesPayload } = req.body || {};
-    if (!specimenJson || typeof specimenJson !== "object") {
+    if (!specimenJson || typeof specimenJson !== "object" || Array.isArray(specimenJson)) {
       return res.status(400).json({ error: "Missing specimenJson payload" });
     }
 
@@ -602,11 +752,9 @@ app.post("/api/artifacts-repo/specimen", (req, res) => {
     if (!targetDir) {
       return res.status(400).json({ error: "Invalid specimen folder path" });
     }
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
 
     const payloadToWrite: Record<string, any> = { ...specimenJson };
+    const upserts: GitHubFileUpsert[] = [];
     const finalImageNames: string[] = [];
     const savedUrls: string[] = [];
     const usedNames = new Set<string>();
@@ -627,7 +775,11 @@ app.post("/api/artifacts-repo/specimen", (req, res) => {
           }
           const imgPath = resolveSafeArtifactPath(resolvedArtFolder, resolvedSpecFolder, fname);
           if (imgPath) {
-            fs.writeFileSync(imgPath, decoded.buffer);
+            tryWriteFile(imgPath, decoded.buffer);
+            upserts.push({
+              repoPath: `src/Artifacts/${resolvedArtFolder}/${resolvedSpecFolder}/${fname}`,
+              content: decoded.buffer,
+            });
             usedNames.add(fname.toLowerCase());
             finalImageNames.push(fname);
             savedUrls.push(
@@ -664,7 +816,18 @@ app.post("/api/artifacts-repo/specimen", (req, res) => {
     if (!jsonTarget) {
       return res.status(400).json({ error: "Invalid specimen.json path" });
     }
-    fs.writeFileSync(jsonTarget, JSON.stringify(payloadToWrite, null, 2) + "\n", "utf-8");
+    const jsonString = JSON.stringify(payloadToWrite, null, 2) + "\n";
+    const diskWritten = tryWriteFile(jsonTarget, jsonString);
+
+    upserts.push({
+      repoPath: `src/Artifacts/${resolvedArtFolder}/${resolvedSpecFolder}/specimen.json`,
+      content: jsonString,
+    });
+
+    const github = await commitChangesToGitHub({
+      message: `chore(specimens): save ${resolvedArtFolder}/${resolvedSpecFolder}`,
+      upserts,
+    });
 
     res.setHeader("Cache-Control", "no-store");
     return res.json({
@@ -674,14 +837,16 @@ app.post("/api/artifacts-repo/specimen", (req, res) => {
       jsonPath: `src/Artifacts/${resolvedArtFolder}/${resolvedSpecFolder}/specimen.json`,
       images: finalImageNames,
       imageUrls: savedUrls,
+      diskWritten,
+      github,
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save specimen.json" });
   }
 });
 
-// Delete a Specimen folder from /src/Artifacts/<artifact>/<specimen>/
-app.delete("/api/artifacts-repo/specimen", (req, res) => {
+// Delete a Specimen folder from /src/Artifacts/<artifact>/<specimen>/ (+ GitHub branch)
+app.delete("/api/artifacts-repo/specimen", requireOwnerAuth, async (req, res) => {
   try {
     const { id, artifactFolder, specimenFolder } = req.body || {};
     const existingLoc = findExistingSpecimenLocationById(id);
@@ -691,11 +856,28 @@ app.delete("/api/artifacts-repo/specimen", (req, res) => {
       return res.status(404).json({ error: "Specimen folder not found" });
     }
     const targetDir = resolveSafeArtifactPath(artF, specF);
-    if (!targetDir || !fs.existsSync(targetDir)) {
+    if (!targetDir) {
+      return res.status(400).json({ error: "Invalid specimen folder path" });
+    }
+
+    const existedOnDisk = fs.existsSync(targetDir);
+    const diskDeleted = existedOnDisk ? tryRemoveDir(targetDir) : false;
+
+    const github = await commitChangesToGitHub({
+      message: `chore(specimens): delete ${artF}/${specF}`,
+      deletePrefixes: [`src/Artifacts/${artF}/${specF}`],
+    });
+
+    if (!existedOnDisk && !github.committed && !github.noChanges && !github.enabled) {
       return res.status(404).json({ error: "Specimen folder does not exist" });
     }
-    fs.rmSync(targetDir, { recursive: true, force: true });
-    return res.json({ success: true, deletedPath: `src/Artifacts/${artF}/${specF}` });
+
+    return res.json({
+      success: true,
+      deletedPath: `src/Artifacts/${artF}/${specF}`,
+      diskDeleted,
+      github,
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to delete specimen folder" });
   }
