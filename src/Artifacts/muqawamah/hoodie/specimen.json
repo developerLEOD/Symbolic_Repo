@@ -1,0 +1,43 @@
+{
+  "id": "spec_1796392772915",
+  "medium": "Hoodie",
+  "mediumCategory": "wear",
+  "type": "Heavyweight 450 GSM",
+  "sku": "SYM-02-HOO-60",
+  "price": 3560,
+  "inventory": 10,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "material": "450 GSM Double-Faced French Terry",
+  "weight": "450 GSM Heavyweight Fleece",
+  "fabricGsm": "",
+  "fit": "Structured Boxy Pullover",
+  "printMethod": "Puff & High-Density Screen Matrix",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Cold gentle wash // Hang dry",
+  "finish": "",
+  "dimensions": "",
+  "capacity": "",
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp",
+    "angle-3.webp"
+  ]
+}
