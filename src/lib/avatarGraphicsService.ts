@@ -10,7 +10,7 @@
 import { AvatarGraphic } from "../types";
 import { compressDataUrl, processFileToCompressedDataUrl } from "./imageOptimization";
 import { getSourceAppIdentifier } from "./heroService";
-import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
+import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
 
 export const AVATAR_GRAPHICS_COLLECTION = "avatar_graphics";
 export const AVATAR_GRAPHICS_CACHE_KEY = "sym_avatar_graphics_catalog_v1";
@@ -58,16 +58,18 @@ export async function uploadHeroGraphicFile(
   }
 
   try {
-    const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-    const res = await fetch("/api/upload-hero-graphic", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        dataUrl: compressedDataUrl,
-        filename: baseFilename,
-        name: name || baseFilename,
-      }),
-    });
+    const res = await fetchWithOwnerAuth(
+      "/api/upload-hero-graphic",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          dataUrl: compressedDataUrl,
+          filename: baseFilename,
+          name: name || baseFilename,
+        }),
+      },
+      { "Content-Type": "application/json" }
+    );
     const ct = res.headers.get("content-type") || "";
     if (ct.includes("application/json")) {
       const data = await res.json();
@@ -84,8 +86,12 @@ export async function uploadHeroGraphicFile(
         );
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     console.warn("Could not save to /api/upload-hero-graphic, falling back to dataUrl:", err);
+    recordGitHubSyncResult(
+      { enabled: true, committed: false, error: err?.message || "Network error uploading hero graphic." },
+      "upload hero graphic"
+    );
   }
 
   return { url: compressedDataUrl, name: baseFilename };

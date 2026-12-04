@@ -16,6 +16,7 @@ import {
 import { fetchTaxonomyCatalog, DEFAULT_CLASSIFICATIONS } from "../lib/taxonomyService";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import { soundManager } from "../lib/soundEffects";
+import { formatGitHubSyncFeedback } from "../lib/githubSyncClient";
 import {
   Plus,
   Trash2,
@@ -543,12 +544,15 @@ export default function OwnerSpecimenEditorTab({
         ],
       };
 
+      const startedAt = Date.now();
       const saved = await saveSpecimen(payload);
-      soundManager.playSuccess(0.14);
+      const gh = formatGitHubSyncFeedback(startedAt);
+      if (!gh || gh.ok) soundManager.playSuccess(0.14);
       openSpecimenInEditor(saved, artifacts);
+      const baseMsg = `Saved ${saved.medium} (${saved.images.length} image${saved.images.length === 1 ? "" : "s"}) under ${parentArt.name}.`;
       showNotification(
-        "success",
-        `Saved ${saved.medium} (${saved.images.length} image${saved.images.length === 1 ? "" : "s"}) under ${parentArt.name}.`
+        gh && !gh.ok ? "error" : "success",
+        gh ? `${baseMsg} // ${gh.text}` : baseMsg
       );
       await loadData(false, saved.id);
       if (onDataChanged) onDataChanged();
@@ -585,9 +589,14 @@ export default function OwnerSpecimenEditorTab({
     soundManager.playClick(0.14);
     setDeletingId(specimenId);
     try {
+      const startedAt = Date.now();
       await deleteSpecimen(specimenId);
       setConfirmDeleteId(null);
-      showNotification("success", "Specimen deleted.");
+      const gh = formatGitHubSyncFeedback(startedAt);
+      showNotification(
+        gh && !gh.ok ? "error" : "success",
+        gh ? `Specimen deleted. // ${gh.text}` : "Specimen deleted."
+      );
       const remaining = specimens.filter((s) => s.id !== specimenId);
       const nextForArt = remaining.find((s) => s.parentArtifactId === selectedArtifact?.id);
       if (nextForArt) {

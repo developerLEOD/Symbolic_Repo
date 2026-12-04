@@ -19,7 +19,7 @@
 
 import { CustomHeroConfig, HeroLayerConfig, BackdropConfig, HeroButtonsConfig, GraphicObject } from "../types";
 import bundledDefaultConfig from "../data/heroConfig.json";
-import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
+import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
 
 export interface ScannedHeroGraphic {
   id: string;
@@ -428,7 +428,7 @@ export async function getHeroConfig(): Promise<CustomHeroConfig> {
 export async function saveHeroConfig(
   updates: Partial<CustomHeroConfig>,
   updatedByEmail?: string,
-  _immediate: boolean = true
+  immediate: boolean = true
 ): Promise<CustomHeroConfig> {
   const current = getCachedHeroConfig();
   const sourceApp = getSourceAppIdentifier();
@@ -445,28 +445,37 @@ export async function saveHeroConfig(
     // 1. Dispatch window event for instant in-memory update across Main Hero & Studio
     window.dispatchEvent(new CustomEvent("sym_hero_config_updated", { detail: payload }));
 
-    // 2. Persist strictly into the single JSON file on disk (+ GitHub auto-commit) via server API
+    // 2. Persist strictly into public/hero-config.json (+ GitHub auto-commit on explicit save)
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/hero-config", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
+      const endpoint = immediate ? "/api/hero-config" : "/api/hero-config?commit=0";
+      const resp = await fetchWithOwnerAuth(
+        endpoint,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
         if (resp.ok && data?.github) {
           recordGitHubSyncResult(data.github, "save hero-config.json");
-        } else if (!resp.ok) {
+        } else if (!resp.ok && immediate) {
           recordGitHubSyncResult(
             { enabled: true, committed: false, error: data?.error || `Hero save failed (HTTP ${resp.status})` },
             "save hero-config.json"
           );
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn("Could not save to /api/hero-config:", err);
+      if (immediate) {
+        recordGitHubSyncResult(
+          { enabled: true, committed: false, error: err?.message || "Network error saving hero config." },
+          "save hero-config.json"
+        );
+      }
     }
   }
 

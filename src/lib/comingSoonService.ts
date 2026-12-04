@@ -1,5 +1,5 @@
 import { ComingSoonCampaignConfig } from "../types";
-import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
+import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
 
 export const COMING_SOON_CACHE_KEY = "sym_coming_soon_campaign";
 
@@ -165,12 +165,14 @@ export async function saveComingSoonCampaign(
 
     // Persist to disk JSON (+ GitHub auto-commit) via /api/coming-soon-config
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/coming-soon-config", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(next),
-      });
+      const resp = await fetchWithOwnerAuth(
+        "/api/coming-soon-config",
+        {
+          method: "POST",
+          body: JSON.stringify(next),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
@@ -183,7 +185,12 @@ export async function saveComingSoonCampaign(
           );
         }
       }
-    } catch {}
+    } catch (err: any) {
+      recordGitHubSyncResult(
+        { enabled: true, committed: false, error: err?.message || "Network error saving campaign config." },
+        "save coming-soon-config.json"
+      );
+    }
   }
 
   return next;

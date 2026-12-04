@@ -32,7 +32,7 @@ import {
   getSpecimenFolderForId,
   getOriginalImageFilename,
 } from "./codeArtifactLoader";
-import { getOwnerAuthHeaders, recordGitHubSyncResult } from "./githubSyncClient";
+import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
 
 export const ARTIFACTS_REPO_PATH = "/src/Artifacts";
 
@@ -1270,16 +1270,18 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
 
   if (typeof window !== "undefined") {
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/artifacts-repo/artifact", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          folder,
-          artifactJson,
-          graphicDataUrl,
-        }),
-      });
+      const resp = await fetchWithOwnerAuth(
+        "/api/artifacts-repo/artifact",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            folder,
+            artifactJson,
+            graphicDataUrl,
+          }),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
@@ -1296,8 +1298,18 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
             `save artifact (${folder})`
           );
         }
+      } else {
+        recordGitHubSyncResult(
+          { enabled: false, committed: false, error: `Server API unavailable (HTTP ${resp.status}).` },
+          `save artifact (${folder})`
+        );
       }
-    } catch {}
+    } catch (err: any) {
+      recordGitHubSyncResult(
+        { enabled: true, committed: false, error: err?.message || "Network error saving artifact." },
+        `save artifact (${folder})`
+      );
+    }
   }
 
   registerArtifactFolder(normalized.id, resolvedFolder);
@@ -1340,12 +1352,14 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
 
   if (typeof window !== "undefined") {
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/artifacts-repo/artifact", {
-        method: "DELETE",
-        headers,
-        body: JSON.stringify({ id: uniqueIdToDelete, folder }),
-      });
+      const resp = await fetchWithOwnerAuth(
+        "/api/artifacts-repo/artifact",
+        {
+          method: "DELETE",
+          body: JSON.stringify({ id: uniqueIdToDelete, folder }),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
@@ -1358,7 +1372,12 @@ export async function deleteArtifact(artifactId: string, cascadeDeleteSpecimens 
           );
         }
       }
-    } catch {}
+    } catch (err: any) {
+      recordGitHubSyncResult(
+        { enabled: true, committed: false, error: err?.message || "Network error deleting artifact." },
+        `delete artifact`
+      );
+    }
   }
 
   const updatedArtifacts = currentArts.filter((a) => a.id !== uniqueIdToDelete);
@@ -1423,18 +1442,20 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
 
   if (typeof window !== "undefined") {
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/artifacts-repo/specimen", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          artifactId: parent?.id || normalized.parentArtifactId,
-          artifactFolder,
-          specimenFolder,
-          specimenJson,
-          imagesPayload,
-        }),
-      });
+      const resp = await fetchWithOwnerAuth(
+        "/api/artifacts-repo/specimen",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            artifactId: parent?.id || normalized.parentArtifactId,
+            artifactFolder,
+            specimenFolder,
+            specimenJson,
+            imagesPayload,
+          }),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
@@ -1458,8 +1479,18 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
             `save specimen`
           );
         }
+      } else {
+        recordGitHubSyncResult(
+          { enabled: false, committed: false, error: `Server API unavailable (HTTP ${resp.status}).` },
+          `save specimen`
+        );
       }
-    } catch {}
+    } catch (err: any) {
+      recordGitHubSyncResult(
+        { enabled: true, committed: false, error: err?.message || "Network error saving specimen." },
+        `save specimen`
+      );
+    }
   }
 
   registerSpecimenFolder(normalized.id, resolvedArtFolder, resolvedSpecFolder);
@@ -1504,16 +1535,18 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
 
   if (typeof window !== "undefined") {
     try {
-      const headers = await getOwnerAuthHeaders({ "Content-Type": "application/json" });
-      const resp = await fetch("/api/artifacts-repo/specimen", {
-        method: "DELETE",
-        headers,
-        body: JSON.stringify({
-          id: specimenId,
-          artifactFolder: loc?.artifactFolder,
-          specimenFolder: loc?.specimenFolder,
-        }),
-      });
+      const resp = await fetchWithOwnerAuth(
+        "/api/artifacts-repo/specimen",
+        {
+          method: "DELETE",
+          body: JSON.stringify({
+            id: specimenId,
+            artifactFolder: loc?.artifactFolder,
+            specimenFolder: loc?.specimenFolder,
+          }),
+        },
+        { "Content-Type": "application/json" }
+      );
       const ct = resp.headers.get("content-type") || "";
       if (ct.includes("application/json")) {
         const data = await resp.json();
@@ -1526,7 +1559,12 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
           );
         }
       }
-    } catch {}
+    } catch (err: any) {
+      recordGitHubSyncResult(
+        { enabled: true, committed: false, error: err?.message || "Network error deleting specimen." },
+        `delete specimen`
+      );
+    }
   }
 
   const updatedSpecimens = getCachedSpecimens().filter((s) => s.id !== specimenId);

@@ -30,6 +30,7 @@ import {
   buildComingSoonConfigJson
 } from "../lib/comingSoonService";
 import { soundManager } from "../lib/soundEffects";
+import { formatGitHubSyncFeedback } from "../lib/githubSyncClient";
 import { 
   Plus, 
   Trash2, 
@@ -264,17 +265,20 @@ export default function OwnerArtifactSpecimenStudio({
     const currentlyComingSoon = isArtifactComingSoon(artifact);
     soundManager.playClick(0.14);
     try {
+      const startedAt = Date.now();
       await saveArtifact({
         ...artifact,
         status: currentlyComingSoon ? "published" : "coming_soon",
         isComingSoon: !currentlyComingSoon,
         comingSoon: !currentlyComingSoon
       });
+      const gh = formatGitHubSyncFeedback(startedAt);
+      const baseMsg = currentlyComingSoon
+        ? `LAUNCHED LIVE: "${artifact.name}" IS NOW PUBLISHED.`
+        : `PRE-LAUNCH ACTIVE: "${artifact.name}" SET TO COMING SOON.`;
       showNotification(
-        "success",
-        currentlyComingSoon
-          ? `LAUNCHED LIVE: "${artifact.name}" IS NOW PUBLISHED.`
-          : `PRE-LAUNCH ACTIVE: "${artifact.name}" SET TO COMING SOON.`
+        gh && !gh.ok ? "error" : "success",
+        gh ? `${baseMsg} // ${gh.text}` : baseMsg
       );
       await loadData();
       if (onDataChanged) onDataChanged();
@@ -292,6 +296,7 @@ export default function OwnerArtifactSpecimenStudio({
     setSaving(true);
     soundManager.playClick(0.16);
     try {
+      const startedAt = Date.now();
       const normalizedStatus: ArtifactStatus = editingArtifact.status || "coming_soon";
       const isComing = normalizedStatus === "coming_soon";
       await saveArtifact({
@@ -300,7 +305,12 @@ export default function OwnerArtifactSpecimenStudio({
         isComingSoon: isComing,
         comingSoon: isComing
       });
-      showNotification("success", `Artifact "${editingArtifact.name}" saved (${isComing ? "COMING SOON" : normalizedStatus.toUpperCase()}).`);
+      const gh = formatGitHubSyncFeedback(startedAt);
+      const baseMsg = `Artifact "${editingArtifact.name}" saved (${isComing ? "COMING SOON" : normalizedStatus.toUpperCase()}).`;
+      showNotification(
+        gh && !gh.ok ? "error" : "success",
+        gh ? `${baseMsg} // ${gh.text}` : baseMsg
+      );
       setEditingArtifact(null);
       await loadData();
       if (onDataChanged) onDataChanged();
@@ -316,9 +326,14 @@ export default function OwnerArtifactSpecimenStudio({
     soundManager.playClick(0.14);
     setDeletingId(artifactId);
     try {
+      const startedAt = Date.now();
       await deleteArtifact(artifactId);
       setConfirmDeleteArtifactId(null);
-      showNotification("success", "Artifact deleted successfully.");
+      const gh = formatGitHubSyncFeedback(startedAt);
+      showNotification(
+        gh && !gh.ok ? "error" : "success",
+        gh ? `Artifact deleted. // ${gh.text}` : "Artifact deleted successfully."
+      );
       await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {
@@ -333,9 +348,14 @@ export default function OwnerArtifactSpecimenStudio({
     soundManager.playClick(0.14);
     setDeletingId(specimenId);
     try {
+      const startedAt = Date.now();
       await deleteSpecimen(specimenId);
       setConfirmDeleteSpecimenId(null);
-      showNotification("success", "Specimen deleted.");
+      const gh = formatGitHubSyncFeedback(startedAt);
+      showNotification(
+        gh && !gh.ok ? "error" : "success",
+        gh ? `Specimen deleted. // ${gh.text}` : "Specimen deleted."
+      );
       await loadData();
       if (onDataChanged) onDataChanged();
     } catch (err: any) {

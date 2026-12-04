@@ -27,6 +27,7 @@ import {
   pushWorkspaceToGitHub,
   subscribeGitHubSync,
   type GitHubSyncEvent,
+  type GitHubSyncProgress,
   type GitHubSyncStatus,
 } from "../lib/githubSyncClient";
 import { soundManager } from "../lib/soundEffects";
@@ -44,6 +45,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
   const [ghStatus, setGhStatus] = useState<GitHubSyncStatus | null>(null);
   const [isCheckingGh, setIsCheckingGh] = useState(false);
   const [isPushingGh, setIsPushingGh] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<GitHubSyncProgress | null>(null);
   const [lastSync, setLastSync] = useState<GitHubSyncEvent | null>(() => getLastGitHubSyncResult());
   const [showToast, setShowToast] = useState(false);
 
@@ -109,12 +111,27 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
   const handlePushAllToGitHub = async () => {
     setIsPushingGh(true);
+    setSyncProgress({
+      phase: "scanning",
+      completed: 0,
+      total: 0,
+      label: "Starting GitHub sync...",
+    });
     soundManager.playClick(0.12);
     try {
-      const ev = await pushWorkspaceToGitHub();
+      const ev = await pushWorkspaceToGitHub((p) => {
+        setSyncProgress(p);
+      });
       setLastSync(ev);
+      if (ev.committed || ev.noChanges) {
+        // Refresh diff summary so user sees 0 pending right away
+        fetchGitHubSyncStatus(true)
+          .then((s) => setGhStatus(s))
+          .catch(() => {});
+      }
     } finally {
       setIsPushingGh(false);
+      setSyncProgress(null);
     }
   };
 
@@ -191,7 +208,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     : "CANONICAL SEED FALLBACK";
 
   return (
-    <div className="fixed bottom-3 left-3 z-[90] font-mono select-none">
+    <div className="fixed bottom-3 left-3 z-[130] font-mono select-none">
       {/* Live GitHub commit feedback toast when panel is collapsed */}
       {!isOpen && showToast && lastSync && (
         <div
@@ -340,7 +357,8 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                     </span>
                   </div>
                   <div className="text-[8.5px] text-brand-text/65">
-                    Every Studio save/delete auto-commits JSON + images as 1 commit.
+                    Syncs <code>src/Artifacts/*</code>, <code>hero-config.json</code>,{" "}
+                    <code>coming-soon-config.json</code> &amp; uploaded hero graphics.
                   </div>
                 </div>
               ) : (
@@ -352,6 +370,54 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                       : " (GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH)"}
                     .
                   </p>
+                </div>
+              )}
+
+              {ghStatus?.diff && (
+                <div className="bg-brand-bg border border-brand-text/40 px-2 py-1.5 text-[8.5px] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-black uppercase">
+                    <span>
+                      PENDING DIFF:{" "}
+                      {ghStatus.diff.toUploadCount === 0 && ghStatus.diff.toDeleteCount === 0 ? (
+                        <span className="text-emerald-700">100% IN SYNC</span>
+                      ) : (
+                        <span className="text-brand-accent">
+                          +{ghStatus.diff.toUploadCount} TO UPLOAD
+                          {ghStatus.diff.toDeleteCount > 0
+                            ? ` · -${ghStatus.diff.toDeleteCount} TO DELETE`
+                            : ""}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-brand-text/60">
+                      {ghStatus.diff.inSyncCount}/{ghStatus.diff.totalLocal} MATCHED
+                    </span>
+                  </div>
+                  {(ghStatus.diff.toUpload.length > 0 || ghStatus.diff.toDelete.length > 0) && (
+                    <div className="max-h-24 overflow-y-auto space-y-0.5 border-t border-brand-text/15 pt-1 text-[8px] font-mono">
+                      {ghStatus.diff.toUpload.map((p) => (
+                        <div key={`up-${p}`} className="text-emerald-800 truncate" title={p}>
+                          + {p}
+                        </div>
+                      ))}
+                      {ghStatus.diff.toDelete.map((p) => (
+                        <div key={`del-${p}`} className="text-red-700 truncate" title={p}>
+                          - {p}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isPushingGh && syncProgress && (
+                <div className="bg-sky-50 border border-sky-600 px-2 py-1.5 text-[9px] text-sky-950 font-bold flex items-center justify-between gap-2">
+                  <span className="truncate">{syncProgress.label}</span>
+                  {syncProgress.total > 0 && (
+                    <span className="shrink-0 font-black">
+                      {Math.min(100, Math.round((syncProgress.completed / syncProgress.total) * 100))}%
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -374,7 +440,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   <div className="flex items-center justify-between gap-2 font-black uppercase text-[8.5px]">
                     <span>
                       {lastSync.committed
-                        ? `LAST COMMIT: ${lastSync.sha?.slice(0, 7) || "OK"} (${lastSync.filesChanged ?? 1} FILE${(lastSync.filesChanged ?? 1) === 1 ? "" : "S"})`
+                        ? `LAST COMMIT: ${lastSync.sha?.slice(0, 7) || "OK"} (${lastSync.filesChanged ?? 1} CHANGE${(lastSync.filesChanged ?? 1) === 1 ? "" : "S"})`
                         : lastSync.noChanges
                         ? "LAST SYNC: ALREADY UP TO DATE"
                         : lastSync.enabled
@@ -395,19 +461,37 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   {(lastSync.error || lastSync.message) && (
                     <div className="break-words opacity-90">{lastSync.error || lastSync.message}</div>
                   )}
+                  {lastSync.committed &&
+                    ((lastSync.uploadedFiles && lastSync.uploadedFiles.length > 0) ||
+                      (lastSync.deletedFiles && lastSync.deletedFiles.length > 0)) && (
+                      <div className="text-[8px] opacity-80 pt-0.5">
+                        {lastSync.uploadedFiles?.length
+                          ? `+${lastSync.uploadedFiles.length} uploaded`
+                          : ""}
+                        {lastSync.uploadedFiles?.length && lastSync.deletedFiles?.length
+                          ? " · "
+                          : ""}
+                        {lastSync.deletedFiles?.length
+                          ? `-${lastSync.deletedFiles.length} deleted`
+                          : ""}
+                        {typeof lastSync.skippedCount === "number" && lastSync.skippedCount > 0
+                          ? ` · ${lastSync.skippedCount} unchanged`
+                          : ""}
+                      </div>
+                    )}
                 </div>
               )}
 
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <button
                   type="button"
-                  disabled={isCheckingGh}
+                  disabled={isCheckingGh || isPushingGh}
                   onClick={handleVerifyGitHub}
                   className="px-2.5 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Verify server GITHUB_TOKEN, repo, branch, and write permission"
+                  title="Verify server GITHUB_TOKEN write permission and check pending file diff"
                 >
                   <RefreshCw size={10} className={isCheckingGh ? "animate-spin" : ""} />
-                  <span>{isCheckingGh ? "VERIFYING..." : "VERIFY GITHUB"}</span>
+                  <span>{isCheckingGh ? "CHECKING..." : "VERIFY & CHECK DIFF"}</span>
                 </button>
 
                 <button
@@ -415,10 +499,16 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   disabled={isPushingGh || !ghStatus?.configured}
                   onClick={handlePushAllToGitHub}
                   className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Push current local /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
+                  title="Push all changed /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
                 >
                   <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
-                  <span>{isPushingGh ? "PUSHING..." : "PUSH ALL TO GITHUB"}</span>
+                  <span>
+                    {isPushingGh
+                      ? syncProgress && syncProgress.total > 0
+                        ? `PUSHING (${syncProgress.completed}/${syncProgress.total})...`
+                        : "PUSHING..."
+                      : "PUSH ALL TO GITHUB"}
+                  </span>
                 </button>
               </div>
             </div>

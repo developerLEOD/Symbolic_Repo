@@ -27,15 +27,40 @@ export const ai = process.env.GEMINI_API_KEY
     })
   : null;
 
+import crypto from "crypto";
 import fs from "fs";
 import {
   getGitHubConfigStatus,
   verifyGitHubAccess,
   commitChangesToGitHub,
   syncWorkspaceToGitHub,
+  collectLocalArtifactFolderUpserts,
+  type GitHubCommitResult,
   type GitHubFileUpsert,
+  type GitHubSyncProgress,
 } from "./server/githubSync.ts";
 import { requireOwnerAuth, verifyOwnerFromRequest } from "./server/ownerAuth.ts";
+
+interface SyncJobState {
+  id: string;
+  createdAt: number;
+  done: boolean;
+  progress: GitHubSyncProgress;
+  result?: GitHubCommitResult;
+  promise: Promise<GitHubCommitResult>;
+}
+
+const syncJobs = new Map<string, SyncJobState>();
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function pruneOldSyncJobs() {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  for (const [id, job] of syncJobs.entries()) {
+    if (job.done && job.createdAt < cutoff) {
+      syncJobs.delete(id);
+    }
+  }
+}
 
 function tryWriteFile(targetPath: string, data: Buffer | string): boolean {
   try {
@@ -87,7 +112,7 @@ app.get("/api/github-status", async (req, res) => {
     if (!authCheck.ok) {
       return res.status(authCheck.status).json({ error: authCheck.error });
     }
-    const result = await verifyGitHubAccess();
+    const result = await verifyGitHubAccess(__dirname);
     return res.json(result);
   }
 
@@ -102,28 +127,157 @@ app.get("/api/github-status", async (req, res) => {
 });
 
 // One-click full sync of local Studio workspace files to GitHub in 1 single commit
+// Uses async job handoff (HTTP 202) if uploads take longer than 2.5s so proxy timeouts never drop the push.
 app.post("/api/github-sync-workspace", requireOwnerAuth, async (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
-    const github = await syncWorkspaceToGitHub(__dirname);
-    if (!github.enabled) {
+    const status = getGitHubConfigStatus();
+    if (!status.configured) {
       return res.status(400).json({
         success: false,
-        error: github.error || "GitHub environment variables are not configured on the server.",
-        github,
+        error:
+          status.configError ||
+          `Missing required server env var(s): ${status.missing.join(", ")}`,
+        github: {
+          enabled: false,
+          committed: false,
+          branch: status.branch,
+          error:
+            status.configError ||
+            `Missing required server env var(s): ${status.missing.join(", ")}`,
+          timestamp: Date.now(),
+        },
       });
     }
+
+    pruneOldSyncJobs();
+
+    // Reuse an already-running sync job if the user double-clicks
+    let job: SyncJobState | undefined;
+    for (const existing of syncJobs.values()) {
+      if (!existing.done) {
+        job = existing;
+        break;
+      }
+    }
+
+    if (!job) {
+      const id = crypto.randomUUID();
+      const createdJob: SyncJobState = {
+        id,
+        createdAt: Date.now(),
+        done: false,
+        progress: {
+          phase: "scanning",
+          completed: 0,
+          total: 0,
+          label: "Starting GitHub sync...",
+        },
+        promise: Promise.resolve({
+          enabled: true,
+          committed: false,
+          timestamp: Date.now(),
+        }),
+      };
+
+      createdJob.promise = syncWorkspaceToGitHub(__dirname, (p) => {
+        createdJob.progress = p;
+      })
+        .then((github) => {
+          createdJob.result = github;
+          createdJob.done = true;
+          createdJob.progress = {
+            phase: github.committed || github.noChanges ? "done" : "error",
+            completed: createdJob.progress.total,
+            total: createdJob.progress.total,
+            label: github.committed
+              ? `Committed ${github.filesChanged ?? 0} change(s)`
+              : github.noChanges
+              ? "Already up to date"
+              : github.error || "Sync failed",
+          };
+          return github;
+        })
+        .catch((err: any) => {
+          const fallback: GitHubCommitResult = {
+            enabled: true,
+            committed: false,
+            error: err?.message || "Workspace sync failed.",
+            timestamp: Date.now(),
+          };
+          createdJob.result = fallback;
+          createdJob.done = true;
+          createdJob.progress = {
+            phase: "error",
+            completed: 0,
+            total: 0,
+            label: fallback.error || "Sync failed",
+          };
+          return fallback;
+        });
+
+      syncJobs.set(id, createdJob);
+      job = createdJob;
+    }
+
+    // Fast path: if sync finishes quickly, return final JSON directly
+    const raced = await Promise.race([
+      job.promise.then((github) => ({ finished: true as const, github })),
+      new Promise<{ finished: false }>((resolve) =>
+        setTimeout(() => resolve({ finished: false }), 2500)
+      ),
+    ]);
+
+    if (!raced.finished) {
+      return res.status(202).json({
+        pending: true,
+        jobId: job.id,
+        progress: job.progress,
+      });
+    }
+
+    const github = raced.github;
     if (!github.committed && !github.noChanges) {
       return res.status(502).json({
+        pending: false,
         success: false,
         error: github.error || "GitHub workspace sync failed.",
         github,
       });
     }
-    return res.json({ success: true, github });
+    return res.json({ pending: false, success: true, github });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Workspace sync failed" });
   }
+});
+
+// Poll live status of an in-flight workspace sync job
+app.get("/api/github-sync-workspace/status", requireOwnerAuth, (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  const jobId = String(req.query.jobId || "").trim();
+  if (!UUID_REGEX.test(jobId)) {
+    return res.status(400).json({ error: "Invalid jobId." });
+  }
+  const job = syncJobs.get(jobId);
+  if (!job) {
+    return res.status(404).json({ error: "Sync job not found or expired." });
+  }
+  if (!job.done) {
+    return res.json({
+      pending: true,
+      jobId: job.id,
+      progress: job.progress,
+    });
+  }
+  const github = job.result!;
+  const ok = Boolean(github.committed || github.noChanges);
+  return res.json({
+    pending: false,
+    success: ok,
+    error: ok ? undefined : github.error || "GitHub workspace sync failed.",
+    progress: job.progress,
+    github,
+  });
 });
 
 // Upload Hero Graphic to dedicated directory /public/uploads/hero (+ auto-commit to GitHub)
@@ -354,18 +508,29 @@ app.post("/api/hero-config", requireOwnerAuth, async (req, res) => {
       tryWriteFile(distPath, jsonString);
     }
 
-    const github = await commitChangesToGitHub({
-      message: "chore(hero): update public/hero-config.json",
-      upserts: [
-        {
-          repoPath: "public/hero-config.json",
-          content: jsonString,
-        },
-      ],
-    });
+    // Skip GitHub commit on rapid 400ms debounced drag auto-saves (?commit=0)
+    // so dragging sliders doesn't flood GitHub or stall the commit queue.
+    const skipCommit = req.query.commit === "0" || req.query.commit === "false";
+    const github = skipCommit
+      ? undefined
+      : await commitChangesToGitHub({
+          message: "chore(hero): update public/hero-config.json",
+          upserts: [
+            {
+              repoPath: "public/hero-config.json",
+              content: jsonString,
+            },
+          ],
+          inspectRemoteTree: true,
+        });
 
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, config: payloadWithTimestamp, diskWritten, github });
+    return res.json({
+      success: true,
+      config: payloadWithTimestamp,
+      diskWritten,
+      ...(github ? { github } : { draftSavedLocally: true }),
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "Failed to save hero config" });
   }
@@ -667,15 +832,23 @@ app.post("/api/artifacts-repo/artifact", requireOwnerAuth, async (req, res) => {
     const jsonString = JSON.stringify(payloadToWrite, null, 2) + "\n";
     const diskWritten = tryWriteFile(jsonTarget, jsonString);
 
-    upserts.push({
-      repoPath: `src/Artifacts/${targetFolder}/artifact.json`,
-      content: jsonString,
-    });
+    // Include any existing local image files in this artifact folder so missing
+    // thumbnails self-heal onto GitHub (unchanged blobs are skipped via SHA-1).
+    const folderUpserts = collectLocalArtifactFolderUpserts(artifactsRootDir, targetFolder);
+    const mergedUpserts: GitHubFileUpsert[] = [
+      ...folderUpserts,
+      ...upserts,
+      {
+        repoPath: `src/Artifacts/${targetFolder}/artifact.json`,
+        content: jsonString,
+      },
+    ];
 
     const label = String(payloadToWrite.name || targetFolder).slice(0, 48);
     const github = await commitChangesToGitHub({
       message: `chore(artifacts): save ${label} (${targetFolder})`,
-      upserts,
+      upserts: mergedUpserts,
+      inspectRemoteTree: true,
     });
 
     res.setHeader("Cache-Control", "no-store");
@@ -819,14 +992,27 @@ app.post("/api/artifacts-repo/specimen", requireOwnerAuth, async (req, res) => {
     const jsonString = JSON.stringify(payloadToWrite, null, 2) + "\n";
     const diskWritten = tryWriteFile(jsonTarget, jsonString);
 
-    upserts.push({
-      repoPath: `src/Artifacts/${resolvedArtFolder}/${resolvedSpecFolder}/specimen.json`,
-      content: jsonString,
-    });
+    // Also include existing local images in the specimen folder AND parent artifact's
+    // artifact.json + cover image so nothing is ever left stranded locally
+    // (unchanged files are skipped automatically via Git blob SHA-1).
+    const folderUpserts = collectLocalArtifactFolderUpserts(
+      artifactsRootDir,
+      resolvedArtFolder,
+      resolvedSpecFolder
+    );
+    const mergedUpserts: GitHubFileUpsert[] = [
+      ...folderUpserts,
+      ...upserts,
+      {
+        repoPath: `src/Artifacts/${resolvedArtFolder}/${resolvedSpecFolder}/specimen.json`,
+        content: jsonString,
+      },
+    ];
 
     const github = await commitChangesToGitHub({
       message: `chore(specimens): save ${resolvedArtFolder}/${resolvedSpecFolder}`,
-      upserts,
+      upserts: mergedUpserts,
+      inspectRemoteTree: true,
     });
 
     res.setHeader("Cache-Control", "no-store");
