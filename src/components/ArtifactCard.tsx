@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { useAuth } from "../lib/AuthContext";
+import { getGridCardFrameStyle, useImageDimensions } from "../lib/artifactFrameSizing";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -133,6 +134,14 @@ export default function ArtifactCard({
     : activeSpecimen
       ? activeSpecimen.images?.[0] || activeSpecimen.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg"
       : artifact.graphic || "/Logo_NoName.jpg";
+
+  const observedUrls = useMemo(
+    () => [artifact.graphic, displayImage, ...angleSequence.map((a) => a.image)],
+    [artifact.graphic, displayImage, angleSequence]
+  );
+  const { getDimensions, handleImageLoad } = useImageDimensions(observedUrls);
+  const displayDims = getDimensions(displayImage);
+  const canvasFrameStyle = getGridCardFrameStyle(displayDims);
 
   const handleCardClick = () => {
     soundManager.playClick();
@@ -270,50 +279,53 @@ export default function ArtifactCard({
         </div>
       </div>
 
-      {/* Central Visual Graphic / Artwork */}
-      <div
-        data-preview-canvas="true"
-        data-specimen-preview="true"
-        className={`relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none ${
-          maskAsComingSoon ? "bg-white" : "bg-brand-bg"
-        } border-2 border-brand-text group/canvas mb-3`}
-      >
-        {maskAsComingSoon ? (
-          <ComingSoonArtifactCover
-            artifactCode={artifactSequenceLabel}
-            variant="card"
-          />
-        ) : (
-          <>
-            <motion.img 
-              key={displayImage}
-              src={displayImage} 
-              alt={activeSpecimen ? `${artifact.name} — ${activeSpecimen.medium}` : artifact.name}
-          referrerPolicy="no-referrer"
-          loading={index < 3 ? "eager" : "lazy"}
-          decoding="async"
-          initial={{ scale: 0.92, y: 5 }}
-          animate={{ 
-            scale: 1, 
-            y: 0,
-            transition: {
-              type: "spring",
-              stiffness: 650,
-              damping: 26,
-              mass: 0.4
-            }
-          }}
-          whileHover={{
-            scale: 1.05,
-            y: -3,
-            transition: {
-              type: "spring",
-              stiffness: 450,
-              damping: 16
-            }
-          }}
-          className="w-full h-full object-contain object-center p-1 sm:p-2 select-none pointer-events-none"
-        />
+      {/* Central Visual Graphic / Artwork — tight border around actual image, balanced per orientation */}
+      <div className="w-full h-[272px] sm:h-[282px] flex items-center justify-center mb-3">
+        <div
+          data-preview-canvas="true"
+          data-specimen-preview="true"
+          data-orientation={displayDims.orientation}
+          style={maskAsComingSoon ? undefined : canvasFrameStyle}
+          className={`relative flex items-center justify-center overflow-hidden rounded-none transition-[width] duration-300 ease-out ${
+            maskAsComingSoon ? "w-full h-full bg-white" : "max-h-full bg-brand-bg shadow-[2px_2px_0px_#050505]"
+          } border-2 border-brand-text group/canvas`}
+        >
+          {maskAsComingSoon ? (
+            <ComingSoonArtifactCover
+              artifactCode={artifactSequenceLabel}
+              variant="card"
+            />
+          ) : (
+            <>
+              <motion.img 
+                key={displayImage}
+                src={displayImage} 
+                alt={activeSpecimen ? `${artifact.name} — ${activeSpecimen.medium}` : artifact.name}
+                referrerPolicy="no-referrer"
+                onLoad={handleImageLoad(displayImage)}
+                loading={index < 3 ? "eager" : "lazy"}
+                decoding="async"
+                initial={{ opacity: 0.88, scale: 1.02 }}
+                animate={{ 
+                  opacity: 1,
+                  scale: 1,
+                  transition: {
+                    type: "spring",
+                    stiffness: 650,
+                    damping: 28,
+                    mass: 0.4
+                  }
+                }}
+                whileHover={{
+                  scale: 1.04,
+                  transition: {
+                    type: "spring",
+                    stiffness: 450,
+                    damping: 18
+                  }
+                }}
+                className="w-full h-full object-cover object-center block select-none pointer-events-none"
+              />
 
         {/* Archival Watermark on Central Graphic / Artwork */}
         {(!activeSpecimen && !currentAngleItem || displayImage === artifact.graphic) && (
@@ -402,8 +414,9 @@ export default function ArtifactCard({
               VIEW ARTWORK
             </button>
           )}
-        </>
-        )}
+          </>
+          )}
+        </div>
       </div>
 
       {/* Artifact Title & Concept Statement */}

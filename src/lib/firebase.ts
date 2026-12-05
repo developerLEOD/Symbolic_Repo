@@ -1,30 +1,161 @@
-import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDocFromServer } from "firebase/firestore";
+import { getApp, getApps, initializeApp } from "firebase/app";
+import {
+  type Firestore,
+  doc,
+  enableNetwork,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  memoryLocalCache,
+} from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import firebaseConfig from "../../firebase-applet-config.json";
-import { isFirestoreQuotaExceeded } from "./firestoreCircuitBreaker";
+import {
+  isFirestoreQuotaExceeded,
+  isQuotaError,
+  markFirestoreQuotaExceeded,
+} from "./firestoreCircuitBreaker";
 
-const app = initializeApp(firebaseConfig);
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const databaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || "(default)";
 
-export const db = getFirestore(
-  app,
-  (firebaseConfig as any).firestoreDatabaseId || "(default)"
-);
-
-export const auth = getAuth(app);
-
-// Connection health check path per Firebase Skill mandate
-export async function testConnection() {
-  if (isFirestoreQuotaExceeded()) return;
+function createFirestoreInstance(): Firestore {
+  if (typeof window === "undefined") {
+    return getFirestore(app, databaseId);
+  }
   try {
-    await getDocFromServer(doc(db, "test", "connection"));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
-    }
+    // Use long-polling in browser environments so buffering proxies, VPNs, firewalls,
+    // and embedded preview iframes never stall WebChannel streaming past the 10s timeout.
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: {
+          timeoutSeconds: 20,
+        },
+        localCache: memoryLocalCache(),
+      },
+      databaseId
+    );
+  } catch {
+    // Firestore was already initialized for this app/database (e.g. module reload)
+    return getFirestore(app, databaseId);
   }
 }
-testConnection();
+
+export const db = createFirestoreInstance();
+export const auth = getAuth(app);
+
+let connectionTestInFlight: Promise<void> | null = null;
+let onlineRetryRegistered = false;
+
+function scheduleOnlineRetry() {
+  if (typeof window === "undefined" || onlineRetryRegistered) return;
+  onlineRetryRegistered = true;
+  window.addEventListener(
+    "online",
+    () => {
+      onlineRetryRegistered = false;
+      enableNetwork(db).catch(() => {});
+      void testConnection();
+    },
+    { once: true }
+  );
+}
+
+function hasPlaceholderConfig(): boolean {
+  const projectId = firebaseConfig?.projectId || "";
+  const apiKey = firebaseConfig?.apiKey || "";
+  return !projectId || !apiKey || projectId === "remixed-project-id";
+}
+
+async function verifyFirestoreConfigViaRest(): Promise<"valid" | "invalid-config" | "network-error"> {
+  if (hasPlaceholderConfig()) return "invalid-config";
+  if (typeof fetch === "undefined") return "network-error";
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      firebaseConfig.projectId
+    )}/databases/${encodeURIComponent(databaseId)}/documents/test/connection?key=${encodeURIComponent(
+      firebaseConfig.apiKey
+    )}`;
+    const res = await fetch(url, {
+      method: "GET",
+      signal: controller?.signal,
+    });
+    if (res.ok || res.status === 403) {
+      return "valid";
+    }
+    if (res.status === 404) {
+      const body = await res.text().catch(() => "");
+      if (body.includes("Database") && body.includes("does not exist")) {
+        return "invalid-config";
+      }
+      // Document not found confirms project, API key, database ID, and rules are reachable
+      return "valid";
+    }
+    if (res.status === 400) {
+      return "invalid-config";
+    }
+    return "network-error";
+  } catch {
+    return "network-error";
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+// Connection health check path per Firebase Skill mandate
+export async function testConnection(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (isFirestoreQuotaExceeded()) return;
+  if (hasPlaceholderConfig()) {
+    console.error("Please check your Firebase configuration.");
+    return;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    scheduleOnlineRetry();
+    return;
+  }
+  if (connectionTestInFlight) return connectionTestInFlight;
+
+  connectionTestInFlight = (async () => {
+    try {
+      await getDocFromServer(doc(db, "test", "connection"));
+    } catch (error) {
+      if (isQuotaError(error)) {
+        markFirestoreQuotaExceeded();
+        return;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("the client is offline") || (error as { code?: string })?.code === "unavailable") {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          scheduleOnlineRetry();
+          return;
+        }
+        const status = await verifyFirestoreConfigViaRest();
+        if (status === "invalid-config") {
+          console.error("Please check your Firebase configuration.");
+        } else if (status === "valid") {
+          // Database config is valid; re-enable network for subsequent reads after transient stream timeout
+          await enableNetwork(db).catch(() => {});
+        } else {
+          console.warn("Firestore backend is temporarily unreachable; operating in offline cache mode until connectivity resumes.");
+          scheduleOnlineRetry();
+        }
+      }
+    } finally {
+      connectionTestInFlight = null;
+    }
+  })();
+
+  return connectionTestInFlight;
+}
+
+if (typeof window !== "undefined") {
+  void testConnection();
+}
 
 
 

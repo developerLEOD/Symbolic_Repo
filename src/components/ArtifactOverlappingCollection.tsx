@@ -10,6 +10,11 @@ import { soundManager } from "../lib/soundEffects";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { useAuth } from "../lib/AuthContext";
+import {
+  DEFAULT_ARTIFACT_DIMENSIONS,
+  getExhibitionFrameSize,
+  useImageDimensions,
+} from "../lib/artifactFrameSizing";
 
 interface ArtifactOverlappingCollectionProps {
   artifacts?: Artifact[];
@@ -87,17 +92,18 @@ export default function ArtifactOverlappingCollection({
       navigate(specimenId ? `/acquisitions/${identifier}?specimen=${specimenId}` : `/acquisitions/${identifier}`);
     }
   }, [onAcquireClick, navigate]);
-  // Viewport detection
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
+  // Viewport width tracking for responsive orientation-balanced frame sizing
+  const [viewportWidth, setViewportWidth] = useState<number>(() => {
     if (typeof window !== "undefined") {
-      return window.innerWidth < 768;
+      return window.innerWidth;
     }
-    return false;
+    return 1280;
   });
+  const isMobile = viewportWidth < 768;
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setViewportWidth(window.innerWidth);
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -193,7 +199,33 @@ export default function ArtifactOverlappingCollection({
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const [scatterVisibleIdx, setScatterVisibleIdx] = useState<number | null>(null);
   const isInteractingWithSatellitesRef = useRef(false);
+  const hasUserInteractedRef = useRef(false);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // Collect artifact & active specimen image URLs to resolve exact natural aspect ratios
+  const observedImageUrls = useMemo(() => {
+    const urls: string[] = [];
+    displayItems.forEach((item, idx) => {
+      if (item.graphic) urls.push(item.graphic);
+      const selectedSpecId = selectedSpecimenMap[item.id];
+      if (selectedSpecId) {
+        const spec = item.specimens.find((s) => s.id === selectedSpecId);
+        const img = spec?.images?.[0] || spec?.thumbnailImage;
+        if (img) urls.push(img);
+      }
+      if (activeIdx === idx) {
+        item.specimens.forEach((s) => {
+          (s.images || []).forEach((img) => {
+            if (img) urls.push(img);
+          });
+          if (s.thumbnailImage) urls.push(s.thumbnailImage);
+        });
+      }
+    });
+    return urls;
+  }, [displayItems, selectedSpecimenMap, activeIdx]);
+
+  const { getDimensions, handleImageLoad, resolvedCount } = useImageDimensions(observedImageUrls);
 
   // Interval-driven clean cycling through specimen angles for the centered active artifact (desktop only)
   useEffect(() => {
@@ -408,23 +440,36 @@ export default function ArtifactOverlappingCollection({
     }, 400);
   }, [cancelHoverLeaveTimer]);
 
-  // Initial mount & resize centering for default state
+  // Initial mount, resize & dimension-resolution centering for default state
   useEffect(() => {
-    if (displayItems.length > 0 && containerRef.current) {
+    if (displayItems.length > 0 && containerRef.current && !hasUserInteractedRef.current && activeIdxRef.current === null) {
       const centerDefaultState = () => {
         const desktopContainer = containerRef.current;
+        if (!desktopContainer) return;
+        const firstEl = itemRefs.current[0];
+        const lastEl = itemRefs.current[displayItems.length - 1];
+        if (firstEl && lastEl) {
+          const groupSpan = lastEl.offsetLeft + lastEl.offsetWidth - firstEl.offsetLeft;
+          if (groupSpan <= desktopContainer.clientWidth - 48) {
+            const groupMid = (firstEl.offsetLeft + lastEl.offsetLeft + lastEl.offsetWidth) / 2;
+            desktopContainer.scrollLeft = Math.max(0, groupMid - desktopContainer.clientWidth / 2);
+            updateScrollBounds();
+            return;
+          }
+        }
         const centerIdx = Math.floor(displayItems.length / 2);
-        const centerEl = itemRefs.current[centerIdx] || itemRefs.current[0];
-        if (desktopContainer && centerEl) {
+        const centerEl = itemRefs.current[centerIdx] || firstEl;
+        if (centerEl) {
           const cardCenter = centerEl.offsetLeft + centerEl.offsetWidth / 2;
-          desktopContainer.scrollLeft = cardCenter - desktopContainer.clientWidth / 2;
+          desktopContainer.scrollLeft = Math.max(0, cardCenter - desktopContainer.clientWidth / 2);
+          updateScrollBounds();
         }
       };
       centerDefaultState();
       const timer = setTimeout(centerDefaultState, 100);
       return () => clearTimeout(timer);
     }
-  }, [displayItems.length]);
+  }, [displayItems.length, resolvedCount, viewportWidth, updateScrollBounds]);
 
   // Keep a reference to current activeIdx
   const activeIdxRef = useRef<number | null>(activeIdx);
@@ -492,6 +537,7 @@ export default function ArtifactOverlappingCollection({
   // Smooth desktop manual pan without activating preview
   const handlePan = (direction: "left" | "right") => {
     if (!containerRef.current) return;
+    hasUserInteractedRef.current = true;
     cancelWheelAnimation();
     markScrollActive();
     soundManager.playToggle(0.06);
@@ -519,6 +565,7 @@ export default function ArtifactOverlappingCollection({
   // Desktop Mouse Drag-to-pan
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!containerRef.current) return;
+    hasUserInteractedRef.current = true;
     cancelWheelAnimation();
     markScrollActive();
     setIsDragging(true);
@@ -569,6 +616,17 @@ export default function ArtifactOverlappingCollection({
       ...prev,
       [artifactId]: prev[artifactId] === specimenId ? null : specimenId,
     }));
+  };
+
+  const handlePinSpecimen = (artifactId: string, specimenId: string) => {
+    setSelectedSpecimenMap((prev) => {
+      if (prev[artifactId] === specimenId) return prev;
+      soundManager.playToggle(0.06);
+      return {
+        ...prev,
+        [artifactId]: specimenId,
+      };
+    });
   };
 
   const handleDesktopItemClick = (item: DisplayArtifact, index: number) => {
@@ -649,7 +707,7 @@ export default function ArtifactOverlappingCollection({
         <div
           ref={mobileContainerRef}
           onScroll={handleMobileScroll}
-          className="w-full flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-6 py-2"
+          className="w-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-6 py-2"
         >
           {displayItems.map((item, idx) => {
             const isCurrent = activeMobileIdx === idx;
@@ -660,6 +718,10 @@ export default function ArtifactOverlappingCollection({
               : item.specimens.find((s) => s.id === itemSelectedSpecId);
             const cardImg = itemActiveSpec?.images?.[0] || itemActiveSpec?.thumbnailImage || item.graphic;
             const artifactSequenceLabel = formatArtifactSequenceLabel(item.rawEntity, idx);
+            const mobileFrameDims = maskAsComingSoon
+              ? DEFAULT_ARTIFACT_DIMENSIONS
+              : getDimensions(cardImg);
+            const mobileFrameSize = getExhibitionFrameSize(mobileFrameDims, viewportWidth);
 
             return (
               <div
@@ -672,9 +734,14 @@ export default function ArtifactOverlappingCollection({
                 data-product-card="true"
                 data-preview-element="true"
                 data-artifact-index={idx}
-                className={`product-card artifact-card shrink-0 w-[78vw] max-w-[320px] snap-center aspect-[4/5] ${
-                  maskAsComingSoon ? "bg-white" : "bg-brand-surface"
-                } border-3 border-brand-text transition-all duration-300 relative cursor-pointer ${
+                data-orientation={mobileFrameSize.orientation}
+                style={{
+                  width: `${mobileFrameSize.width}px`,
+                  height: `${mobileFrameSize.height}px`,
+                }}
+                className={`product-card artifact-card shrink-0 snap-center overflow-hidden ${
+                  maskAsComingSoon ? "bg-white" : "bg-brand-bg"
+                } border-3 border-brand-text transition-[width,height,transform,box-shadow,opacity] duration-300 relative cursor-pointer ${
                   isCurrent
                     ? "shadow-[8px_8px_0px_#050505] scale-100 ring-2 ring-brand-accent"
                     : "shadow-[3px_3px_0px_#050505] opacity-80 scale-95"
@@ -687,13 +754,14 @@ export default function ArtifactOverlappingCollection({
                     variant="exhibition"
                   />
                 ) : (
-                  /* Central Artwork Graphic */
-                  <div className="w-full h-full relative p-4 flex items-center justify-center bg-brand-bg">
+                  /* Central Artwork Graphic — tight border around actual image, zero white banners */
+                  <div className="w-full h-full relative flex items-center justify-center bg-brand-bg overflow-hidden">
                     <img
                       src={cardImg}
                       alt={item.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain object-center select-none"
+                      onLoad={handleImageLoad(cardImg)}
+                      className="w-full h-full object-cover object-center block select-none"
                       loading="lazy"
                     />
 
@@ -926,6 +994,54 @@ export default function ArtifactOverlappingCollection({
   // Curated horizontal overlapping presentation of ARTIFACTS featuring their
   // Central Graphics with interactive separate specimen satellites & dossier.
   // =========================================================================
+  const overlapPx = viewportWidth >= 1280 ? 96 : viewportWidth >= 1024 ? 84 : 72;
+  const satelliteCardWidthPx = viewportWidth >= 1280 ? 176 : viewportWidth >= 1024 ? 168 : 152;
+  const satelliteCardHeightPx = viewportWidth >= 1280 ? 208 : viewportWidth >= 1024 ? 198 : 184;
+  const satelliteRowStepPx = viewportWidth >= 1280 ? 182 : viewportWidth >= 1024 ? 172 : 160;
+
+  // Compute balanced orientation slot sizes for track edge centering & active hover clearance
+  const getItemSlotSize = (it: DisplayArtifact) => {
+    const masked = Boolean(it.isComingSoon) && !isOwner;
+    const dims = masked ? DEFAULT_ARTIFACT_DIMENSIONS : getDimensions(it.graphic);
+    return getExhibitionFrameSize(dims, viewportWidth);
+  };
+
+  const firstSlotSize = getItemSlotSize(displayItems[0]);
+  const lastSlotSize = getItemSlotSize(displayItems[displayItems.length - 1]);
+
+  // If the centered artifact is currently previewing a wider specimen (e.g. horizontal cap on vertical artifact),
+  // add its horizontal overhang to neighbor parting distance so satellites never collide with adjacent cards.
+  let activeOverhangPx = 0;
+  if (activeIdx !== null && displayItems[activeIdx]) {
+    const activeItem = displayItems[activeIdx];
+    const activeMasked = Boolean(activeItem.isComingSoon) && !isOwner;
+    if (!activeMasked) {
+      const activeSlot = getItemSlotSize(activeItem);
+      const activeSelSpecId = selectedSpecimenMap[activeItem.id];
+      const activeSeq = buildSpecimenAngleSequence(activeItem.specimens, activeItem.graphic);
+      const activeAuto = activeSeq.length > 0 && !activeSelSpecId;
+      const activeAngle = activeAuto ? activeSeq[desktopHoverCycleIndex % activeSeq.length] : null;
+      const activeSpec = activeSelSpecId
+        ? activeItem.specimens.find((s) => s.id === activeSelSpecId) || null
+        : activeAngle
+          ? activeItem.specimens.find((s) => s.id === activeAngle.specimenId) || null
+          : null;
+      const activeImgUrl = activeAngle
+        ? activeAngle.image
+        : activeSpec?.images?.[0] || activeSpec?.thumbnailImage || activeItem.graphic;
+      const activeFrame = getExhibitionFrameSize(getDimensions(activeImgUrl), viewportWidth);
+      activeOverhangPx = Math.max(0, (activeFrame.width - activeSlot.width) / 2);
+    }
+  }
+  const activeHasSatellites =
+    activeIdx !== null &&
+    Boolean(displayItems[activeIdx]) &&
+    !(Boolean(displayItems[activeIdx].isComingSoon) && !isOwner) &&
+    displayItems[activeIdx].specimens.length > 0;
+  const baseNeighborDisplacement = activeHasSatellites
+    ? Math.round(satelliteCardWidthPx + overlapPx + activeOverhangPx + 22)
+    : Math.round(overlapPx + activeOverhangPx + 42);
+
   return (
     <div
       ref={sectionRef}
@@ -983,9 +1099,9 @@ export default function ArtifactOverlappingCollection({
           ref={trackRef}
           className="flex items-center min-w-max w-max"
           style={{
-            minHeight: "620px",
-            paddingLeft: "calc(50vw - 190px)",
-            paddingRight: "calc(50vw - 190px)",
+            minHeight: viewportWidth >= 1280 ? "620px" : viewportWidth >= 1024 ? "580px" : "530px",
+            paddingLeft: `calc(50vw - ${Math.round(firstSlotSize.width / 2)}px)`,
+            paddingRight: `calc(50vw - ${Math.round(lastSlotSize.width / 2)}px)`,
           }}
         >
           {displayItems.map((item, idx) => {
@@ -1019,6 +1135,14 @@ export default function ArtifactOverlappingCollection({
               ? currentAngleItem.image
               : activeSpecimen?.images?.[0] || activeSpecimen?.thumbnailImage || item.graphic;
 
+            // Exact natural-ratio dimensions calibrated to one optimal size per orientation
+            const slotSize = getItemSlotSize(item);
+            const frameDims = maskAsComingSoon ? DEFAULT_ARTIFACT_DIMENSIONS : getDimensions(currentImg);
+            const frameSize = maskAsComingSoon
+              ? slotSize
+              : getExhibitionFrameSize(frameDims, viewportWidth);
+            const isHorizontalFrame = frameSize.orientation === "horizontal";
+
             const setCalculation = calculateArtifactSetPrice(item.rawEntity as any, childSpecimens);
 
             // Centered artifact is prominently featured; neighboring artifacts part cleanly
@@ -1030,23 +1154,27 @@ export default function ArtifactOverlappingCollection({
 
             if (isCentered) {
               displacementX = 0;
-              targetScale = 1.05;
+              targetScale = 1.04;
               targetZ = 50;
-              targetY = -18;
+              targetY = -12;
               targetRotate = 0;
             } else if (activeIdx !== null && idx < activeIdx) {
               const distanceFactor = Math.max(0, activeIdx - idx - 1);
-              displacementX = -(260 + distanceFactor * 35);
+              displacementX = -(baseNeighborDisplacement + distanceFactor * 35);
               targetScale = 0.96;
               targetZ = 10 + idx;
               targetY = baseOffset.y + 4;
             } else if (activeIdx !== null && idx > activeIdx) {
               const distanceFactor = Math.max(0, idx - activeIdx - 1);
-              displacementX = +(260 + distanceFactor * 35);
+              displacementX = +(baseNeighborDisplacement + distanceFactor * 35);
               targetScale = 0.96;
               targetZ = 10 + idx;
               targetY = baseOffset.y + 4;
             }
+
+            const leftColCount = Math.ceil(childSpecimens.length / 2);
+            const rightColCount = Math.floor(childSpecimens.length / 2);
+            const satelliteOffsetFromCenter = Math.round(frameSize.width / 2) + 14;
 
             return (
               <motion.div
@@ -1105,25 +1233,31 @@ export default function ArtifactOverlappingCollection({
                   mass: 0.5,
                 }}
                 style={{
-                  marginLeft: idx === 0 ? "0px" : "-115px",
+                  width: `${slotSize.width}px`,
+                  height: `${slotSize.height}px`,
+                  marginLeft: idx === 0 ? "0px" : `-${overlapPx}px`,
                   zIndex: targetZ,
                 }}
                 data-artifact-card={isCentered ? "true" : undefined}
                 data-active-artifact={isCentered ? "true" : undefined}
                 data-artifact-index={idx}
+                data-orientation={frameSize.orientation}
                 data-specimen-card="true"
                 data-specimen-preview="true"
-                className={`product-card artifact-card relative shrink-0 w-[280px] sm:w-[330px] md:w-[370px] lg:w-[410px] aspect-[3/4] cursor-pointer ${
-                  idx !== 0 ? "sm:-ml-[140px] md:-ml-[165px] lg:-ml-[190px]" : ""
-                }`}
+                className="product-card artifact-card relative shrink-0 flex items-center justify-center cursor-pointer"
               >
-                {/* PHYSICAL 3:4 ARTIFACT FRAME */}
+                {/* PHYSICAL ORIENTATION-MATCHED ARTIFACT FRAME — hugs actual image with zero white banners */}
                 <div
                   data-preview-canvas="true"
                   data-specimen-preview="true"
-                  className={`w-full h-full relative overflow-hidden flex items-center justify-center ${
+                  data-orientation={frameSize.orientation}
+                  style={{
+                    width: `${frameSize.width}px`,
+                    height: `${frameSize.height}px`,
+                  }}
+                  className={`relative shrink-0 overflow-hidden flex items-center justify-center ${
                     maskAsComingSoon ? "bg-white" : "bg-brand-bg"
-                  } border-2 border-brand-text rounded-none transition-all duration-300 ${
+                  } border-2 border-brand-text rounded-none transition-[width,height,box-shadow] duration-300 ease-out ${
                     isCentered
                       ? "shadow-[10px_10px_0px_#050505,0_0_0_1.5px_#ff4500] opacity-100"
                       : "shadow-[5px_5px_0px_#050505] opacity-100"
@@ -1145,18 +1279,19 @@ export default function ArtifactOverlappingCollection({
                         src={currentImg}
                         alt={item.name}
                         referrerPolicy="no-referrer"
-                        initial={{ scale: 0.92, y: 5 }}
-                        animate={{ 
-                          scale: 1, 
-                          y: 0,
+                        onLoad={handleImageLoad(currentImg)}
+                        initial={{ opacity: 0.88, scale: 1.02 }}
+                        animate={{
+                          opacity: 1,
+                          scale: 1,
                           transition: {
                             type: "spring",
                             stiffness: 650,
-                            damping: 26,
-                            mass: 0.4
-                          }
+                            damping: 28,
+                            mass: 0.4,
+                          },
                         }}
-                        className="w-full h-full object-contain object-center select-none pointer-events-none p-0 sm:p-1"
+                        className="w-full h-full object-cover object-center block select-none pointer-events-none"
                         loading="lazy"
                       />
 
@@ -1264,11 +1399,13 @@ export default function ArtifactOverlappingCollection({
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: 24, opacity: 0 }}
                         transition={{ duration: 0.16, ease: "easeOut" }}
-                        className="absolute inset-x-0 bottom-0 z-30 p-3.5 bg-brand-surface/95 backdrop-blur-md text-brand-text border-t-3 border-brand-text shadow-[0_-6px_20px_rgba(0,0,0,0.25)] flex flex-col justify-between gap-2.5 font-mono"
+                        className={`absolute inset-x-0 bottom-0 z-30 bg-brand-surface/95 backdrop-blur-md text-brand-text border-t-3 border-brand-text shadow-[0_-6px_20px_rgba(0,0,0,0.25)] flex flex-col justify-between font-mono ${
+                          isHorizontalFrame ? "p-2.5 gap-1.5" : "p-3.5 gap-2.5"
+                        }`}
                         onClick={(e) => e.stopPropagation()}
                       >
                       {/* Upper Identification Section */}
-                      <div className="space-y-1">
+                      <div className={isHorizontalFrame ? "space-y-0.5" : "space-y-1"}>
                         <div className="flex items-center justify-between text-[8.5px] text-brand-accent font-black uppercase tracking-widest border-b border-brand-text/20 pb-1">
                           <span className="flex items-center gap-1">
                             <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
@@ -1294,7 +1431,9 @@ export default function ArtifactOverlappingCollection({
                           </span>
                         </div>
 
-                        <p className="text-[9.5px] font-bold text-brand-text/80 uppercase tracking-wide line-clamp-2 leading-tight border-l-2 border-brand-accent pl-2">
+                        <p className={`text-[9.5px] font-bold text-brand-text/80 uppercase tracking-wide leading-tight border-l-2 border-brand-accent pl-2 ${
+                          isHorizontalFrame ? "line-clamp-1" : "line-clamp-2"
+                        }`}>
                           {item.concept || item.symbolicTagline || "Steadfast conviction materialized across multiple physical media."}
                         </p>
                       </div>
@@ -1353,13 +1492,17 @@ export default function ArtifactOverlappingCollection({
                 <AnimatePresence>
                   {isCentered && !maskAsComingSoon && childSpecimens.length > 0 && (
                     <>
-                      {/* Architectural Header floating above card */}
+                      {/* Architectural Header floating directly above the active image frame */}
                       <motion.div
                         initial={{ opacity: 0, y: -6 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute -top-10 inset-x-0 flex items-center justify-between pointer-events-none z-40 px-2 font-mono"
+                        style={{
+                          top: `calc(50% - ${Math.round(frameSize.height / 2) + 34}px)`,
+                          width: `${frameSize.width}px`,
+                        }}
+                        className="absolute left-1/2 -translate-x-1/2 flex items-center justify-between pointer-events-none z-40 px-1 font-mono transition-[top,width] duration-300 ease-out"
                       >
                         <div className="flex items-center gap-1.5 bg-brand-bg/95 border border-brand-text/50 px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505]">
                           <span className="w-1.5 h-1.5 bg-brand-accent inline-block animate-pulse" />
@@ -1378,11 +1521,19 @@ export default function ArtifactOverlappingCollection({
                         )}
                       </motion.div>
 
-                      {/* Orbiting Satellite Cards */}
+                      {/* Orbiting Satellite Cards — balanced vertically around card midpoint */}
                       {childSpecimens.map((spec, specIdx) => {
                         const scatter = SPECIMEN_SCATTER_OFFSETS[specIdx % SPECIMEN_SCATTER_OFFSETS.length];
                         const isSelected = selectedSpecId === spec.id;
                         const specImg = spec.images?.[0] || spec.thumbnailImage || item.graphic;
+                        const isLeftCol = specIdx % 2 === 0;
+                        const rowIdx = Math.floor(specIdx / 2);
+                        const colCount = isLeftCol ? leftColCount : rightColCount;
+                        const totalColHeight = (colCount - 1) * satelliteRowStepPx + satelliteCardHeightPx;
+                        const staggerY = isLeftCol ? -6 : 8;
+                        const topOffsetPx = Math.round(
+                          -totalColHeight / 2 + rowIdx * satelliteRowStepPx + staggerY
+                        );
 
                         return (
                           <motion.button
@@ -1404,23 +1555,24 @@ export default function ArtifactOverlappingCollection({
                               if (isDragging || isScrollingRef.current) {
                                 return;
                               }
-                              handleSelectSpecimen(item.id, spec.id);
+                              handlePinSpecimen(item.id, spec.id);
                             }}
                             onClick={(e) => {
                               handleSelectSpecimen(item.id, spec.id, e);
                             }}
                             style={{
                               position: "absolute",
-                              left: scatter.x.includes("%") ? scatter.x : undefined,
-                              right: !scatter.x.includes("%") && !scatter.x.startsWith("-") ? scatter.x : undefined,
-                              top: scatter.y,
-                              marginLeft: !scatter.x.includes("%") && scatter.x.startsWith("-") ? scatter.x : undefined,
+                              width: `${satelliteCardWidthPx}px`,
+                              height: `${satelliteCardHeightPx}px`,
+                              right: isLeftCol ? `calc(50% + ${satelliteOffsetFromCenter}px)` : undefined,
+                              left: !isLeftCol ? `calc(50% + ${satelliteOffsetFromCenter}px)` : undefined,
+                              top: `calc(50% + ${topOffsetPx}px)`,
                               pointerEvents: "auto",
                             }}
                             data-product-card="true"
                             data-specimen-card="true"
                             data-specimen-preview="true"
-                            className={`product-card specimen-card w-38 sm:w-44 h-52 sm:h-56 z-40 bg-brand-surface border-2 transition-colors p-2 flex flex-col justify-between shadow-[4px_4px_0px_#050505] cursor-pointer text-left ${
+                            className={`product-card specimen-card z-40 bg-brand-surface border-2 transition-[left,right,border-color,box-shadow] duration-300 ease-out p-2 flex flex-col justify-between shadow-[4px_4px_0px_#050505] cursor-pointer text-left ${
                               isSelected
                                 ? "border-brand-accent ring-2 ring-brand-accent bg-brand-surface shadow-[6px_6px_0px_#ff4500]"
                                 : "border-brand-text hover:border-brand-accent hover:shadow-[6px_6px_0px_#050505]"
@@ -1428,7 +1580,7 @@ export default function ArtifactOverlappingCollection({
                             title={`Hover or click to preview ${spec.medium}`}
                           >
                             {/* Product Mockup Image Container */}
-                            <div data-preview-canvas="true" data-specimen-preview="true" className="w-full h-30 sm:h-34 bg-brand-bg overflow-hidden flex items-center justify-center border border-brand-text/30 relative">
+                            <div data-preview-canvas="true" data-specimen-preview="true" className="w-full flex-1 min-h-0 bg-brand-bg overflow-hidden flex items-center justify-center border border-brand-text/30 relative">
                               <img
                                 src={specImg}
                                 alt={spec.medium}
