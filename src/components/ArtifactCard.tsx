@@ -431,11 +431,26 @@ export default function ArtifactCard({
             </span>
           </div>
           
-          <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
-            {maskAsComingSoon
-              ? (artifact.launchAnnouncement || artifact.shortDescription || artifact.concept || "Upcoming archival artifact release announcement.")
-              : (artifact.shortDescription || artifact.concept || artifact.symbolicTagline || "Steadfast conviction materialized across multiple physical media.")}
-          </p>
+          {(() => {
+            const cleanCopy = (val?: string) => {
+              const trimmed = (val || "").trim();
+              if (!trimmed) return "";
+              const norm = trimmed.toLowerCase().replace(/\.+$/, "").trim();
+              const artName = (artifact.name || "").trim().toLowerCase();
+              if (norm === "symbolic artifact" || (artName && norm === `${artName} symbolic artifact`)) {
+                return "";
+              }
+              return trimmed;
+            };
+            const summary = maskAsComingSoon
+              ? (cleanCopy(artifact.launchAnnouncement) || cleanCopy(artifact.shortDescription) || cleanCopy(artifact.concept) || "Upcoming archival artifact release announcement.")
+              : (cleanCopy(artifact.shortDescription) || cleanCopy(artifact.concept) || cleanCopy(artifact.symbolicTagline));
+            return summary ? (
+              <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
+                {summary}
+              </p>
+            ) : null;
+          })()}
         </div>
 
         {/* Inside Specimen Selector: Shown IFF side-specimens-preview is null AND screen resolution is mobile phone size */}

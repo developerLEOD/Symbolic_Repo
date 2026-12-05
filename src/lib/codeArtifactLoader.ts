@@ -193,7 +193,7 @@ function buildArtifactModel(
     id: artifactId,
     artifactId: data.artifactId || `SYM-${artifactFolder.toUpperCase()}`,
     name: artifactName,
-    shortDescription: data.shortDescription || `${artifactName} symbolic artifact.`,
+    shortDescription: data.shortDescription || "",
     description: data.description || data.shortDescription || "",
     concept: data.concept || "",
     graphic: folderImg,
