@@ -1287,9 +1287,13 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
         const data = await resp.json();
         if (resp.ok) {
           if (data?.folder) resolvedFolder = data.folder;
-          if (data?.graphicUrl && data?.savedGraphicFilename) {
-            resolvedGraphic = data.graphicUrl;
-            registerImageFilename(data.graphicUrl, data.savedGraphicFilename);
+          if (data?.savedGraphicFilename) {
+            if (data?.graphicUrl) {
+              resolvedGraphic = data.graphicUrl;
+            }
+            if (resolvedGraphic) {
+              registerImageFilename(resolvedGraphic, data.savedGraphicFilename);
+            }
           }
           if (data?.github) recordGitHubSyncResult(data.github, `save artifact (${resolvedFolder})`);
         } else {
@@ -1299,8 +1303,12 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
           );
         }
       } else {
+        const errMsg =
+          resp.status === 413
+            ? "Image upload exceeds the 4.5MB serverless request limit. Use a smaller image file."
+            : `Server API unavailable (HTTP ${resp.status}).`;
         recordGitHubSyncResult(
-          { enabled: false, committed: false, error: `Server API unavailable (HTTP ${resp.status}).` },
+          { enabled: resp.status === 413, committed: false, error: errMsg },
           `save artifact (${folder})`
         );
       }
@@ -1480,8 +1488,12 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
           );
         }
       } else {
+        const errMsg =
+          resp.status === 413
+            ? "Upload exceeds the 4.5MB serverless request limit. Save fewer or smaller images at once."
+            : `Server API unavailable (HTTP ${resp.status}).`;
         recordGitHubSyncResult(
-          { enabled: false, committed: false, error: `Server API unavailable (HTTP ${resp.status}).` },
+          { enabled: resp.status === 413, committed: false, error: errMsg },
           `save specimen`
         );
       }
@@ -1532,6 +1544,18 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
 export async function deleteSpecimen(specimenId: string): Promise<void> {
   const spec = getCachedSpecimens().find((s) => s.id === specimenId);
   const loc = getSpecimenFolderForId(specimenId);
+  const parentArt = spec
+    ? getCachedArtifacts().find(
+        (a) => a.id === spec.parentArtifactId || a.artifactId === spec.parentArtifactId
+      )
+    : undefined;
+  const fallbackArtFolder =
+    loc?.artifactFolder ||
+    (parentArt ? getArtifactFolderSlug(parentArt) : undefined) ||
+    (spec?.parentArtifactId ? getArtifactFolderForId(spec.parentArtifactId) : undefined);
+  const fallbackSpecFolder =
+    loc?.specimenFolder ||
+    (spec ? slugifyFolderName(spec.medium || spec.sku || spec.id, "") : undefined);
 
   if (typeof window !== "undefined") {
     try {
@@ -1541,8 +1565,8 @@ export async function deleteSpecimen(specimenId: string): Promise<void> {
           method: "DELETE",
           body: JSON.stringify({
             id: specimenId,
-            artifactFolder: loc?.artifactFolder,
-            specimenFolder: loc?.specimenFolder,
+            artifactFolder: fallbackArtFolder,
+            specimenFolder: fallbackSpecFolder,
           }),
         },
         { "Content-Type": "application/json" }

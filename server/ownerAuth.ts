@@ -38,16 +38,21 @@ function getFirebaseWebApiKey(): string | null {
     cachedFirebaseApiKey = process.env.FIREBASE_WEB_API_KEY.trim();
     return cachedFirebaseApiKey;
   }
-  try {
-    const cfgPath = path.resolve(__dirname, "..", "firebase-applet-config.json");
-    if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
-      if (typeof parsed?.apiKey === "string" && parsed.apiKey.trim()) {
-        cachedFirebaseApiKey = parsed.apiKey.trim();
-        return cachedFirebaseApiKey;
+  const candidates = [
+    path.resolve(__dirname, "..", "firebase-applet-config.json"),
+    path.resolve(process.cwd(), "firebase-applet-config.json"),
+  ];
+  for (const cfgPath of candidates) {
+    try {
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        if (typeof parsed?.apiKey === "string" && parsed.apiKey.trim()) {
+          cachedFirebaseApiKey = parsed.apiKey.trim();
+          return cachedFirebaseApiKey;
+        }
       }
-    }
-  } catch {}
+    } catch {}
+  }
   return null;
 }
 

@@ -15,6 +15,7 @@ export interface GitHubSyncStatus {
   owner?: string | null;
   repo?: string | null;
   branch: string;
+  runtimeMode?: "serverless" | "local";
   missing?: string[];
   configError?: string;
   verified?: boolean;
@@ -146,7 +147,10 @@ export async function fetchGitHubSyncStatus(verify: boolean = false): Promise<Gi
         configured: false,
         branch: "main",
         verified: false,
-        error: "Server API unavailable (static host mode). Use COPY JSON or deploy server.ts.",
+        error:
+          resp.status >= 500
+            ? `Server API error (HTTP ${resp.status}). Check your Vercel Function logs and environment variables.`
+            : "Server API unavailable (static host mode). Deploy the /api/index.ts function + vercel.json rewrite, or use COPY JSON.",
       };
     }
     const data = await resp.json();

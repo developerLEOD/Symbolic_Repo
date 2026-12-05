@@ -85,6 +85,18 @@ export async function uploadHeroGraphicFile(
           "upload hero graphic"
         );
       }
+    } else if (!res.ok) {
+      recordGitHubSyncResult(
+        {
+          enabled: res.status === 413,
+          committed: false,
+          error:
+            res.status === 413
+              ? "Hero graphic exceeds the 4.5MB serverless upload limit. Use a smaller image."
+              : `Hero upload failed (HTTP ${res.status}).`,
+        },
+        "upload hero graphic"
+      );
     }
   } catch (err: any) {
     console.warn("Could not save to /api/upload-hero-graphic, falling back to dataUrl:", err);

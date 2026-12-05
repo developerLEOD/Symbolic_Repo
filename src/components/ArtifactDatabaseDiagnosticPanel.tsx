@@ -357,14 +357,25 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                     </span>
                   </div>
                   <div className="text-[8.5px] text-brand-text/65">
-                    Syncs <code>src/Artifacts/*</code>, <code>hero-config.json</code>,{" "}
-                    <code>coming-soon-config.json</code> &amp; uploaded hero graphics.
+                    {ghStatus.runtimeMode === "serverless" ? (
+                      <>
+                        Live serverless mode: every Studio save or delete commits directly to GitHub
+                        and triggers a site redeploy (~30–60s).
+                      </>
+                    ) : (
+                      <>
+                        Syncs <code>src/Artifacts/*</code>, <code>hero-config.json</code>,{" "}
+                        <code>coming-soon-config.json</code> &amp; uploaded hero graphics.
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (
                 <div className="text-[9px] font-mono text-brand-text/80 space-y-1">
                   <p>
-                    Saving writes locally only until server env vars are set
+                    {ghStatus?.runtimeMode === "serverless"
+                      ? "Add server environment variables in Vercel Project Settings → Environment Variables and redeploy"
+                      : "Saving writes locally only until server env vars are set"}
                     {ghStatus?.missing && ghStatus.missing.length > 0
                       ? `: ${ghStatus.missing.join(", ")}`
                       : " (GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH)"}
@@ -488,28 +499,40 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   disabled={isCheckingGh || isPushingGh}
                   onClick={handleVerifyGitHub}
                   className="px-2.5 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Verify server GITHUB_TOKEN write permission and check pending file diff"
+                  title={
+                    ghStatus?.runtimeMode === "serverless"
+                      ? "Verify server GITHUB_TOKEN write permission against GitHub"
+                      : "Verify server GITHUB_TOKEN write permission and check pending file diff"
+                  }
                 >
                   <RefreshCw size={10} className={isCheckingGh ? "animate-spin" : ""} />
-                  <span>{isCheckingGh ? "CHECKING..." : "VERIFY & CHECK DIFF"}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isPushingGh || !ghStatus?.configured}
-                  onClick={handlePushAllToGitHub}
-                  className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Push all changed /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
-                >
-                  <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
                   <span>
-                    {isPushingGh
-                      ? syncProgress && syncProgress.total > 0
-                        ? `PUSHING (${syncProgress.completed}/${syncProgress.total})...`
-                        : "PUSHING..."
-                      : "PUSH ALL TO GITHUB"}
+                    {isCheckingGh
+                      ? "CHECKING..."
+                      : ghStatus?.runtimeMode === "serverless"
+                      ? "VERIFY GITHUB"
+                      : "VERIFY & CHECK DIFF"}
                   </span>
                 </button>
+
+                {ghStatus?.runtimeMode !== "serverless" && (
+                  <button
+                    type="button"
+                    disabled={isPushingGh || !ghStatus?.configured}
+                    onClick={handlePushAllToGitHub}
+                    className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Push all changed /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
+                  >
+                    <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
+                    <span>
+                      {isPushingGh
+                        ? syncProgress && syncProgress.total > 0
+                          ? `PUSHING (${syncProgress.completed}/${syncProgress.total})...`
+                          : "PUSHING..."
+                        : "PUSH ALL TO GITHUB"}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 

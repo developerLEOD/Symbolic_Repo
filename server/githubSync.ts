@@ -432,6 +432,7 @@ async function fetchRemoteTreeSnapshot(
 }
 
 function collectLocalWorkspaceFiles(workspaceRoot: string): {
+  hasArtifactsDir: boolean;
   upserts: PreparedUpsert[];
   localArtifactPaths: Set<string>;
   localArtifactFolders: Set<string>;
@@ -443,7 +444,8 @@ function collectLocalWorkspaceFiles(workspaceRoot: string): {
   const localSpecimenFolders = new Set<string>();
 
   const artifactsRoot = path.resolve(workspaceRoot, "src", "Artifacts");
-  if (fs.existsSync(artifactsRoot)) {
+  const hasArtifactsDir = fs.existsSync(artifactsRoot);
+  if (hasArtifactsDir) {
     const artEntries = fs.readdirSync(artifactsRoot, { withFileTypes: true });
     for (const artEntry of artEntries) {
       if (!artEntry.isDirectory() || artEntry.name.startsWith("_") || artEntry.name.startsWith(".")) {
@@ -523,7 +525,7 @@ function collectLocalWorkspaceFiles(workspaceRoot: string): {
     }
   }
 
-  return { upserts, localArtifactPaths, localArtifactFolders, localSpecimenFolders };
+  return { hasArtifactsDir, upserts, localArtifactPaths, localArtifactFolders, localSpecimenFolders };
 }
 
 function computeWorkspaceDeletes(
@@ -668,31 +670,35 @@ export async function verifyGitHubAccess(workspaceRoot?: string): Promise<GitHub
   let diff: GitHubWorkspaceDiffSummary | undefined;
   if (workspaceRoot) {
     const local = collectLocalWorkspaceFiles(workspaceRoot);
-    const toUpload: string[] = [];
-    let inSyncCount = 0;
-    for (const item of local.upserts) {
-      const remoteSha = treeResult.snapshot.blobShaByPath.get(item.repoPath);
-      if (remoteSha && remoteSha === item.blobSha) {
-        inSyncCount++;
-      } else {
-        toUpload.push(item.repoPath);
+    if (local.hasArtifactsDir || local.upserts.length > 0) {
+      const toUpload: string[] = [];
+      let inSyncCount = 0;
+      for (const item of local.upserts) {
+        const remoteSha = treeResult.snapshot.blobShaByPath.get(item.repoPath);
+        if (remoteSha && remoteSha === item.blobSha) {
+          inSyncCount++;
+        } else {
+          toUpload.push(item.repoPath);
+        }
       }
+      const toDelete = local.hasArtifactsDir
+        ? computeWorkspaceDeletes(
+            treeResult.snapshot.blobShaByPath,
+            local.localArtifactPaths,
+            local.localArtifactFolders,
+            local.localSpecimenFolders
+          )
+        : [];
+      diff = {
+        totalLocal: local.upserts.length,
+        inSyncCount,
+        toUploadCount: toUpload.length,
+        toDeleteCount: toDelete.length,
+        toUpload: toUpload.slice(0, 40),
+        toDelete: toDelete.slice(0, 40),
+        truncated: treeResult.snapshot.truncated,
+      };
     }
-    const toDelete = computeWorkspaceDeletes(
-      treeResult.snapshot.blobShaByPath,
-      local.localArtifactPaths,
-      local.localArtifactFolders,
-      local.localSpecimenFolders
-    );
-    diff = {
-      totalLocal: local.upserts.length,
-      inSyncCount,
-      toUploadCount: toUpload.length,
-      toDeleteCount: toDelete.length,
-      toUpload: toUpload.slice(0, 40),
-      toDelete: toDelete.slice(0, 40),
-      truncated: treeResult.snapshot.truncated,
-    };
   }
 
   // Real write-permission probe (creates a harmless unreferenced 1-byte blob; never touches any branch or commit)
@@ -1206,6 +1212,16 @@ export async function syncWorkspaceToGitHub(
     });
 
     const local = collectLocalWorkspaceFiles(workspaceRoot);
+    if (!local.hasArtifactsDir) {
+      return {
+        enabled: true,
+        committed: false,
+        branch: config.branch,
+        error:
+          "Bulk workspace push is only available when running with a local src/Artifacts directory. On live serverless hosting (Vercel), each Studio save/delete commits directly to GitHub automatically.",
+        timestamp: Date.now(),
+      };
+    }
 
     const runAttempt = async (): Promise<{
       result: GitHubCommitResult;
