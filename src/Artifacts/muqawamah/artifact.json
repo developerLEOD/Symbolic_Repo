@@ -15,10 +15,9 @@
   "tags": [
     "Series 01"
   ],
-  "status": "coming_soon",
-  "isComingSoon": true,
+  "status": "published",
   "launchDate": "SERIES 01 // RELEASING SOON",
+  "previewGraphic": "Thumbnail.webp",
   "order": 999,
-  "setDiscountPercentage": 10,
-  "previewGraphic": "Thumbnail.webp"
+  "setDiscountPercentage": 10
 }
