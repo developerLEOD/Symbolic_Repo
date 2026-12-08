@@ -68,9 +68,86 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == userId || isOwner());
     }
     
-    // Orders: anyone can create, authenticated users can read their own orders, owners can read/manage all
+    function isValidOrderId(orderId) {
+      return orderId.size() >= 1 &&
+             orderId.size() <= 128 &&
+             orderId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCustomerInfo(info) {
+      return info is map &&
+             info.keys().hasAll(['firstName', 'email']) &&
+             info.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'zip', 'country']) &&
+             info.firstName is string && info.firstName.size() >= 1 && info.firstName.size() <= 80 &&
+             (!('lastName' in info) || (info.lastName is string && info.lastName.size() <= 80)) &&
+             info.email is string && info.email.size() >= 1 && info.email.size() <= 128 &&
+             (!('phone' in info) || (info.phone is string && info.phone.size() <= 40)) &&
+             (!('address' in info) || (info.address is string && info.address.size() <= 300)) &&
+             (!('city' in info) || (info.city is string && info.city.size() <= 80)) &&
+             (!('zip' in info) || (info.zip is string && info.zip.size() <= 24)) &&
+             (!('country' in info) || (info.country is string && info.country.size() <= 80));
+    }
+
+    function isValidCustomerOrderCreate(data) {
+      return data.keys().hasAll(['items', 'subtotal', 'total', 'status', 'createdAt', 'customerInfo', 'userId']) &&
+             data.keys().hasOnly([
+               'orderNumber',
+               'userId',
+               'items',
+               'subtotal',
+               'shipping',
+               'discount',
+               'total',
+               'totalSavings',
+               'isComplimentaryShipping',
+               'status',
+               'paymentMethod',
+               'paymentStatus',
+               'paymentChannel',
+               'paymentReference',
+               'customerNotes',
+               'referralCode',
+               'referrerUid',
+               'isReferrerReward',
+               'whatsappVerification',
+               'source',
+               'createdAt',
+               'updatedAt',
+               'customerInfo'
+             ]) &&
+             data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             (!('orderNumber' in data) || (data.orderNumber is string && data.orderNumber.size() <= 40)) &&
+             data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             (!('shipping' in data) || (data.shipping is number && data.shipping >= 0)) &&
+             (!('discount' in data) || (data.discount is number && data.discount >= 0)) &&
+             data.total is number && data.total >= 0 &&
+             (!('totalSavings' in data) || (data.totalSavings is number && data.totalSavings >= 0)) &&
+             (!('isComplimentaryShipping' in data) || data.isComplimentaryShipping is bool) &&
+             data.status in ['pending', 'pending_wa_verification'] &&
+             (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 64 && data.paymentMethod in ['cod', 'bank_transfer', 'whatsapp_interaction'])) &&
+             (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'awaiting_confirmation']) &&
+             (!('paymentChannel' in data) || data.paymentChannel in ['COD', 'IBFT', 'Meezan', 'Raast', 'Nayapay', 'Other']) &&
+             (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120)) &&
+             (!('customerNotes' in data) || (data.customerNotes is string && data.customerNotes.size() <= 1000)) &&
+             (!('referralCode' in data) || data.referralCode == null || (data.referralCode is string && data.referralCode.size() <= 64)) &&
+             (!('referrerUid' in data) || data.referrerUid == null || (data.referrerUid is string && data.referrerUid.size() <= 128)) &&
+             (!('isReferrerReward' in data) || data.isReferrerReward is bool) &&
+             (!('source' in data) || data.source == 'web_checkout') &&
+             (!('whatsappVerification' in data) || (
+               data.whatsappVerification is map &&
+               data.whatsappVerification.keys().hasOnly(['status', 'paymentChannel']) &&
+               data.whatsappVerification.status == 'unverified' &&
+               (!('paymentChannel' in data.whatsappVerification) || data.whatsappVerification.paymentChannel in ['COD', 'IBFT', 'Meezan', 'Raast', 'Nayapay', 'Other'])
+             )) &&
+             data.createdAt is number &&
+             (!('updatedAt' in data) || data.updatedAt is number) &&
+             isValidCustomerInfo(data.customerInfo);
+    }
+
+    // Orders: website customers create their own validated pending orders; owners manage all via Studio
     match /orders/{orderId} {
-      allow create: if true;
+      allow create: if isOwner() || (request.auth != null && isValidOrderId(orderId) && isValidCustomerOrderCreate(request.resource.data));
       allow read: if isOwner();
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       allow read: if request.auth != null && request.auth.token.email != null && resource.data.customerInfo.email == request.auth.token.email;

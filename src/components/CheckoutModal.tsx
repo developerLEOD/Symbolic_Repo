@@ -19,14 +19,20 @@ import {
   Clock,
   Smartphone
 } from "lucide-react";
+import {
+  Banknote,
+  Building2,
+} from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { CartItem, ReferralSettings } from "../types";
+import { CartItem, OrderPaymentChannel, ReferralSettings } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { useAuth } from "../lib/AuthContext";
-import { collection, addDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import {
+  createOrderRecord,
+  formatPaymentMethodLabel,
+} from "../lib/orderService";
+import { isFirestoreQuotaExceeded, isQuotaError } from "../lib/firestoreCircuitBreaker";
 import { 
-  getReferralSettings, 
   subscribeReferralSettings,
   validateReferralCode, 
   recordReferralUsage,
@@ -37,25 +43,39 @@ import { calculateFinancialValuation } from "../lib/financialValuation";
 import { 
   buildWhatsAppOrderDirective, 
   getWhatsAppUrl, 
-  openWhatsAppChat,
   OrderSnapshotData,
-  STUDIO_WHATSAPP_DISPLAY,
   STUDIO_WHATSAPP_LOCAL_DISPLAY
 } from "../lib/whatsappService";
+import { invalidateUserOrdersCache } from "./UserProfileModal";
 
 interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
   items: CartItem[];
   onClearCart: () => void;
+  onViewOrders?: () => void;
   onOpenAuth?: (mode?: "signin" | "signup", customNotice?: string) => void;
 }
 
-export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onOpenAuth }: CheckoutModalProps) {
+type CheckoutPaymentMethod = "cod" | "bank_transfer" | "whatsapp_interaction";
+
+const BANK_TRANSFER_CHANNELS: OrderPaymentChannel[] = [
+  "IBFT",
+  "Raast",
+  "Nayapay",
+  "Meezan",
+  "Other",
+];
+
+export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onViewOrders, onOpenAuth }: CheckoutModalProps) {
   const { user, userProfile, signInWithGoogle } = useAuth();
   const [step, setStep] = useState<"details" | "shipping" | "payment" | "success">("details");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
+  const [savedOrderDocId, setSavedOrderDocId] = useState("");
+  const [savedLocallyOnly, setSavedLocallyOnly] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
   const [completedOrderSnapshot, setCompletedOrderSnapshot] = useState<OrderSnapshotData | null>(null);
   const [showDirectivePreview, setShowDirectivePreview] = useState(false);
@@ -68,7 +88,22 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
     }
   };
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    email: string;
+    firstName: string;
+    lastName: string;
+    houseNo: string;
+    street: string;
+    suburb: string;
+    city: string;
+    zip: string;
+    country: string;
+    phone: string;
+    customerNotes: string;
+    paymentMethod: CheckoutPaymentMethod;
+    paymentChannel: OrderPaymentChannel;
+    paymentReference: string;
+  }>({
     email: "",
     firstName: "",
     lastName: "",
@@ -79,7 +114,10 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
     zip: "",
     country: "Pakistan",
     phone: "",
-    paymentMethod: "whatsapp"
+    customerNotes: "",
+    paymentMethod: "cod",
+    paymentChannel: "IBFT",
+    paymentReference: ""
   });
 
   // Auto-fill from authenticated user profile
@@ -229,7 +267,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    if (validationError) setValidationError(null);
+    if (submitError) setSubmitError(null);
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
@@ -256,6 +296,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
       isComplimentaryShipping: valuation.isComplimentaryShipping,
       referralCode: appliedReferral?.code || null,
       referralDiscountPercentage: valuation.referralDiscountPercentage,
+      paymentMethod: formData.paymentMethod,
+      paymentMethodLabel: formatPaymentMethodLabel(formData.paymentMethod),
+      paymentChannel: formData.paymentMethod === "cod" ? "COD" : formData.paymentChannel,
+      paymentReference: formData.paymentReference.trim() || undefined,
+      customerNotes: formData.customerNotes.trim() || undefined,
       customerInfo: {
         firstName: formData.firstName,
         lastName: formData.lastName,
@@ -276,11 +321,6 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
     return buildWhatsAppOrderDirective(snapshot);
   };
 
-  const handleSendWhatsAppOrder = (overrideOrderNo?: string, explicitSnapshot?: OrderSnapshotData) => {
-    const message = generateWhatsAppMessage(overrideOrderNo, explicitSnapshot);
-    openWhatsAppChat(message);
-  };
-
   const handleCopyDirective = (overrideOrderNo?: string, explicitSnapshot?: OrderSnapshotData) => {
     const message = generateWhatsAppMessage(overrideOrderNo, explicitSnapshot);
     navigator.clipboard.writeText(message);
@@ -290,6 +330,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
 
   const handleCompleteOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
 
     if (!user) {
       setIsSubmitting(false);
@@ -299,11 +340,25 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
       return;
     }
 
+    if (items.length === 0) {
+      setSubmitError("Your custody ledger is empty. Add a specimen before submitting an order.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     const randomOrderNo = "SYM-" + Math.floor(100000 + Math.random() * 900000);
-    
-    // Capture full, immutable snapshot before anything is altered or cleared
+    const trimmedRef = formData.paymentMethod === "bank_transfer" ? formData.paymentReference.trim().slice(0, 120) : "";
+    const trimmedNotes = formData.customerNotes.trim().slice(0, 1000);
+    const chosenChannel: OrderPaymentChannel =
+      formData.paymentMethod === "cod"
+        ? "COD"
+        : formData.paymentMethod === "bank_transfer"
+        ? formData.paymentChannel
+        : "IBFT";
+    const isOptionalWa = formData.paymentMethod === "whatsapp_interaction";
+
+    // Capture full, immutable snapshot before cart is cleared
     const orderSnapshot: OrderSnapshotData = {
       orderNumber: randomOrderNo,
       items: [...items],
@@ -315,28 +370,34 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
       isComplimentaryShipping: valuation.isComplimentaryShipping,
       referralCode: appliedReferral?.code || null,
       referralDiscountPercentage: valuation.referralDiscountPercentage,
+      paymentMethod: formData.paymentMethod,
+      paymentMethodLabel: formatPaymentMethodLabel(formData.paymentMethod),
+      paymentChannel: chosenChannel,
+      paymentReference: trimmedRef || undefined,
+      customerNotes: trimmedNotes || undefined,
       customerInfo: {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
-        phone: formData.phone,
-        houseNo: formData.houseNo,
-        street: formData.street,
-        suburb: formData.suburb,
-        city: formData.city,
-        zip: formData.zip,
-        country: formData.country
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        houseNo: formData.houseNo.trim(),
+        street: formData.street.trim(),
+        suburb: formData.suburb.trim(),
+        city: formData.city.trim(),
+        zip: formData.zip.trim(),
+        country: formData.country.trim() || "Pakistan"
       }
     };
 
-    // Retain completed order snapshot in state immediately
-    setCompletedOrderSnapshot(orderSnapshot);
-    setOrderNumber(randomOrderNo);
+    const addressLine = [
+      formData.houseNo.trim(),
+      formData.street.trim(),
+      formData.suburb.trim()
+    ].filter(Boolean).join(", ");
 
-    // Construct structured order data
-    const orderData = {
+    const orderPayload = {
       orderNumber: randomOrderNo,
-      userId: user ? user.uid : null,
+      userId: user.uid,
       items: [...items],
       subtotal: valuation.subtotal,
       shipping: valuation.shippingFee,
@@ -347,67 +408,91 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
       referralCode: appliedReferral ? appliedReferral.code : null,
       referrerUid: appliedReferral?.referrerUid || null,
       isReferrerReward: Boolean(appliedReferral?.isReferrerReward),
-      status: "pending_wa_verification",
-      paymentMethod: "whatsapp_interaction",
+      status: (isOptionalWa ? "pending_wa_verification" : "pending") as "pending" | "pending_wa_verification",
+      paymentMethod: formData.paymentMethod,
+      paymentStatus: (trimmedRef ? "awaiting_confirmation" : "unpaid") as "unpaid" | "awaiting_confirmation",
+      paymentChannel: chosenChannel,
+      paymentReference: trimmedRef || undefined,
+      customerNotes: trimmedNotes || undefined,
+      source: "web_checkout" as const,
+      ...(isOptionalWa
+        ? {
+            whatsappVerification: {
+              status: "unverified" as const,
+              paymentChannel: chosenChannel,
+            },
+          }
+        : {}),
       createdAt: Date.now(),
       customerInfo: {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
-        phone: formData.phone,
-        address: `${formData.houseNo ? `${formData.houseNo}, ` : ''}${formData.street}, ${formData.suburb}`,
-        city: formData.city,
-        zip: formData.zip,
-        country: formData.country
+        firstName: formData.firstName.trim().slice(0, 80),
+        lastName: formData.lastName.trim().slice(0, 80),
+        email: formData.email.trim().slice(0, 128),
+        phone: formData.phone.trim().slice(0, 40),
+        address: addressLine.slice(0, 300),
+        city: formData.city.trim().slice(0, 80),
+        zip: formData.zip.trim().slice(0, 24),
+        country: (formData.country.trim() || "Pakistan").slice(0, 80)
       }
     };
 
     try {
-      // Save order to Firestore
-      const orderRef = await addDoc(collection(db, "orders"), orderData);
+      const createdOrder = await createOrderRecord(orderPayload);
+      const isLocalFallback = createdOrder.id.startsWith("local-") || isFirestoreQuotaExceeded();
 
-      // Record referral redemption if code applied
-      if (appliedReferral) {
-        await recordReferralUsage({
-          referrerUid: appliedReferral.referrerUid,
-          referrerCode: appliedReferral.code,
-          refereeEmail: formData.email,
-          orderId: orderRef.id,
-          orderTotal: valuation.total,
-          discountApplied: valuation.discountAmount,
-          isReferrerReward: appliedReferral.isReferrerReward
-        });
+      // Record referral redemption if code applied (non-blocking)
+      if (appliedReferral && !isLocalFallback) {
+        try {
+          await recordReferralUsage({
+            referrerUid: appliedReferral.referrerUid,
+            referrerCode: appliedReferral.code,
+            refereeEmail: formData.email.trim(),
+            orderId: createdOrder.id,
+            orderTotal: valuation.total,
+            discountApplied: valuation.discountAmount,
+            isReferrerReward: appliedReferral.isReferrerReward
+          });
+        } catch (refErr) {
+          console.warn("Referral usage logging note:", refErr);
+        }
       }
 
-      // Cache order locally so customer can see it immediately regardless of Firestore quota status
-      if (user?.uid) {
+      // Sync customer's local orders cache and bust in-memory cache so Profile -> Orders reflects this order right away
+      try {
+        const cacheKey = `sym_user_cached_orders_${user.uid}`;
+        const existing = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+        const nextCached = [createdOrder, ...existing.filter((o: any) => o?.id !== createdOrder.id)];
+        localStorage.setItem(cacheKey, JSON.stringify(nextCached));
+      } catch (_) {}
+      invalidateUserOrdersCache(user.uid);
+
+      setCompletedOrderSnapshot(orderSnapshot);
+      setOrderNumber(randomOrderNo);
+      setSavedOrderDocId(createdOrder.id);
+      setSavedLocallyOnly(isLocalFallback);
+      setStep("success");
+      onClearCart();
+    } catch (err: any) {
+      if (isQuotaError(err)) {
+        const fallbackId = `local-${Date.now()}`;
         try {
           const cacheKey = `sym_user_cached_orders_${user.uid}`;
           const existing = JSON.parse(localStorage.getItem(cacheKey) || "[]");
-          localStorage.setItem(cacheKey, JSON.stringify([{ id: orderRef.id, ...orderData }, ...existing]));
+          localStorage.setItem(cacheKey, JSON.stringify([{ id: fallbackId, ...orderPayload }, ...existing]));
         } catch (_) {}
+        invalidateUserOrdersCache(user.uid);
+        setCompletedOrderSnapshot(orderSnapshot);
+        setOrderNumber(randomOrderNo);
+        setSavedOrderDocId(fallbackId);
+        setSavedLocallyOnly(true);
+        setStep("success");
+        onClearCart();
+      } else {
+        console.error("Failed to save order to Firestore:", err);
+        setSubmitError(
+          "We could not record your order in the database right now. Your cart is still intact — please retry, or optionally message us on WhatsApp."
+        );
       }
-
-      setStep("success");
-
-      // Transmit complete order directive to WhatsApp with the captured snapshot
-      handleSendWhatsAppOrder(randomOrderNo, orderSnapshot);
-
-      // Clear the cart now that snapshot is safely secured
-      onClearCart();
-    } catch (err) {
-      console.warn("Firestore order record note (proceeding smoothly with local dispatch):", err);
-      // Even if Firestore encounters an issue, proceed smoothly so customer is not blocked
-      if (user?.uid) {
-        try {
-          const cacheKey = `sym_user_cached_orders_${user.uid}`;
-          const existing = JSON.parse(localStorage.getItem(cacheKey) || "[]");
-          localStorage.setItem(cacheKey, JSON.stringify([{ id: `local-${Date.now()}`, ...orderData }, ...existing]));
-        } catch (_) {}
-      }
-      setStep("success");
-      handleSendWhatsAppOrder(randomOrderNo, orderSnapshot);
-      onClearCart();
     } finally {
       setIsSubmitting(false);
     }
@@ -479,8 +564,17 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                   {(() => {
                     const displayCustomer = completedOrderSnapshot?.customerInfo || formData;
                     const displayTotal = completedOrderSnapshot ? completedOrderSnapshot.total : total;
-                    const currentWhatsAppMessage = generateWhatsAppMessage(orderNumber, completedOrderSnapshot || undefined);
-                    const currentWhatsAppUrl = getWhatsAppUrl(currentWhatsAppMessage);
+                    const displayMethod = completedOrderSnapshot?.paymentMethod || formData.paymentMethod;
+                    const displayMethodLabel =
+                      completedOrderSnapshot?.paymentMethodLabel || formatPaymentMethodLabel(displayMethod);
+                    const displayChannel = completedOrderSnapshot?.paymentChannel;
+                    const displayPaymentRef = completedOrderSnapshot?.paymentReference;
+                    const displayItemsCount = (completedOrderSnapshot?.items || []).reduce(
+                      (acc, it) => acc + (it.quantity || 1),
+                      0
+                    );
+                    const currentOrderSummary = generateWhatsAppMessage(orderNumber, completedOrderSnapshot || undefined);
+                    const isOptionalWa = displayMethod === "whatsapp_interaction";
 
                     return (
                       <>
@@ -491,7 +585,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                               {displayCustomer.firstName} {displayCustomer.lastName}
                             </p>
                             <p className="text-[10px] text-brand-text/75">{displayCustomer.email}</p>
-                            <p className="text-[10px] text-brand-text/75">LINE: {displayCustomer.phone}</p>
+                            <p className="text-[10px] text-brand-text/75">PHONE: {displayCustomer.phone}</p>
                           </div>
 
                           <div className="space-y-1">
@@ -505,50 +599,81 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                         </div>
 
                         {/* Settlement Total & Protocol Status */}
-                        <div className="flex items-center justify-between font-mono text-xs border-b border-brand-text/20 pb-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs border-b border-brand-text/20 pb-4">
                           <div>
                             <span className="text-[8.5px] uppercase font-bold text-brand-text/60 block">SETTLEMENT METHOD</span>
-                            <span className="font-black uppercase text-[#128C7E]">WHATSAPP CONCIERGE INTERACTION</span>
+                            <span className="font-black uppercase text-brand-text">
+                              {displayMethodLabel}
+                              {displayMethod === "bank_transfer" && displayChannel ? ` (${displayChannel})` : ""}
+                            </span>
+                            {displayPaymentRef && (
+                              <span className="text-[9.5px] font-bold text-emerald-700 block mt-0.5">
+                                REF: {displayPaymentRef}
+                              </span>
+                            )}
                           </div>
                           <div className="text-right">
-                            <span className="text-[8.5px] uppercase font-bold text-brand-text/60 block">CUSTODY VALUATION</span>
+                            <span className="text-[8.5px] uppercase font-bold text-brand-text/60 block">
+                              CUSTODY VALUATION ({displayItemsCount} {displayItemsCount === 1 ? "PIECE" : "PIECES"})
+                            </span>
                             <span className="font-black text-base text-brand-accent">Rs. {displayTotal.toLocaleString()} PKR</span>
                           </div>
                         </div>
 
-                        {/* Status Banner */}
-                        <div className="bg-[#25D366]/10 border-2 border-[#25D366] p-4 text-center space-y-1.5">
-                          <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-[#128C7E]">
-                            <MessageCircle size={15} className="shrink-0" />
-                            <span>DIRECTIVE TRANSMITTED TO WHATSAPP ({STUDIO_WHATSAPP_DISPLAY})</span>
+                        {/* Website Confirmation Banner */}
+                        {savedLocallyOnly ? (
+                          <div className="bg-amber-500/10 border-2 border-amber-600 p-4 text-center space-y-1.5">
+                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-amber-900">
+                              <AlertCircle size={15} className="shrink-0" />
+                              <span>SAVED LOCALLY // DATABASE QUOTA REACHED</span>
+                            </div>
+                            <p className="font-mono text-[9.5px] sm:text-[10px] uppercase text-amber-900/90 font-bold leading-relaxed">
+                              Daily database write capacity is temporarily full. Copy your summary below or optionally send it on WhatsApp so our studio can process order #{orderNumber}.
+                            </p>
                           </div>
-                          <p className="font-mono text-[9.5px] sm:text-[10.5px] uppercase text-brand-text/85 font-bold leading-relaxed">
-                            Bank payments are currently on standby. Your order directive is dispatched directly to our WhatsApp concierge for customized payment instructions (Direct IBFT / Raast / Nayapay) and physical reservation clearance.
-                          </p>
-                        </div>
+                        ) : (
+                          <div className="bg-emerald-50 border-2 border-brand-text p-4 text-center space-y-1.5 shadow-[3px_3px_0px_#050505]">
+                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-emerald-800">
+                              <CheckCircle2 size={15} className="shrink-0" />
+                              <span>ORDER SAVED TO STUDIO ARCHIVE</span>
+                            </div>
+                            <p className="font-mono text-[9.5px] sm:text-[10px] uppercase text-brand-text/85 font-bold leading-relaxed">
+                              {isOptionalWa
+                                ? "Your order is registered on the website. Since you selected optional WhatsApp coordination, you may open WhatsApp below whenever convenient."
+                                : displayMethod === "bank_transfer"
+                                ? "Your order is recorded directly in our studio ledger for confirmation. We will confirm payment & dispatch status right inside your account's Orders tab."
+                                : "Your Cash on Delivery order is recorded directly in our studio ledger. Track live confirmation and courier tracking updates anytime under My Account → Orders."}
+                            </p>
+                            {savedOrderDocId && (
+                              <span className="inline-block text-[8.5px] font-mono text-brand-text/50 uppercase">
+                                STATUS: PENDING STUDIO CONFIRMATION &bull; RECORD ID: {savedOrderDocId.slice(0, 12).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         {/* Archival Authenticity Statement */}
                         <div className="space-y-2 pt-1">
                           <p className="text-[10px] font-mono uppercase text-brand-text/80 leading-relaxed">
-                            "You have acquired an authentic artifact of conviction and steadfast identity. Our master artisans are now preparing your pieces under strict studio standards for physical custody transfer."
+                            "You have acquired an authentic artifact of conviction and steadfast identity. Our studio is now reviewing your order for physical custody transfer."
                           </p>
                           <div className="font-mono text-[8px] tracking-widest text-brand-text/40 uppercase font-bold pt-1">
                             ||||| | ||||| || |||||| | [SYMBOLIC CORPUS — VERIFIED ARCHIVAL ENTRY]
                           </div>
                         </div>
 
-                        {/* Collapsible Directive Inspection */}
+                        {/* Collapsible Order Summary Inspection */}
                         <div className="pt-2 border-t border-brand-text/10">
                           <button
                             type="button"
                             onClick={() => setShowDirectivePreview(!showDirectivePreview)}
-                            className="text-[9px] font-mono font-bold uppercase tracking-widest text-brand-text/60 hover:text-brand-text flex items-center gap-1.5 transition-colors mx-auto"
+                            className="text-[9px] font-mono font-bold uppercase tracking-widest text-brand-text/60 hover:text-brand-text flex items-center gap-1.5 transition-colors mx-auto cursor-pointer"
                           >
-                            <span>{showDirectivePreview ? "[-] HIDE TRANSMITTED INQUIRY DIRECTIVE" : "[+] PREVIEW TRANSMITTED INQUIRY DIRECTIVE"}</span>
+                            <span>{showDirectivePreview ? "[-] HIDE ORDER SUMMARY TEXT" : "[+] PREVIEW ORDER SUMMARY TEXT"}</span>
                           </button>
                           {showDirectivePreview && (
-                            <div className="mt-3 p-4 bg-brand-surface border-2 border-brand-text/30 font-mono text-[9.5px] leading-relaxed text-brand-text whitespace-pre-wrap select-all max-h-60 overflow-y-auto">
-                              {currentWhatsAppMessage}
+                            <div className="mt-3 p-4 bg-brand-bg border-2 border-brand-text/30 font-mono text-[9.5px] leading-relaxed text-brand-text whitespace-pre-wrap select-all max-h-60 overflow-y-auto">
+                              {currentOrderSummary}
                             </div>
                           )}
                         </div>
@@ -557,31 +682,52 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                   })()}
                 </div>
 
+                {/* Primary Website Actions */}
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  {onViewOrders && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep("details");
+                        setShowDirectivePreview(false);
+                        onViewOrders();
+                      }}
+                      className="w-full sm:w-auto bg-brand-accent text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-brand-text transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                    >
+                      <ShoppingBag size={14} /> VIEW MY ORDERS
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setStep("details");
+                      setShowDirectivePreview(false);
+                    }}
+                    className="w-full sm:w-auto bg-brand-text text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-neutral-800 transition-all border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                  >
+                    RETURN TO STOREFRONT
+                  </button>
+                </div>
+
+                {/* Optional Secondary Utilities (Copy / WhatsApp) */}
+                <div className="pt-3 border-t border-brand-text/15 flex flex-col sm:flex-row items-center justify-center gap-4 text-[9.5px] font-mono uppercase text-brand-text/65">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyDirective(orderNumber, completedOrderSnapshot || undefined)}
+                    className="inline-flex items-center gap-1.5 font-bold hover:text-brand-text underline underline-offset-2 cursor-pointer"
+                  >
+                    <Copy size={12} /> {isCopied ? "ORDER SUMMARY COPIED!" : "COPY ORDER SUMMARY"}
+                  </button>
+                  <span className="hidden sm:inline opacity-30">|</span>
                   <a
                     href={getWhatsAppUrl(generateWhatsAppMessage(orderNumber, completedOrderSnapshot || undefined))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:w-auto bg-[#25D366] text-white px-6 py-4 text-[10px] font-mono font-black uppercase tracking-[0.2em] hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer text-center"
+                    className="inline-flex items-center gap-1.5 font-bold hover:text-brand-text underline underline-offset-2 cursor-pointer"
                   >
-                    <MessageCircle size={15} /> OPEN WHATSAPP ({STUDIO_WHATSAPP_LOCAL_DISPLAY})
+                    <MessageCircle size={12} /> OPTIONAL: SHARE ON WHATSAPP ({STUDIO_WHATSAPP_LOCAL_DISPLAY})
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDirective(orderNumber, completedOrderSnapshot || undefined)}
-                    className="w-full sm:w-auto bg-brand-surface text-brand-text px-6 py-4 text-[10px] font-mono font-black uppercase tracking-[0.2em] hover:bg-brand-text hover:text-white transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
-                  >
-                    <Copy size={14} /> {isCopied ? "COPIED DIRECTIVE!" : "COPY DIRECTIVE"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      onClose();
-                      setStep("details");
-                    }}
-                    className="w-full sm:w-auto bg-brand-text text-white px-6 py-4 text-[10px] font-mono font-black uppercase tracking-[0.2em] hover:bg-neutral-800 transition-all border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
-                  >
-                    RETURN TO STUDIO
-                  </button>
                 </div>
               </div>
             ) : (
@@ -780,18 +926,39 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Phone Number (with WhatsApp)</label>
+                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Phone Number</label>
                         <input
                           required
                           type="tel"
                           name="phone"
                           value={formData.phone}
                           onChange={handleChange}
-                          placeholder="+91 98765 43210"
+                          placeholder="+92 300 1234567"
                           className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">
+                          Delivery / Order Notes (Optional)
+                        </label>
+                        <textarea
+                          rows={2}
+                          name="customerNotes"
+                          maxLength={1000}
+                          value={formData.customerNotes}
+                          onChange={handleChange}
+                          placeholder="Landmark, preferred delivery window, or sizing instructions..."
+                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                        />
+                      </div>
                     </div>
+
+                    {validationError && (
+                      <div className="p-3 border-2 border-red-600 bg-red-50 text-red-800 font-mono text-[10px] font-bold uppercase flex items-center gap-2">
+                        <AlertCircle size={14} className="shrink-0" />
+                        <span>{validationError}</span>
+                      </div>
+                    )}
 
                     <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-brand-text/10">
                       {!user ? (
@@ -815,10 +982,19 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                             }
                             return;
                           }
-                          if (formData.email && formData.firstName && formData.houseNo && formData.street && formData.suburb && formData.city && formData.phone) {
+                          if (
+                            formData.email.trim() &&
+                            formData.firstName.trim() &&
+                            formData.houseNo.trim() &&
+                            formData.street.trim() &&
+                            formData.suburb.trim() &&
+                            formData.city.trim() &&
+                            formData.phone.trim()
+                          ) {
+                            setValidationError(null);
                             setStep("shipping");
                           } else {
-                            alert("Please fill in all required address, contact, and WhatsApp phone fields.");
+                            setValidationError("Please complete all required name, email, phone, and shipping address fields.");
                           }
                         }}
                         variant="primary"
@@ -895,90 +1071,180 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                 {step === "payment" && (
                   <div className="space-y-6">
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="font-mono font-black uppercase text-base tracking-tight">
                           SETTLEMENT PROTOCOL
                         </h3>
-                        <span className="text-[9px] font-mono font-black text-brand-accent uppercase tracking-widest bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
-                          MANDATORY WA TRANSMISSION
+                        <span className="text-[9px] font-mono font-black text-white uppercase tracking-widest bg-brand-text px-2.5 py-0.5 border border-brand-text">
+                          DIRECT WEBSITE ORDER
                         </span>
                       </div>
-                      <p className="text-[10px] font-mono text-brand-text/60 uppercase mt-0.5">
-                        DIRECT CUSTODY CONFIRMATION VIA STUDIO LIAISON
+                      <p className="text-[10px] font-mono text-brand-text/65 uppercase mt-1">
+                        YOUR ORDER IS SAVED DIRECTLY TO OUR STUDIO DATABASE &amp; TRACKED IN YOUR ACCOUNT
                       </p>
                     </div>
 
-                    {/* Standby Notice Banner */}
-                    <div className="p-3.5 bg-amber-500/10 border-2 border-amber-500/40 space-y-1.5">
-                      <div className="flex items-center gap-2 text-amber-900 font-mono text-xs font-black uppercase tracking-wider">
-                        <AlertCircle size={14} className="text-amber-600 shrink-0" />
-                        <span>NOTICE // AUTOMATED BANK &amp; CARD CLEARING ON STANDBY</span>
-                      </div>
-                      <p className="text-[10px] font-mono text-amber-900/80 uppercase leading-relaxed font-bold">
-                        Direct automated card/merchant gateways are temporarily set to standby. All order clearing (Direct IBFT, Meezan, Raast, Nayapay) and physical reservation are finalized through direct WhatsApp interactions (+92 334 2764183).
-                      </p>
-                    </div>
-
-                    {/* Method Selector */}
+                    {/* Website Settlement Method Selector */}
                     <div className="space-y-3">
-                      {/* Active WhatsApp Method */}
-                      <div className="p-4 border-2 border-[#25D366] bg-[#25D366]/5 relative space-y-3">
-                        <div className="flex items-start justify-between">
+                      {/* Primary Option 1: Cash on Delivery (Website) */}
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, paymentMethod: "cod", paymentChannel: "COD" }))}
+                        className={`w-full text-left p-4 border-2 transition-all cursor-pointer space-y-2 ${
+                          formData.paymentMethod === "cod"
+                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505]"
+                            : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-6 h-6 rounded-none bg-[#25D366] text-white flex items-center justify-center shrink-0">
-                              <MessageCircle size={14} />
+                            <div className={`w-6 h-6 flex items-center justify-center shrink-0 border border-brand-text ${
+                              formData.paymentMethod === "cod" ? "bg-brand-accent text-white" : "bg-brand-bg text-brand-text"
+                            }`}>
+                              <Banknote size={14} />
                             </div>
                             <div>
                               <p className="text-xs font-mono font-black uppercase tracking-tight text-brand-text">
-                                WhatsApp Concierge &amp; Direct Transfer Protocol
+                                Cash on Delivery (COD)
                               </p>
-                              <p className="text-[9px] font-mono text-brand-text/60 uppercase">
-                                LINE: +92 334 2764183 // INSTANT RESPONSE
+                              <p className="text-[9px] font-mono text-brand-text/65 uppercase">
+                                PAY UPON VERIFIED COURIER ARRIVAL // NO EXTERNAL APP REQUIRED
                               </p>
                             </div>
                           </div>
-                          <span className="text-[8px] font-mono font-black uppercase text-[#128C7E] bg-[#25D366]/20 px-2 py-0.5 border border-[#25D366]/40">
-                            [ ACTIVE &amp; MANDATORY ]
+                          <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
+                            formData.paymentMethod === "cod"
+                              ? "bg-brand-accent text-white border-brand-text"
+                              : "bg-brand-bg text-brand-text/60 border-brand-text/30"
+                          }`}>
+                            {formData.paymentMethod === "cod" ? "SELECTED" : "PRIMARY"}
                           </span>
                         </div>
+                        <p className="text-[10px] font-mono text-brand-text/75 pl-8">
+                          Order is submitted directly on the website. Our studio confirms allocation and posts your courier tracking number inside your account.
+                        </p>
+                      </button>
 
-                        <div className="text-[10px] font-mono text-brand-text/80 space-y-1.5 border-t border-brand-text/10 pt-2.5">
-                          <div className="flex items-start gap-2">
-                            <span className="font-bold text-[#128C7E]">01.</span>
-                            <span>Order details and dispatch coordinates are formatted into an Archival Directive.</span>
+                      {/* Primary Option 2: Direct Bank Transfer (Website) */}
+                      <div
+                        className={`border-2 transition-all ${
+                          formData.paymentMethod === "bank_transfer"
+                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505]"
+                            : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData(prev => ({
+                              ...prev,
+                              paymentMethod: "bank_transfer",
+                              paymentChannel: prev.paymentChannel === "COD" ? "IBFT" : prev.paymentChannel,
+                            }))
+                          }
+                          className="w-full text-left p-4 cursor-pointer space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className={`w-6 h-6 flex items-center justify-center shrink-0 border border-brand-text ${
+                                formData.paymentMethod === "bank_transfer" ? "bg-brand-accent text-white" : "bg-brand-bg text-brand-text"
+                              }`}>
+                                <Building2 size={14} />
+                              </div>
+                              <div>
+                                <p className="text-xs font-mono font-black uppercase tracking-tight text-brand-text">
+                                  Direct Bank Transfer (IBFT / Raast / Nayapay)
+                                </p>
+                                <p className="text-[9px] font-mono text-brand-text/65 uppercase">
+                                  PLACE ORDER ON WEBSITE &bull; STUDIO CONFIRMS TRANSFER IN LEDGER
+                                </p>
+                              </div>
+                            </div>
+                            <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
+                              formData.paymentMethod === "bank_transfer"
+                                ? "bg-brand-accent text-white border-brand-text"
+                                : "bg-brand-bg text-brand-text/60 border-brand-text/30"
+                            }`}>
+                              {formData.paymentMethod === "bank_transfer" ? "SELECTED" : "WEBSITE"}
+                            </span>
                           </div>
-                          <div className="flex items-start gap-2">
-                            <span className="font-bold text-[#128C7E]">02.</span>
-                            <span>WhatsApp opens automatically to transmit specifications directly to our studio team.</span>
+                          <p className="text-[10px] font-mono text-brand-text/75 pl-8">
+                            Reserve your pieces now on the website. If you already transferred, enter your transaction reference below; otherwise leave it blank and settle after studio confirmation.
+                          </p>
+                        </button>
+
+                        {formData.paymentMethod === "bank_transfer" && (
+                          <div className="px-4 pb-4 pt-2 border-t border-brand-text/15 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-brand-bg/60">
+                            <div className="space-y-1">
+                              <label className="text-[9px] font-mono font-black uppercase text-brand-text/70 block">
+                                Preferred Transfer Channel
+                              </label>
+                              <select
+                                name="paymentChannel"
+                                value={formData.paymentChannel}
+                                onChange={handleChange}
+                                className="w-full bg-white border border-brand-text px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-brand-accent"
+                              >
+                                {BANK_TRANSFER_CHANNELS.map(ch => (
+                                  <option key={ch} value={ch}>{ch}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[9px] font-mono font-black uppercase text-brand-text/70 block">
+                                Transaction / Receipt Ref (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                name="paymentReference"
+                                maxLength={120}
+                                value={formData.paymentReference}
+                                onChange={handleChange}
+                                placeholder="e.g. RAAST-88412 (or leave blank)"
+                                className="w-full bg-white border border-brand-text px-3 py-2 text-xs font-mono focus:outline-none focus:border-brand-accent"
+                              />
+                            </div>
                           </div>
-                          <div className="flex items-start gap-2">
-                            <span className="font-bold text-[#128C7E]">03.</span>
-                            <span>Studio coordinator provides verified IBFT / Raast / Nayapay settlement details.</span>
-                          </div>
-                        </div>
+                        )}
                       </div>
 
-                      {/* Standby Card/Bank Option */}
-                      <div className="p-4 border border-brand-text/20 bg-brand-surface/60 opacity-60 relative space-y-2">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <CreditCard size={18} className="text-brand-text/40" />
-                            <div>
-                              <p className="text-xs font-mono font-bold uppercase tracking-tight text-brand-text/60">
-                                Automated Electronic Bank / Card Clearing
-                              </p>
-                              <p className="text-[9px] font-mono text-brand-text/40 uppercase">
-                                GATEWAYS: VISA / MASTERCARD / 1LINK
-                              </p>
-                            </div>
+                      {/* Subtle Secondary Option: Optional WhatsApp Coordination */}
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, paymentMethod: "whatsapp_interaction" }))}
+                        className={`w-full text-left px-4 py-3 border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                          formData.paymentMethod === "whatsapp_interaction"
+                            ? "border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505]"
+                            : "border-brand-text/20 bg-brand-bg/50 hover:border-brand-text/50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <MessageCircle size={14} className="text-brand-text/60 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-mono font-bold uppercase tracking-tight text-brand-text/85 truncate">
+                              Coordinate Payment via WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})
+                            </p>
+                            <p className="text-[9px] font-mono text-brand-text/55 uppercase">
+                              STILL SAVES YOUR ORDER ON THE WEBSITE — WHATSAPP LINK AVAILABLE AFTER CONFIRMATION
+                            </p>
                           </div>
-                          <span className="text-[8px] font-mono font-black uppercase text-brand-text/50 bg-brand-text/5 px-2 py-0.5 border border-brand-text/20">
-                            [ ON STANDBY ]
-                          </span>
                         </div>
-                        <p className="text-[9px] font-mono text-brand-text/60 uppercase">
-                          Automated direct card clearing is currently on standby. All transactions are directed to WhatsApp.
-                        </p>
+                        <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
+                          formData.paymentMethod === "whatsapp_interaction"
+                            ? "bg-brand-text text-brand-bg border-brand-text"
+                            : "text-brand-text/55 border-brand-text/25"
+                        }`}>
+                          {formData.paymentMethod === "whatsapp_interaction" ? "SELECTED" : "OPTIONAL"}
+                        </span>
+                      </button>
+
+                      {/* Compact Coming-Soon Card Note */}
+                      <div className="flex items-center justify-between px-3 py-2 border border-dashed border-brand-text/20 text-[9px] font-mono uppercase text-brand-text/50">
+                        <span className="flex items-center gap-1.5">
+                          <CreditCard size={12} />
+                          <span>Online Card Gateway (Visa / Mastercard / 1Link)</span>
+                        </span>
+                        <span>COMING SOON</span>
                       </div>
                     </div>
 
@@ -1168,10 +1434,33 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                       </div>
                     </div>
 
+                    {submitError && (
+                      <div className="p-3.5 border-2 border-red-600 bg-red-50 text-red-900 font-mono text-[10px] space-y-2">
+                        <div className="flex items-start gap-2 font-bold uppercase">
+                          <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-600" />
+                          <span>{submitError}</span>
+                        </div>
+                        <div className="pl-5">
+                          <a
+                            href={getWhatsAppUrl(generateWhatsAppMessage())}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-black uppercase underline underline-offset-2 text-red-800 hover:text-red-950"
+                          >
+                            <MessageCircle size={11} />
+                            <span>Optional: Send order via WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="pt-4 flex flex-col sm:flex-row justify-between items-center gap-4">
                       <button
                         type="button"
-                        onClick={() => setStep("shipping")}
+                        onClick={() => {
+                          setSubmitError(null);
+                          setStep("shipping");
+                        }}
                         className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-text/60 hover:text-brand-text cursor-pointer"
                       >
                         ← BACK TO LOGISTICS
@@ -1179,14 +1468,18 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onO
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full sm:w-auto bg-[#25D366] text-white px-8 py-4 text-xs font-mono font-black uppercase tracking-[0.2em] hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer disabled:opacity-50"
+                        className="w-full sm:w-auto bg-brand-accent text-white hover:bg-brand-text px-8 py-4 text-xs font-mono font-black uppercase tracking-[0.18em] transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer disabled:opacity-50"
                       >
                         {isSubmitting ? (
-                          "REGISTERING DIRECTIVE..."
+                          "SAVING ORDER TO ARCHIVE..."
                         ) : (
                           <>
-                            <MessageCircle size={16} />
-                            <span>CONFIRM ORDER &amp; TRANSMIT TO WHATSAPP</span>
+                            <ShieldCheck size={16} />
+                            <span>
+                              {formData.paymentMethod === "whatsapp_interaction"
+                                ? "SAVE ORDER & CONTINUE"
+                                : `PLACE ORDER • RS. ${valuation.total.toLocaleString()} PKR`}
+                            </span>
                           </>
                         )}
                       </button>

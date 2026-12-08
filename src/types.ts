@@ -283,13 +283,28 @@ export interface CartItem {
 }
 
 export type OrderStatus =
-  | 'pending_wa_verification'
-  | 'wa_verified'
   | 'pending'
+  | 'confirmed'
   | 'processing'
   | 'shipped'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'pending_wa_verification'
+  | 'wa_verified';
+
+export type OrderPaymentStatus =
+  | 'unpaid'
+  | 'awaiting_confirmation'
+  | 'paid'
+  | 'refunded';
+
+export type OrderPaymentChannel =
+  | 'COD'
+  | 'IBFT'
+  | 'Meezan'
+  | 'Raast'
+  | 'Nayapay'
+  | 'Other';
 
 export type WhatsAppVerificationStatus =
   | 'unverified'
@@ -302,7 +317,7 @@ export interface WhatsAppVerificationInfo {
   verifiedAt?: number;
   verifiedBy?: string;
   lastContactedAt?: number;
-  paymentChannel?: 'IBFT' | 'Meezan' | 'Raast' | 'Nayapay' | 'COD' | 'Other';
+  paymentChannel?: OrderPaymentChannel;
   paymentReference?: string;
   messageLog?: string;
   note?: string;
@@ -321,6 +336,12 @@ export interface Order {
   isComplimentaryShipping?: boolean;
   status: OrderStatus;
   paymentMethod?: string;
+  paymentStatus?: OrderPaymentStatus;
+  paymentChannel?: OrderPaymentChannel;
+  paymentReference?: string;
+  confirmedAt?: number;
+  confirmedBy?: string;
+  customerNotes?: string;
   createdAt: number;
   updatedAt?: number;
   updatedBy?: string;
@@ -332,7 +353,7 @@ export interface Order {
   trackingNumber?: string;
   studioNotes?: string;
   archived?: boolean;
-  source?: 'web_checkout' | 'whatsapp_manual';
+  source?: 'web_checkout' | 'studio_manual' | 'whatsapp_manual';
   customerInfo: {
     firstName: string;
     lastName: string;

@@ -17,12 +17,14 @@ import {
   Gift, 
   Link as LinkIcon, 
   ExternalLink, 
-  Globe 
+  Globe,
+  RefreshCw
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, limit } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { Order, ReferralSettings } from "../types";
+import { formatPaymentMethodLabel } from "../lib/orderService";
 import { 
   subscribeReferralSettings,
   getFriendDiscountPercentage, 
@@ -39,6 +41,14 @@ import {
 
 const ORDERS_CACHE_TTL_MS = 5 * 60 * 1000;
 const userOrdersMemoryCache = new Map<string, { orders: Order[]; fetchedAt: number }>();
+
+export function invalidateUserOrdersCache(uid?: string) {
+  if (uid) {
+    userOrdersMemoryCache.delete(uid);
+  } else {
+    userOrdersMemoryCache.clear();
+  }
+}
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -132,7 +142,13 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
     shipping: typeof raw?.shipping === "number" && !isNaN(raw.shipping) ? raw.shipping : 0,
     discount: typeof raw?.discount === "number" && !isNaN(raw.discount) ? raw.discount : 0,
     total: computedTotal,
-    status: (raw?.status as any) || "processing",
+    status: (raw?.status as any) || "pending",
+    paymentMethod: raw?.paymentMethod ? String(raw.paymentMethod) : "cod",
+    paymentStatus: raw?.paymentStatus,
+    paymentChannel: raw?.paymentChannel,
+    paymentReference: raw?.paymentReference ? String(raw.paymentReference) : undefined,
+    customerNotes: raw?.customerNotes ? String(raw.customerNotes) : undefined,
+    source: raw?.source,
     whatsappVerification: raw?.whatsappVerification,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
@@ -152,6 +168,7 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
 
 export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, initialTab }: UserProfileModalProps) {
   const { user, userProfile, isOwner, signOutUser, updateUserProfileData, isQuotaExceeded, quotaUpgradeUrl } = useAuth();
+  const [ordersRefreshTick, setOrdersRefreshTick] = useState(0);
   
   const [activeTab, setActiveTab] = useState<"profile" | "orders" | "referral">(initialTab || "orders");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -213,7 +230,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
     let isMounted = true;
 
     const cachedEntry = userOrdersMemoryCache.get(user.uid);
-    if (cachedEntry && Date.now() - cachedEntry.fetchedAt < ORDERS_CACHE_TTL_MS) {
+    if (ordersRefreshTick === 0 && cachedEntry && Date.now() - cachedEntry.fetchedAt < ORDERS_CACHE_TTL_MS) {
       setOrders(cachedEntry.orders);
       setLoadingOrders(false);
       return;
@@ -229,7 +246,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
           // Primary Query: Fetch orders associated with the user's UID
           try {
             if (user.uid) {
-              const q1 = query(ordersRef, where("userId", "==", user.uid));
+              const q1 = query(ordersRef, where("userId", "==", user.uid), limit(100));
               const snap1 = await getDocs(q1);
               rawOrders = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             }
@@ -241,7 +258,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
           // Secondary Query: If user has an email and no orders by UID were found, check by customer email
           if (rawOrders.length === 0 && user.email && !isFirestoreQuotaExceeded()) {
             try {
-              const q2 = query(ordersRef, where("customerInfo.email", "==", user.email));
+              const q2 = query(ordersRef, where("customerInfo.email", "==", user.email), limit(100));
               const snap2 = await getDocs(q2);
               rawOrders = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             } catch (err2) {
@@ -292,7 +309,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
     return () => {
       isMounted = false;
     };
-  }, [isOpen, user]);
+  }, [isOpen, user, ordersRefreshTick]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -509,24 +526,44 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                   </div>
                 ) : (
                   <div className="space-y-4">
+                    <div className="flex items-center justify-between text-[10px] text-brand-text/65 uppercase">
+                      <span>LIVE STATUS FROM STUDIO ARCHIVE</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (user?.uid) invalidateUserOrdersCache(user.uid);
+                          setOrdersRefreshTick((t) => t + 1);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 border border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg font-black transition-colors cursor-pointer"
+                      >
+                        <RefreshCw size={10} />
+                        <span>REFRESH</span>
+                      </button>
+                    </div>
                     {orders.map((order) => {
                       const orderDate = formatDateSafe(order.createdAt);
 
                       const statusColor = 
-                        order.status === "delivered" ? "bg-green-600 text-white" :
+                        order.status === "delivered" ? "bg-emerald-600 text-white" :
                         order.status === "shipped" ? "bg-brand-accent text-white" :
-                        order.status === "wa_verified" ? "bg-[#25D366] text-black" :
+                        order.status === "confirmed" ? "bg-emerald-700 text-white" :
+                        order.status === "wa_verified" ? "bg-emerald-600 text-white" :
+                        order.status === "pending" ? "bg-amber-400 text-black" :
                         order.status === "pending_wa_verification" ? "bg-amber-500 text-black" :
-                        order.status === "processing" ? "bg-amber-600 text-white" :
+                        order.status === "processing" ? "bg-blue-600 text-white" :
                         order.status === "cancelled" ? "bg-red-600 text-white" :
                         "bg-brand-text text-brand-bg";
 
                       const statusLabel =
-                        order.status === "pending_wa_verification"
-                          ? "PENDING WA VERIFY"
+                        order.status === "pending"
+                          ? "PENDING CONFIRMATION"
+                          : order.status === "confirmed"
+                          ? "CONFIRMED"
+                          : order.status === "pending_wa_verification"
+                          ? "PENDING (WA OPTIONAL)"
                           : order.status === "wa_verified"
-                          ? "WA VERIFIED"
-                          : (order.status || "processing").toUpperCase();
+                          ? "CONFIRMED (WA)"
+                          : (order.status || "pending").toUpperCase();
 
                       const displayOrderId = (order.orderNumber || order.id || "ORD").slice(0, 14).toUpperCase();
                       const displayTotal = (order.total ?? 0).toLocaleString();
@@ -544,18 +581,18 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                               <span className="font-black uppercase text-brand-accent">
                                 ORDER #{displayOrderId}
                               </span>
-                              <div className="flex items-center gap-1.5 text-[10px] text-brand-text/60 mt-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-brand-text/60 mt-0.5">
                                 <Clock size={11} />
                                 <span>{orderDate}</span>
                                 {order.trackingNumber && (
-                                  <span className="ml-2 font-bold text-brand-text">
+                                  <span className="ml-1 font-bold text-brand-text">
                                     &bull; {order.courierName ? `${order.courierName}: ` : "TRK: "}
                                     {order.trackingNumber}
                                   </span>
                                 )}
                               </div>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2.5">
                               <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase border border-brand-text ${statusColor}`}>
                                 {statusLabel}
                               </span>
@@ -592,10 +629,13 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                             })}
                           </div>
 
-                          {/* Shipping destination */}
-                          <div className="pt-2 border-t border-brand-text/15 text-[10px] text-brand-text/70 uppercase flex justify-between">
+                          {/* Shipping destination & Payment Info */}
+                          <div className="pt-2 border-t border-brand-text/15 text-[10px] text-brand-text/70 uppercase flex flex-wrap justify-between gap-2">
                             <span>DESTINATION: {city}, {country}</span>
-                            <span>{safeItems.length} ITEM{safeItems.length === 1 ? '' : 'S'}</span>
+                            <span>
+                              {formatPaymentMethodLabel(order.paymentMethod)}
+                              {order.paymentStatus === "paid" ? " • PAID" : order.paymentStatus === "awaiting_confirmation" ? " • VERIFYING PAYMENT" : ""}
+                            </span>
                           </div>
                         </div>
                       );

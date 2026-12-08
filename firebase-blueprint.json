@@ -126,11 +126,11 @@
     },
     "order": {
       "title": "Order",
-      "description": "Customer purchase records with WhatsApp verification and fulfillment tracking",
+      "description": "Website acquisition order records persisted in Firestore and managed in Studio, with optional WhatsApp coordination",
       "type": "object",
       "properties": {
-        "orderNumber": { "type": "string" },
-        "userId": { "type": "string" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "shipping": { "type": "number" },
@@ -141,28 +141,41 @@
         "status": {
           "type": "string",
           "enum": [
-            "pending_wa_verification",
-            "wa_verified",
             "pending",
+            "confirmed",
             "processing",
             "shipped",
             "delivered",
-            "cancelled"
+            "cancelled",
+            "pending_wa_verification",
+            "wa_verified"
           ]
         },
-        "paymentMethod": { "type": "string" },
-        "referralCode": { "type": "string" },
-        "referrerUid": { "type": "string" },
+        "paymentMethod": { "type": "string", "maxLength": 64 },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "awaiting_confirmation", "paid", "refunded"]
+        },
+        "paymentChannel": {
+          "type": "string",
+          "enum": ["COD", "IBFT", "Meezan", "Raast", "Nayapay", "Other"]
+        },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "confirmedAt": { "type": "number" },
+        "confirmedBy": { "type": "string", "maxLength": 128 },
+        "customerNotes": { "type": "string", "maxLength": 1000 },
+        "referralCode": { "type": "string", "maxLength": 64 },
+        "referrerUid": { "type": "string", "maxLength": 128 },
         "isReferrerReward": { "type": "boolean" },
         "whatsappVerification": { "type": "object" },
-        "courierName": { "type": "string" },
-        "trackingNumber": { "type": "string" },
-        "studioNotes": { "type": "string" },
+        "courierName": { "type": "string", "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 120 },
+        "studioNotes": { "type": "string", "maxLength": 2000 },
         "archived": { "type": "boolean" },
-        "source": { "type": "string", "enum": ["web_checkout", "whatsapp_manual"] },
+        "source": { "type": "string", "enum": ["web_checkout", "studio_manual", "whatsapp_manual"] },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" },
-        "updatedBy": { "type": "string" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
         "customerInfo": { "type": "object" }
       },
       "required": ["items", "subtotal", "total", "status", "createdAt", "customerInfo"]

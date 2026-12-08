@@ -10,9 +10,17 @@ import {
   updateDoc,
   addDoc,
   deleteDoc,
+  query,
+  limit,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { Order, OrderStatus, WhatsAppVerificationInfo } from "../types";
+import {
+  Order,
+  OrderPaymentChannel,
+  OrderPaymentStatus,
+  OrderStatus,
+  WhatsAppVerificationInfo,
+} from "../types";
 import { handleFirestoreError, OperationType } from "./firestoreErrors";
 import {
   isFirestoreQuotaExceeded,
@@ -23,6 +31,7 @@ import {
 const STUDIO_ORDERS_CACHE_KEY = "sym_studio_cached_orders_v1";
 const ORDERS_CACHE_TTL_MS = 2 * 60 * 1000;
 const NEW_ORDER_THRESHOLD_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const MAX_ORDERS_FETCH = 250;
 
 let memoryOrdersCache: { orders: Order[]; fetchedAt: number } | null = null;
 
@@ -53,6 +62,39 @@ function parseTimestampToMs(val: unknown): number {
     if (!isNaN(parsed)) return parsed;
   }
   return Date.now();
+}
+
+export function formatPaymentMethodLabel(method?: string): string {
+  switch (method) {
+    case "cod":
+      return "Cash on Delivery (Website)";
+    case "bank_transfer":
+      return "Bank Transfer (Website)";
+    case "website_order":
+      return "Direct Website Order";
+    case "whatsapp_interaction":
+      return "WhatsApp Concierge (Optional)";
+    default:
+      return method ? method.replace(/_/g, " ").toUpperCase() : "Direct Website Order";
+  }
+}
+
+export function isWhatsAppOrder(order: Pick<Order, "source" | "paymentMethod" | "status" | "whatsappVerification">): boolean {
+  return (
+    order.source === "whatsapp_manual" ||
+    order.paymentMethod === "whatsapp_interaction" ||
+    order.status === "pending_wa_verification" ||
+    order.status === "wa_verified" ||
+    Boolean(order.whatsappVerification)
+  );
+}
+
+export function isOrderPendingAction(order: Order): boolean {
+  if (order.status === "cancelled" || order.status === "delivered") return false;
+  if (order.status === "pending" || order.status === "pending_wa_verification") return true;
+  if (order.paymentStatus === "awaiting_confirmation") return true;
+  if (order.whatsappVerification?.status === "flagged") return true;
+  return false;
 }
 
 export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
@@ -87,30 +129,64 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
       ? raw.total
       : Math.max(0, subtotal - discount + shipping);
 
-  const rawStatus = String(raw?.status || "pending_wa_verification") as OrderStatus;
+  const rawStatus = String(raw?.status || "pending") as OrderStatus;
+  const paymentMethod = raw?.paymentMethod ? String(raw.paymentMethod) : "cod";
+  const source: Order["source"] =
+    raw?.source === "whatsapp_manual"
+      ? "whatsapp_manual"
+      : raw?.source === "studio_manual"
+      ? "studio_manual"
+      : "web_checkout";
 
   const waRaw = raw?.whatsappVerification;
-  const whatsappVerification: WhatsAppVerificationInfo =
-    waRaw && typeof waRaw === "object"
-      ? {
-          status: waRaw.status || (rawStatus === "wa_verified" || rawStatus === "processing" || rawStatus === "shipped" || rawStatus === "delivered" ? "verified" : "unverified"),
-          verifiedAt: waRaw.verifiedAt ? parseTimestampToMs(waRaw.verifiedAt) : undefined,
-          verifiedBy: waRaw.verifiedBy ? String(waRaw.verifiedBy) : undefined,
-          lastContactedAt: waRaw.lastContactedAt ? parseTimestampToMs(waRaw.lastContactedAt) : undefined,
-          paymentChannel: waRaw.paymentChannel || undefined,
-          paymentReference: waRaw.paymentReference ? String(waRaw.paymentReference) : undefined,
-          messageLog: waRaw.messageLog ? String(waRaw.messageLog) : undefined,
-          note: waRaw.note ? String(waRaw.note) : undefined,
-        }
-      : {
-          status:
-            rawStatus === "wa_verified" ||
-            rawStatus === "processing" ||
-            rawStatus === "shipped" ||
-            rawStatus === "delivered"
-              ? "verified"
-              : "unverified",
-        };
+  let whatsappVerification: WhatsAppVerificationInfo | undefined = undefined;
+  if (waRaw && typeof waRaw === "object") {
+    whatsappVerification = {
+      status:
+        waRaw.status ||
+        (rawStatus === "wa_verified" ||
+        rawStatus === "confirmed" ||
+        rawStatus === "processing" ||
+        rawStatus === "shipped" ||
+        rawStatus === "delivered"
+          ? "verified"
+          : "unverified"),
+      verifiedAt: waRaw.verifiedAt ? parseTimestampToMs(waRaw.verifiedAt) : undefined,
+      verifiedBy: waRaw.verifiedBy ? String(waRaw.verifiedBy) : undefined,
+      lastContactedAt: waRaw.lastContactedAt ? parseTimestampToMs(waRaw.lastContactedAt) : undefined,
+      paymentChannel: waRaw.paymentChannel || undefined,
+      paymentReference: waRaw.paymentReference ? String(waRaw.paymentReference) : undefined,
+      messageLog: waRaw.messageLog ? String(waRaw.messageLog) : undefined,
+      note: waRaw.note ? String(waRaw.note) : undefined,
+    };
+  } else if (rawStatus === "pending_wa_verification") {
+    whatsappVerification = { status: "unverified" };
+  } else if (rawStatus === "wa_verified") {
+    whatsappVerification = { status: "verified" };
+  }
+
+  const paymentChannel: OrderPaymentChannel | undefined =
+    raw?.paymentChannel ||
+    whatsappVerification?.paymentChannel ||
+    (paymentMethod === "cod" ? "COD" : undefined);
+
+  const paymentReference = raw?.paymentReference
+    ? String(raw.paymentReference)
+    : whatsappVerification?.paymentReference || undefined;
+
+  const validPaymentStatuses: OrderPaymentStatus[] = [
+    "unpaid",
+    "awaiting_confirmation",
+    "paid",
+    "refunded",
+  ];
+  const paymentStatus: OrderPaymentStatus = validPaymentStatuses.includes(raw?.paymentStatus)
+    ? raw.paymentStatus
+    : rawStatus === "delivered" || rawStatus === "wa_verified"
+    ? "paid"
+    : paymentReference
+    ? "awaiting_confirmation"
+    : "unpaid";
 
   return {
     id: String(raw?.id || idFallback || `ORD-${Date.now()}`),
@@ -124,7 +200,13 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
     totalSavings: typeof raw?.totalSavings === "number" ? raw.totalSavings : discount,
     isComplimentaryShipping: Boolean(raw?.isComplimentaryShipping || shipping === 0),
     status: rawStatus,
-    paymentMethod: raw?.paymentMethod ? String(raw.paymentMethod) : "whatsapp_interaction",
+    paymentMethod,
+    paymentStatus,
+    paymentChannel,
+    paymentReference,
+    confirmedAt: raw?.confirmedAt ? parseTimestampToMs(raw.confirmedAt) : undefined,
+    confirmedBy: raw?.confirmedBy ? String(raw.confirmedBy) : undefined,
+    customerNotes: raw?.customerNotes ? String(raw.customerNotes) : undefined,
     createdAt: parseTimestampToMs(raw?.createdAt),
     updatedAt: raw?.updatedAt ? parseTimestampToMs(raw.updatedAt) : undefined,
     updatedBy: raw?.updatedBy ? String(raw.updatedBy) : undefined,
@@ -136,7 +218,7 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
     studioNotes: raw?.studioNotes ? String(raw.studioNotes) : undefined,
     archived: Boolean(raw?.archived),
-    source: raw?.source === "whatsapp_manual" ? "whatsapp_manual" : "web_checkout",
+    source,
     customerInfo: {
       firstName: String(raw?.customerInfo?.firstName || raw?.firstName || "CUSTODIAN"),
       lastName: String(raw?.customerInfo?.lastName || raw?.lastName || ""),
@@ -148,6 +230,10 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
       country: String(raw?.customerInfo?.country || raw?.country || "Pakistan"),
     },
   };
+}
+
+export function invalidateOrdersCache() {
+  memoryOrdersCache = null;
 }
 
 function saveOrdersCache(orders: Order[]) {
@@ -220,7 +306,7 @@ export async function fetchAllOrders(forceServer: boolean = false): Promise<Orde
 
   const ordersPath = "orders";
   try {
-    const snap = await getDocs(collection(db, ordersPath));
+    const snap = await getDocs(query(collection(db, ordersPath), limit(MAX_ORDERS_FETCH)));
     const list = snap.docs
       .map((docSnap) => normalizeOrderRecord({ id: docSnap.id, ...docSnap.data() }, docSnap.id))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));

@@ -628,26 +628,29 @@ export default function Cart({
                     <ArrowRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
                   </motion.button>
 
-                  <a
-                    href={getWhatsAppUrl(buildWhatsAppCartInquiry(items, valuation))}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-1.5 px-3 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-[#25D366]/10 text-brand-text hover:bg-[#25D366] hover:text-white border border-[#25D366] transition-all flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                  >
-                    <MessageCircle size={12} className="text-[#128C7E]" />
-                    <span>INQUIRE ABOUT THIS LEDGER ON WHATSAPP</span>
-                  </a>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[9px] font-mono uppercase">
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        soundManager.playToggle(0.06);
+                        onClose();
+                      }}
+                      className="font-bold tracking-wider text-brand-text/60 hover:text-brand-text cursor-pointer transition-colors"
+                    >
+                      [ RETURN TO COLLECTION ]
+                    </button>
 
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      soundManager.playToggle(0.06);
-                      onClose();
-                    }}
-                    className="w-full py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-text/60 hover:text-brand-text cursor-pointer transition-colors text-center"
-                  >
-                    [ RETURN TO COLLECTION ]
-                  </button>
+                    <a
+                      href={getWhatsAppUrl(buildWhatsAppCartInquiry(items, valuation))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-brand-text/60 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                      title={`Optional WhatsApp inquiry (${STUDIO_WHATSAPP_LOCAL_DISPLAY})`}
+                    >
+                      <MessageCircle size={10} />
+                      <span>Optional: Ask on WhatsApp</span>
+                    </a>
+                  </div>
                 </div>
 
               </footer>

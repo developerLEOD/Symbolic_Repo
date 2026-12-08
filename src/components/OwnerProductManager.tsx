@@ -123,9 +123,11 @@ export default function OwnerProductManager({
         const pending = list.filter(
           (o) =>
             o.status !== "cancelled" &&
-            (o.status === "pending_wa_verification" ||
-              o.whatsappVerification?.status === "unverified" ||
-              o.whatsappVerification?.status === "awaiting_reply")
+            o.status !== "delivered" &&
+            (o.status === "pending" ||
+              o.status === "pending_wa_verification" ||
+              o.paymentStatus === "awaiting_confirmation" ||
+              o.whatsappVerification?.status === "flagged")
         ).length;
         setPendingOrdersWaCount(pending);
       })
@@ -1246,7 +1248,9 @@ export default function OwnerProductManager({
               setNotification({ type, message });
               setTimeout(() => setNotification(null), 4000);
             }}
-            onOrdersCountChange={({ pendingWa }) => setPendingOrdersWaCount(pendingWa)}
+            onOrdersCountChange={({ pendingReview, pendingWa }) =>
+              setPendingOrdersWaCount(pendingReview ?? pendingWa)
+            }
           />
         ) : activeTab === "referrals" ? (
           <OwnerReferralManager

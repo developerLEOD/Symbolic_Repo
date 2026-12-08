@@ -1001,6 +1001,11 @@ function StorefrontApp() {
         onClose={() => setIsCheckoutOpen(false)}
         items={cart}
         onClearCart={() => setCart([])}
+        onViewOrders={() => {
+          setIsCheckoutOpen(false);
+          setProfileInitialTab("orders");
+          setIsProfileOpen(true);
+        }}
         onOpenAuth={(mode = "signup", customNotice) => {
           setAuthDefaultTab(mode);
           setAuthNotice(customNotice || "REGISTRATION MANDATORY // You must maintain a registered studio identity to finalize artifact custody.");

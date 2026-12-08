@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   ShoppingBag,
   MessageCircle,
@@ -35,9 +35,15 @@ import {
   Send,
   ClipboardCheck,
   Save,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  Globe,
 } from "lucide-react";
 import {
   Order,
+  OrderPaymentChannel,
+  OrderPaymentStatus,
   OrderStatus,
   WhatsAppVerificationStatus,
   WhatsAppVerificationInfo,
@@ -50,6 +56,9 @@ import {
   isOldOrder,
   getOrderReferenceCode,
   formatRelativeOrderAge,
+  formatPaymentMethodLabel,
+  isOrderPendingAction,
+  isWhatsAppOrder,
 } from "../lib/orderService";
 import {
   normalizeCustomerWhatsAppPhone,
@@ -64,27 +73,28 @@ import { soundManager } from "../lib/soundEffects";
 
 interface OwnerOrdersManagerProps {
   onNotify: (type: "success" | "error", message: string) => void;
-  onOrdersCountChange?: (counts: { total: number; pendingWa: number; newOrders: number }) => void;
+  onOrdersCountChange?: (counts: {
+    total: number;
+    pendingReview: number;
+    pendingWa: number;
+    newOrders: number;
+  }) => void;
 }
 
-type OrderSubView = "all" | "new" | "wa_queue" | "old";
-type OrderSortOption = "newest" | "oldest" | "highest_value" | "wa_priority";
+type OrderSubView = "all" | "new" | "pending_review" | "wa_queue" | "old";
+type OrderSortOption = "newest" | "oldest" | "highest_value" | "pending_priority";
 
 const STATUS_META: Record<
   OrderStatus,
   { label: string; badgeClass: string }
 > = {
-  pending_wa_verification: {
-    label: "PENDING WA VERIFY",
-    badgeClass: "bg-amber-500 text-black border-brand-text",
-  },
-  wa_verified: {
-    label: "WA VERIFIED",
-    badgeClass: "bg-[#25D366] text-black border-brand-text",
-  },
   pending: {
     label: "PENDING",
-    badgeClass: "bg-amber-200 text-black border-brand-text",
+    badgeClass: "bg-amber-400 text-black border-brand-text",
+  },
+  confirmed: {
+    label: "CONFIRMED",
+    badgeClass: "bg-emerald-700 text-white border-brand-text",
   },
   processing: {
     label: "PROCESSING",
@@ -101,6 +111,45 @@ const STATUS_META: Record<
   cancelled: {
     label: "CANCELLED",
     badgeClass: "bg-red-600 text-white border-brand-text",
+  },
+  pending_wa_verification: {
+    label: "PENDING (WA)",
+    badgeClass: "bg-amber-500 text-black border-brand-text",
+  },
+  wa_verified: {
+    label: "WA VERIFIED",
+    badgeClass: "bg-[#25D366] text-black border-brand-text",
+  },
+};
+
+const PRIMARY_PIPELINE_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+];
+
+const PAYMENT_STATUS_META: Record<
+  OrderPaymentStatus,
+  { label: string; badgeClass: string }
+> = {
+  unpaid: {
+    label: "UNPAID",
+    badgeClass: "bg-zinc-100 text-zinc-800 border-zinc-400",
+  },
+  awaiting_confirmation: {
+    label: "VERIFY PAYMENT",
+    badgeClass: "bg-amber-500/20 text-amber-950 border-amber-600",
+  },
+  paid: {
+    label: "PAID",
+    badgeClass: "bg-emerald-100 text-emerald-900 border-emerald-700",
+  },
+  refunded: {
+    label: "REFUNDED",
+    badgeClass: "bg-red-100 text-red-900 border-red-600",
   },
 };
 
@@ -127,12 +176,12 @@ const WA_STATUS_META: Record<
 };
 
 const COURIER_PRESETS = ["TCS", "Leopards", "Trax", "PostEx", "Daewoo FastEx", "Studio Rider"];
-const PAYMENT_CHANNELS: Array<NonNullable<WhatsAppVerificationInfo["paymentChannel"]>> = [
+const PAYMENT_CHANNELS: OrderPaymentChannel[] = [
+  "COD",
   "IBFT",
   "Meezan",
   "Raast",
   "Nayapay",
-  "COD",
   "Other",
 ];
 
@@ -168,11 +217,13 @@ export default function OwnerOrdersManager({
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   // Selected order editable fields
-  const [waChannel, setWaChannel] = useState<NonNullable<WhatsAppVerificationInfo["paymentChannel"]>>("IBFT");
+  const [paymentStatusInput, setPaymentStatusInput] = useState<OrderPaymentStatus>("unpaid");
+  const [waChannel, setWaChannel] = useState<OrderPaymentChannel>("COD");
   const [waPaymentRef, setWaPaymentRef] = useState("");
   const [waNote, setWaNote] = useState("");
   const [waTemplate, setWaTemplate] = useState<StudioWhatsAppTemplateType>("verify_order");
   const [waDraftMessage, setWaDraftMessage] = useState("");
+  const [showOptionalWaTools, setShowOptionalWaTools] = useState(false);
   const [courierInput, setCourierInput] = useState("");
   const [trackingInput, setTrackingInput] = useState("");
   const [studioNotesInput, setStudioNotesInput] = useState("");
@@ -188,8 +239,9 @@ export default function OwnerOrdersManager({
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Manual WhatsApp Order Form State
+  // Manual Order Form State (Studio / Website direct by default; WhatsApp optional)
   const [manualForm, setManualForm] = useState({
+    source: "studio_manual" as "studio_manual" | "whatsapp_manual",
     orderNumber: "",
     firstName: "",
     lastName: "",
@@ -206,27 +258,40 @@ export default function OwnerOrdersManager({
     itemQty: 1,
     shipping: 500,
     discount: 0,
-    paymentChannel: "IBFT" as NonNullable<WhatsAppVerificationInfo["paymentChannel"]>,
+    paymentChannel: "COD" as OrderPaymentChannel,
+    paymentStatus: "unpaid" as OrderPaymentStatus,
     paymentReference: "",
     markVerified: true,
     studioNotes: "",
   });
 
-  const emitCounts = (list: Order[]) => {
-    if (!onOrdersCountChange) return;
-    const pendingWa = list.filter(
+  const [hasLoadedOrders, setHasLoadedOrders] = useState(false);
+  const onOrdersCountChangeRef = useRef(onOrdersCountChange);
+
+  useEffect(() => {
+    onOrdersCountChangeRef.current = onOrdersCountChange;
+  }, [onOrdersCountChange]);
+
+  useEffect(() => {
+    if (!hasLoadedOrders || !onOrdersCountChangeRef.current) return;
+    const pendingReview = orders.filter((o) => isOrderPendingAction(o)).length;
+    const pendingWa = orders.filter(
       (o) =>
-        o.status === "pending_wa_verification" ||
-        o.whatsappVerification?.status === "unverified" ||
-        o.whatsappVerification?.status === "awaiting_reply"
+        isWhatsAppOrder(o) &&
+        o.status !== "cancelled" &&
+        o.status !== "delivered" &&
+        (o.status === "pending_wa_verification" ||
+          o.whatsappVerification?.status === "unverified" ||
+          o.whatsappVerification?.status === "awaiting_reply")
     ).length;
-    const newOrders = list.filter((o) => !isOldOrder(o)).length;
-    onOrdersCountChange({
-      total: list.length,
+    const newOrders = orders.filter((o) => !isOldOrder(o)).length;
+    onOrdersCountChangeRef.current({
+      total: orders.length,
+      pendingReview,
       pendingWa,
       newOrders,
     });
-  };
+  }, [orders, hasLoadedOrders]);
 
   const loadOrders = async (forceServer: boolean = false) => {
     if (forceServer) setSyncing(true);
@@ -234,7 +299,7 @@ export default function OwnerOrdersManager({
     try {
       const list = await fetchAllOrders(forceServer);
       setOrders(list);
-      emitCounts(list);
+      setHasLoadedOrders(true);
       if (list.length > 0 && !selectedOrderId) {
         setSelectedOrderId(list[0].id);
       }
@@ -263,24 +328,36 @@ export default function OwnerOrdersManager({
   // Sync inspector form inputs whenever selectedOrder changes
   useEffect(() => {
     if (!selectedOrder) return;
-    setWaChannel(selectedOrder.whatsappVerification?.paymentChannel || "IBFT");
-    setWaPaymentRef(selectedOrder.whatsappVerification?.paymentReference || "");
+    setPaymentStatusInput(selectedOrder.paymentStatus || "unpaid");
+    setWaChannel(
+      selectedOrder.paymentChannel ||
+        selectedOrder.whatsappVerification?.paymentChannel ||
+        (selectedOrder.paymentMethod === "cod" ? "COD" : "IBFT")
+    );
+    setWaPaymentRef(
+      selectedOrder.paymentReference ||
+        selectedOrder.whatsappVerification?.paymentReference ||
+        ""
+    );
     setWaNote(selectedOrder.whatsappVerification?.note || "");
     setCourierInput(selectedOrder.courierName || "");
     setTrackingInput(selectedOrder.trackingNumber || "");
     setStudioNotesInput(selectedOrder.studioNotes || "");
+    setShowOptionalWaTools(isWhatsAppOrder(selectedOrder));
 
     const defaultTemplate: StudioWhatsAppTemplateType =
       selectedOrder.status === "shipped"
         ? "dispatched"
-        : selectedOrder.whatsappVerification?.status === "verified"
+        : selectedOrder.status === "confirmed" ||
+          selectedOrder.whatsappVerification?.status === "verified"
         ? "payment_confirmed"
         : "verify_order";
 
     setWaTemplate(defaultTemplate);
     setWaDraftMessage(
       buildWhatsAppOrderVerificationMessage(selectedOrder, defaultTemplate, {
-        paymentChannel: selectedOrder.whatsappVerification?.paymentChannel,
+        paymentChannel:
+          selectedOrder.paymentChannel || selectedOrder.whatsappVerification?.paymentChannel,
         courierName: selectedOrder.courierName,
         trackingNumber: selectedOrder.trackingNumber,
       })
@@ -306,15 +383,11 @@ export default function OwnerOrdersManager({
   const stats = useMemo(() => {
     const newOrdersList = orders.filter((o) => !isOldOrder(o));
     const oldOrdersList = orders.filter((o) => isOldOrder(o));
-    const pendingWaList = orders.filter(
+    const pendingReviewList = orders.filter((o) => isOrderPendingAction(o));
+    const waOrdersList = orders.filter((o) => isWhatsAppOrder(o));
+    const confirmedActiveList = orders.filter(
       (o) =>
-        o.status !== "cancelled" &&
-        (o.status === "pending_wa_verification" ||
-          o.whatsappVerification?.status === "unverified" ||
-          o.whatsappVerification?.status === "awaiting_reply")
-    );
-    const verifiedActiveList = orders.filter(
-      (o) =>
+        o.status === "confirmed" ||
         o.status === "wa_verified" ||
         o.status === "processing" ||
         o.status === "shipped"
@@ -323,7 +396,7 @@ export default function OwnerOrdersManager({
     const nonCancelled = orders.filter((o) => o.status !== "cancelled");
 
     const totalRevenue = nonCancelled.reduce((sum, o) => sum + (o.total || 0), 0);
-    const pendingWaValue = pendingWaList.reduce((sum, o) => sum + (o.total || 0), 0);
+    const pendingReviewValue = pendingReviewList.reduce((sum, o) => sum + (o.total || 0), 0);
     const totalDiscounts = nonCancelled.reduce((sum, o) => sum + (o.discount || 0), 0);
     const referralOrderCount = nonCancelled.filter((o) => Boolean(o.referralCode)).length;
 
@@ -331,9 +404,10 @@ export default function OwnerOrdersManager({
       total: orders.length,
       newCount: newOrdersList.length,
       oldCount: oldOrdersList.length,
-      pendingWaCount: pendingWaList.length,
-      pendingWaValue,
-      verifiedActiveCount: verifiedActiveList.length,
+      pendingReviewCount: pendingReviewList.length,
+      pendingReviewValue,
+      waOrdersCount: waOrdersList.length,
+      confirmedActiveCount: confirmedActiveList.length,
       deliveredCount: deliveredList.length,
       totalRevenue,
       totalDiscounts,
@@ -348,18 +422,8 @@ export default function OwnerOrdersManager({
     const filtered = orders.filter((o) => {
       if (subView === "new" && isOldOrder(o)) return false;
       if (subView === "old" && !isOldOrder(o)) return false;
-      if (
-        subView === "wa_queue" &&
-        !(
-          o.status !== "cancelled" &&
-          (o.status === "pending_wa_verification" ||
-            o.whatsappVerification?.status === "unverified" ||
-            o.whatsappVerification?.status === "awaiting_reply" ||
-            o.whatsappVerification?.status === "flagged")
-        )
-      ) {
-        return false;
-      }
+      if (subView === "pending_review" && !isOrderPendingAction(o)) return false;
+      if (subView === "wa_queue" && !isWhatsAppOrder(o)) return false;
 
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
 
@@ -370,6 +434,7 @@ export default function OwnerOrdersManager({
       const phone = (o.customerInfo?.phone || "").toLowerCase();
       const city = (o.customerInfo?.city || "").toLowerCase();
       const tracking = (o.trackingNumber || "").toLowerCase();
+      const paymentRef = (o.paymentReference || o.whatsappVerification?.paymentReference || "").toLowerCase();
       const referral = (o.referralCode || "").toLowerCase();
       const itemMatch = (o.items || []).some(
         (it) =>
@@ -385,6 +450,7 @@ export default function OwnerOrdersManager({
         phone.includes(q) ||
         city.includes(q) ||
         tracking.includes(q) ||
+        paymentRef.includes(q) ||
         referral.includes(q) ||
         itemMatch
       );
@@ -395,13 +461,14 @@ export default function OwnerOrdersManager({
       sorted.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     } else if (sortBy === "highest_value") {
       sorted.sort((a, b) => (b.total || 0) - (a.total || 0));
-    } else if (sortBy === "wa_priority") {
+    } else if (sortBy === "pending_priority") {
       const score = (o: Order) => {
         if (o.whatsappVerification?.status === "flagged") return 0;
-        if (o.status === "pending_wa_verification" || o.whatsappVerification?.status === "unverified") return 1;
-        if (o.whatsappVerification?.status === "awaiting_reply") return 2;
-        if (o.status === "wa_verified" || o.status === "processing") return 3;
-        return 4;
+        if (o.status === "pending" || o.status === "pending_wa_verification") return 1;
+        if (o.paymentStatus === "awaiting_confirmation") return 2;
+        if (o.status === "confirmed" || o.status === "wa_verified" || o.status === "processing") return 3;
+        if (o.status === "shipped") return 4;
+        return 5;
       };
       sorted.sort((a, b) => score(a) - score(b) || (b.createdAt || 0) - (a.createdAt || 0));
     } else {
@@ -421,13 +488,11 @@ export default function OwnerOrdersManager({
   };
 
   const applyLocalOrderPatch = (orderId: string, patch: Partial<Order>) => {
-    setOrders((prev) => {
-      const next = prev.map((o) =>
+    setOrders((prev) =>
+      prev.map((o) =>
         o.id === orderId ? { ...o, ...patch, updatedAt: Date.now() } : o
-      );
-      emitCounts(next);
-      return next;
-    });
+      )
+    );
   };
 
   const handleStatusChange = async (order: Order, nextStatus: OrderStatus) => {
@@ -438,6 +503,11 @@ export default function OwnerOrdersManager({
         status: nextStatus,
         updatedBy: user?.email || "owner",
       };
+
+      if (nextStatus === "confirmed" && !order.confirmedAt) {
+        updates.confirmedAt = Date.now();
+        updates.confirmedBy = user?.email || "owner";
+      }
 
       // If transitioning to wa_verified, also sync whatsappVerification status
       if (nextStatus === "wa_verified" && order.whatsappVerification?.status !== "verified") {
@@ -457,6 +527,53 @@ export default function OwnerOrdersManager({
       onNotify("success", `Order #${getOrderReferenceCode(order)} moved to ${STATUS_META[nextStatus].label}.`);
     } catch (err: any) {
       onNotify("error", err?.message || "Failed to update order status.");
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleSavePaymentDetails = async (
+    order: Order,
+    overridePaymentStatus?: OrderPaymentStatus,
+    promoteToConfirmed: boolean = false
+  ) => {
+    setIsSavingOrder(true);
+    soundManager.playSuccess(0.12);
+    const nextPayStatus = overridePaymentStatus || paymentStatusInput;
+    try {
+      const trimmedRef = waPaymentRef.trim() || undefined;
+      const updates: Partial<Order> = {
+        paymentStatus: nextPayStatus,
+        paymentChannel: waChannel,
+        paymentReference: trimmedRef,
+        updatedBy: user?.email || "owner",
+      };
+
+      if (promoteToConfirmed && (order.status === "pending" || order.status === "pending_wa_verification")) {
+        updates.status = "confirmed";
+        updates.confirmedAt = order.confirmedAt || Date.now();
+        updates.confirmedBy = user?.email || "owner";
+      }
+
+      if (order.whatsappVerification) {
+        updates.whatsappVerification = {
+          ...order.whatsappVerification,
+          paymentChannel: waChannel,
+          paymentReference: trimmedRef,
+        };
+      }
+
+      await updateOrderRecord(order.id, updates);
+      applyLocalOrderPatch(order.id, updates);
+      setPaymentStatusInput(nextPayStatus);
+      onNotify(
+        "success",
+        promoteToConfirmed
+          ? `Order #${getOrderReferenceCode(order)} confirmed & payment updated (${PAYMENT_STATUS_META[nextPayStatus].label}).`
+          : `Saved payment status (${PAYMENT_STATUS_META[nextPayStatus].label}) for #${getOrderReferenceCode(order)}.`
+      );
+    } catch (err: any) {
+      onNotify("error", err?.message || "Failed to save payment details.");
     } finally {
       setIsSavingOrder(false);
     }
@@ -486,6 +603,8 @@ export default function OwnerOrdersManager({
 
       const updates: Partial<Order> = {
         whatsappVerification: nextVerification,
+        paymentChannel: waChannel,
+        paymentReference: waPaymentRef.trim() || undefined,
         updatedBy: user?.email || "owner",
       };
 
@@ -494,7 +613,9 @@ export default function OwnerOrdersManager({
         nextWaStatus === "verified" &&
         (order.status === "pending_wa_verification" || order.status === "pending")
       ) {
-        updates.status = "wa_verified";
+        updates.status = order.status === "pending_wa_verification" ? "wa_verified" : "confirmed";
+        updates.confirmedAt = order.confirmedAt || Date.now();
+        updates.confirmedBy = user?.email || "owner";
       }
 
       await updateOrderRecord(order.id, updates);
@@ -534,7 +655,7 @@ export default function OwnerOrdersManager({
     }
   };
 
-  const handleSaveTrackingAndNotes = async (order: Order) => {
+  const handleSaveTrackingAndNotes = async (order: Order, alsoMarkShipped: boolean = false) => {
     setIsSavingOrder(true);
     soundManager.playClick(0.08);
     try {
@@ -544,9 +665,17 @@ export default function OwnerOrdersManager({
         studioNotes: studioNotesInput.trim() || undefined,
         updatedBy: user?.email || "owner",
       };
+      if (alsoMarkShipped) {
+        updates.status = "shipped";
+      }
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
-      onNotify("success", `Saved dispatch & studio notes for #${getOrderReferenceCode(order)}.`);
+      onNotify(
+        "success",
+        alsoMarkShipped
+          ? `Order #${getOrderReferenceCode(order)} marked SHIPPED with tracking saved.`
+          : `Saved dispatch & studio notes for #${getOrderReferenceCode(order)}.`
+      );
     } catch (err: any) {
       onNotify("error", err?.message || "Failed to save dispatch details.");
     } finally {
@@ -584,7 +713,7 @@ export default function OwnerOrdersManager({
       await deleteOrderRecord(orderToDelete.id);
       const remaining = orders.filter((o) => o.id !== orderToDelete.id);
       setOrders(remaining);
-      emitCounts(remaining);
+      setHasLoadedOrders(true);
       if (selectedOrderId === orderToDelete.id) {
         setSelectedOrderId(remaining[0]?.id || null);
       }
@@ -601,12 +730,15 @@ export default function OwnerOrdersManager({
     const headers = [
       "Order Number",
       "Document ID",
+      "Source",
       "Created At",
       "Age Group",
       "Status",
-      "WA Verification",
+      "Payment Method",
+      "Payment Status",
       "Payment Channel",
       "Payment Ref",
+      "WA Status (Optional)",
       "Customer Name",
       "Phone",
       "Email",
@@ -621,7 +753,8 @@ export default function OwnerOrdersManager({
       "Referral Code",
       "Courier",
       "Tracking Number",
-      "Notes",
+      "Customer Notes",
+      "Studio Notes",
     ];
 
     const escapeCsv = (val: unknown) => {
@@ -636,12 +769,15 @@ export default function OwnerOrdersManager({
       return [
         getOrderReferenceCode(o),
         o.id,
+        o.source || "web_checkout",
         formatDateTime(o.createdAt),
         isOldOrder(o) ? "OLD" : "NEW",
         o.status,
-        o.whatsappVerification?.status || "unverified",
-        o.whatsappVerification?.paymentChannel || "",
-        o.whatsappVerification?.paymentReference || "",
+        formatPaymentMethodLabel(o.paymentMethod),
+        o.paymentStatus || "unpaid",
+        o.paymentChannel || o.whatsappVerification?.paymentChannel || "",
+        o.paymentReference || o.whatsappVerification?.paymentReference || "",
+        o.whatsappVerification?.status || "",
         `${o.customerInfo?.firstName || ""} ${o.customerInfo?.lastName || ""}`.trim(),
         o.customerInfo?.phone || "",
         o.customerInfo?.email || "",
@@ -656,6 +792,7 @@ export default function OwnerOrdersManager({
         o.referralCode || "",
         o.courierName || "",
         o.trackingNumber || "",
+        o.customerNotes || "",
         o.studioNotes || "",
       ]
         .map(escapeCsv)
@@ -713,6 +850,7 @@ export default function OwnerOrdersManager({
     const firstItem = parsedWaData.items[0];
     setManualForm((prev) => ({
       ...prev,
+      source: "whatsapp_manual",
       orderNumber: parsedWaData.orderNumber || `SYM-${Math.floor(100000 + Math.random() * 900000)}`,
       firstName: nameParts[0] || "",
       lastName: nameParts.slice(1).join(" ") || "",
@@ -728,7 +866,8 @@ export default function OwnerOrdersManager({
           : parsedWaData.subtotal || parsedWaData.total || 3500,
       shipping: parsedWaData.shipping ?? 0,
       discount: parsedWaData.discount ?? 0,
-      studioNotes: `Imported from WhatsApp directive:\n${parsedWaData.rawText.slice(0, 400)}`,
+      paymentChannel: "IBFT",
+      studioNotes: `Imported from WhatsApp message:\n${parsedWaData.rawText.slice(0, 400)}`,
     }));
     setShowWaParserModal(false);
     setShowManualOrderModal(true);
@@ -748,6 +887,12 @@ export default function OwnerOrdersManager({
       const total = Math.max(0, subtotal - discount + shipping);
       const orderNo =
         manualForm.orderNumber.trim() || `SYM-${Math.floor(100000 + Math.random() * 900000)}`;
+      const isWaSource = manualForm.source === "whatsapp_manual";
+      const derivedPaymentMethod = isWaSource
+        ? "whatsapp_interaction"
+        : manualForm.paymentChannel === "COD"
+        ? "cod"
+        : "bank_transfer";
 
       const created = await createOrderRecord({
         orderNumber: orderNo,
@@ -774,17 +919,32 @@ export default function OwnerOrdersManager({
         total,
         totalSavings: discount,
         isComplimentaryShipping: shipping === 0,
-        status: manualForm.markVerified ? "wa_verified" : "pending_wa_verification",
-        paymentMethod: "whatsapp_interaction",
-        source: "whatsapp_manual",
+        status: isWaSource
+          ? manualForm.markVerified
+            ? "wa_verified"
+            : "pending_wa_verification"
+          : manualForm.markVerified
+          ? "confirmed"
+          : "pending",
+        paymentMethod: derivedPaymentMethod,
+        paymentStatus: manualForm.paymentStatus,
+        paymentChannel: manualForm.paymentChannel,
+        paymentReference: manualForm.paymentReference.trim() || undefined,
+        confirmedAt: manualForm.markVerified ? Date.now() : undefined,
+        confirmedBy: manualForm.markVerified ? user?.email || "owner" : undefined,
+        source: manualForm.source,
         createdAt: Date.now(),
-        whatsappVerification: {
-          status: manualForm.markVerified ? "verified" : "unverified",
-          paymentChannel: manualForm.paymentChannel,
-          paymentReference: manualForm.paymentReference.trim() || undefined,
-          verifiedAt: manualForm.markVerified ? Date.now() : undefined,
-          verifiedBy: manualForm.markVerified ? user?.email || "owner" : undefined,
-        },
+        ...(isWaSource
+          ? {
+              whatsappVerification: {
+                status: manualForm.markVerified ? "verified" : "unverified",
+                paymentChannel: manualForm.paymentChannel,
+                paymentReference: manualForm.paymentReference.trim() || undefined,
+                verifiedAt: manualForm.markVerified ? Date.now() : undefined,
+                verifiedBy: manualForm.markVerified ? user?.email || "owner" : undefined,
+              },
+            }
+          : {}),
         studioNotes: manualForm.studioNotes.trim() || undefined,
         customerInfo: {
           firstName: manualForm.firstName.trim(),
@@ -798,12 +958,12 @@ export default function OwnerOrdersManager({
         },
       });
 
-      const nextList = [created, ...orders];
-      setOrders(nextList);
-      emitCounts(nextList);
+      setOrders((prev) => [created, ...prev]);
+      setHasLoadedOrders(true);
       setSelectedOrderId(created.id);
       setShowManualOrderModal(false);
       setManualForm({
+        source: "studio_manual",
         orderNumber: "",
         firstName: "",
         lastName: "",
@@ -820,13 +980,14 @@ export default function OwnerOrdersManager({
         itemQty: 1,
         shipping: 500,
         discount: 0,
-        paymentChannel: "IBFT",
+        paymentChannel: "COD",
+        paymentStatus: "unpaid",
         paymentReference: "",
         markVerified: true,
         studioNotes: "",
       });
       soundManager.playSuccess(0.15);
-      onNotify("success", `Logged WhatsApp order #${getOrderReferenceCode(created)} to Firestore.`);
+      onNotify("success", `Saved order #${getOrderReferenceCode(created)} to Firestore.`);
     } catch (err: any) {
       onNotify("error", err?.message || "Failed to log manual order.");
     } finally {
@@ -864,20 +1025,20 @@ export default function OwnerOrdersManager({
       {/* Top Header Banner */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b-2 border-brand-text pb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="text-[9px] font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2.5 py-0.5 border border-brand-accent/30">
-              STUDIO OPERATIONS // ORDERS
+              STUDIO OPERATIONS // FIRESTORE ORDERS
             </span>
             <span className="text-[10px] text-brand-text/60 uppercase">
-              WHATSAPP LINE: {STUDIO_WHATSAPP_DISPLAY}
+              PRIMARY: WEBSITE &bull; OPTIONAL WA: {STUDIO_WHATSAPP_DISPLAY}
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-brand-text flex items-center gap-2.5">
             <ShoppingBag size={22} className="text-brand-accent" />
-            <span>ORDER LEDGER &amp; WHATSAPP VERIFICATION</span>
+            <span>STUDIO ORDER LEDGER</span>
           </h2>
           <p className="text-xs text-brand-text/70 max-w-2xl mt-1 normal-case font-sans">
-            Track new and historical orders, verify incoming WhatsApp order directives and IBFT/Raast transfers, dispatch tracking slips, and log direct WhatsApp acquisitions.
+            Manage website acquisitions stored in Firestore — confirm orders, update payment &amp; fulfillment stages, assign courier tracking, and optionally reach out on WhatsApp.
           </p>
         </div>
 
@@ -896,24 +1057,25 @@ export default function OwnerOrdersManager({
             type="button"
             onClick={() => {
               soundManager.playClick(0.08);
-              setShowWaParserModal(true);
+              setShowManualOrderModal(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-[#25D366] text-black hover:brightness-105 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-accent text-white hover:brightness-110 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
           >
-            <MessageCircle size={12} />
-            <span>VERIFY WA MSG</span>
+            <Plus size={12} />
+            <span>LOG ORDER</span>
           </button>
 
           <button
             type="button"
             onClick={() => {
               soundManager.playClick(0.08);
-              setShowManualOrderModal(true);
+              setShowWaParserModal(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-accent text-white hover:brightness-110 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text/60 bg-brand-surface text-brand-text/80 hover:border-brand-text hover:text-brand-text text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"
+            title="Optional utility: parse an incoming WhatsApp order message"
           >
-            <Plus size={12} />
-            <span>LOG WA ORDER</span>
+            <MessageCircle size={12} />
+            <span>WA PARSER (OPT)</span>
           </button>
 
           <button
@@ -953,25 +1115,25 @@ export default function OwnerOrdersManager({
 
         <div className="p-4 bg-amber-500/10 border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <span className="text-[9px] font-bold uppercase tracking-wider text-amber-900 block">
-            PENDING WA VERIFY
+            PENDING REVIEW
           </span>
           <div className="text-2xl font-black mt-1 text-brand-accent">
-            {stats.pendingWaCount}
+            {stats.pendingReviewCount}
           </div>
           <span className="text-[9px] font-bold mt-0.5 block uppercase text-amber-900/80">
-            Rs. {stats.pendingWaValue.toLocaleString()} PKR AT STAKE
+            Rs. {stats.pendingReviewValue.toLocaleString()} PKR AWAITING
           </span>
         </div>
 
-        <div className="p-4 bg-[#25D366]/10 border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+        <div className="p-4 bg-emerald-500/10 border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-900 block">
-            VERIFIED &amp; ACTIVE
+            CONFIRMED &amp; ACTIVE
           </span>
           <div className="text-2xl font-black mt-1 text-emerald-800">
-            {stats.verifiedActiveCount}
+            {stats.confirmedActiveCount}
           </div>
           <span className="text-[9px] font-bold mt-0.5 block uppercase text-emerald-900/75">
-            CONFIRMED / IN TRANSIT
+            IN STUDIO / IN TRANSIT
           </span>
         </div>
 
@@ -1003,14 +1165,15 @@ export default function OwnerOrdersManager({
       {/* Sub-Views & Search / Filter Toolbar */}
       <div className="bg-brand-surface border-2 border-brand-text p-3 sm:p-4 shadow-[4px_4px_0px_#050505] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Sub-view Tabs: ALL / NEW / WA QUEUE / OLD */}
+          {/* Sub-view Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: "all", label: `ALL (${orders.length})` },
                 { id: "new", label: `NEW & ACTIVE (${stats.newCount})` },
-                { id: "wa_queue", label: `WA VERIFICATION (${stats.pendingWaCount})` },
+                { id: "pending_review", label: `PENDING REVIEW (${stats.pendingReviewCount})` },
                 { id: "old", label: `OLD / ARCHIVED (${stats.oldCount})` },
+                { id: "wa_queue", label: `WHATSAPP OPT (${stats.waOrdersCount})` },
               ] as Array<{ id: OrderSubView; label: string }>
             ).map((tab) => (
               <button
@@ -1020,12 +1183,14 @@ export default function OwnerOrdersManager({
                   soundManager.playClick(0.06);
                   setSubView(tab.id);
                 }}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-2 border-brand-text transition-all cursor-pointer ${
+                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-2 transition-all cursor-pointer ${
                   subView === tab.id
-                    ? tab.id === "wa_queue"
-                      ? "bg-[#25D366] text-black shadow-[2px_2px_0px_#050505]"
-                      : "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                    : "bg-brand-bg text-brand-text/75 hover:text-brand-text"
+                    ? tab.id === "pending_review"
+                      ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#050505]"
+                      : "bg-brand-text text-brand-bg border-brand-text shadow-[2px_2px_0px_#050505]"
+                    : tab.id === "wa_queue"
+                    ? "bg-brand-bg text-brand-text/60 border-brand-text/40 hover:border-brand-text hover:text-brand-text"
+                    : "bg-brand-bg text-brand-text/75 border-brand-text hover:text-brand-text"
                 }`}
               >
                 {tab.label}
@@ -1042,13 +1207,14 @@ export default function OwnerOrdersManager({
               aria-label="Filter by order status"
             >
               <option value="all">STATUS: ALL</option>
-              <option value="pending_wa_verification">PENDING WA VERIFY</option>
-              <option value="wa_verified">WA VERIFIED</option>
               <option value="pending">PENDING</option>
+              <option value="confirmed">CONFIRMED</option>
               <option value="processing">PROCESSING</option>
               <option value="shipped">SHIPPED</option>
               <option value="delivered">DELIVERED</option>
               <option value="cancelled">CANCELLED</option>
+              <option value="pending_wa_verification">PENDING (WA)</option>
+              <option value="wa_verified">WA VERIFIED</option>
             </select>
 
             <select
@@ -1059,7 +1225,7 @@ export default function OwnerOrdersManager({
             >
               <option value="newest">SORT: NEWEST FIRST</option>
               <option value="oldest">SORT: OLDEST FIRST</option>
-              <option value="wa_priority">SORT: WA VERIFY PRIORITY</option>
+              <option value="pending_priority">SORT: NEEDS ACTION FIRST</option>
               <option value="highest_value">SORT: HIGHEST VALUE</option>
             </select>
           </div>
@@ -1075,7 +1241,7 @@ export default function OwnerOrdersManager({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="SEARCH ORDER # (SYM-...), CUSTOMER NAME, WHATSAPP PHONE, CITY, ITEM, REFERRAL OR TRACKING #..."
+            placeholder="SEARCH ORDER # (SYM-...), CUSTOMER NAME, EMAIL, PHONE, CITY, ITEM, PAYMENT REF OR TRACKING #..."
             className="w-full bg-brand-bg border-2 border-brand-text pl-9 pr-9 py-2 text-xs font-bold placeholder:text-brand-text/40 focus:outline-none focus:border-brand-accent"
           />
           {searchQuery && (
@@ -1099,7 +1265,7 @@ export default function OwnerOrdersManager({
             NO ORDERS MATCH CURRENT FILTER
           </h3>
           <p className="text-xs text-brand-text/60 max-w-md mx-auto normal-case font-sans">
-            Try switching between New / Old / WhatsApp Queue tabs, clearing your search query, or logging a direct WhatsApp order.
+            Try switching filter tabs, clearing your search query, or logging a manual order directly into Firestore.
           </p>
         </div>
       ) : (
@@ -1111,8 +1277,10 @@ export default function OwnerOrdersManager({
               const isSelected = selectedOrder?.id === order.id;
               const oldFlag = isOldOrder(order);
               const statusMeta = STATUS_META[order.status] || STATUS_META.pending;
-              const waStatus = order.whatsappVerification?.status || "unverified";
-              const waMeta = WA_STATUS_META[waStatus] || WA_STATUS_META.unverified;
+              const payMeta = PAYMENT_STATUS_META[order.paymentStatus || "unpaid"];
+              const hasWa = isWhatsAppOrder(order);
+              const waStatus = order.whatsappVerification?.status;
+              const waMeta = waStatus ? WA_STATUS_META[waStatus] : null;
               const fullName =
                 `${order.customerInfo?.firstName || ""} ${order.customerInfo?.lastName || ""}`.trim() ||
                 "Custodian";
@@ -1120,6 +1288,8 @@ export default function OwnerOrdersManager({
                 (s, it) => s + (it.quantity || 1),
                 0
               );
+              const isPendingConfirmation =
+                order.status === "pending" || order.status === "pending_wa_verification";
 
               return (
                 <div
@@ -1134,7 +1304,7 @@ export default function OwnerOrdersManager({
                       : "bg-brand-surface hover:bg-brand-bg shadow-[3px_3px_0px_#050505]"
                   }`}
                 >
-                  {/* Row 1: Order # + Age tag + Total */}
+                  {/* Row 1: Order # + Source + Age tag + Total */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-black text-xs text-brand-accent tracking-wide">
@@ -1149,9 +1319,17 @@ export default function OwnerOrdersManager({
                       >
                         {oldFlag ? "OLD" : "NEW"}
                       </span>
-                      {order.source === "whatsapp_manual" && (
-                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-[#25D366]/20 text-emerald-950 border border-[#128C7E]">
-                          MANUAL WA
+                      {order.source === "whatsapp_manual" ? (
+                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-zinc-100 text-zinc-700 border border-zinc-500">
+                          WA MANUAL
+                        </span>
+                      ) : order.source === "studio_manual" ? (
+                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-zinc-100 text-zinc-800 border border-brand-text/40">
+                          STUDIO
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-brand-bg text-brand-text border border-brand-text/40">
+                          WEBSITE
                         </span>
                       )}
                     </div>
@@ -1194,13 +1372,14 @@ export default function OwnerOrdersManager({
                       </p>
                       <p className="text-[9px] text-brand-text/60 uppercase">
                         {totalQty} PIECE{totalQty === 1 ? "" : "S"}
+                        {order.paymentChannel ? ` • ${order.paymentChannel}` : ""}
                         {order.referralCode ? ` • REF: ${order.referralCode}` : ""}
                         {order.trackingNumber ? ` • TRK: ${order.trackingNumber}` : ""}
                       </p>
                     </div>
                   </div>
 
-                  {/* Row 4: Status & WA Verification Badges */}
+                  {/* Row 4: Status & Payment Badges + Quick Confirm */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
@@ -1209,24 +1388,31 @@ export default function OwnerOrdersManager({
                         {statusMeta.label}
                       </span>
                       <span
-                        className={`px-2 py-0.5 text-[8.5px] font-black uppercase border ${waMeta.badgeClass}`}
+                        className={`px-2 py-0.5 text-[8.5px] font-black uppercase border ${payMeta.badgeClass}`}
                       >
-                        {waMeta.label}
+                        {payMeta.label}
                       </span>
+                      {hasWa && waMeta && (
+                        <span
+                          className={`px-2 py-0.5 text-[8.5px] font-black uppercase border ${waMeta.badgeClass}`}
+                        >
+                          {waMeta.label}
+                        </span>
+                      )}
                     </div>
 
-                    {waStatus !== "verified" && order.status !== "cancelled" && (
+                    {isPendingConfirmation && (
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedOrderId(order.id);
-                          handleSaveWhatsAppVerification(order, "verified", true);
+                          handleStatusChange(order, "confirmed");
                         }}
-                        className="px-2 py-0.5 text-[8.5px] font-black uppercase bg-[#25D366] text-black border border-brand-text hover:brightness-105 cursor-pointer"
-                        title="Quick mark WhatsApp Verified"
+                        className="px-2 py-0.5 text-[8.5px] font-black uppercase bg-emerald-700 text-white border border-brand-text hover:bg-brand-text cursor-pointer"
+                        title="Confirm this order in Firestore"
                       >
-                        ✓ VERIFY WA
+                        ✓ CONFIRM
                       </button>
                     )}
                   </div>
@@ -1309,24 +1495,27 @@ export default function OwnerOrdersManager({
                   </div>
                 </div>
 
-                {/* 1. Fulfillment Pipeline Controls */}
+                {/* 1. Fulfillment Pipeline Controls (Website-First) */}
                 <div className="space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-brand-text/70 block">
-                    FULFILLMENT STAGE PIPELINE
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-1.5">
-                    {(
-                      [
-                        "pending_wa_verification",
-                        "wa_verified",
-                        "pending",
-                        "processing",
-                        "shipped",
-                        "delivered",
-                        "cancelled",
-                      ] as OrderStatus[]
-                    ).map((st) => {
-                      const active = selectedOrder.status === st;
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-brand-text/70">
+                      FULFILLMENT STAGE PIPELINE
+                    </span>
+                    <span className="text-[9px] font-bold uppercase text-brand-text/55 flex items-center gap-1">
+                      <Globe size={10} />
+                      {selectedOrder.source === "whatsapp_manual"
+                        ? "SOURCE: WHATSAPP MANUAL"
+                        : selectedOrder.source === "studio_manual"
+                        ? "SOURCE: STUDIO MANUAL"
+                        : "SOURCE: WEBSITE CHECKOUT"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5">
+                    {PRIMARY_PIPELINE_STATUSES.map((st) => {
+                      const active =
+                        selectedOrder.status === st ||
+                        (st === "pending" && selectedOrder.status === "pending_wa_verification") ||
+                        (st === "confirmed" && selectedOrder.status === "wa_verified");
                       return (
                         <button
                           key={st}
@@ -1346,25 +1535,22 @@ export default function OwnerOrdersManager({
                   </div>
                 </div>
 
-                {/* 2. WhatsApp Verification & Concierge Messaging Hub */}
+                {/* 2. Studio Payment & Settlement Control Panel */}
                 <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[4px_4px_0px_#050505]">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 bg-[#25D366] text-black border border-brand-text flex items-center justify-center shrink-0">
-                        <MessageCircle size={15} />
+                      <div className="w-7 h-7 bg-brand-text text-brand-bg border border-brand-text flex items-center justify-center shrink-0">
+                        <Banknote size={15} />
                       </div>
                       <div>
                         <h3 className="text-xs font-black uppercase tracking-wider text-brand-text">
-                          WHATSAPP ORDER VERIFICATION &amp; MESSAGING
+                          STUDIO PAYMENT &amp; ORDER CONFIRMATION
                         </h3>
-                        <p className="text-[10px] text-brand-text/65">
-                          CUSTOMER WA:{" "}
-                          <strong className="text-brand-text">
-                            {selectedOrder.customerInfo?.phone || "NOT PROVIDED"}
-                          </strong>
-                          {selectedOrder.whatsappVerification?.verifiedAt && (
+                        <p className="text-[10px] text-brand-text/65 uppercase">
+                          METHOD: <strong className="text-brand-text">{formatPaymentMethodLabel(selectedOrder.paymentMethod)}</strong>
+                          {selectedOrder.confirmedAt && (
                             <span className="ml-2 text-emerald-700 font-bold">
-                              • VERIFIED {formatDateTime(selectedOrder.whatsappVerification.verifiedAt)}
+                              &bull; CONFIRMED {formatDateTime(selectedOrder.confirmedAt)}
                             </span>
                           )}
                         </p>
@@ -1373,34 +1559,37 @@ export default function OwnerOrdersManager({
 
                     <span
                       className={`px-2.5 py-1 text-[9.5px] font-black uppercase border ${
-                        WA_STATUS_META[
-                          selectedOrder.whatsappVerification?.status || "unverified"
-                        ].badgeClass
+                        PAYMENT_STATUS_META[selectedOrder.paymentStatus || "unpaid"].badgeClass
                       }`}
                     >
-                      {
-                        WA_STATUS_META[
-                          selectedOrder.whatsappVerification?.status || "unverified"
-                        ].label
-                      }
+                      {PAYMENT_STATUS_META[selectedOrder.paymentStatus || "unpaid"].label}
                     </span>
                   </div>
 
-                  {/* Verification Payment Channel + Ref ID + Note */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
                       <label className="text-[9px] font-black uppercase text-brand-text/70 block">
-                        PAYMENT CHANNEL
+                        PAYMENT STATUS
+                      </label>
+                      <select
+                        value={paymentStatusInput}
+                        onChange={(e) => setPaymentStatusInput(e.target.value as OrderPaymentStatus)}
+                        className="w-full bg-white border-2 border-brand-text px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-brand-accent"
+                      >
+                        <option value="unpaid">UNPAID</option>
+                        <option value="awaiting_confirmation">AWAITING CONFIRMATION</option>
+                        <option value="paid">PAID</option>
+                        <option value="refunded">REFUNDED</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black uppercase text-brand-text/70 block">
+                        SETTLEMENT CHANNEL
                       </label>
                       <select
                         value={waChannel}
-                        onChange={(e) =>
-                          setWaChannel(
-                            e.target.value as NonNullable<
-                              WhatsAppVerificationInfo["paymentChannel"]
-                            >
-                          )
-                        }
+                        onChange={(e) => setWaChannel(e.target.value as OrderPaymentChannel)}
                         className="w-full bg-white border-2 border-brand-text px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-brand-accent"
                       >
                         {PAYMENT_CHANNELS.map((ch) => (
@@ -1423,141 +1612,45 @@ export default function OwnerOrdersManager({
                         className="w-full bg-white border-2 border-brand-text px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-brand-accent"
                       />
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black uppercase text-brand-text/70 block">
-                        VERIFICATION REMARK
-                      </label>
-                      <input
-                        type="text"
-                        value={waNote}
-                        onChange={(e) => setWaNote(e.target.value)}
-                        placeholder="Confirmed size/address on WA"
-                        className="w-full bg-white border-2 border-brand-text px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-brand-accent"
-                      />
-                    </div>
                   </div>
 
-                  {/* Verification Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSavingOrder}
-                      onClick={() =>
-                        handleSaveWhatsAppVerification(selectedOrder, "verified", true)
-                      }
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] text-black text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-105 cursor-pointer disabled:opacity-50"
-                    >
-                      <CheckCircle2 size={13} />
-                      <span>MARK WHATSAPP VERIFIED</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isSavingOrder}
-                      onClick={() =>
-                        handleSaveWhatsAppVerification(selectedOrder, "awaiting_reply", false)
-                      }
-                      className="flex items-center gap-1.5 px-3 py-2 bg-sky-100 text-sky-900 text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-sky-200 cursor-pointer disabled:opacity-50"
-                    >
-                      <Clock size={12} />
-                      <span>AWAITING REPLY</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isSavingOrder}
-                      onClick={() =>
-                        handleSaveWhatsAppVerification(selectedOrder, "flagged", false)
-                      }
-                      className="flex items-center gap-1.5 px-3 py-2 bg-red-50 text-red-800 text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-red-100 cursor-pointer disabled:opacity-50"
-                    >
-                      <Flag size={12} />
-                      <span>FLAG / HOLD</span>
-                    </button>
-                  </div>
-
-                  {/* WhatsApp Template Message Composer */}
-                  <div className="pt-3 border-t border-brand-text/20 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[9.5px] font-black uppercase tracking-wider text-brand-text/75">
-                        WHATSAPP MESSAGE TEMPLATE COMPOSER
-                      </span>
-                      {selectedOrder.whatsappVerification?.lastContactedAt && (
-                        <span className="text-[9px] font-bold text-emerald-700 uppercase">
-                          LAST SENT: {formatDateTime(selectedOrder.whatsappVerification.lastContactedAt)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          { id: "verify_order", label: "1. Verify Order" },
-                          { id: "payment_details", label: "2. Payment Details" },
-                          { id: "payment_confirmed", label: "3. Confirm Verified" },
-                          { id: "dispatched", label: "4. Dispatch Notice" },
-                          { id: "follow_up", label: "5. Follow Up" },
-                        ] as Array<{ id: StudioWhatsAppTemplateType; label: string }>
-                      ).map((tpl) => (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          onClick={() => handleSelectTemplate(tpl.id)}
-                          className={`px-2.5 py-1 text-[9px] font-black uppercase border border-brand-text transition-colors cursor-pointer ${
-                            waTemplate === tpl.id
-                              ? "bg-brand-text text-brand-bg"
-                              : "bg-white text-brand-text/80 hover:bg-brand-surface"
-                          }`}
-                        >
-                          {tpl.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <textarea
-                      rows={5}
-                      value={waDraftMessage}
-                      onChange={(e) => setWaDraftMessage(e.target.value)}
-                      className="w-full bg-white border-2 border-brand-text p-3 text-[11px] leading-relaxed focus:outline-none focus:border-brand-accent font-mono"
-                    />
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone) ? (
-                        <a
-                          href={getWhatsAppUrl(
-                            waDraftMessage,
-                            normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone)
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => handleLogWhatsAppContact(selectedOrder)}
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] text-black text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:brightness-105 cursor-pointer"
-                        >
-                          <Send size={12} />
-                          <span>
-                            SEND TO CUSTOMER WA (
-                            {normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone)})
-                          </span>
-                          <ExternalLink size={11} />
-                        </a>
-                      ) : (
-                        <span className="text-[10px] font-bold text-red-700 bg-red-50 px-3 py-1.5 border border-red-400">
-                          NO CUSTOMER PHONE ON FILE — COPY MESSAGE BELOW
-                        </span>
-                      )}
-
+                    {(selectedOrder.status === "pending" ||
+                      selectedOrder.status === "pending_wa_verification") && (
                       <button
                         type="button"
+                        disabled={isSavingOrder}
                         onClick={() =>
-                          copyText("wa_msg", waDraftMessage, "WhatsApp verification message")
+                          handleSavePaymentDetails(selectedOrder, paymentStatusInput, true)
                         }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
                       >
-                        {copiedField === "wa_msg" ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{copiedField === "wa_msg" ? "COPIED!" : "COPY MESSAGE"}</span>
+                        <CheckCircle2 size={13} />
+                        <span>CONFIRM ORDER</span>
                       </button>
-                    </div>
+                    )}
+
+                    {selectedOrder.paymentStatus !== "paid" && (
+                      <button
+                        type="button"
+                        disabled={isSavingOrder}
+                        onClick={() => handleSavePaymentDetails(selectedOrder, "paid", true)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
+                      >
+                        <Check size={13} />
+                        <span>MARK PAID &amp; CONFIRM</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isSavingOrder}
+                      onClick={() => handleSavePaymentDetails(selectedOrder)}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-surface text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer disabled:opacity-50"
+                    >
+                      <Save size={12} />
+                      <span>SAVE PAYMENT INFO</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1620,7 +1713,8 @@ export default function OwnerOrdersManager({
                             `PHONE: ${selectedOrder.customerInfo?.phone || "N/A"}`,
                             `ADDRESS: ${selectedOrder.customerInfo?.address || ""}, ${selectedOrder.customerInfo?.city || ""} ${selectedOrder.customerInfo?.zip || ""}, ${selectedOrder.customerInfo?.country || ""}`,
                             `ITEMS: ${(selectedOrder.items || []).map((i) => `${i.name} x${i.quantity}`).join(", ")}`,
-                            `TOTAL: Rs. ${(selectedOrder.total || 0).toLocaleString()} PKR (${selectedOrder.whatsappVerification?.status === "verified" ? "WA VERIFIED" : "VERIFY ON WA"})`,
+                            `TOTAL: Rs. ${(selectedOrder.total || 0).toLocaleString()} PKR (${selectedOrder.paymentStatus === "paid" ? "PAID" : selectedOrder.paymentChannel || "COD"})`,
+                            ...(selectedOrder.customerNotes ? [`NOTE: ${selectedOrder.customerNotes}`] : []),
                           ].join("\n");
                           copyText("slip", slip, "courier dispatch slip");
                         }}
@@ -1639,18 +1733,26 @@ export default function OwnerOrdersManager({
                       <br />
                       {selectedOrder.customerInfo?.country || "Pakistan"}
                     </p>
+                    {selectedOrder.customerNotes && (
+                      <div className="pt-2 border-t border-brand-text/15 text-[10px] text-brand-text/80">
+                        <span className="font-black uppercase text-brand-accent block text-[8.5px]">
+                          CUSTOMER NOTE:
+                        </span>
+                        <span className="normal-case font-sans">{selectedOrder.customerNotes}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* 4. Itemized Order Artifacts & Financial Matrix */}
                 <div className="bg-brand-bg border-2 border-brand-text p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-2">
                     <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
                       <Package size={12} className="text-brand-accent" /> RESERVED ARTIFACTS (
                       {(selectedOrder.items || []).length})
                     </span>
                     <span className="text-[10px] font-black uppercase text-brand-text/60">
-                      METHOD: {selectedOrder.paymentMethod || "whatsapp_interaction"}
+                      {formatPaymentMethodLabel(selectedOrder.paymentMethod)}
                     </span>
                   </div>
 
@@ -1809,17 +1911,195 @@ export default function OwnerOrdersManager({
                     />
                   </div>
 
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"
                       disabled={isSavingOrder}
-                      onClick={() => handleSaveTrackingAndNotes(selectedOrder)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-accent cursor-pointer disabled:opacity-50"
+                      onClick={() => handleSaveTrackingAndNotes(selectedOrder, false)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-neutral-800 cursor-pointer disabled:opacity-50"
                     >
                       <Save size={12} />
                       <span>SAVE TRACKING &amp; NOTES</span>
                     </button>
+                    {selectedOrder.status !== "shipped" &&
+                      selectedOrder.status !== "delivered" &&
+                      selectedOrder.status !== "cancelled" && (
+                        <button
+                          type="button"
+                          disabled={isSavingOrder}
+                          onClick={() => handleSaveTrackingAndNotes(selectedOrder, true)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
+                        >
+                          <Truck size={12} />
+                          <span>SAVE &amp; MARK SHIPPED</span>
+                        </button>
+                      )}
                   </div>
+                </div>
+
+                {/* 6. Collapsible Optional WhatsApp Outreach & Verification */}
+                <div className="border-2 border-brand-text/40 bg-brand-bg/70">
+                  <button
+                    type="button"
+                    onClick={() => setShowOptionalWaTools((v) => !v)}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-brand-bg transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <MessageCircle size={14} className="text-brand-text/70 shrink-0" />
+                      <span className="text-[10px] font-black uppercase tracking-wider text-brand-text/80">
+                        OPTIONAL // WHATSAPP MESSAGING &amp; VERIFICATION
+                      </span>
+                      {selectedOrder.whatsappVerification?.status && (
+                        <span
+                          className={`px-2 py-0.5 text-[8.5px] font-black uppercase border ${
+                            WA_STATUS_META[selectedOrder.whatsappVerification.status].badgeClass
+                          }`}
+                        >
+                          {WA_STATUS_META[selectedOrder.whatsappVerification.status].label}
+                        </span>
+                      )}
+                    </div>
+                    {showOptionalWaTools ? (
+                      <ChevronUp size={14} className="text-brand-text/60" />
+                    ) : (
+                      <ChevronDown size={14} className="text-brand-text/60" />
+                    )}
+                  </button>
+
+                  {showOptionalWaTools && (
+                    <div className="px-4 pb-4 pt-3 border-t border-brand-text/20 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-brand-text/70">
+                        <span>
+                          CUSTOMER PHONE:{" "}
+                          <strong className="text-brand-text">
+                            {selectedOrder.customerInfo?.phone || "NOT PROVIDED"}
+                          </strong>
+                        </span>
+                        {selectedOrder.whatsappVerification?.lastContactedAt && (
+                          <span className="text-emerald-700 font-bold uppercase">
+                            LAST SENT: {formatDateTime(selectedOrder.whatsappVerification.lastContactedAt)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black uppercase text-brand-text/70 block">
+                          WHATSAPP REMARK (OPTIONAL)
+                        </label>
+                        <input
+                          type="text"
+                          value={waNote}
+                          onChange={(e) => setWaNote(e.target.value)}
+                          placeholder="Optional note about WhatsApp message..."
+                          className="w-full bg-white border border-brand-text px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-brand-accent"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isSavingOrder}
+                          onClick={() =>
+                            handleSaveWhatsAppVerification(selectedOrder, "verified", true)
+                          }
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface text-brand-text text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#25D366] hover:text-black cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={12} />
+                          <span>MARK WA VERIFIED</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingOrder}
+                          onClick={() =>
+                            handleSaveWhatsAppVerification(selectedOrder, "awaiting_reply", false)
+                          }
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-900 text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-sky-100 cursor-pointer disabled:opacity-50"
+                        >
+                          <Clock size={11} />
+                          <span>AWAITING REPLY</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingOrder}
+                          onClick={() =>
+                            handleSaveWhatsAppVerification(selectedOrder, "flagged", false)
+                          }
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-800 text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                        >
+                          <Flag size={11} />
+                          <span>FLAG / HOLD</span>
+                        </button>
+                      </div>
+
+                      <div className="pt-2 border-t border-brand-text/15 space-y-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { id: "verify_order", label: "1. Confirm Order" },
+                              { id: "payment_details", label: "2. Payment Info" },
+                              { id: "payment_confirmed", label: "3. Payment Received" },
+                              { id: "dispatched", label: "4. Dispatch Notice" },
+                              { id: "follow_up", label: "5. Follow Up" },
+                            ] as Array<{ id: StudioWhatsAppTemplateType; label: string }>
+                          ).map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              onClick={() => handleSelectTemplate(tpl.id)}
+                              className={`px-2.5 py-1 text-[9px] font-black uppercase border border-brand-text transition-colors cursor-pointer ${
+                                waTemplate === tpl.id
+                                  ? "bg-brand-text text-brand-bg"
+                                  : "bg-white text-brand-text/80 hover:bg-brand-surface"
+                              }`}
+                            >
+                              {tpl.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <textarea
+                          rows={4}
+                          value={waDraftMessage}
+                          onChange={(e) => setWaDraftMessage(e.target.value)}
+                          className="w-full bg-white border border-brand-text p-2.5 text-[11px] leading-relaxed focus:outline-none focus:border-brand-accent font-mono"
+                        />
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone) ? (
+                            <a
+                              href={getWhatsAppUrl(
+                                waDraftMessage,
+                                normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone)
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => handleLogWhatsAppContact(selectedOrder)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#25D366] hover:text-black transition-colors cursor-pointer"
+                            >
+                              <Send size={11} />
+                              <span>
+                                OPEN WHATSAPP ({normalizeCustomerWhatsAppPhone(selectedOrder.customerInfo?.phone)})
+                              </span>
+                              <ExternalLink size={10} />
+                            </a>
+                          ) : (
+                            <span className="text-[10px] font-bold text-red-700 bg-red-50 px-3 py-1.5 border border-red-400">
+                              NO CUSTOMER PHONE ON FILE
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => copyText("wa_msg", waDraftMessage, "message text")}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-brand-text text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                          >
+                            {copiedField === "wa_msg" ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{copiedField === "wa_msg" ? "COPIED!" : "COPY MESSAGE"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1959,7 +2239,7 @@ export default function OwnerOrdersManager({
               <div className="flex items-center gap-2">
                 <Plus size={18} className="text-brand-accent" />
                 <h3 className="text-sm font-black uppercase tracking-wider">
-                  LOG DIRECT WHATSAPP ORDER
+                  LOG MANUAL ORDER TO FIRESTORE
                 </h3>
               </div>
               <button
@@ -1972,6 +2252,35 @@ export default function OwnerOrdersManager({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                  ORDER SOURCE
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setManualForm({ ...manualForm, source: "studio_manual" })}
+                    className={`py-2 px-3 text-[10px] font-black uppercase border-2 border-brand-text cursor-pointer ${
+                      manualForm.source === "studio_manual"
+                        ? "bg-brand-text text-brand-bg"
+                        : "bg-white text-brand-text/70"
+                    }`}
+                  >
+                    STUDIO / DIRECT ORDER
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualForm({ ...manualForm, source: "whatsapp_manual" })}
+                    className={`py-2 px-3 text-[10px] font-black uppercase border-2 border-brand-text cursor-pointer ${
+                      manualForm.source === "whatsapp_manual"
+                        ? "bg-brand-text text-brand-bg"
+                        : "bg-white text-brand-text/70"
+                    }`}
+                  >
+                    WHATSAPP (OPTIONAL)
+                  </button>
+                </div>
+              </div>
               <div>
                 <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
                   ORDER # (AUTO IF BLANK)
@@ -1982,20 +2291,20 @@ export default function OwnerOrdersManager({
                   onChange={(e) =>
                     setManualForm({ ...manualForm, orderNumber: e.target.value })
                   }
-                  placeholder="SYM-WA-001"
+                  placeholder="SYM-100001"
                   className="w-full bg-white border-2 border-brand-text px-3 py-2 text-xs font-bold"
                 />
               </div>
               <div>
                 <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
-                  WHATSAPP PHONE *
+                  CUSTOMER PHONE *
                 </label>
                 <input
                   required
                   type="text"
                   value={manualForm.phone}
                   onChange={(e) => setManualForm({ ...manualForm, phone: e.target.value })}
-                  placeholder="0334 2764183"
+                  placeholder="0300 1234567"
                   className="w-full bg-white border-2 border-brand-text px-3 py-2 text-xs font-bold"
                 />
               </div>
@@ -2177,7 +2486,26 @@ export default function OwnerOrdersManager({
               </div>
               <div>
                 <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
-                  PAYMENT REF ID
+                  PAYMENT STATUS
+                </label>
+                <select
+                  value={manualForm.paymentStatus}
+                  onChange={(e) =>
+                    setManualForm({
+                      ...manualForm,
+                      paymentStatus: e.target.value as OrderPaymentStatus,
+                    })
+                  }
+                  className="w-full bg-white border-2 border-brand-text px-2.5 py-2 text-xs font-bold"
+                >
+                  <option value="unpaid">UNPAID</option>
+                  <option value="awaiting_confirmation">AWAITING CONFIRMATION</option>
+                  <option value="paid">PAID</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                  PAYMENT REF ID (OPTIONAL)
                 </label>
                 <input
                   type="text"
@@ -2197,10 +2525,12 @@ export default function OwnerOrdersManager({
                   onChange={(e) =>
                     setManualForm({ ...manualForm, markVerified: e.target.checked })
                   }
-                  className="w-4 h-4 accent-[#25D366]"
+                  className="w-4 h-4 accent-brand-accent"
                 />
                 <label htmlFor="manual-wa-verified" className="text-xs font-black uppercase">
-                  MARK IMMEDIATELY AS WHATSAPP VERIFIED
+                  {manualForm.source === "whatsapp_manual"
+                    ? "MARK IMMEDIATELY AS WHATSAPP VERIFIED"
+                    : "MARK IMMEDIATELY AS CONFIRMED"}
                 </label>
               </div>
             </div>

@@ -894,23 +894,40 @@ export default function ArtifactAcquisitionPage({
                           )}
                         </button>
 
-                        <a
-                          href={getWhatsAppUrl(buildWhatsAppProductInquiry({
-                            name: artifact.name,
-                            sku: activeSpecimen.sku,
-                            productId: artifact.artifactId,
-                            price: activeTotal,
-                            medium: activeSpecimen.medium,
-                            selectedSize: selectedSize || undefined,
-                            selectedColor: selectedColor || undefined
-                          }))}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full mt-2 py-3 px-4 font-mono text-xs font-black uppercase tracking-wider bg-[#25D366]/10 text-brand-text hover:bg-[#25D366] hover:text-white border-2 border-[#25D366] shadow-[2px_2px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
-                        >
-                          <MessageCircle size={15} className="text-[#128C7E]" />
-                          <span>INQUIRE VIA WHATSAPP CONCIERGE ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
-                        </a>
+                        {addedIndividual && onOpenLedger && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick();
+                              onOpenLedger();
+                            }}
+                            className="w-full mt-2 py-3 px-4 font-mono text-xs font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <span>OPEN LEDGER &amp; COMPLETE ORDER ON WEBSITE</span>
+                            <ArrowRight size={14} />
+                          </button>
+                        )}
+
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono uppercase text-brand-text/60 px-1">
+                          <span>DIRECT WEBSITE ORDER &bull; TRACKED IN ACCOUNT</span>
+                          <a
+                            href={getWhatsAppUrl(buildWhatsAppProductInquiry({
+                              name: artifact.name,
+                              sku: activeSpecimen.sku,
+                              productId: artifact.artifactId,
+                              price: activeTotal,
+                              medium: activeSpecimen.medium,
+                              selectedSize: selectedSize || undefined,
+                              selectedColor: selectedColor || undefined
+                            }))}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                          >
+                            <MessageCircle size={11} />
+                            <span>Optional: Ask on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                          </a>
+                        </div>
                       </div>
 
                       {/* Studio Guarantee Badges */}
@@ -1085,21 +1102,38 @@ export default function ArtifactAcquisitionPage({
                 )}
               </button>
 
-              <a
-                href={getWhatsAppUrl(buildWhatsAppProductInquiry({
-                  name: `Complete ${artifact.name} Set`,
-                  sku: `${(artifact.artifactId || "ART").toUpperCase()}-SET`,
-                  productId: artifact.artifactId,
-                  price: setCalculation.setPrice,
-                  medium: `Complete Set (${setCalculation.specimenCount} Specimens)`
-                }))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full mt-3 py-3.5 px-4 font-mono text-xs font-black uppercase tracking-wider bg-[#25D366]/10 text-brand-text hover:bg-[#25D366] hover:text-white border-2 border-[#25D366] shadow-[3px_3px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
-              >
-                <MessageCircle size={15} className="text-[#128C7E]" />
-                <span>INQUIRE ABOUT THIS COMPLETE SET ON WHATSAPP ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
-              </a>
+              {addedSet && onOpenLedger && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick();
+                    onOpenLedger();
+                  }}
+                  className="w-full mt-2.5 py-3 px-4 font-mono text-xs font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>OPEN LEDGER &amp; COMPLETE ORDER ON WEBSITE</span>
+                  <ArrowRight size={14} />
+                </button>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono uppercase text-brand-text/60 px-1">
+                <span>DIRECT WEBSITE ORDER &bull; SAVED TO ARCHIVE</span>
+                <a
+                  href={getWhatsAppUrl(buildWhatsAppProductInquiry({
+                    name: `Complete ${artifact.name} Set`,
+                    sku: `${(artifact.artifactId || "ART").toUpperCase()}-SET`,
+                    productId: artifact.artifactId,
+                    price: setCalculation.setPrice,
+                    medium: `Complete Set (${setCalculation.specimenCount} Specimens)`
+                  }))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                >
+                  <MessageCircle size={11} />
+                  <span>Optional: Ask about set on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                </a>
+              </div>
             </div>
           </div>
         )}

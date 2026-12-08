@@ -34,6 +34,11 @@ export interface OrderSnapshotData {
   isComplimentaryShipping: boolean;
   referralCode?: string | null;
   referralDiscountPercentage?: number;
+  paymentMethod?: string;
+  paymentMethodLabel?: string;
+  paymentChannel?: string;
+  paymentReference?: string;
+  customerNotes?: string;
   customerInfo: OrderCustomerInfo;
 }
 
@@ -119,17 +124,25 @@ export function buildWhatsAppOrderDirective(snapshot: OrderSnapshotData): string
     ? `• Total Privilege Savings: Rs. ${snapshot.totalSavings.toLocaleString()} PKR\n`
     : "";
 
-  const message = 
-    `*SYMBOLIC // ARTIFACT ACQUISITION & ORDER INQUIRY DIRECTIVE*\n` +
+  const paymentSummary = snapshot.paymentMethodLabel
+    ? snapshot.paymentMethodLabel
+    : "Website Order (Optional WhatsApp Follow-Up)";
+
+  const paymentRefLine = snapshot.paymentReference
+    ? `• Payment Reference: ${snapshot.paymentReference}\n`
+    : "";
+
+  const message =
+    `*SYMBOLIC // ARTIFACT ORDER SUMMARY (OPTIONAL WHATSAPP REFERENCE)*\n` +
     `----------------------------------------\n` +
     `*ORDER REGISTRY:* #${currentOrderNo}\n` +
-    `*STATUS:* Pending WhatsApp Settlement Confirmation\n` +
+    `*STATUS:* Registered on Website — Pending Studio Confirmation\n` +
     `----------------------------------------\n\n` +
     `*POSSESSOR CREDENTIALS:*\n` +
     `• Name: ${possessorName}\n` +
-    `• Contact / WhatsApp: ${snapshot.customerInfo.phone || "Not provided"}\n` +
+    `• Phone: ${snapshot.customerInfo.phone || "Not provided"}\n` +
     `• Email: ${snapshot.customerInfo.email || "Not provided"}\n` +
-    `• Dispatch Address: ${fullAddress || "To be confirmed on WhatsApp"}\n\n` +
+    `• Dispatch Address: ${fullAddress || "Saved in website order"}\n\n` +
     `*RESERVED ARTIFACTS:*\n` +
     `${itemsText}\n\n` +
     `*FINANCIAL VALUATION MATRIX:*\n` +
@@ -138,9 +151,10 @@ export function buildWhatsAppOrderDirective(snapshot: OrderSnapshotData): string
     `${dispatchText}` +
     `*• TOTAL SETTLEMENT: Rs. ${snapshot.total.toLocaleString()} PKR*\n` +
     `${savingsText}\n` +
-    `*SETTLEMENT PROTOCOL:*\n` +
-    `Direct WhatsApp Interaction (Bank payments on standby / Direct IBFT or Raast clearance requested).\n\n` +
-    `_Hello SYMBOLIC Atelier, I have initiated this acquisition registry. Please verify physical specimen allocation and transmit direct settlement details (IBFT / Raast)._`;
+    `*SETTLEMENT METHOD:*\n` +
+    `• ${paymentSummary}\n` +
+    `${paymentRefLine}\n` +
+    `_Hello SYMBOLIC Studio, I placed order #${currentOrderNo} on the website and am sharing this summary optionally for reference/questions._`;
 
   return message;
 }

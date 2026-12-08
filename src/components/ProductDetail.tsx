@@ -1134,26 +1134,26 @@ export default function ProductDetail({
                 </div>
               </button>
 
-              {/* Direct WhatsApp Concierge Inquiry Action */}
-              <a
-                href={getWhatsAppUrl(buildWhatsAppProductInquiry({
-                  name: artifactTitle,
-                  sku: product.sku,
-                  productId: product.productId,
-                  price: product.price,
-                  medium: mediumType
-                }))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3.5 px-6 font-mono text-xs font-black uppercase tracking-wider bg-[#25D366]/10 text-brand-text hover:bg-[#25D366] hover:text-white border-2 border-[#25D366] shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all flex items-center justify-center gap-2.5 cursor-pointer text-center"
-              >
-                <MessageCircle size={16} className="text-[#128C7E]" />
-                <span>INQUIRE VIA WHATSAPP CONCIERGE ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
-              </a>
-
-              <p className="text-[10px] font-mono font-bold uppercase text-brand-text/60 text-center tracking-wider">
-                [ CONFIGURE SIZES, SPECIMEN ATTRIBUTES &amp; VIEW ACQUISITION VALUATION ON ACQUISITION SUITE ]
-              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-[10px] font-mono uppercase text-brand-text/60">
+                <span className="font-bold tracking-wider">
+                  [ ORDER DIRECTLY ON WEBSITE // TRACKED IN STUDIO ARCHIVE ]
+                </span>
+                <a
+                  href={getWhatsAppUrl(buildWhatsAppProductInquiry({
+                    name: artifactTitle,
+                    sku: product.sku,
+                    productId: product.productId,
+                    price: product.price,
+                    medium: mediumType
+                  }))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                >
+                  <MessageCircle size={12} />
+                  <span>Optional: Ask on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                </a>
+              </div>
             </div>
 
             {/* Shipping & Custody Logistics */}
