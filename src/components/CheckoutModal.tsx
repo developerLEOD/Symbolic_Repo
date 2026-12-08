@@ -17,11 +17,10 @@ import {
   Copy,
   ExternalLink,
   Clock,
-  Smartphone
-} from "lucide-react";
-import {
+  Smartphone,
   Banknote,
   Building2,
+  KeyRound
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { CartItem, OrderPaymentChannel, ReferralSettings } from "../types";
@@ -39,7 +38,17 @@ import {
   getFriendDiscountPercentage,
   isReferrerRewardUnlocked
 } from "../lib/referralService";
-import { calculateFinancialValuation } from "../lib/financialValuation";
+import {
+  APPLIED_PRIVILEGE_PASS_STORAGE_KEY,
+  formatPassBenefit,
+  normalizePassCode,
+  recordPrivilegePassRedemption,
+  validatePrivilegePass,
+} from "../lib/privilegePassService";
+import {
+  AppliedPrivilegePassState,
+  calculateFinancialValuation,
+} from "../lib/financialValuation";
 import { 
   buildWhatsAppOrderDirective, 
   getWhatsAppUrl, 
@@ -168,11 +177,22 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
   });
   const [referralMessage, setReferralMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // Privilege Pass States
+  const [passCodeInput, setPassCodeInput] = useState("");
+  const [isApplyingPass, setIsApplyingPass] = useState(false);
+  const [appliedPrivilegePass, setAppliedPrivilegePass] =
+    useState<AppliedPrivilegePassState | null>(null);
+  const [passMessage, setPassMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
   // Dynamic, single-source-of-truth financial valuation
   const valuation = calculateFinancialValuation({
     items,
     appliedReferral,
-    referralSettings
+    referralSettings,
+    appliedPrivilegePass,
   });
 
   const subtotal = valuation.subtotal;
@@ -215,6 +235,41 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
     return () => unsubscribe();
   }, [isOpen, user?.uid, user?.email]);
+
+  // Restore & re-validate any saved Privilege Pass when checkout opens
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+    const savedPassCode = localStorage.getItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
+    if (!savedPassCode) return;
+
+    setPassCodeInput(savedPassCode);
+    const currentSubtotal = items.reduce(
+      (sum, it) => sum + (Number(it?.price) || 0) * Math.max(1, Number(it?.quantity) || 1),
+      0
+    );
+    if (currentSubtotal <= 0) return;
+
+    validatePrivilegePass(savedPassCode, currentSubtotal)
+      .then((res) => {
+        if (res.valid && res.pass) {
+          setAppliedPrivilegePass({
+            code: res.pass.code,
+            label: res.pass.label,
+            discountType: res.pass.discountType,
+            discountValue: res.pass.discountValue,
+            maxDiscountCap: res.pass.maxDiscountCap,
+            minimumOrderAmount: res.pass.minimumOrderAmount,
+            freeShipping: res.pass.freeShipping,
+            stackableWithReferral: res.pass.stackableWithReferral,
+            description: res.pass.description,
+          });
+        } else {
+          setAppliedPrivilegePass(null);
+          localStorage.removeItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   const handleApplyReferral = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -267,6 +322,62 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     }
   };
 
+  const handleApplyPrivilegePass = async () => {
+    const cleaned = normalizePassCode(passCodeInput);
+    if (!cleaned) return;
+
+    setIsApplyingPass(true);
+    setPassMessage(null);
+    setSubmitError(null);
+
+    try {
+      const result = await validatePrivilegePass(cleaned, valuation.subtotal);
+      if (result.valid && result.pass) {
+        const nextPass: AppliedPrivilegePassState = {
+          code: result.pass.code,
+          label: result.pass.label,
+          discountType: result.pass.discountType,
+          discountValue: result.pass.discountValue,
+          maxDiscountCap: result.pass.maxDiscountCap,
+          minimumOrderAmount: result.pass.minimumOrderAmount,
+          freeShipping: result.pass.freeShipping,
+          stackableWithReferral: result.pass.stackableWithReferral,
+          description: result.pass.description,
+        };
+        setAppliedPrivilegePass(nextPass);
+        setPassCodeInput(result.pass.code);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY, result.pass.code);
+        }
+        const stackNote =
+          appliedReferral && !result.pass.stackableWithReferral
+            ? " (Referral discount paused while this non-stackable pass is active.)"
+            : "";
+        setPassMessage({ type: "success", text: `${result.message}${stackNote}` });
+      } else {
+        setAppliedPrivilegePass(null);
+        setPassMessage({ type: "error", text: result.message });
+      }
+    } catch (err: any) {
+      setAppliedPrivilegePass(null);
+      setPassMessage({
+        type: "error",
+        text: err?.message || "Could not verify Privilege Pass right now.",
+      });
+    } finally {
+      setIsApplyingPass(false);
+    }
+  };
+
+  const handleRemovePrivilegePass = () => {
+    setAppliedPrivilegePass(null);
+    setPassCodeInput("");
+    setPassMessage(null);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     if (validationError) setValidationError(null);
     if (submitError) setSubmitError(null);
@@ -294,8 +405,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       total: valuation.total,
       totalSavings: valuation.totalSavings,
       isComplimentaryShipping: valuation.isComplimentaryShipping,
-      referralCode: appliedReferral?.code || null,
-      referralDiscountPercentage: valuation.referralDiscountPercentage,
+      referralCode: valuation.isReferralEligible ? (appliedReferral?.code || null) : null,
+      referralDiscountPercentage: valuation.isReferralEligible ? valuation.referralDiscountPercentage : 0,
+      referralDiscount: valuation.referralDiscountAmount,
+      privilegePassCode: valuation.isPrivilegePassEligible ? (appliedPrivilegePass?.code || null) : null,
+      privilegePassLabel: valuation.isPrivilegePassEligible ? (appliedPrivilegePass?.label || null) : null,
+      privilegePassDiscount: valuation.privilegePassDiscountAmount,
+      privilegePassFreeShipping: valuation.privilegePassFreeShipping,
       paymentMethod: formData.paymentMethod,
       paymentMethodLabel: formatPaymentMethodLabel(formData.paymentMethod),
       paymentChannel: formData.paymentMethod === "cod" ? "COD" : formData.paymentChannel,
@@ -358,6 +474,24 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
         : "IBFT";
     const isOptionalWa = formData.paymentMethod === "whatsapp_interaction";
 
+    // Re-verify active Privilege Pass right before saving so paused/exhausted passes are caught
+    if (appliedPrivilegePass && valuation.isPrivilegePassEligible && !isFirestoreQuotaExceeded()) {
+      const liveCheck = await validatePrivilegePass(appliedPrivilegePass.code, valuation.subtotal);
+      if (!liveCheck.valid) {
+        setAppliedPrivilegePass(null);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
+        }
+        setPassMessage({ type: "error", text: liveCheck.message });
+        setSubmitError(`Privilege Pass update: ${liveCheck.message} Please review your total and place the order again.`);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    const activePass = valuation.isPrivilegePassEligible ? appliedPrivilegePass : null;
+    const activeReferral = valuation.isReferralEligible ? appliedReferral : null;
+
     // Capture full, immutable snapshot before cart is cleared
     const orderSnapshot: OrderSnapshotData = {
       orderNumber: randomOrderNo,
@@ -368,8 +502,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       total: valuation.total,
       totalSavings: valuation.totalSavings,
       isComplimentaryShipping: valuation.isComplimentaryShipping,
-      referralCode: appliedReferral?.code || null,
-      referralDiscountPercentage: valuation.referralDiscountPercentage,
+      referralCode: activeReferral?.code || null,
+      referralDiscountPercentage: activeReferral ? valuation.referralDiscountPercentage : 0,
+      referralDiscount: valuation.referralDiscountAmount,
+      privilegePassCode: activePass?.code || null,
+      privilegePassLabel: activePass?.label || null,
+      privilegePassDiscount: valuation.privilegePassDiscountAmount,
+      privilegePassFreeShipping: valuation.privilegePassFreeShipping,
       paymentMethod: formData.paymentMethod,
       paymentMethodLabel: formatPaymentMethodLabel(formData.paymentMethod),
       paymentChannel: chosenChannel,
@@ -405,9 +544,22 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       total: valuation.total,
       totalSavings: valuation.totalSavings,
       isComplimentaryShipping: valuation.isComplimentaryShipping,
-      referralCode: appliedReferral ? appliedReferral.code : null,
-      referrerUid: appliedReferral?.referrerUid || null,
-      isReferrerReward: Boolean(appliedReferral?.isReferrerReward),
+      referralCode: activeReferral ? activeReferral.code : null,
+      referrerUid: activeReferral?.referrerUid || null,
+      isReferrerReward: Boolean(activeReferral?.isReferrerReward),
+      ...(valuation.referralDiscountAmount > 0
+        ? { referralDiscount: valuation.referralDiscountAmount }
+        : {}),
+      ...(activePass
+        ? {
+            privilegePassCode: activePass.code.slice(0, 32),
+            privilegePassLabel: activePass.label.slice(0, 80),
+            privilegePassDiscount: valuation.privilegePassDiscountAmount,
+            privilegePassDiscountType: activePass.discountType,
+            privilegePassDiscountValue: activePass.discountValue,
+            privilegePassFreeShipping: Boolean(valuation.privilegePassFreeShipping),
+          }
+        : {}),
       status: (isOptionalWa ? "pending_wa_verification" : "pending") as "pending" | "pending_wa_verification",
       paymentMethod: formData.paymentMethod,
       paymentStatus: (trimmedRef ? "awaiting_confirmation" : "unpaid") as "unpaid" | "awaiting_confirmation",
@@ -440,22 +592,39 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       const createdOrder = await createOrderRecord(orderPayload);
       const isLocalFallback = createdOrder.id.startsWith("local-") || isFirestoreQuotaExceeded();
 
-      // Record referral redemption if code applied (non-blocking)
-      if (appliedReferral && !isLocalFallback) {
+      // Record referral redemption if code applied and eligible (non-blocking)
+      if (activeReferral && !isLocalFallback) {
         try {
           await recordReferralUsage({
-            referrerUid: appliedReferral.referrerUid,
-            referrerCode: appliedReferral.code,
+            referrerUid: activeReferral.referrerUid,
+            referrerCode: activeReferral.code,
             refereeEmail: formData.email.trim(),
             orderId: createdOrder.id,
             orderTotal: valuation.total,
-            discountApplied: valuation.discountAmount,
-            isReferrerReward: appliedReferral.isReferrerReward
+            discountApplied: valuation.referralDiscountAmount,
+            isReferrerReward: activeReferral.isReferrerReward
           });
         } catch (refErr) {
           console.warn("Referral usage logging note:", refErr);
         }
       }
+
+      // Record Privilege Pass redemption count (non-blocking)
+      if (activePass && !isLocalFallback) {
+        try {
+          await recordPrivilegePassRedemption(activePass.code);
+        } catch (passErr) {
+          console.warn("Privilege Pass usage logging note:", passErr);
+        }
+      }
+
+      // Clear saved Privilege Pass from storage once redeemed
+      if (activePass && typeof window !== "undefined") {
+        localStorage.removeItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
+      }
+      setAppliedPrivilegePass(null);
+      setPassCodeInput("");
+      setPassMessage(null);
 
       // Sync customer's local orders cache and bust in-memory cache so Profile -> Orders reflects this order right away
       try {
@@ -617,6 +786,16 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                               CUSTODY VALUATION ({displayItemsCount} {displayItemsCount === 1 ? "PIECE" : "PIECES"})
                             </span>
                             <span className="font-black text-base text-brand-accent">Rs. {displayTotal.toLocaleString()} PKR</span>
+                            {completedOrderSnapshot?.privilegePassCode && (
+                              <span className="block text-[9px] font-bold text-emerald-700 mt-0.5">
+                                PASS: {completedOrderSnapshot.privilegePassCode}
+                                {(completedOrderSnapshot.privilegePassDiscount || 0) > 0
+                                  ? ` (-Rs. ${(completedOrderSnapshot.privilegePassDiscount || 0).toLocaleString()})`
+                                  : completedOrderSnapshot.privilegePassFreeShipping
+                                  ? " (FREE DISPATCH)"
+                                  : ""}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1248,6 +1427,136 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                       </div>
                     </div>
 
+                    {/* Privilege Pass Box (Studio Clearance / Discount Codes) */}
+                    <div className="bg-brand-surface p-4 border-2 border-brand-text/20 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <KeyRound size={14} className="text-brand-accent" />
+                          <span className="text-xs font-mono font-black uppercase tracking-wider text-brand-text">
+                            Privilege Pass
+                          </span>
+                        </div>
+                        <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-text/70 bg-white px-2 py-0.5 border border-brand-text/25">
+                          ARCHIVE CLEARANCE
+                        </span>
+                      </div>
+
+                      {appliedPrivilegePass ? (
+                        <div
+                          className={`p-3 border-2 flex items-start sm:items-center justify-between gap-3 ${
+                            valuation.isPrivilegePassEligible
+                              ? "bg-emerald-50 border-emerald-600"
+                              : "bg-amber-50 border-amber-500"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <CheckCircle2
+                              size={16}
+                              className={`shrink-0 mt-0.5 ${
+                                valuation.isPrivilegePassEligible
+                                  ? "text-emerald-700"
+                                  : "text-amber-600"
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <div
+                                className={`text-xs font-mono font-black uppercase tracking-wider ${
+                                  valuation.isPrivilegePassEligible
+                                    ? "text-emerald-950"
+                                    : "text-amber-950"
+                                }`}
+                              >
+                                PASS VERIFIED: {appliedPrivilegePass.code} ({formatPassBenefit(appliedPrivilegePass)})
+                              </div>
+                              <div
+                                className={`text-[10px] font-sans mt-0.5 ${
+                                  valuation.isPrivilegePassEligible
+                                    ? "text-emerald-800"
+                                    : "text-amber-800"
+                                }`}
+                              >
+                                {valuation.isPrivilegePassEligible ? (
+                                  <>
+                                    <strong>{appliedPrivilegePass.label}</strong>
+                                    {valuation.privilegePassDiscountAmount > 0
+                                      ? ` — -Rs. ${valuation.privilegePassDiscountAmount.toLocaleString()} PKR`
+                                      : ""}
+                                    {valuation.isPrivilegePassCapped
+                                      ? ` (capped at Rs. ${valuation.privilegePassDiscountCap.toLocaleString()})`
+                                      : ""}
+                                    {valuation.privilegePassFreeShipping
+                                      ? " + complimentary dispatch"
+                                      : ""}
+                                    .
+                                  </>
+                                ) : (
+                                  valuation.privilegePassIneligibleReason
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleRemovePrivilegePass}
+                            className="text-[10px] font-mono font-black uppercase text-red-700 hover:underline cursor-pointer shrink-0"
+                          >
+                            REMOVE
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              maxLength={32}
+                              value={passCodeInput}
+                              onChange={(e) => {
+                                setPassCodeInput(normalizePassCode(e.target.value));
+                                setPassMessage(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleApplyPrivilegePass();
+                                }
+                              }}
+                              placeholder="Enter Privilege Pass code"
+                              className="flex-grow bg-white border border-brand-text/30 px-3 py-2 text-xs font-mono font-black uppercase tracking-[0.1em] focus:outline-none focus:border-brand-accent shadow-[1px_1px_0px_#050505]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleApplyPrivilegePass}
+                              disabled={isApplyingPass || !passCodeInput.trim()}
+                              className="px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-accent disabled:opacity-40 transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] whitespace-nowrap"
+                            >
+                              {isApplyingPass ? "VERIFYING..." : "VERIFY PASS"}
+                            </button>
+                          </div>
+
+                          {passMessage && (
+                            <div
+                              className={`p-2.5 text-[10px] flex items-center gap-2 ${
+                                passMessage.type === "success"
+                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                                  : "bg-red-50 text-red-700 border border-red-300"
+                              }`}
+                            >
+                              {passMessage.type === "success" ? (
+                                <CheckCircle2 size={13} className="shrink-0" />
+                              ) : (
+                                <AlertCircle size={13} className="shrink-0" />
+                              )}
+                              <span>{passMessage.text}</span>
+                            </div>
+                          )}
+
+                          <p className="text-[9px] text-brand-text/65 font-sans leading-relaxed">
+                            Have a Studio-issued Privilege Pass for a drop, VIP circle, or grant? Enter your code to unlock its assigned concession.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
                     {/* Friend Referral & Referrer Reward Box (Only shown if referral program is active) */}
                     {referralSettings?.isEnabled && (
                       <div className="bg-brand-surface p-4 border border-brand-text/10 space-y-3">
@@ -1315,25 +1624,25 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
                         {appliedReferral ? (
                           <div className={`p-3 border flex items-center justify-between ${
-                            valuation.discountAmount > 0 
+                            valuation.referralDiscountAmount > 0 
                               ? "bg-emerald-50 border-emerald-300" 
                               : "bg-amber-50 border-amber-300"
                           }`}>
                             <div className="flex items-center gap-2.5">
-                              <CheckCircle2 size={16} className={valuation.discountAmount > 0 ? "text-emerald-600 shrink-0" : "text-amber-600 shrink-0"} />
+                              <CheckCircle2 size={16} className={valuation.referralDiscountAmount > 0 ? "text-emerald-600 shrink-0" : "text-amber-600 shrink-0"} />
                               <div>
                                 <div className={`text-xs font-mono font-black uppercase tracking-wider ${
-                                  valuation.discountAmount > 0 ? "text-emerald-900" : "text-amber-900"
+                                  valuation.referralDiscountAmount > 0 ? "text-emerald-900" : "text-amber-900"
                                 }`}>
                                   {appliedReferral.isReferrerReward
                                     ? `REWARD APPLIED: ${appliedReferral.code} (${appliedReferral.discountPercentage}% OFF)` 
                                     : `FRIEND PRIVILEGE APPLIED: ${appliedReferral.code} (${appliedReferral.discountPercentage}% OFF)`}
                                 </div>
                                 <div className={`text-[10px] font-sans ${
-                                  valuation.discountAmount > 0 ? "text-emerald-700" : "text-amber-800"
+                                  valuation.referralDiscountAmount > 0 ? "text-emerald-700" : "text-amber-800"
                                 }`}>
                                   {valuation.isReferralEligible
-                                    ? (appliedReferral.message || `Privilege activated. -Rs. ${valuation.discountAmount.toLocaleString()} PKR discounted.`)
+                                    ? (appliedReferral.message || `Privilege activated. -Rs. ${valuation.referralDiscountAmount.toLocaleString()} PKR discounted.`)
                                     : (valuation.referralIneligibleReason || appliedReferral.message)}
                                 </div>
                               </div>
@@ -1395,13 +1704,38 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         <span className="font-mono font-bold">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
                       </div>
 
-                      {valuation.discountAmount > 0 && (
+                      {valuation.privilegePassDiscountAmount > 0 && appliedPrivilegePass && (
+                        <div className="flex justify-between text-xs text-brand-accent font-bold">
+                          <span className="flex items-center gap-1 font-mono uppercase text-[10px]">
+                            <KeyRound size={12} />
+                            <span>
+                              Privilege Pass ({appliedPrivilegePass.code}
+                              {appliedPrivilegePass.discountType === "percentage"
+                                ? ` • ${appliedPrivilegePass.discountValue}%`
+                                : ""}
+                              )
+                            </span>
+                          </span>
+                          <span className="font-mono font-black">
+                            -Rs. {valuation.privilegePassDiscountAmount.toLocaleString()} PKR
+                          </span>
+                        </div>
+                      )}
+
+                      {valuation.referralDiscountAmount > 0 && (
                         <div className="flex justify-between text-xs text-brand-accent font-bold">
                           <span className="flex items-center gap-1 font-mono uppercase text-[10px]">
                             <Tag size={12} />
-                            <span>{appliedReferral?.isReferrerReward ? "Affiliation Reward" : "Accreditation Privilege"} ({valuation.referralDiscountPercentage}%)</span>
+                            <span>
+                              {appliedReferral?.isReferrerReward
+                                ? "Affiliation Reward"
+                                : "Referral Privilege"}{" "}
+                              ({valuation.referralDiscountPercentage}%)
+                            </span>
                           </span>
-                          <span className="font-mono font-black">-Rs. {valuation.discountAmount.toLocaleString()} PKR</span>
+                          <span className="font-mono font-black">
+                            -Rs. {valuation.referralDiscountAmount.toLocaleString()} PKR
+                          </span>
                         </div>
                       )}
 
@@ -1409,7 +1743,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         <span className="font-mono uppercase font-bold text-[10px]">Atelier Dispatch &amp; Logistics</span>
                         <span className="font-mono font-bold">
                           {valuation.isComplimentaryShipping ? (
-                            <span className="text-emerald-700 font-black">COMPLIMENTARY</span>
+                            <span className="text-emerald-700 font-black">
+                              COMPLIMENTARY{valuation.privilegePassFreeShipping ? " (PASS)" : ""}
+                            </span>
                           ) : (
                             `Rs. ${valuation.shippingFee.toLocaleString()} PKR`
                           )}

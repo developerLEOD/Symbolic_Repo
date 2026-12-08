@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReferralSettings } from "../types";
+import { PrivilegePassDiscountType, ReferralSettings } from "../types";
 
 export const COMPLIMENTARY_SHIPPING_THRESHOLD = 15000;
 export const STANDARD_SHIPPING_FEE = 500;
@@ -23,10 +23,23 @@ export interface AppliedReferralState {
   isReferrerReward?: boolean;
 }
 
+export interface AppliedPrivilegePassState {
+  code: string;
+  label: string;
+  discountType: PrivilegePassDiscountType;
+  discountValue: number;
+  maxDiscountCap?: number;
+  minimumOrderAmount?: number;
+  freeShipping?: boolean;
+  stackableWithReferral?: boolean;
+  description?: string;
+}
+
 export interface FinancialValuationParams {
   items: FinancialValuationItem[];
   appliedReferral?: AppliedReferralState | null;
   referralSettings?: ReferralSettings | null;
+  appliedPrivilegePass?: AppliedPrivilegePassState | null;
 }
 
 export interface FinancialValuationResult {
@@ -44,6 +57,23 @@ export interface FinancialValuationResult {
   rawReferralDiscount: number;
   isDiscountCapped: boolean;
   discountCap: number;
+  referralDiscountAmount: number;
+
+  // Privilege Pass Calculations
+  hasPrivilegePass: boolean;
+  privilegePassCode?: string;
+  privilegePassLabel?: string;
+  privilegePassDiscountType?: PrivilegePassDiscountType;
+  privilegePassDiscountValue: number;
+  isPrivilegePassEligible: boolean;
+  privilegePassIneligibleReason?: string;
+  rawPrivilegePassDiscount: number;
+  isPrivilegePassCapped: boolean;
+  privilegePassDiscountCap: number;
+  privilegePassDiscountAmount: number;
+  privilegePassFreeShipping: boolean;
+
+  // Combined Total Discount (Referral + Privilege Pass, safely clamped to subtotal)
   discountAmount: number;
 
   // Transit Dispatch Calculations
@@ -66,7 +96,8 @@ export interface FinancialValuationResult {
 export function calculateFinancialValuation({
   items,
   appliedReferral,
-  referralSettings
+  referralSettings,
+  appliedPrivilegePass,
 }: FinancialValuationParams): FinancialValuationResult {
   // 1. Calculate safe subtotal & total quantity
   let subtotal = 0;
@@ -81,11 +112,45 @@ export function calculateFinancialValuation({
     }
   }
 
-  // 2. Shipping & Archival Dispatch
-  const isComplimentaryShipping = subtotal >= COMPLIMENTARY_SHIPPING_THRESHOLD;
-  const amountNeededForComplimentaryShipping = Math.max(0, COMPLIMENTARY_SHIPPING_THRESHOLD - subtotal);
-  const shippingFee = subtotal > 0 ? (isComplimentaryShipping ? 0 : STANDARD_SHIPPING_FEE) : 0;
-  const shippingSavings = isComplimentaryShipping && subtotal > 0 ? STANDARD_SHIPPING_FEE : 0;
+  // 2. Privilege Pass Calculations
+  const hasPrivilegePass = Boolean(appliedPrivilegePass && appliedPrivilegePass.code);
+  const privilegePassCode = appliedPrivilegePass?.code;
+  const privilegePassLabel = appliedPrivilegePass?.label;
+  const privilegePassDiscountType = appliedPrivilegePass?.discountType;
+  const privilegePassDiscountValue = Math.max(0, Number(appliedPrivilegePass?.discountValue) || 0);
+  const privilegePassDiscountCap = Math.max(0, Number(appliedPrivilegePass?.maxDiscountCap) || 0);
+  const passMinOrder = Math.max(0, Number(appliedPrivilegePass?.minimumOrderAmount) || 0);
+
+  let isPrivilegePassEligible = false;
+  let privilegePassIneligibleReason: string | undefined;
+  let rawPrivilegePassDiscount = 0;
+  let isPrivilegePassCapped = false;
+  let privilegePassDiscountAmount = 0;
+  let privilegePassFreeShipping = false;
+
+  if (hasPrivilegePass && appliedPrivilegePass) {
+    if (passMinOrder > 0 && subtotal < passMinOrder) {
+      isPrivilegePassEligible = false;
+      privilegePassIneligibleReason = `Requires minimum order subtotal of Rs. ${passMinOrder.toLocaleString()} PKR (Current: Rs. ${subtotal.toLocaleString()} PKR).`;
+    } else if (subtotal > 0) {
+      isPrivilegePassEligible = true;
+      privilegePassFreeShipping = Boolean(appliedPrivilegePass.freeShipping);
+
+      if (appliedPrivilegePass.discountType === "percentage") {
+        const clampedPct = Math.min(100, privilegePassDiscountValue);
+        rawPrivilegePassDiscount = Math.round((subtotal * clampedPct) / 100);
+        if (privilegePassDiscountCap > 0 && rawPrivilegePassDiscount > privilegePassDiscountCap) {
+          isPrivilegePassCapped = true;
+          privilegePassDiscountAmount = privilegePassDiscountCap;
+        } else {
+          privilegePassDiscountAmount = rawPrivilegePassDiscount;
+        }
+      } else {
+        rawPrivilegePassDiscount = Math.round(privilegePassDiscountValue);
+        privilegePassDiscountAmount = Math.min(subtotal, rawPrivilegePassDiscount);
+      }
+    }
+  }
 
   // 3. Referral Program Calculations
   const hasReferral = Boolean(appliedReferral && appliedReferral.code);
@@ -98,16 +163,19 @@ export function calculateFinancialValuation({
   let referralIneligibleReason: string | undefined;
   let rawReferralDiscount = 0;
   let isDiscountCapped = false;
-  let discountCap = referralSettings ? Math.max(0, Number(referralSettings.maxDiscountCap) || 0) : 0;
-  let discountAmount = 0;
+  const discountCap = referralSettings ? Math.max(0, Number(referralSettings.maxDiscountCap) || 0) : 0;
+  let referralDiscountAmount = 0;
 
   if (hasReferral) {
-    if (!isEnabled) {
+    if (hasPrivilegePass && appliedPrivilegePass && !appliedPrivilegePass.stackableWithReferral) {
+      isReferralEligible = false;
+      referralIneligibleReason = `Paused while Privilege Pass ${appliedPrivilegePass.code} is active (non-stackable).`;
+    } else if (!isEnabled) {
       isReferralEligible = false;
       referralIneligibleReason = "The referral program is currently deactivated.";
     } else {
       const minOrderAmount = referralSettings ? Math.max(0, Number(referralSettings.minimumOrderAmount) || 0) : 0;
-      
+
       if (minOrderAmount > 0 && subtotal < minOrderAmount) {
         isReferralEligible = false;
         referralIneligibleReason = `Requires minimum order subtotal of Rs. ${minOrderAmount.toLocaleString()} PKR (Current: Rs. ${subtotal.toLocaleString()} PKR).`;
@@ -117,16 +185,31 @@ export function calculateFinancialValuation({
 
         if (discountCap > 0 && rawReferralDiscount > discountCap) {
           isDiscountCapped = true;
-          discountAmount = discountCap;
+          referralDiscountAmount = discountCap;
         } else {
           isDiscountCapped = false;
-          discountAmount = rawReferralDiscount;
+          referralDiscountAmount = rawReferralDiscount;
         }
       }
     }
   }
 
-  // 4. Total Settlement
+  // Clamp combined discounts so total discount never exceeds subtotal
+  if (privilegePassDiscountAmount + referralDiscountAmount > subtotal) {
+    referralDiscountAmount = Math.max(0, subtotal - privilegePassDiscountAmount);
+  }
+  const discountAmount = Math.min(subtotal, privilegePassDiscountAmount + referralDiscountAmount);
+
+  // 4. Shipping & Archival Dispatch
+  const meetsShippingThreshold = subtotal >= COMPLIMENTARY_SHIPPING_THRESHOLD;
+  const isComplimentaryShipping = meetsShippingThreshold || (privilegePassFreeShipping && subtotal > 0);
+  const amountNeededForComplimentaryShipping = isComplimentaryShipping
+    ? 0
+    : Math.max(0, COMPLIMENTARY_SHIPPING_THRESHOLD - subtotal);
+  const shippingFee = subtotal > 0 ? (isComplimentaryShipping ? 0 : STANDARD_SHIPPING_FEE) : 0;
+  const shippingSavings = isComplimentaryShipping && subtotal > 0 ? STANDARD_SHIPPING_FEE : 0;
+
+  // 5. Total Settlement
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
   const totalSavings = discountAmount + shippingSavings;
 
@@ -142,6 +225,19 @@ export function calculateFinancialValuation({
     rawReferralDiscount,
     isDiscountCapped,
     discountCap,
+    referralDiscountAmount,
+    hasPrivilegePass,
+    privilegePassCode,
+    privilegePassLabel,
+    privilegePassDiscountType,
+    privilegePassDiscountValue,
+    isPrivilegePassEligible,
+    privilegePassIneligibleReason,
+    rawPrivilegePassDiscount,
+    isPrivilegePassCapped,
+    privilegePassDiscountCap,
+    privilegePassDiscountAmount,
+    privilegePassFreeShipping,
     discountAmount,
     isComplimentaryShipping,
     shippingThreshold: COMPLIMENTARY_SHIPPING_THRESHOLD,
@@ -149,6 +245,6 @@ export function calculateFinancialValuation({
     shippingFee,
     total,
     shippingSavings,
-    totalSavings
+    totalSavings,
   };
 }

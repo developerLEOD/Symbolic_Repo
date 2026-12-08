@@ -150,6 +150,18 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
     customerNotes: raw?.customerNotes ? String(raw.customerNotes) : undefined,
     source: raw?.source,
     whatsappVerification: raw?.whatsappVerification,
+    referralCode: raw?.referralCode ? String(raw.referralCode) : null,
+    referralDiscount:
+      typeof raw?.referralDiscount === "number" && !isNaN(raw.referralDiscount)
+        ? raw.referralDiscount
+        : undefined,
+    privilegePassCode: raw?.privilegePassCode ? String(raw.privilegePassCode) : null,
+    privilegePassLabel: raw?.privilegePassLabel ? String(raw.privilegePassLabel) : null,
+    privilegePassDiscount:
+      typeof raw?.privilegePassDiscount === "number" && !isNaN(raw.privilegePassDiscount)
+        ? raw.privilegePassDiscount
+        : undefined,
+    privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
     createdAt,
@@ -584,6 +596,16 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                               <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-brand-text/60 mt-0.5">
                                 <Clock size={11} />
                                 <span>{orderDate}</span>
+                                {order.privilegePassCode && (
+                                  <span className="ml-1 px-1.5 py-0.2 bg-emerald-100 text-emerald-900 border border-emerald-600 text-[9px] font-black uppercase">
+                                    PASS: {order.privilegePassCode}
+                                    {(order.privilegePassDiscount || 0) > 0
+                                      ? ` (-Rs. ${(order.privilegePassDiscount || 0).toLocaleString()})`
+                                      : order.privilegePassFreeShipping
+                                      ? " (FREE SHIP)"
+                                      : ""}
+                                  </span>
+                                )}
                                 {order.trackingNumber && (
                                   <span className="ml-1 font-bold text-brand-text">
                                     &bull; {order.courierName ? `${order.courierName}: ` : "TRK: "}

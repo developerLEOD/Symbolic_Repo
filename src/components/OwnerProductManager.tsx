@@ -44,7 +44,9 @@ import OwnerReferralManager from "./OwnerReferralManager";
 import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import OwnerOrdersManager from "./OwnerOrdersManager";
+import OwnerPrivilegePassManager from "./OwnerPrivilegePassManager";
 import { fetchAllOrders } from "../lib/orderService";
+import { fetchAllPrivilegePasses, getPassLifecycleState } from "../lib/privilegePassService";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
 import OwnerSpecimenEditorTab, { SpecimenEditorTarget } from "./OwnerSpecimenEditorTab";
@@ -80,7 +82,7 @@ interface OwnerProductManagerProps {
   categories: Category[];
   onViewProductInStore?: (catId?: string) => void;
   initialEditProductId?: string | null;
-  initialTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero";
+  initialTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero";
   onTabChange?: (tab: string) => void;
   layoutMode?: "page" | "modal";
 }
@@ -107,8 +109,9 @@ export default function OwnerProductManager({
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
+  const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
   const [pendingOrdersWaCount, setPendingOrdersWaCount] = useState<number>(0);
+  const [activePassesCount, setActivePassesCount] = useState<number>(0);
 
   useEffect(() => {
     if (initialTab && initialTab !== activeTab) {
@@ -132,9 +135,16 @@ export default function OwnerProductManager({
         setPendingOrdersWaCount(pending);
       })
       .catch(() => {});
+
+    fetchAllPrivilegePasses(false)
+      .then((list) => {
+        const active = list.filter((p) => getPassLifecycleState(p) === "active").length;
+        setActivePassesCount(active);
+      })
+      .catch(() => {});
   }, [isOwner]);
 
-  const setActiveTab = (tab: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero") => {
+  const setActiveTab = (tab: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero") => {
     setActiveTabState(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -1054,6 +1064,23 @@ export default function OwnerProductManager({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("passes")}
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === "passes"
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]"
+                : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
+            }`}
+          >
+            <Key size={12} className="shrink-0 text-brand-accent" />
+            <span>PRIVILEGE PASS</span>
+            {activePassesCount > 0 && (
+              <span className="px-1.5 py-0.2 text-[9px] font-black bg-brand-text/10 text-current border border-current/30 leading-tight">
+                {activePassesCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("referrals")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "referrals" 
@@ -1178,6 +1205,8 @@ export default function OwnerProductManager({
                   ? "ARTIFACTS // ACTIVE"
                   : activeTab === "orders"
                   ? "ORDERS // LIVE LEDGER"
+                  : activeTab === "passes"
+                  ? "PRIVILEGE PASS // REGISTRY"
                   : activeTab === "taxonomy"
                   ? "TAXONOMY // ACTIVE"
                   : "REFERRAL LOGIC // ACTIVE"}
@@ -1251,6 +1280,14 @@ export default function OwnerProductManager({
             onOrdersCountChange={({ pendingReview, pendingWa }) =>
               setPendingOrdersWaCount(pendingReview ?? pendingWa)
             }
+          />
+        ) : activeTab === "passes" ? (
+          <OwnerPrivilegePassManager
+            onNotify={(type, message) => {
+              setNotification({ type, message });
+              setTimeout(() => setNotification(null), 4000);
+            }}
+            onActiveCountChange={setActivePassesCount}
           />
         ) : activeTab === "referrals" ? (
           <OwnerReferralManager

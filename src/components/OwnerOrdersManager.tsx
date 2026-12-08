@@ -436,6 +436,7 @@ export default function OwnerOrdersManager({
       const tracking = (o.trackingNumber || "").toLowerCase();
       const paymentRef = (o.paymentReference || o.whatsappVerification?.paymentReference || "").toLowerCase();
       const referral = (o.referralCode || "").toLowerCase();
+      const passCode = (o.privilegePassCode || "").toLowerCase();
       const itemMatch = (o.items || []).some(
         (it) =>
           (it.name || "").toLowerCase().includes(q) ||
@@ -452,6 +453,7 @@ export default function OwnerOrdersManager({
         tracking.includes(q) ||
         paymentRef.includes(q) ||
         referral.includes(q) ||
+        passCode.includes(q) ||
         itemMatch
       );
     });
@@ -750,6 +752,8 @@ export default function OwnerOrdersManager({
       "Discount PKR",
       "Shipping PKR",
       "Total PKR",
+      "Privilege Pass",
+      "Pass Discount PKR",
       "Referral Code",
       "Courier",
       "Tracking Number",
@@ -789,6 +793,8 @@ export default function OwnerOrdersManager({
         o.discount,
         o.shipping,
         o.total,
+        o.privilegePassCode || "",
+        o.privilegePassDiscount ?? 0,
         o.referralCode || "",
         o.courierName || "",
         o.trackingNumber || "",
@@ -1373,6 +1379,7 @@ export default function OwnerOrdersManager({
                       <p className="text-[9px] text-brand-text/60 uppercase">
                         {totalQty} PIECE{totalQty === 1 ? "" : "S"}
                         {order.paymentChannel ? ` • ${order.paymentChannel}` : ""}
+                        {order.privilegePassCode ? ` • PASS: ${order.privilegePassCode}` : ""}
                         {order.referralCode ? ` • REF: ${order.referralCode}` : ""}
                         {order.trackingNumber ? ` • TRK: ${order.trackingNumber}` : ""}
                       </p>
@@ -1691,6 +1698,11 @@ export default function OwnerOrdersManager({
                     </p>
                     <div className="pt-1 flex flex-wrap gap-1.5 text-[9px] font-bold uppercase text-brand-text/60">
                       <span>ACCOUNT: {selectedOrder.userId ? "REGISTERED" : "GUEST / MANUAL"}</span>
+                      {selectedOrder.privilegePassCode && (
+                        <span className="text-emerald-800 bg-emerald-100 px-1.5 py-0.5 border border-emerald-600">
+                          PASS: {selectedOrder.privilegePassCode}
+                        </span>
+                      )}
                       {selectedOrder.referralCode && (
                         <span className="text-brand-accent bg-brand-accent/10 px-1.5 py-0.5 border border-brand-accent/30">
                           REF: {selectedOrder.referralCode}
@@ -1820,20 +1832,41 @@ export default function OwnerOrdersManager({
                         Rs. {(selectedOrder.subtotal || 0).toLocaleString()} PKR
                       </span>
                     </div>
-                    {(selectedOrder.discount || 0) > 0 && (
-                      <div className="flex justify-between text-brand-accent font-bold">
+                    {selectedOrder.privilegePassCode && (selectedOrder.privilegePassDiscount || 0) > 0 && (
+                      <div className="flex justify-between text-emerald-800 font-bold">
                         <span>
-                          REFERRAL DISCOUNT{" "}
-                          {selectedOrder.referralCode ? `(${selectedOrder.referralCode})` : ""}
+                          PRIVILEGE PASS ({selectedOrder.privilegePassCode}
+                          {selectedOrder.privilegePassDiscountType === "percentage" &&
+                          selectedOrder.privilegePassDiscountValue
+                            ? ` • ${selectedOrder.privilegePassDiscountValue}%`
+                            : ""}
+                          )
                         </span>
-                        <span>-Rs. {selectedOrder.discount.toLocaleString()} PKR</span>
+                        <span>-Rs. {(selectedOrder.privilegePassDiscount || 0).toLocaleString()} PKR</span>
                       </div>
                     )}
+                    {(() => {
+                      const passDisc = selectedOrder.privilegePassDiscount || 0;
+                      const refDisc =
+                        typeof selectedOrder.referralDiscount === "number"
+                          ? selectedOrder.referralDiscount
+                          : Math.max(0, (selectedOrder.discount || 0) - passDisc);
+                      if (refDisc <= 0) return null;
+                      return (
+                        <div className="flex justify-between text-brand-accent font-bold">
+                          <span>
+                            {selectedOrder.referralCode ? "REFERRAL DISCOUNT" : "CONCESSION DISCOUNT"}{" "}
+                            {selectedOrder.referralCode ? `(${selectedOrder.referralCode})` : ""}
+                          </span>
+                          <span>-Rs. {refDisc.toLocaleString()} PKR</span>
+                        </div>
+                      );
+                    })()}
                     <div className="flex justify-between text-brand-text/75">
                       <span>DISPATCH &amp; LOGISTICS</span>
                       <span className="font-bold">
                         {selectedOrder.shipping === 0
-                          ? "COMPLIMENTARY (0 PKR)"
+                          ? `COMPLIMENTARY (0 PKR${selectedOrder.privilegePassFreeShipping ? " • PASS" : ""})`
                           : `Rs. ${(selectedOrder.shipping || 0).toLocaleString()} PKR`}
                       </span>
                     </div>

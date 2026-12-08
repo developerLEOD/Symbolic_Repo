@@ -213,6 +213,25 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
     referralCode: raw?.referralCode ? String(raw.referralCode) : null,
     referrerUid: raw?.referrerUid ? String(raw.referrerUid) : null,
     isReferrerReward: Boolean(raw?.isReferrerReward),
+    referralDiscount:
+      typeof raw?.referralDiscount === "number" && !isNaN(raw.referralDiscount)
+        ? raw.referralDiscount
+        : undefined,
+    privilegePassCode: raw?.privilegePassCode ? String(raw.privilegePassCode) : null,
+    privilegePassLabel: raw?.privilegePassLabel ? String(raw.privilegePassLabel) : null,
+    privilegePassDiscount:
+      typeof raw?.privilegePassDiscount === "number" && !isNaN(raw.privilegePassDiscount)
+        ? raw.privilegePassDiscount
+        : undefined,
+    privilegePassDiscountType:
+      raw?.privilegePassDiscountType === "percentage" || raw?.privilegePassDiscountType === "fixed"
+        ? raw.privilegePassDiscountType
+        : null,
+    privilegePassDiscountValue:
+      typeof raw?.privilegePassDiscountValue === "number" && !isNaN(raw.privilegePassDiscountValue)
+        ? raw.privilegePassDiscountValue
+        : undefined,
+    privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
     whatsappVerification,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,

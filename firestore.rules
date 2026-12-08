@@ -109,6 +109,13 @@ service cloud.firestore {
                'referralCode',
                'referrerUid',
                'isReferrerReward',
+               'referralDiscount',
+               'privilegePassCode',
+               'privilegePassLabel',
+               'privilegePassDiscount',
+               'privilegePassDiscountType',
+               'privilegePassDiscountValue',
+               'privilegePassFreeShipping',
                'whatsappVerification',
                'source',
                'createdAt',
@@ -120,7 +127,7 @@ service cloud.firestore {
              data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
              data.subtotal is number && data.subtotal >= 0 &&
              (!('shipping' in data) || (data.shipping is number && data.shipping >= 0)) &&
-             (!('discount' in data) || (data.discount is number && data.discount >= 0)) &&
+             (!('discount' in data) || (data.discount is number && data.discount >= 0 && data.discount <= data.subtotal)) &&
              data.total is number && data.total >= 0 &&
              (!('totalSavings' in data) || (data.totalSavings is number && data.totalSavings >= 0)) &&
              (!('isComplimentaryShipping' in data) || data.isComplimentaryShipping is bool) &&
@@ -133,6 +140,18 @@ service cloud.firestore {
              (!('referralCode' in data) || data.referralCode == null || (data.referralCode is string && data.referralCode.size() <= 64)) &&
              (!('referrerUid' in data) || data.referrerUid == null || (data.referrerUid is string && data.referrerUid.size() <= 128)) &&
              (!('isReferrerReward' in data) || data.isReferrerReward is bool) &&
+             (!('referralDiscount' in data) || (data.referralDiscount is number && data.referralDiscount >= 0 && data.referralDiscount <= data.subtotal)) &&
+             (!('privilegePassCode' in data) || data.privilegePassCode == null || (
+               data.privilegePassCode is string &&
+               isValidPassId(data.privilegePassCode) &&
+               exists(/databases/$(database)/documents/privilege_passes/$(data.privilegePassCode)) &&
+               get(/databases/$(database)/documents/privilege_passes/$(data.privilegePassCode)).data.isActive == true
+             )) &&
+             (!('privilegePassLabel' in data) || data.privilegePassLabel == null || (data.privilegePassLabel is string && data.privilegePassLabel.size() <= 80)) &&
+             (!('privilegePassDiscount' in data) || (data.privilegePassDiscount is number && data.privilegePassDiscount >= 0 && data.privilegePassDiscount <= data.subtotal)) &&
+             (!('privilegePassDiscountType' in data) || data.privilegePassDiscountType == null || data.privilegePassDiscountType in ['percentage', 'fixed']) &&
+             (!('privilegePassDiscountValue' in data) || (data.privilegePassDiscountValue is number && data.privilegePassDiscountValue >= 0)) &&
+             (!('privilegePassFreeShipping' in data) || data.privilegePassFreeShipping is bool) &&
              (!('source' in data) || data.source == 'web_checkout') &&
              (!('whatsappVerification' in data) || (
                data.whatsappVerification is map &&
@@ -143,6 +162,67 @@ service cloud.firestore {
              data.createdAt is number &&
              (!('updatedAt' in data) || data.updatedAt is number) &&
              isValidCustomerInfo(data.customerInfo);
+    }
+
+    function isValidPassId(passId) {
+      return passId.size() >= 2 &&
+             passId.size() <= 32 &&
+             passId.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidPrivilegePass(data, passId) {
+      return data.keys().hasAll(['code', 'label', 'discountType', 'discountValue', 'isActive', 'usageCount', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'code',
+               'label',
+               'description',
+               'discountType',
+               'discountValue',
+               'maxDiscountCap',
+               'minimumOrderAmount',
+               'freeShipping',
+               'isActive',
+               'stackableWithReferral',
+               'usageLimit',
+               'usageCount',
+               'startsAt',
+               'expiresAt',
+               'lastUsedAt',
+               'createdAt',
+               'updatedAt',
+               'createdBy',
+               'updatedBy'
+             ]) &&
+             data.code is string && data.code == passId && isValidPassId(data.code) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             data.discountType in ['percentage', 'fixed'] &&
+             data.discountValue is number && data.discountValue >= 0 &&
+             (data.discountType == 'fixed' ? data.discountValue <= 1000000 : data.discountValue <= 100) &&
+             (!('maxDiscountCap' in data) || (data.maxDiscountCap is number && data.maxDiscountCap >= 0)) &&
+             (!('minimumOrderAmount' in data) || (data.minimumOrderAmount is number && data.minimumOrderAmount >= 0)) &&
+             (!('freeShipping' in data) || data.freeShipping is bool) &&
+             data.isActive is bool &&
+             (!('stackableWithReferral' in data) || data.stackableWithReferral is bool) &&
+             (!('usageLimit' in data) || (data.usageLimit is number && data.usageLimit >= 0)) &&
+             data.usageCount is number && data.usageCount >= 0 &&
+             (!('startsAt' in data) || data.startsAt == null || data.startsAt is number) &&
+             (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is number) &&
+             (!('lastUsedAt' in data) || data.lastUsedAt == null || data.lastUsedAt is number) &&
+             data.createdAt is number &&
+             data.updatedAt is number &&
+             (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidPrivilegePassRedemption() {
+      return resource.data.isActive == true &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usageCount', 'lastUsedAt']) &&
+             resource.data.usageCount is number &&
+             request.resource.data.usageCount is number &&
+             request.resource.data.usageCount == resource.data.usageCount + 1 &&
+             (!('usageLimit' in resource.data) || resource.data.usageLimit == null || resource.data.usageLimit == 0 || resource.data.usageCount < resource.data.usageLimit) &&
+             (!('lastUsedAt' in request.resource.data) || request.resource.data.lastUsedAt == null || request.resource.data.lastUsedAt is number);
     }
 
     // Orders: website customers create their own validated pending orders; owners manage all via Studio
@@ -185,6 +265,17 @@ service cloud.firestore {
       allow create: if true;
       allow read: if true;
       allow update, delete: if isOwner();
+    }
+
+    // Privilege Passes: exact-code lookup only for checkout; list/create/edit/delete restricted to owners
+    // Authenticated customers may only increment usageCount by +1 on active passes within limit
+    match /privilege_passes/{passId} {
+      allow get: if isValidPassId(passId);
+      allow list: if isOwner();
+      allow create: if isOwner() && isValidPassId(passId) && isValidPrivilegePass(request.resource.data, passId);
+      allow update: if (isOwner() && isValidPassId(passId) && isValidPrivilegePass(request.resource.data, passId)) ||
+                    (request.auth != null && isValidPassId(passId) && isValidPrivilegePassRedemption());
+      allow delete: if isOwner() && isValidPassId(passId);
     }
 
     // Default catch-all

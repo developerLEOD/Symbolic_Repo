@@ -348,6 +348,13 @@ export interface Order {
   referralCode?: string | null;
   referrerUid?: string | null;
   isReferrerReward?: boolean;
+  referralDiscount?: number;
+  privilegePassCode?: string | null;
+  privilegePassLabel?: string | null;
+  privilegePassDiscount?: number;
+  privilegePassDiscountType?: PrivilegePassDiscountType | null;
+  privilegePassDiscountValue?: number;
+  privilegePassFreeShipping?: boolean;
   whatsappVerification?: WhatsAppVerificationInfo;
   courierName?: string;
   trackingNumber?: string;
@@ -418,6 +425,31 @@ export interface ReferralVisitRecord {
   referrerCode: string;
   visitorSessionId: string;
   createdAt: number;
+}
+
+export type PrivilegePassDiscountType = 'percentage' | 'fixed';
+
+export interface PrivilegePass {
+  id: string; // Normalized uppercase pass code (doc ID in privilege_passes)
+  code: string; // e.g. "FOUNDING20", "SYM-1948"
+  label: string; // e.g. "Founding Custodian Tier"
+  description?: string;
+  discountType: PrivilegePassDiscountType;
+  discountValue: number; // % (1-100) or flat PKR amount
+  maxDiscountCap?: number; // Optional max PKR cap for percentage passes (0 = uncapped)
+  minimumOrderAmount?: number; // Optional min subtotal in PKR (0 = none)
+  freeShipping?: boolean; // Optional complimentary dispatch perk
+  isActive: boolean;
+  stackableWithReferral?: boolean;
+  usageLimit?: number; // Optional max total redemptions (0 = unlimited)
+  usageCount: number;
+  startsAt?: number | null;
+  expiresAt?: number | null;
+  lastUsedAt?: number | null;
+  createdAt: number;
+  updatedAt: number;
+  createdBy?: string;
+  updatedBy?: string;
 }
 
 export type HeroTransitionDirection = "left" | "right" | "top" | "bottom" | "scale" | "fade";

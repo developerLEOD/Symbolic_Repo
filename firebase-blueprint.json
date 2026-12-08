@@ -167,6 +167,13 @@
         "referralCode": { "type": "string", "maxLength": 64 },
         "referrerUid": { "type": "string", "maxLength": 128 },
         "isReferrerReward": { "type": "boolean" },
+        "referralDiscount": { "type": "number" },
+        "privilegePassCode": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "privilegePassLabel": { "type": "string", "maxLength": 80 },
+        "privilegePassDiscount": { "type": "number" },
+        "privilegePassDiscountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "privilegePassDiscountValue": { "type": "number" },
+        "privilegePassFreeShipping": { "type": "boolean" },
         "whatsappVerification": { "type": "object" },
         "courierName": { "type": "string", "maxLength": 80 },
         "trackingNumber": { "type": "string", "maxLength": 120 },
@@ -265,6 +272,33 @@
         "createdBy": { "type": "string" }
       },
       "required": ["id", "name", "url", "createdAt"]
+    },
+    "privilegePass": {
+      "title": "PrivilegePass",
+      "description": "Studio-issued Privilege Pass clearance and discount codes redeemed at checkout",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "maxDiscountCap": { "type": "number" },
+        "minimumOrderAmount": { "type": "number" },
+        "freeShipping": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "stackableWithReferral": { "type": "boolean" },
+        "usageLimit": { "type": "number" },
+        "usageCount": { "type": "number" },
+        "startsAt": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "lastUsedAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["code", "label", "discountType", "discountValue", "isActive", "usageCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -319,6 +353,10 @@
     "/referral_visits/{visitId}": {
       "schema": "referralVisit",
       "description": "Log of unique visitor landings via customer referral links"
+    },
+    "/privilege_passes/{passId}": {
+      "schema": "privilegePass",
+      "description": "Confidential registry of Studio-issued Privilege Pass discount codes indexed by normalized uppercase code"
     }
   }
 }

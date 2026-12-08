@@ -288,7 +288,7 @@ function StudioSubUrlRouteView({
 }: {
   categories: Category[];
   onProductPublished: () => void;
-  overrideTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "referrals" | "taxonomy" | "hero";
+  overrideTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero";
 }) {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();

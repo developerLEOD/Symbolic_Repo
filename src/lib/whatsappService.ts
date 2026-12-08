@@ -34,6 +34,11 @@ export interface OrderSnapshotData {
   isComplimentaryShipping: boolean;
   referralCode?: string | null;
   referralDiscountPercentage?: number;
+  referralDiscount?: number;
+  privilegePassCode?: string | null;
+  privilegePassLabel?: string | null;
+  privilegePassDiscount?: number;
+  privilegePassFreeShipping?: boolean;
   paymentMethod?: string;
   paymentMethodLabel?: string;
   paymentChannel?: string;
@@ -112,12 +117,29 @@ export function buildWhatsAppOrderDirective(snapshot: OrderSnapshotData): string
   const fullAddress = formatShippingAddress(snapshot.customerInfo);
   const possessorName = `${snapshot.customerInfo.firstName || ""} ${snapshot.customerInfo.lastName || ""}`.trim() || "Valued Custodian";
 
-  const discountText = snapshot.discount > 0 
-    ? `• Referral Privilege (${snapshot.referralCode || "STUDIO-CODE"}): -Rs. ${snapshot.discount.toLocaleString()} PKR${snapshot.referralDiscountPercentage ? ` (${snapshot.referralDiscountPercentage}% OFF)` : ""}\n` 
-    : "";
+  const discountLines: string[] = [];
+  if (snapshot.privilegePassCode && (snapshot.privilegePassDiscount || 0) > 0) {
+    discountLines.push(
+      `• Privilege Pass (${snapshot.privilegePassCode}): -Rs. ${(snapshot.privilegePassDiscount || 0).toLocaleString()} PKR`
+    );
+  }
+  const refDisc =
+    typeof snapshot.referralDiscount === "number"
+      ? snapshot.referralDiscount
+      : snapshot.privilegePassCode
+      ? Math.max(0, snapshot.discount - (snapshot.privilegePassDiscount || 0))
+      : snapshot.discount;
+  if (refDisc > 0) {
+    discountLines.push(
+      `• Referral Privilege (${snapshot.referralCode || "STUDIO-CODE"}): -Rs. ${refDisc.toLocaleString()} PKR${snapshot.referralDiscountPercentage ? ` (${snapshot.referralDiscountPercentage}% OFF)` : ""}`
+    );
+  } else if (discountLines.length === 0 && snapshot.discount > 0) {
+    discountLines.push(`• Studio Concession: -Rs. ${snapshot.discount.toLocaleString()} PKR`);
+  }
+  const discountText = discountLines.length > 0 ? `${discountLines.join("\n")}\n` : "";
 
   const dispatchText = snapshot.isComplimentaryShipping || snapshot.shipping === 0
-    ? `• Archival Courier Dispatch: COMPLIMENTARY (0 PKR - Unlocked at Rs. 15,000 threshold)\n`
+    ? `• Archival Courier Dispatch: COMPLIMENTARY (0 PKR${snapshot.privilegePassFreeShipping ? ` — Privilege Pass ${snapshot.privilegePassCode || ""}` : " - Unlocked at Rs. 15,000 threshold"})\n`
     : `• Archival Courier Dispatch: Rs. ${snapshot.shipping.toLocaleString()} PKR (Insured Courier)\n`;
 
   const savingsText = snapshot.totalSavings > 0
