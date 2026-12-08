@@ -1162,11 +1162,11 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
         <div 
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-text/80 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-brand-text/80 backdrop-blur-xs animate-in fade-in duration-150 overflow-hidden"
           onClick={() => setConfirmDeleteState(null)}
         >
           <div 
-            className="w-full max-w-md bg-brand-surface border-4 border-brand-text p-6 shadow-[8px_8px_0px_#050505] space-y-4"
+            className="w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-surface border-4 border-brand-text p-4 sm:p-6 shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-brand-text/30 pb-3">

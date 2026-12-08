@@ -671,7 +671,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      <div className="fixed inset-0 z-[90] flex items-center justify-center p-2.5 sm:p-6 overflow-hidden">
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -680,35 +680,45 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm"
         />
         <motion.div 
-          initial={{ scale: 0.95, opacity: 0, y: 20 }}
+          initial={{ scale: 0.96, opacity: 0, y: 16 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.95, opacity: 0, y: 20 }}
-          className="relative w-full max-w-3xl bg-brand-bg/95 backdrop-blur-md border border-brand-text/10 shadow-2xl z-[100] overflow-hidden my-8"
+          exit={{ scale: 0.96, opacity: 0, y: 16 }}
+          className="relative w-full max-w-3xl max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#050505] sm:shadow-2xl z-[100] flex flex-col overflow-hidden"
         >
-          {/* Header */}
-          <div className="px-8 py-6 border-b-2 border-brand-text flex items-center justify-between bg-brand-surface/90 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <ShieldCheck size={20} className="text-brand-accent" />
-              <div>
-                <h2 className="text-xs font-mono font-black uppercase tracking-[0.2em]">CUSTODY TRANSFER PROTOCOL</h2>
-                <p className="text-[9px] font-mono text-brand-text/60 uppercase">FINALIZATION OF ARTIFACT POSSESSION</p>
+          {/* Pinned Header — Always visible at top on mobile */}
+          <div className="shrink-0 px-4 py-3 sm:px-7 sm:py-4 border-b-2 border-brand-text flex items-center justify-between gap-2 bg-brand-surface/95 backdrop-blur-md z-10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck size={18} className="text-brand-accent shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-[11px] sm:text-xs font-mono font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] truncate">
+                  CUSTODY TRANSFER PROTOCOL
+                </h2>
+                <p className="text-[8.5px] sm:text-[9px] font-mono text-brand-text/60 uppercase truncate">
+                  FINALIZATION OF ARTIFACT POSSESSION
+                </p>
               </div>
             </div>
-            {step !== "success" && (
-              <button 
-                onClick={onClose} 
-                className="p-2 border border-brand-text bg-brand-bg hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[1px_1px_0px_#050505]"
-              >
-                <X size={16} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (step === "success") {
+                  setStep("details");
+                  setShowDirectivePreview(false);
+                }
+                onClose();
+              }}
+              aria-label="Close checkout dialog"
+              className="shrink-0 p-1.5 sm:p-2 border border-brand-text bg-brand-bg hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[1px_1px_0px_#050505]"
+            >
+              <X size={15} />
+            </button>
           </div>
 
-          <div className="p-8 sm:p-12">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-7">
             {step === "success" ? (
               /* ACQUISITION CERTIFICATE / ARCHIVE ENTRY */
-              <div className="space-y-8 max-w-xl mx-auto">
-                <div className="border-[2.5px] border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[8px_8px_0px_#ff4500] relative space-y-6">
+              <div className="space-y-5 sm:space-y-7 max-w-xl mx-auto">
+                <div className="border-[2.5px] border-brand-text bg-brand-surface p-4 sm:p-7 shadow-[6px_6px_0px_#ff4500] relative space-y-4 sm:space-y-5">
                   {/* Corner Crosshairs */}
                   <span className="absolute -top-2 -left-2 font-mono text-[12px] font-black text-brand-text select-none">+</span>
                   <span className="absolute -top-2 -right-2 font-mono text-[12px] font-black text-brand-text select-none">+</span>
@@ -910,31 +920,31 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleCompleteOrder} className="space-y-8">
+              <form onSubmit={handleCompleteOrder} className="space-y-4 sm:space-y-6">
                 {/* Progress Steps */}
-                <div className="flex items-center justify-between border-b-2 border-brand-text pb-5 font-mono">
-                  <div className={`flex items-center gap-2 text-xs font-black uppercase tracking-wider ${step === "details" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
-                    <span className="w-5 h-5 border-2 border-current flex items-center justify-center text-[10px]">1</span>
-                    POSSESSOR &amp; DESTINATION
+                <div className="flex items-center justify-between gap-2 border-b-2 border-brand-text pb-3 sm:pb-4 font-mono">
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "details" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                    <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">1</span>
+                    <span className="leading-tight">DETAILS</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs font-black uppercase tracking-wider ${step === "shipping" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
-                    <span className="w-5 h-5 border-2 border-current flex items-center justify-center text-[10px]">2</span>
-                    TRANSIT LOGISTICS
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "shipping" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                    <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">2</span>
+                    <span className="leading-tight">LOGISTICS</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs font-black uppercase tracking-wider ${step === "payment" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
-                    <span className="w-5 h-5 border-2 border-current flex items-center justify-center text-[10px]">3</span>
-                    SETTLEMENT
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "payment" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                    <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">3</span>
+                    <span className="leading-tight">SETTLEMENT</span>
                   </div>
                 </div>
 
                 {step === "details" && (
-                  <div className="space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-brand-text/10 pb-3">
-                      <h3 className="font-mono font-black uppercase text-base tracking-tight">Personal & Delivery Details</h3>
+                  <div className="space-y-3.5 sm:space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 border-b border-brand-text/10 pb-2.5">
+                      <h3 className="font-mono font-black uppercase text-sm sm:text-base tracking-tight">Personal &amp; Delivery Details</h3>
                       {user ? (
-                        <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold text-green-700 bg-green-500/10 px-2.5 py-1 border border-green-600">
-                          <Check size={12} />
-                          <span>LOGGED IN AS {user.email}</span>
+                        <div className="flex items-center gap-1.5 font-mono text-[9.5px] sm:text-[10px] font-bold text-green-700 bg-green-500/10 px-2 py-0.5 sm:px-2.5 sm:py-1 border border-green-600 truncate max-w-full">
+                          <Check size={11} className="shrink-0" />
+                          <span className="truncate">LOGGED IN AS {user.email}</span>
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
@@ -1008,9 +1018,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         </div>
                       </div>
                     )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                      <div className="space-y-2 sm:col-span-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Email Address</label>
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                      <div className="space-y-1 col-span-2">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Email Address</label>
                         <input
                           required
                           type="email"
@@ -1018,11 +1028,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.email}
                           onChange={handleChange}
                           placeholder="seeker@symbolic.system"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">First Name</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">First Name</label>
                         <input
                           required
                           type="text"
@@ -1030,11 +1040,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.firstName}
                           onChange={handleChange}
                           placeholder="Marcus"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Last Name</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Last Name</label>
                         <input
                           required
                           type="text"
@@ -1042,11 +1052,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.lastName}
                           onChange={handleChange}
                           placeholder="Aurelius"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">House / Apartment #</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">House / Apt #</label>
                         <input
                           required
                           type="text"
@@ -1054,23 +1064,23 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.houseNo}
                           onChange={handleChange}
                           placeholder="House 42B"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Street</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Street</label>
                         <input
                           required
                           type="text"
                           name="street"
                           value={formData.street}
                           onChange={handleChange}
-                          placeholder="Contemplation Avenue"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="Street 12"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Suburb / Ilaqa</label>
+                      <div className="space-y-1 col-span-2 sm:col-span-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Suburb / Ilaqa</label>
                         <input
                           required
                           type="text"
@@ -1078,34 +1088,34 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.suburb}
                           onChange={handleChange}
                           placeholder="Gulberg / Defence / Sector F-7"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">City</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">City</label>
                         <input
                           required
                           type="text"
                           name="city"
                           value={formData.city}
                           onChange={handleChange}
-                          placeholder="New Delhi / Lahore / Mumbai"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="Islamabad / Lahore"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Postal Code (Optional)</label>
+                      <div className="space-y-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Postal Code (Opt)</label>
                         <input
                           type="text"
                           name="zip"
                           value={formData.zip}
                           onChange={handleChange}
-                          placeholder="110001"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="44000"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">Phone Number</label>
+                      <div className="space-y-1 col-span-2 sm:col-span-1">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Phone Number</label>
                         <input
                           required
                           type="tel"
@@ -1113,11 +1123,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.phone}
                           onChange={handleChange}
                           placeholder="+92 300 1234567"
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-3 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
                         />
                       </div>
-                      <div className="space-y-2 sm:col-span-2">
-                        <label className="text-[10px] font-bold uppercase tracking-tight opacity-70">
+                      <div className="space-y-1 col-span-2">
+                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">
                           Delivery / Order Notes (Optional)
                         </label>
                         <textarea
@@ -1127,19 +1137,19 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           value={formData.customerNotes}
                           onChange={handleChange}
                           placeholder="Landmark, preferred delivery window, or sizing instructions..."
-                          className="w-full bg-brand-surface border border-brand-text/10 px-4 py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 text-xs focus:outline-none focus:border-brand-accent resize-none"
                         />
                       </div>
                     </div>
 
                     {validationError && (
-                      <div className="p-3 border-2 border-red-600 bg-red-50 text-red-800 font-mono text-[10px] font-bold uppercase flex items-center gap-2">
+                      <div className="p-2.5 border-2 border-red-600 bg-red-50 text-red-800 font-mono text-[10px] font-bold uppercase flex items-center gap-2">
                         <AlertCircle size={14} className="shrink-0" />
                         <span>{validationError}</span>
                       </div>
                     )}
 
-                    <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-brand-text/10">
+                    <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 border-t border-brand-text/10">
                       {!user ? (
                         <div className="flex items-center gap-2 text-[11px] font-mono font-black uppercase text-brand-accent">
                           <AlertCircle size={14} className="shrink-0" />

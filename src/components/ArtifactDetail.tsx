@@ -868,11 +868,11 @@ export default function ArtifactDetail({
         {/* Size Guide Modal */}
         {showSizeGuide && (
           <div
-            className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden"
             onClick={() => setShowSizeGuide(false)}
           >
             <div 
-              className="bg-brand-surface border-2 border-brand-text p-6 max-w-lg w-full shadow-[8px_8px_0px_#050505]"
+              className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505]"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b-2 border-brand-text pb-3 mb-4">

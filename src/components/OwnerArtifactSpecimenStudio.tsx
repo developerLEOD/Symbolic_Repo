@@ -747,9 +747,9 @@ export default function OwnerArtifactSpecimenStudio({
 
       {/* Edit Artifact Modal */}
       {editingArtifact && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-brand-bg border-4 border-brand-text w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-[10px_10px_0px_#050505] p-6 space-y-6">
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-4">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
+          <div className="bg-brand-bg border-4 border-brand-text w-full max-w-2xl max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[10px_10px_0px_#050505] p-4 sm:p-6 space-y-4 sm:space-y-6">
+            <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <h3 className="font-mono text-lg font-black uppercase text-brand-text">
                 {editingArtifact.id?.startsWith("art_") && !artifactsWithSpecs.some(a => a.id === editingArtifact.id) ? "CREATE ARTIFACT" : "EDIT ARTIFACT"}
               </h3>

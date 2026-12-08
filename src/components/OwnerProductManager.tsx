@@ -805,8 +805,8 @@ export default function OwnerProductManager({
     };
 
     return (
-      <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm text-brand-text flex items-center justify-center p-4 sm:p-6 font-mono overflow-y-auto">
-        <div className="max-w-md w-full bg-brand-bg border-2 border-brand-text p-6 sm:p-8 shadow-[8px_8px_0px_#050505] space-y-6 my-auto">
+      <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm text-brand-text flex items-center justify-center p-2.5 sm:p-6 font-mono overflow-hidden">
+        <div className="max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-bg border-2 border-brand-text p-4 sm:p-8 shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6">
           {/* Header */}
           <div className="flex items-center justify-between border-b-2 border-brand-text pb-4">
             <div className="flex items-center gap-2.5">
@@ -2720,8 +2720,8 @@ export default function OwnerProductManager({
 
       {/* Custom In-App Delete Confirmation Modal (Bypasses iframe blocked window.confirm) */}
       {productToDelete && (
-        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-mono">
-          <div className="bg-brand-bg border-2 border-brand-text p-6 md:p-8 max-w-md w-full shadow-[8px_8px_0px_#050505] space-y-6 text-brand-text">
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
+          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6 text-brand-text">
             <div className="flex items-start gap-4">
               <div className="p-3 bg-red-100 text-red-600 border-2 border-brand-text shrink-0 shadow-[2px_2px_0px_#050505]">
                 <Trash2 size={22} />

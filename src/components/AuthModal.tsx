@@ -62,7 +62,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
   return (
     <AnimatePresence>
       <div 
-        className="fixed inset-0 z-[150] overflow-y-auto p-3 sm:p-4 md:p-6 flex min-h-full items-center justify-center bg-black/80 backdrop-blur-sm"
+        className="fixed inset-0 z-[150] overflow-hidden p-2.5 sm:p-4 md:p-6 flex items-center justify-center bg-black/80 backdrop-blur-sm"
         onClick={() => {
           soundManager.playClick(0.08);
           onClose();
@@ -74,7 +74,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.18 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_#050505] flex flex-col overflow-hidden my-auto"
+          className="relative w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_#050505] flex flex-col overflow-hidden"
         >
           {/* PINNED FIXED HEADER BAR: ALWAYS 100% VISIBLE AT THE TOP */}
           <div className="shrink-0 flex items-center justify-between border-b-2 border-brand-text px-4 py-3 sm:px-6 sm:py-3.5 bg-brand-bg select-none z-10 shadow-[0_2px_4px_rgba(0,0,0,0.06)]">
@@ -100,7 +100,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
           </div>
 
           {/* DIALOG CONTENT BODY */}
-          <div className="px-4 py-5 sm:px-6 sm:py-6 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
             {/* Context Notice (e.g. Mandatory Registration for Checkout) */}
             {notice && (
               <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent text-brand-text flex items-start gap-2.5 font-mono shadow-[2px_2px_0px_#050505]">

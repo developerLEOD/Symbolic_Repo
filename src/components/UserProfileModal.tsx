@@ -380,7 +380,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
   return (
     <AnimatePresence>
       <div 
-        className="fixed inset-0 z-[140] overflow-y-auto p-3 sm:p-4 md:p-6 flex min-h-full items-center justify-center bg-black/80 backdrop-blur-sm"
+        className="fixed inset-0 z-[140] overflow-hidden p-2.5 sm:p-4 md:p-6 flex items-center justify-center bg-black/80 backdrop-blur-sm"
         onClick={() => {
           soundManager.playClick(0.08);
           onClose();
@@ -391,30 +391,30 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 15 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-2xl bg-brand-bg border-2 border-brand-text shadow-[8px_8px_0px_#050505] p-5 sm:p-7 max-h-[min(90vh,820px)] flex flex-col my-auto overflow-hidden"
+          className="relative w-full max-w-2xl bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] p-3.5 sm:p-7 max-h-[82dvh] sm:max-h-[min(88dvh,820px)] flex flex-col overflow-hidden"
         >
           {/* Header Bar */}
-          <div className="shrink-0 flex items-center justify-between border-b-2 border-brand-text pb-4 mb-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-brand-text text-brand-bg flex items-center justify-center font-mono font-black text-base border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-brand-text pb-3 mb-3 sm:pb-4 sm:mb-5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 bg-brand-text text-brand-bg flex items-center justify-center font-mono font-black text-sm sm:text-base border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
                 {initialLetter}
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-mono text-sm font-black uppercase text-brand-text">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h3 className="font-mono text-xs sm:text-sm font-black uppercase text-brand-text truncate">
                     {userProfile?.displayName || user.displayName || "SYMBOLIC MEMBER"}
                   </h3>
-                  <span className={`font-mono text-[9px] font-black uppercase px-2 py-0.5 border border-brand-text ${
+                  <span className={`font-mono text-[8px] sm:text-[9px] font-black uppercase px-1.5 sm:px-2 py-0.5 border border-brand-text whitespace-nowrap ${
                     userProfile?.role === "admin" ? "bg-amber-500 text-black font-black" : "bg-brand-accent text-white"
                   }`}>
-                    {userProfile?.role === "admin" ? "OWNER // ADMIN" : "VERIFIED MEMBER"}
+                    {userProfile?.role === "admin" ? "OWNER" : "MEMBER"}
                   </span>
                 </div>
-                <p className="font-mono text-xs text-brand-text/60">{user.email || "VERIFIED STATION"}</p>
+                <p className="font-mono text-[10px] sm:text-xs text-brand-text/60 truncate">{user.email || "VERIFIED STATION"}</p>
               </div>
             </div>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {isOwner && onOpenOwnerManager && (
                 <button
                   type="button"
@@ -423,21 +423,21 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                     onClose();
                     onOpenOwnerManager();
                   }}
-                  className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-3 py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px]"
+                  className="flex items-center gap-1 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px]"
                   title="Open Studio Manager"
                 >
-                  <Sliders size={12} className="text-brand-accent" />
+                  <Sliders size={11} className="text-brand-accent" />
                   <span>STUDIO</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-3 py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                className="flex items-center gap-1 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
                 title="Sign out of account"
               >
-                <LogOut size={12} />
-                <span>SIGN OUT</span>
+                <LogOut size={11} />
+                <span className="hidden xs:inline">SIGN OUT</span>
               </button>
               <button 
                 type="button"
@@ -445,18 +445,18 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                   soundManager.playClick(0.1);
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer font-mono text-[10px] font-black uppercase select-none group"
+                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer font-mono text-[10px] font-black uppercase select-none group"
                 title="Close Profile (Esc)"
                 aria-label="Close"
               >
                 <span className="hidden sm:inline">CLOSE</span>
-                <X size={15} className="group-hover:rotate-90 transition-transform" />
+                <X size={14} className="group-hover:rotate-90 transition-transform" />
               </button>
             </div>
           </div>
 
           {/* Navigation Tabs */}
-          <div className={`grid ${referralSettings?.isEnabled ? "grid-cols-3" : "grid-cols-2"} gap-2 mb-6 font-mono text-[10px] sm:text-xs font-black uppercase`}>
+          <div className={`shrink-0 grid ${referralSettings?.isEnabled ? "grid-cols-3" : "grid-cols-2"} gap-1.5 sm:gap-2 mb-3.5 sm:mb-5 font-mono text-[9.5px] sm:text-xs font-black uppercase`}>
             <button
               onClick={() => setActiveTab("orders")}
               className={`py-2 sm:py-2.5 px-2 text-center border-2 border-brand-text transition-all flex items-center justify-center gap-1.5 cursor-pointer truncate ${

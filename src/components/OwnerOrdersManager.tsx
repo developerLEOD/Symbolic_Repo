@@ -2148,9 +2148,9 @@ export default function OwnerOrdersManager({
 
       {/* Modal 1: WhatsApp Message Parser & Verifier */}
       {showWaParserModal && (
-        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-mono">
-          <div className="bg-brand-bg border-2 border-brand-text p-6 max-w-2xl w-full shadow-[8px_8px_0px_#050505] space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-3">
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
+          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-5 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain">
+            <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <div className="flex items-center gap-2">
                 <MessageCircle size={18} className="text-[#128C7E]" />
                 <h3 className="text-sm font-black uppercase tracking-wider">
@@ -2263,12 +2263,12 @@ export default function OwnerOrdersManager({
 
       {/* Modal 2: Manual / Direct WhatsApp Order Entry */}
       {showManualOrderModal && (
-        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-mono">
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
           <form
             onSubmit={handleCreateManualOrder}
-            className="bg-brand-bg border-2 border-brand-text p-6 max-w-2xl w-full shadow-[8px_8px_0px_#050505] space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-3.5 sm:space-y-4 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain"
           >
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-3">
+            <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <div className="flex items-center gap-2">
                 <Plus size={18} className="text-brand-accent" />
                 <h3 className="text-sm font-black uppercase tracking-wider">
