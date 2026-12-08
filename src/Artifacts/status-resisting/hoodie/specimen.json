@@ -2,29 +2,42 @@
   "id": "spec_resisting_hoodie",
   "medium": "Hoodie",
   "mediumCategory": "wear",
-  "type": "Heavyweight 450 GSM",
+  "type": "Heavyweight 300+ GSM",
   "sku": "SYM-RES-HOD",
-  "price": 3000,
-  "inventory": 30,
+  "price": 2960,
+  "inventory": 10,
   "availability": true,
   "status": "available",
   "color": "Raw Black",
   "colorHex": "#1A1A1A",
   "availableColors": [
-    { "id": "gray", "name": "Carbon Gray", "hex": "#2C2C2C" }
+    {
+      "id": "raw-black",
+      "name": "Raw Black",
+      "hex": "#1A1A1A"
+    }
   ],
-  "availableSizes": ["S", "M", "L", "XL"],
+  "availableSizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
   "material": "450 GSM Double-Faced Fleece",
   "weight": "450 GSM Heavyweight Fleece",
-  "fabricGsm": "450",
+  "fabricGsm": "",
   "fit": "Boxy Drop-Shoulder Relaxed Fit",
   "printMethod": "Tonal High-Density Puff & Screen Print",
   "edition": "050 SPECIMENS // SERIES 01",
-  "editionDetails": "Archival Studio Allocation",
+  "editionDetails": "",
   "careInstructions": "Dry clean or gentle machine wash cold",
   "finish": "Brushed Carbon Surface",
   "dimensions": "",
   "capacity": "",
-  "previewImage": "IMG_3150.png", 
-  "images": ["IMG_3150.png", "IMG_3151", "IMG_3152"]
+  "previewImage": "IMG_3150.png",
+  "images": [
+    "IMG_3150.png",
+    "IMG_3151.png",
+    "IMG_3152.png"
+  ]
 }
