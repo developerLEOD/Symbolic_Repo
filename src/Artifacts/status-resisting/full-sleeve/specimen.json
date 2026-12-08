@@ -2,30 +2,42 @@
   "id": "spec_resisting_fullsleeve",
   "medium": "Full Sleeve",
   "mediumCategory": "wear",
-  "type": "Boxy Ribbed Cuff",
+  "type": "Relaxed Crewneck",
   "sku": "SYM-RES-FLS",
-  "price": 2000,
-  "inventory": 25,
+  "price": 2560,
+  "inventory": 10,
   "availability": true,
   "status": "available",
   "color": "Raw Black",
   "colorHex": "#1A1A1A",
   "availableColors": [
-    { "id": "rawblack", "name": "Raw Black", "hex": "#1A1A1A" },
-    { "id": "slate", "name": "Slate Smoke", "hex": "#3E444C" }
+    {
+      "id": "raw-black",
+      "name": "Raw Black",
+      "hex": "#1A1A1A"
+    }
   ],
-  "availableSizes": ["S", "M", "L", "XL"],
+  "availableSizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
   "material": "320 GSM Interlock Thermal Long-Sleeve",
   "weight": "320 GSM Interlock Cotton",
-  "fabricGsm": "320",
+  "fabricGsm": "",
   "fit": "Boxy Ribbed Cuff",
   "printMethod": "High-Density Puff & Screen Print",
   "edition": "050 SPECIMENS // SERIES 01",
-  "editionDetails": "Archival Studio Allocation",
+  "editionDetails": "",
   "careInstructions": "Machine wash cold inside out, line dry",
   "finish": "Thermal Interlock",
   "dimensions": "",
   "capacity": "",
   "previewImage": "IMG_3153.png",
-  "images": ["IMG_3153.png", "IMG_3154", "IMG_3155"]
+  "images": [
+    "IMG_3153.png",
+    "IMG_3154.png",
+    "IMG_3155.png"
+  ]
 }
