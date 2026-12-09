@@ -232,6 +232,7 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
         ? raw.privilegePassDiscountValue
         : undefined,
     privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
+    privilegePassRedemptionReleased: Boolean(raw?.privilegePassRedemptionReleased),
     whatsappVerification,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,

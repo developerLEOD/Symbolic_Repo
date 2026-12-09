@@ -68,6 +68,11 @@ import {
   StudioWhatsAppTemplateType,
   STUDIO_WHATSAPP_DISPLAY,
 } from "../lib/whatsappService";
+import {
+  releasePrivilegePassRedemption,
+  consumePrivilegePassRedemptionAsOwner,
+} from "../lib/privilegePassService";
+import { invalidateUserOrdersCache } from "./UserProfileModal";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 
@@ -524,9 +529,33 @@ export default function OwnerOrdersManager({
         };
       }
 
+      const wasCancelled = order.status === "cancelled";
+      const willCancel = nextStatus === "cancelled";
+      let passNote = "";
+
+      if (!wasCancelled && willCancel && order.privilegePassCode && !order.privilegePassRedemptionReleased) {
+        try {
+          await releasePrivilegePassRedemption(order.privilegePassCode);
+          updates.privilegePassRedemptionReleased = true;
+          passNote = ` (Privilege Pass ${order.privilegePassCode} slot restored)`;
+        } catch (passErr) {
+          console.warn("Privilege pass release note:", passErr);
+        }
+      } else if (wasCancelled && !willCancel && order.privilegePassCode && order.privilegePassRedemptionReleased) {
+        try {
+          await consumePrivilegePassRedemptionAsOwner(order.privilegePassCode);
+          updates.privilegePassRedemptionReleased = false;
+        } catch (passErr) {
+          console.warn("Privilege pass re-consume note:", passErr);
+        }
+      }
+
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
-      onNotify("success", `Order #${getOrderReferenceCode(order)} moved to ${STATUS_META[nextStatus].label}.`);
+      if (order.userId) {
+        invalidateUserOrdersCache(order.userId);
+      }
+      onNotify("success", `Order #${getOrderReferenceCode(order)} moved to ${STATUS_META[nextStatus].label}${passNote}.`);
     } catch (err: any) {
       onNotify("error", err?.message || "Failed to update order status.");
     } finally {
@@ -712,14 +741,36 @@ export default function OwnerOrdersManager({
     if (!orderToDelete) return;
     setIsDeleting(true);
     try {
+      let passRestored = false;
+      if (
+        orderToDelete.privilegePassCode &&
+        orderToDelete.status !== "cancelled" &&
+        !orderToDelete.privilegePassRedemptionReleased
+      ) {
+        try {
+          await releasePrivilegePassRedemption(orderToDelete.privilegePassCode);
+          passRestored = true;
+        } catch (passErr) {
+          console.warn("Could not restore privilege pass on order delete:", passErr);
+        }
+      }
+
       await deleteOrderRecord(orderToDelete.id);
+      if (orderToDelete.userId) {
+        invalidateUserOrdersCache(orderToDelete.userId);
+      }
       const remaining = orders.filter((o) => o.id !== orderToDelete.id);
       setOrders(remaining);
       setHasLoadedOrders(true);
       if (selectedOrderId === orderToDelete.id) {
         setSelectedOrderId(remaining[0]?.id || null);
       }
-      onNotify("success", `Order #${getOrderReferenceCode(orderToDelete)} deleted permanently.`);
+      onNotify(
+        "success",
+        `Order #${getOrderReferenceCode(orderToDelete)} deleted permanently${
+          passRestored ? ` (Privilege Pass ${orderToDelete.privilegePassCode} slot restored)` : ""
+        }.`
+      );
       setOrderToDelete(null);
     } catch (err: any) {
       onNotify("error", err?.message || "Failed to delete order.");

@@ -355,6 +355,7 @@ export interface Order {
   privilegePassDiscountType?: PrivilegePassDiscountType | null;
   privilegePassDiscountValue?: number;
   privilegePassFreeShipping?: boolean;
+  privilegePassRedemptionReleased?: boolean;
   whatsappVerification?: WhatsAppVerificationInfo;
   courierName?: string;
   trackingNumber?: string;

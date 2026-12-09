@@ -254,6 +254,8 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
         const ordersRef = collection(db, "orders");
         let rawOrders: any[] = [];
 
+        let hadRemoteFetchSuccess = false;
+
         if (!isFirestoreQuotaExceeded()) {
           // Primary Query: Fetch orders associated with the user's UID
           try {
@@ -261,6 +263,7 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
               const q1 = query(ordersRef, where("userId", "==", user.uid), limit(100));
               const snap1 = await getDocs(q1);
               rawOrders = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              hadRemoteFetchSuccess = true;
             }
           } catch (err1) {
             if (isQuotaError(err1)) markFirestoreQuotaExceeded();
@@ -273,16 +276,19 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
               const q2 = query(ordersRef, where("customerInfo.email", "==", user.email), limit(100));
               const snap2 = await getDocs(q2);
               rawOrders = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              hadRemoteFetchSuccess = true;
             } catch (err2) {
               if (isQuotaError(err2)) markFirestoreQuotaExceeded();
+              hadRemoteFetchSuccess = false;
               console.warn("Could not query orders by email:", err2);
             }
           }
         }
 
-        // Check local cache if network/quota prevented query or returned empty
+        // Sync local cache on clean fetch (even when 0 orders remain after deletions),
+        // or fall back to cached data only if network/quota prevented fetching.
         const cacheKey = `sym_user_cached_orders_${user.uid}`;
-        if (rawOrders.length > 0) {
+        if (hadRemoteFetchSuccess) {
           try {
             localStorage.setItem(cacheKey, JSON.stringify(rawOrders));
           } catch (_) {}

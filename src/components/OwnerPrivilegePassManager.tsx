@@ -556,7 +556,7 @@ export default function OwnerPrivilegePassManager({
             PRIVILEGE PASS REGISTRY
           </h2>
           <p className="text-xs text-brand-text/70 max-w-2xl">
-            Issue and manage multiple Privilege Passes with percentage or flat PKR concessions, caps, usage limits, validity windows, and complimentary dispatch. Passes remain confidential—customers can only validate an exact code at checkout.
+            Issue and manage multiple Privilege Passes with percentage or flat PKR concessions, caps, usage limits, validity windows, and complimentary dispatch. Open to all customer accounts (old &amp; new, repeat, and post-cancellation or deleted-order reorders — cancelling or deleting an order in Studio automatically restores its redemption slot).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">

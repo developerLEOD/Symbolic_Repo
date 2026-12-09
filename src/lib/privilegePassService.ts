@@ -654,3 +654,111 @@ export async function recordPrivilegePassRedemption(code: string): Promise<void>
     console.warn("Could not increment Privilege Pass usage count:", err);
   }
 }
+
+/**
+ * Releases one redemption slot back to a Privilege Pass when a pass-bearing order
+ * is cancelled or deleted from Studio, so customers can re-order using the pass.
+ */
+export async function releasePrivilegePassRedemption(code: string): Promise<void> {
+  const cleanCode = normalizePassCode(code);
+  if (!PASS_CODE_REGEX.test(cleanCode)) return;
+
+  const now = Date.now();
+  const cached = loadPassesCache();
+  if (cached.length > 0) {
+    savePassesCache(
+      cached.map((p) =>
+        p.code === cleanCode
+          ? { ...p, usageCount: Math.max(0, (p.usageCount || 0) - 1), updatedAt: now }
+          : p
+      )
+    );
+  }
+
+  if (isFirestoreQuotaExceeded()) return;
+
+  try {
+    const ref = doc(db, PRIVILEGE_PASSES_COLLECTION, cleanCode);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+
+    const currentCount = Math.max(0, Math.floor(Number(snap.data()?.usageCount) || 0));
+    if (currentCount <= 0) return;
+
+    const nextCount = Math.max(0, currentCount - 1);
+    await updateDoc(ref, {
+      usageCount: nextCount,
+      updatedAt: now,
+    });
+
+    const latestCached = loadPassesCache();
+    if (latestCached.length > 0) {
+      savePassesCache(
+        latestCached.map((p) =>
+          p.code === cleanCode ? { ...p, usageCount: nextCount, updatedAt: now } : p
+        )
+      );
+    }
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      return;
+    }
+    console.warn("Could not release Privilege Pass redemption slot:", err);
+  }
+}
+
+/**
+ * Re-consumes one redemption slot when the owner restores a previously cancelled
+ * pass-bearing order back to an active status.
+ */
+export async function consumePrivilegePassRedemptionAsOwner(code: string): Promise<void> {
+  const cleanCode = normalizePassCode(code);
+  if (!PASS_CODE_REGEX.test(cleanCode)) return;
+
+  const now = Date.now();
+  const cached = loadPassesCache();
+  if (cached.length > 0) {
+    savePassesCache(
+      cached.map((p) =>
+        p.code === cleanCode
+          ? { ...p, usageCount: (p.usageCount || 0) + 1, lastUsedAt: now, updatedAt: now }
+          : p
+      )
+    );
+  }
+
+  if (isFirestoreQuotaExceeded()) return;
+
+  try {
+    const ref = doc(db, PRIVILEGE_PASSES_COLLECTION, cleanCode);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+
+    const currentCount = Math.max(0, Math.floor(Number(snap.data()?.usageCount) || 0));
+    const nextCount = currentCount + 1;
+    await updateDoc(ref, {
+      usageCount: nextCount,
+      lastUsedAt: now,
+      updatedAt: now,
+    });
+
+    const latestCached = loadPassesCache();
+    if (latestCached.length > 0) {
+      savePassesCache(
+        latestCached.map((p) =>
+          p.code === cleanCode
+            ? { ...p, usageCount: nextCount, lastUsedAt: now, updatedAt: now }
+            : p
+        )
+      );
+    }
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markFirestoreQuotaExceeded();
+      return;
+    }
+    console.warn("Could not re-consume Privilege Pass redemption slot:", err);
+  }
+}
+

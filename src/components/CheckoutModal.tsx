@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   X, 
   Check, 
@@ -129,24 +129,53 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     paymentReference: ""
   });
 
-  // Auto-fill from authenticated user profile
-  useEffect(() => {
-    if (user) {
-      const nameParts = (userProfile?.displayName || user.displayName || "").trim().split(" ");
-      const firstName = nameParts[0] || "";
-      const lastName = nameParts.slice(1).join(" ") || "";
+  const lastAutofilledUidRef = useRef<string | null>(null);
 
-      setFormData(prev => ({
-        ...prev,
-        email: prev.email || user.email || "",
-        firstName: prev.firstName || firstName,
-        lastName: prev.lastName || lastName,
-        phone: prev.phone || userProfile?.phone || "",
-        street: prev.street || userProfile?.address || "",
-        city: prev.city || userProfile?.city || "",
-        zip: prev.zip || userProfile?.zip || "",
-      }));
+  // Reset modal step if reopened with items in cart after a previous order success
+  useEffect(() => {
+    if (isOpen && items.length > 0 && step === "success") {
+      setStep("details");
+      setCompletedOrderSnapshot(null);
+      setShowDirectivePreview(false);
+      setSubmitError(null);
+      setValidationError(null);
     }
+  }, [isOpen, items.length, step]);
+
+  const handleCloseModal = () => {
+    if (step === "success") {
+      setStep("details");
+      setShowDirectivePreview(false);
+    }
+    setSubmitError(null);
+    setValidationError(null);
+    onClose();
+  };
+
+  // Auto-fill from authenticated user profile (updates cleanly when switching accounts)
+  useEffect(() => {
+    if (!user) {
+      lastAutofilledUidRef.current = null;
+      return;
+    }
+
+    const uidChanged = lastAutofilledUidRef.current !== user.uid;
+    lastAutofilledUidRef.current = user.uid;
+
+    const nameParts = (userProfile?.displayName || user.displayName || "").trim().split(" ");
+    const firstName = nameParts[0] || "";
+    const lastName = nameParts.slice(1).join(" ") || "";
+
+    setFormData((prev) => ({
+      ...prev,
+      email: uidChanged ? (user.email || "") : (prev.email || user.email || ""),
+      firstName: uidChanged ? firstName : (prev.firstName || firstName),
+      lastName: uidChanged ? lastName : (prev.lastName || lastName),
+      phone: uidChanged ? (userProfile?.phone || "") : (prev.phone || userProfile?.phone || ""),
+      street: uidChanged ? (userProfile?.address || "") : (prev.street || userProfile?.address || ""),
+      city: uidChanged ? (userProfile?.city || "") : (prev.city || userProfile?.city || ""),
+      zip: uidChanged ? (userProfile?.zip || "") : (prev.zip || userProfile?.zip || ""),
+    }));
   }, [user, userProfile]);
 
   // Referral System States
@@ -236,7 +265,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     return () => unsubscribe();
   }, [isOpen, user?.uid, user?.email]);
 
-  // Restore & re-validate any saved Privilege Pass when checkout opens
+  // Restore & re-validate any saved Privilege Pass when checkout opens or account changes
   useEffect(() => {
     if (!isOpen || typeof window === "undefined") return;
     const savedPassCode = localStorage.getItem(APPLIED_PRIVILEGE_PASS_STORAGE_KEY);
@@ -269,7 +298,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
         }
       })
       .catch(() => {});
-  }, [isOpen]);
+  }, [isOpen, user?.uid]);
 
   const handleApplyReferral = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -676,7 +705,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={handleCloseModal}
           className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm"
         />
         <motion.div 
@@ -700,13 +729,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (step === "success") {
-                  setStep("details");
-                  setShowDirectivePreview(false);
-                }
-                onClose();
-              }}
+              onClick={handleCloseModal}
               aria-label="Close checkout dialog"
               className="shrink-0 p-1.5 sm:p-2 border border-brand-text bg-brand-bg hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[1px_1px_0px_#050505]"
             >
@@ -1561,7 +1584,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           )}
 
                           <p className="text-[9px] text-brand-text/65 font-sans leading-relaxed">
-                            Have a Studio-issued Privilege Pass for a drop, VIP circle, or grant? Enter your code to unlock its assigned concession.
+                            Open to all accounts (old &amp; new), including repeat or re-placed orders. Enter your Studio-issued Privilege Pass code to unlock its assigned concession.
                           </p>
                         </div>
                       )}
