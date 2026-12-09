@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "mid",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/Avatar0.png",
   "avatarAlt": "Avatar0",
   "posX": 33,
@@ -39,9 +39,9 @@
         "assetPath": "/assets/hero/background/circle.png",
         "avatarUrl": "/assets/hero/background/circle.png",
         "avatarAlt": "circle",
-        "posX": 37,
-        "posY": 3,
-        "size": 435,
+        "posX": 28,
+        "posY": 52,
+        "size": 620,
         "rotation": 0,
         "opacity": 1,
         "transitionDirection": "top",
@@ -58,7 +58,7 @@
         "mobileSize": 310,
         "mobileStickToBottom": false,
         "stickToBottom": true,
-        "stickToBottomOffset": 348
+        "stickToBottomOffset": 192
       },
       {
         "id": "gfx_bg_1_layer4",
