@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useRef } from "react";
-import { Routes, Route, useNavigate, useParams, useLocation } from "react-router-dom";
+import { Routes, Route, useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { Product, CartItem, Category } from "./types";
@@ -281,6 +281,29 @@ function HomeView({
   );
 }
 
+type StudioTab =
+  | "artifacts"
+  | "specimens"
+  | "upload"
+  | "catalog"
+  | "orders"
+  | "passes"
+  | "referrals"
+  | "taxonomy"
+  | "hero";
+
+const VALID_STUDIO_TABS = new Set<StudioTab>([
+  "artifacts",
+  "specimens",
+  "upload",
+  "catalog",
+  "orders",
+  "passes",
+  "referrals",
+  "taxonomy",
+  "hero",
+]);
+
 function StudioSubUrlRouteView({
   categories,
   onProductPublished,
@@ -288,12 +311,18 @@ function StudioSubUrlRouteView({
 }: {
   categories: Category[];
   onProductPublished: () => void;
-  overrideTab?: "artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero";
+  overrideTab?: StudioTab;
 }) {
   const { tab } = useParams<{ tab?: string }>();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  const activeTab: any = overrideTab || tab || "hero";
+  const normalizedTab = tab?.toLowerCase() as StudioTab | undefined;
+  const activeTab: StudioTab =
+    overrideTab ||
+    (normalizedTab && VALID_STUDIO_TABS.has(normalizedTab) ? normalizedTab : "artifacts");
+  const editProductId = searchParams.get("edit");
 
   return (
     <OwnerProductManager
@@ -301,10 +330,12 @@ function StudioSubUrlRouteView({
       onProductPublished={onProductPublished}
       categories={categories}
       initialTab={activeTab}
+      initialEditProductId={editProductId}
       layoutMode="page"
       onTabChange={(newTab) => {
-        if (newTab === "hero") navigate("/studio/hero");
-        else navigate(`/studio/${newTab}`);
+        const targetPath = `/studio/${newTab}`;
+        if (location.pathname === targetPath) return;
+        navigate(targetPath);
       }}
       onViewProductInStore={(catId) => {
         if (catId) navigate(`/artifacts/${catId}`);
@@ -339,8 +370,6 @@ function StorefrontApp() {
       setIsTransitioning(true);
     }
   }, [location.pathname, location.search]);
-  const [isOwnerOpen, setIsOwnerOpen] = useState(false);
-  const [ownerEditProductId, setOwnerEditProductId] = useState<string | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -509,7 +538,6 @@ function StorefrontApp() {
       isCheckoutOpen ||
       isAuthOpen ||
       isProfileOpen ||
-      isOwnerOpen ||
       Boolean(selectedProduct);
     setSmoothScrollPaused(hasBlockingOverlay);
   }, [
@@ -519,7 +547,6 @@ function StorefrontApp() {
     isCheckoutOpen,
     isAuthOpen,
     isProfileOpen,
-    isOwnerOpen,
     selectedProduct,
   ]);
 
@@ -569,8 +596,7 @@ function StorefrontApp() {
 
   const handleEditProductFromDetail = (productId: string) => {
     setSelectedProduct(null);
-    setOwnerEditProductId(productId);
-    setIsOwnerOpen(true);
+    navigate(`/studio/upload?edit=${encodeURIComponent(productId)}`);
   };
 
   const handleDeleteProductFromDetail = async (productId: string, productName: string) => {
@@ -694,7 +720,7 @@ function StorefrontApp() {
         <Header 
           onCartClick={() => setIsCartOpen(true)} 
           cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
-          onOwnerClick={() => navigate("/studio")}
+          onOwnerClick={() => navigate("/studio/artifacts")}
           onAuthClick={() => {
             if (user) {
               setProfileInitialTab("orders");
@@ -765,7 +791,7 @@ function StorefrontApp() {
                   onAddToCart={handleAddToCart}
                   onNavigateManifesto={() => navigate("/manifesto")}
                   onNavigateAbout={() => navigate("/about")}
-                  onOpenOwnerManager={() => navigate("/studio")}
+                  onOpenOwnerManager={() => navigate("/studio/hero")}
                 />
               }
             />
@@ -937,7 +963,7 @@ function StorefrontApp() {
                 onAddToCart={handleAddToCart}
                 onNavigateManifesto={() => navigate("/manifesto")}
                 onNavigateAbout={() => navigate("/about")}
-                onOpenOwnerManager={isOwner ? () => setIsOwnerOpen(true) : undefined}
+                onOpenOwnerManager={isOwner ? () => navigate("/studio/hero") : undefined}
               />
             }
           />
@@ -955,7 +981,7 @@ function StorefrontApp() {
             else if (catId === "be-palestine" || catId === "palestine") navigate("/collection/be-palestine");
             else navigate(`/artifacts/${catId}`);
           }}
-          onOwnerClick={isOwner ? () => setIsOwnerOpen(true) : undefined} 
+          onOwnerClick={isOwner ? () => navigate("/studio/artifacts") : undefined} 
           onCartClick={() => setIsCartOpen(true)}
         />
       )}
@@ -1035,7 +1061,7 @@ function StorefrontApp() {
         <UserProfileModal
           isOpen={isProfileOpen}
           onClose={() => setIsProfileOpen(false)}
-          onOpenOwnerManager={isOwner ? () => setIsOwnerOpen(true) : undefined}
+          onOpenOwnerManager={isOwner ? () => navigate("/studio/artifacts") : undefined}
           initialTab={profileInitialTab}
         />
       </ErrorBoundary>
@@ -1051,25 +1077,6 @@ function StorefrontApp() {
       {isOwner && (
         <ArtifactDatabaseDiagnosticPanel 
           onOpenStudio={() => navigate("/studio/artifacts")}
-        />
-      )}
-
-      {/* Owner Product Manager Studio */}
-      {isOwnerOpen && isOwner && (
-        <OwnerProductManager 
-          onClose={() => {
-            setIsOwnerOpen(false);
-            setOwnerEditProductId(null);
-          }}
-          onProductPublished={handleProductPublished}
-          categories={categories}
-          initialEditProductId={ownerEditProductId}
-          onViewProductInStore={(catId) => {
-            setIsOwnerOpen(false);
-            setOwnerEditProductId(null);
-            if (catId) navigate(`/artifacts/${catId}`);
-            else navigate("/artifacts");
-          }}
         />
       )}
         </div>

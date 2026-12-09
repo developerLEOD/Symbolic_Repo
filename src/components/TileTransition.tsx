@@ -435,6 +435,16 @@ export function formatRouteName(pathname: string): string {
   }
   if (pathname === "/about") return "ABOUT SYMBOLIC";
   if (pathname === "/manifesto" || pathname === "/why-merchandise") return "THE PHILOSOPHY";
-  if (pathname === "/studio/orders") return "STUDIO // ORDERS";
+  if (pathname === "/studio" || pathname === "/owner") return "STUDIO";
+  if (pathname === "/avatar_graphics") return "STUDIO // HERO";
+  if (pathname.startsWith("/studio/")) {
+    const sub = pathname.replace("/studio/", "").split("/")[0].toLowerCase();
+    const labelMap: Record<string, string> = {
+      passes: "PRIVILEGE PASS",
+      upload: "DEPLOY",
+    };
+    const label = labelMap[sub] || sub.replace(/-/g, " ").toUpperCase();
+    return label ? `STUDIO // ${label}` : "STUDIO";
+  }
   return pathname.replace("/", "").replace(/-/g, " ").toUpperCase() || "SYMBOLIC";
 }
