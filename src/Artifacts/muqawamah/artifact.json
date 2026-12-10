@@ -23,5 +23,24 @@
   "launchDate": "SERIES 01 // RELEASING SOON",
   "previewGraphic": "Thumbnail.webp",
   "order": 999,
-  "setDiscountPercentage": 10
+  "setDiscountPercentage": 10,
+  "variants": [
+    {
+      "id": "var_1796900244065",
+      "name": "Edition 01",
+      "code": "VAR-01",
+      "thumbnail": "var-var-01-thumb-79158.webp",
+      "focalLanguage": "English",
+      "colorHex": "#111111",
+      "inscription": "مُقَاوَمَة",
+      "availabilityRule": "limited_quantity",
+      "limitedQuantity": 10,
+      "status": "active",
+      "specimenImages": {
+        "spec_1796392772915": [
+          "var-var-01-spec-1796392772915-1-79158.webp"
+        ]
+      }
+    }
+  ]
 }
