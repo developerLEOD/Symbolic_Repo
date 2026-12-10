@@ -1,0 +1,22 @@
+{
+  "id": "var_1796902467164",
+  "name": "Edition 01",
+  "code": "VAR-01",
+  "thumbnail": "thumbnail.webp",
+  "colorHex": "#111111",
+  "inscription": "مُقَاوَمَة",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 10,
+  "status": "active",
+  "specimenImages": {
+    "spec_1796392772915": [
+      "previews/spec-1796392772915-1-99331.webp"
+    ],
+    "spec_1796395365489": [
+      "previews/spec-1796395365489-1-99331.webp"
+    ],
+    "spec_1796395286507": [
+      "previews/spec-1796395286507-1-99331.webp"
+    ]
+  }
+}
