@@ -19,7 +19,9 @@ import {
   ArtifactFetchDiagnostic,
   ARTIFACTS_REPO_PATH,
   buildGitHubArtifactJson,
-  getArtifactJsonFilePath
+  buildGitHubVariantJson,
+  getArtifactJsonFilePath,
+  getVariantJsonFilePath
 } from "../lib/artifactService";
 import {
   fetchGitHubSyncStatus,
@@ -188,6 +190,9 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
     const byFolder: Record<string, any> = {};
     current.forEach((art) => {
       byFolder[getArtifactJsonFilePath(art)] = buildGitHubArtifactJson(art);
+      (art.variants || []).forEach((variant, idx) => {
+        byFolder[getVariantJsonFilePath(art, variant, idx)] = buildGitHubVariantJson(variant, idx);
+      });
     });
     try {
       await navigator.clipboard.writeText(JSON.stringify(byFolder, null, 2));
@@ -364,8 +369,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                       </>
                     ) : (
                       <>
-                        Syncs <code>src/Artifacts/*</code>, <code>hero-config.json</code>,{" "}
-                        <code>coming-soon-config.json</code> &amp; uploaded hero graphics.
+                        Syncs all workspace code (<code>src/</code>, <code>server/</code>,{" "}
+                        <code>api/</code>), <code>src/Artifacts/*</code>,{" "}
+                        <code>hero-config.json</code>, <code>coming-soon-config.json</code> &amp;
+                        assets.
                       </>
                     )}
                   </div>
@@ -521,7 +528,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                     disabled={isPushingGh || !ghStatus?.configured}
                     onClick={handlePushAllToGitHub}
                     className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    title="Push all changed /src/Artifacts, hero-config.json, coming-soon-config.json, and uploaded hero graphics in one commit"
+                    title="Push all changed workspace source code, /src/Artifacts, variants, and configs to GitHub in one commit"
                   >
                     <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
                     <span>

@@ -246,17 +246,31 @@ function isAllowedUpsertPath(repoPath: string): boolean {
   if (repoPath.startsWith("src/Artifacts/")) {
     const rest = repoPath.slice("src/Artifacts/".length);
     const parts = rest.split("/");
-    if (parts.length < 2 || parts.length > 3) return false;
-    if (parts.slice(0, -1).some((p) => p.startsWith("_") || p.startsWith("."))) return false;
+    if (parts.length < 2 || parts.length > 5) return false;
+    if (parts.slice(0, -1).some((p) => !p || p.startsWith("_") || p.startsWith("."))) return false;
     const filename = parts[parts.length - 1];
-    return ALLOWED_JSON_EXT_REGEX.test(filename) || ALLOWED_IMAGE_EXT_REGEX.test(filename);
+    const isJsonOrImg =
+      ALLOWED_JSON_EXT_REGEX.test(filename) || ALLOWED_IMAGE_EXT_REGEX.test(filename);
+    if (!isJsonOrImg) return false;
+
+    if (parts.length === 2 || parts.length === 3) return true;
+    if (parts.length === 4 && parts[1].toLowerCase() === "variants") return true;
+    if (
+      parts.length === 5 &&
+      parts[1].toLowerCase() === "variants" &&
+      parts[3].toLowerCase() === "previews" &&
+      ALLOWED_IMAGE_EXT_REGEX.test(filename)
+    ) {
+      return true;
+    }
+    return false;
   }
   return false;
 }
 
 function isAllowedDeletePath(repoPath: string): boolean {
   if (isAllowedUpsertPath(repoPath)) return true;
-  // Also allow cleaning up any leftover files inside a deleted artifact/specimen subfolder
+  // Also allow cleaning up any leftover files inside a deleted artifact/specimen/variant subfolder
   if (repoPath.startsWith("src/Artifacts/")) {
     if (repoPath.toLowerCase() === "src/artifacts/readme.md") return false;
     const rest = repoPath.slice("src/Artifacts/".length);
@@ -274,9 +288,10 @@ function isAllowedDeletePrefix(rawPrefix: string): string | null {
   if (!cleaned.startsWith("src/Artifacts/")) return null;
   const rest = cleaned.slice("src/Artifacts/".length);
   const parts = rest.split("/");
-  if (parts.length < 1 || parts.length > 2) return null;
   if (parts.some((p) => p.startsWith("_") || p.startsWith("."))) return null;
-  return cleaned;
+  if (parts.length === 1 || parts.length === 2) return cleaned;
+  if (parts.length === 3 && parts[1].toLowerCase() === "variants") return cleaned;
+  return null;
 }
 
 function computeGitBlobSha(buffer: Buffer): string {
@@ -431,21 +446,74 @@ async function fetchRemoteTreeSnapshot(
   };
 }
 
+const WORKSPACE_IGNORE_DIRS = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  ".git",
+  ".aistudio",
+  ".vercel",
+  ".firebase",
+  ".next",
+  ".turbo",
+]);
+
+const WORKSPACE_IGNORE_REL_PREFIXES = ["public/assets/aistudio"];
+const WORKSPACE_IGNORE_FILES = new Set([".DS_Store", "Thumbs.db"]);
+const MAX_WORKSPACE_BLOB_BYTES = 25 * 1024 * 1024;
+
+function shouldIgnoreWorkspaceEntry(relPath: string, name: string, isDir: boolean): boolean {
+  if (isDir) {
+    if (WORKSPACE_IGNORE_DIRS.has(name)) return true;
+    return WORKSPACE_IGNORE_REL_PREFIXES.some(
+      (prefix) => relPath === prefix || relPath.startsWith(`${prefix}/`)
+    );
+  }
+  if (WORKSPACE_IGNORE_FILES.has(name)) return true;
+  if (name.endsWith(".log")) return true;
+  if (name.startsWith(".env") && name !== ".env.example") return true;
+  return false;
+}
+
 function collectLocalWorkspaceFiles(workspaceRoot: string): {
   hasArtifactsDir: boolean;
   upserts: PreparedUpsert[];
   localArtifactPaths: Set<string>;
   localArtifactFolders: Set<string>;
   localSpecimenFolders: Set<string>;
+  localVariantFolders: Set<string>;
 } {
+  const root = path.resolve(workspaceRoot);
   const upserts: PreparedUpsert[] = [];
+  const seenRepoPaths = new Set<string>();
   const localArtifactPaths = new Set<string>();
   const localArtifactFolders = new Set<string>();
   const localSpecimenFolders = new Set<string>();
+  const localVariantFolders = new Set<string>();
 
-  const artifactsRoot = path.resolve(workspaceRoot, "src", "Artifacts");
+  const pushFile = (fullPath: string, repoPath: string, isArtifactFile = false) => {
+    if (seenRepoPaths.has(repoPath)) return;
+    try {
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile() || stat.size > MAX_WORKSPACE_BLOB_BYTES) return;
+      const buffer = fs.readFileSync(fullPath);
+      upserts.push({ repoPath, buffer, blobSha: computeGitBlobSha(buffer) });
+      seenRepoPaths.add(repoPath);
+      if (isArtifactFile) {
+        localArtifactPaths.add(repoPath);
+      }
+    } catch {}
+  };
+
+  const artifactsRoot = path.resolve(root, "src", "Artifacts");
   const hasArtifactsDir = fs.existsSync(artifactsRoot);
   if (hasArtifactsDir) {
+    const readmePath = path.resolve(artifactsRoot, "README.md");
+    if (fs.existsSync(readmePath)) {
+      pushFile(readmePath, "src/Artifacts/README.md");
+    }
+
     const artEntries = fs.readdirSync(artifactsRoot, { withFileTypes: true });
     for (const artEntry of artEntries) {
       if (!artEntry.isDirectory() || artEntry.name.startsWith("_") || artEntry.name.startsWith(".")) {
@@ -466,9 +534,48 @@ function collectLocalWorkspaceFiles(workspaceRoot: string): {
           if (isAllowedUpsertPath(repoPath)) {
             const full = path.resolve(artDir, item.name);
             if (!full.startsWith(artDir + path.sep)) continue;
-            const buffer = fs.readFileSync(full);
-            upserts.push({ repoPath, buffer, blobSha: computeGitBlobSha(buffer) });
-            localArtifactPaths.add(repoPath);
+            pushFile(full, repoPath, true);
+          }
+        } else if (item.isDirectory() && item.name.toLowerCase() === "variants") {
+          const variantsRootDir = path.resolve(artDir, item.name);
+          if (!variantsRootDir.startsWith(artDir + path.sep)) continue;
+          const varSubEntries = fs.readdirSync(variantsRootDir, { withFileTypes: true });
+          for (const varEntry of varSubEntries) {
+            if (!varEntry.isDirectory() || varEntry.name.startsWith(".") || varEntry.name.startsWith("_")) {
+              continue;
+            }
+            const varDir = path.resolve(variantsRootDir, varEntry.name);
+            if (!varDir.startsWith(variantsRootDir + path.sep)) continue;
+            localVariantFolders.add(`${artEntry.name}/${varEntry.name}`);
+
+            const varFiles = fs.readdirSync(varDir, { withFileTypes: true });
+            for (const vf of varFiles) {
+              if (vf.name.startsWith(".") || vf.name.startsWith("_")) continue;
+              if (vf.isFile()) {
+                if (!ALLOWED_JSON_EXT_REGEX.test(vf.name) && !ALLOWED_IMAGE_EXT_REGEX.test(vf.name)) {
+                  continue;
+                }
+                const repoPath = `src/Artifacts/${artEntry.name}/${item.name}/${varEntry.name}/${vf.name}`;
+                if (isAllowedUpsertPath(repoPath)) {
+                  const full = path.resolve(varDir, vf.name);
+                  if (!full.startsWith(varDir + path.sep)) continue;
+                  pushFile(full, repoPath, true);
+                }
+              } else if (vf.isDirectory() && vf.name.toLowerCase() === "previews") {
+                const previewsDir = path.resolve(varDir, vf.name);
+                if (!previewsDir.startsWith(varDir + path.sep)) continue;
+                for (const pf of fs.readdirSync(previewsDir, { withFileTypes: true })) {
+                  if (!pf.isFile() || pf.name.startsWith(".") || pf.name.startsWith("_")) continue;
+                  if (!ALLOWED_IMAGE_EXT_REGEX.test(pf.name)) continue;
+                  const repoPath = `src/Artifacts/${artEntry.name}/${item.name}/${varEntry.name}/${vf.name}/${pf.name}`;
+                  if (isAllowedUpsertPath(repoPath)) {
+                    const full = path.resolve(previewsDir, pf.name);
+                    if (!full.startsWith(previewsDir + path.sep)) continue;
+                    pushFile(full, repoPath, true);
+                  }
+                }
+              }
+            }
           }
         } else if (item.isDirectory()) {
           const specDir = path.resolve(artDir, item.name);
@@ -485,9 +592,7 @@ function collectLocalWorkspaceFiles(workspaceRoot: string): {
             if (isAllowedUpsertPath(repoPath)) {
               const full = path.resolve(specDir, sf.name);
               if (!full.startsWith(specDir + path.sep)) continue;
-              const buffer = fs.readFileSync(full);
-              upserts.push({ repoPath, buffer, blobSha: computeGitBlobSha(buffer) });
-              localArtifactPaths.add(repoPath);
+              pushFile(full, repoPath, true);
             }
           }
         }
@@ -495,44 +600,50 @@ function collectLocalWorkspaceFiles(workspaceRoot: string): {
     }
   }
 
-  // Managed public JSON configs
-  const publicRoot = path.resolve(workspaceRoot, "public");
-  for (const cfgFile of ["hero-config.json", "coming-soon-config.json"]) {
-    const fullPath = path.resolve(publicRoot, cfgFile);
-    if (fullPath.startsWith(publicRoot + path.sep) && fs.existsSync(fullPath)) {
-      const buffer = fs.readFileSync(fullPath);
-      upserts.push({
-        repoPath: `public/${cfgFile}`,
-        buffer,
-        blobSha: computeGitBlobSha(buffer),
-      });
+  // Walk the rest of the workspace (source code, server, api, scripts, public assets, configs)
+  const walkProject = (dirPath: string, relDir: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    } catch {
+      return;
     }
-  }
-
-  // Uploaded hero graphics
-  const heroUploadsDir = path.resolve(publicRoot, "uploads", "hero");
-  if (fs.existsSync(heroUploadsDir)) {
-    const uploadEntries = fs.readdirSync(heroUploadsDir, { withFileTypes: true });
-    for (const entry of uploadEntries) {
-      if (!entry.isFile() || entry.name.startsWith(".")) continue;
-      if (!ALLOWED_IMAGE_EXT_REGEX.test(entry.name)) continue;
-      const repoPath = `public/uploads/hero/${entry.name}`;
-      const full = path.resolve(heroUploadsDir, entry.name);
-      if (isAllowedUpsertPath(repoPath) && full.startsWith(heroUploadsDir + path.sep)) {
-        const buffer = fs.readFileSync(full);
-        upserts.push({ repoPath, buffer, blobSha: computeGitBlobSha(buffer) });
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (relPath === "src/Artifacts") continue; // Handled above with artifact/variant rules
+        if (shouldIgnoreWorkspaceEntry(relPath, entry.name, true)) continue;
+        const nextDir = path.resolve(dirPath, entry.name);
+        if (!nextDir.startsWith(root + path.sep)) continue;
+        walkProject(nextDir, relPath);
+      } else if (entry.isFile()) {
+        if (shouldIgnoreWorkspaceEntry(relPath, entry.name, false)) continue;
+        const full = path.resolve(dirPath, entry.name);
+        if (!full.startsWith(root + path.sep)) continue;
+        pushFile(full, relPath, false);
       }
     }
-  }
+  };
 
-  return { hasArtifactsDir, upserts, localArtifactPaths, localArtifactFolders, localSpecimenFolders };
+  walkProject(root, "");
+
+  return {
+    hasArtifactsDir,
+    upserts,
+    localArtifactPaths,
+    localArtifactFolders,
+    localSpecimenFolders,
+    localVariantFolders,
+  };
 }
 
 function computeWorkspaceDeletes(
   blobShaByPath: Map<string, string>,
   localArtifactPaths: Set<string>,
   localArtifactFolders: Set<string>,
-  localSpecimenFolders: Set<string>
+  localSpecimenFolders: Set<string>,
+  localVariantFolders: Set<string>
 ): string[] {
   const deletePaths: string[] = [];
   for (const remotePath of blobShaByPath.keys()) {
@@ -550,8 +661,17 @@ function computeWorkspaceDeletes(
       continue;
     }
 
+    // Dedicated variant subfolder was removed locally -> delete everything inside it on GitHub
+    if (parts.length >= 4 && parts[1].toLowerCase() === "variants") {
+      const varKey = `${artFolder}/${parts[2]}`;
+      if (!parts[2].startsWith("_") && !parts[2].startsWith(".") && !localVariantFolders.has(varKey)) {
+        if (isAllowedDeletePath(remotePath)) deletePaths.push(remotePath);
+        continue;
+      }
+    }
+
     // Entire specimen subfolder was removed locally -> delete everything inside it on GitHub
-    if (parts.length >= 3) {
+    if (parts.length >= 3 && parts[1].toLowerCase() !== "variants") {
       const specKey = `${artFolder}/${parts[1]}`;
       if (!parts[1].startsWith("_") && !parts[1].startsWith(".") && !localSpecimenFolders.has(specKey)) {
         if (isAllowedDeletePath(remotePath)) deletePaths.push(remotePath);
@@ -598,11 +718,43 @@ export function collectLocalArtifactFolderUpserts(
   if (artDir.startsWith(root + path.sep) && fs.existsSync(artDir)) {
     try {
       for (const entry of fs.readdirSync(artDir, { withFileTypes: true })) {
-        if (!entry.isFile() || entry.name.startsWith(".") || entry.name.startsWith("_")) continue;
-        if (!ALLOWED_JSON_EXT_REGEX.test(entry.name) && !ALLOWED_IMAGE_EXT_REGEX.test(entry.name)) {
-          continue;
+        if (entry.name.startsWith(".") || entry.name.startsWith("_")) continue;
+        if (entry.isFile()) {
+          if (!ALLOWED_JSON_EXT_REGEX.test(entry.name) && !ALLOWED_IMAGE_EXT_REGEX.test(entry.name)) {
+            continue;
+          }
+          addFile(path.join(artDir, entry.name), `src/Artifacts/${artifactFolder}/${entry.name}`);
+        } else if (!includeSpecimenFolder && entry.isDirectory() && entry.name.toLowerCase() === "variants") {
+          const variantsDir = path.join(artDir, entry.name);
+          for (const varEntry of fs.readdirSync(variantsDir, { withFileTypes: true })) {
+            if (!varEntry.isDirectory() || varEntry.name.startsWith(".") || varEntry.name.startsWith("_")) {
+              continue;
+            }
+            const varDir = path.join(variantsDir, varEntry.name);
+            for (const vf of fs.readdirSync(varDir, { withFileTypes: true })) {
+              if (vf.name.startsWith(".") || vf.name.startsWith("_")) continue;
+              if (vf.isFile()) {
+                if (!ALLOWED_JSON_EXT_REGEX.test(vf.name) && !ALLOWED_IMAGE_EXT_REGEX.test(vf.name)) {
+                  continue;
+                }
+                addFile(
+                  path.join(varDir, vf.name),
+                  `src/Artifacts/${artifactFolder}/${entry.name}/${varEntry.name}/${vf.name}`
+                );
+              } else if (vf.isDirectory() && vf.name.toLowerCase() === "previews") {
+                const previewsDir = path.join(varDir, vf.name);
+                for (const pf of fs.readdirSync(previewsDir, { withFileTypes: true })) {
+                  if (!pf.isFile() || pf.name.startsWith(".") || pf.name.startsWith("_")) continue;
+                  if (!ALLOWED_IMAGE_EXT_REGEX.test(pf.name)) continue;
+                  addFile(
+                    path.join(previewsDir, pf.name),
+                    `src/Artifacts/${artifactFolder}/${entry.name}/${varEntry.name}/${vf.name}/${pf.name}`
+                  );
+                }
+              }
+            }
+          }
         }
-        addFile(path.join(artDir, entry.name), `src/Artifacts/${artifactFolder}/${entry.name}`);
       }
     } catch {}
   }
@@ -686,7 +838,8 @@ export async function verifyGitHubAccess(workspaceRoot?: string): Promise<GitHub
             treeResult.snapshot.blobShaByPath,
             local.localArtifactPaths,
             local.localArtifactFolders,
-            local.localSpecimenFolders
+            local.localSpecimenFolders,
+            local.localVariantFolders
           )
         : [];
       diff = {
@@ -694,8 +847,8 @@ export async function verifyGitHubAccess(workspaceRoot?: string): Promise<GitHub
         inSyncCount,
         toUploadCount: toUpload.length,
         toDeleteCount: toDelete.length,
-        toUpload: toUpload.slice(0, 40),
-        toDelete: toDelete.slice(0, 40),
+        toUpload: toUpload.slice(0, 100),
+        toDelete: toDelete.slice(0, 100),
         truncated: treeResult.snapshot.truncated,
       };
     }
@@ -1178,13 +1331,10 @@ export async function commitChangesToGitHub(
 }
 
 /**
- * Syncs local managed Studio content to GitHub in ONE commit:
- *  - src/Artifacts/<artifact>/ (artifact.json, images, specimen subfolders)
- *  - public/hero-config.json
- *  - public/coming-soon-config.json
- *  - public/uploads/hero/* (images)
- * Removes any deleted artifact/specimen folders & files inside src/Artifacts/
- * while preserving src/Artifacts/README.md and everything outside those managed paths.
+ * Syncs local workspace files (source code, server, api, assets, src/Artifacts, and studio configs)
+ * to GitHub in ONE commit, skipping unchanged files via Git blob SHA-1 comparison.
+ * Removes any deleted artifact/specimen/variant folders & files inside src/Artifacts/
+ * while preserving src/Artifacts/README.md and external GitHub repository files (e.g. .github/, README.md).
  */
 export async function syncWorkspaceToGitHub(
   workspaceRoot: string,
@@ -1208,11 +1358,11 @@ export async function syncWorkspaceToGitHub(
       phase: "scanning",
       completed: 0,
       total: 0,
-      label: "Scanning local artifacts, specimens, and hero files...",
+      label: "Scanning workspace code, artifacts, variants, and configs...",
     });
 
     const local = collectLocalWorkspaceFiles(workspaceRoot);
-    if (!local.hasArtifactsDir) {
+    if (!local.hasArtifactsDir && local.upserts.length === 0) {
       return {
         enabled: true,
         committed: false,
@@ -1247,16 +1397,19 @@ export async function syncWorkspaceToGitHub(
         };
       }
 
-      const deletePaths = computeWorkspaceDeletes(
-        fetched.snapshot.blobShaByPath,
-        local.localArtifactPaths,
-        local.localArtifactFolders,
-        local.localSpecimenFolders
-      );
+      const deletePaths = local.hasArtifactsDir
+        ? computeWorkspaceDeletes(
+            fetched.snapshot.blobShaByPath,
+            local.localArtifactPaths,
+            local.localArtifactFolders,
+            local.localSpecimenFolders,
+            local.localVariantFolders
+          )
+        : [];
 
       return executeSingleCommitAttempt(
         config,
-        "chore(studio): sync workspace artifacts, specimens, and hero config",
+        "chore(studio): sync workspace code, artifacts, variants, and configs",
         local.upserts,
         deletePaths,
         [],

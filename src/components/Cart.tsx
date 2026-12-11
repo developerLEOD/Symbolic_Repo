@@ -172,7 +172,11 @@ export default function Cart({
     });
 
     const newVariantId = matchedVariant ? matchedVariant.id : optionValue;
-    const newCompositeId = `${item.productId}-${newVariantId}`;
+    const newCompositeId = matchedVariant
+      ? `${item.productId}-${matchedVariant.id}`
+      : item.variantId
+      ? `${item.productId}-${item.variantId}-${optionValue}`
+      : `${item.productId}-${newVariantId}`;
     const newPrice = matchedVariant?.price ? matchedVariant.price : item.price;
 
     const updatedItem: CartItem = {
@@ -426,6 +430,13 @@ export default function Cart({
                             <h3 className="text-xs sm:text-sm font-mono font-black uppercase tracking-tight text-brand-text leading-tight">
                               {item.name}
                             </h3>
+                            {(item.variantName || item.variantCode) && (
+                              <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 bg-brand-accent/10 border border-brand-accent/40 text-[8.5px] font-black uppercase text-brand-accent tracking-wider">
+                                {item.variantCode && <span>{item.variantCode}</span>}
+                                {item.variantCode && item.variantName && <span className="opacity-40">·</span>}
+                                {item.variantName && <span>{item.variantName}</span>}
+                              </div>
+                            )}
                             <div className="font-mono text-[9px] text-brand-text/60 uppercase font-bold mt-0.5">
                               VALUATION: Rs. {item.price.toLocaleString()} PKR / UNIT
                             </div>

@@ -12,6 +12,7 @@
 
 import { 
   Artifact, 
+  ArtifactVariant,
   Specimen, 
   ArtifactWithSpecimens, 
   SpecimenMediumConfig, 
@@ -27,9 +28,11 @@ import {
   slugifyFolderName,
   registerArtifactFolder,
   registerSpecimenFolder,
+  registerVariantFolder,
   registerImageFilename,
   getArtifactFolderForId,
   getSpecimenFolderForId,
+  getVariantFolderForId,
   getOriginalImageFilename,
 } from "./codeArtifactLoader";
 import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
@@ -151,7 +154,90 @@ function resolveImageRefForJson(img: string | undefined, fallbackFilename: strin
   return img.split("?")[0];
 }
 
-export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, any> {
+export function getVariantFolderSlug(
+  variant: Partial<ArtifactVariant>,
+  index: number = 0
+): string {
+  const existing = variant.id ? getVariantFolderForId(variant.id) : null;
+  if (existing?.variantFolder) return existing.variantFolder;
+  return slugifyFolderName(
+    variant.code || variant.name || variant.id || `var-${index + 1}`,
+    `var-${index + 1}`
+  );
+}
+
+export function getVariantFolderPath(
+  art: Partial<Artifact>,
+  variant: Partial<ArtifactVariant>,
+  index: number = 0
+): string {
+  const existing = variant.id ? getVariantFolderForId(variant.id) : null;
+  const artFolder = existing?.artifactFolder || getArtifactFolderSlug(art);
+  const varFolder = existing?.variantFolder || getVariantFolderSlug(variant, index);
+  return `src/Artifacts/${artFolder}/variants/${varFolder}`;
+}
+
+export function getVariantJsonFilePath(
+  art: Partial<Artifact>,
+  variant: Partial<ArtifactVariant>,
+  index: number = 0
+): string {
+  return `${getVariantFolderPath(art, variant, index)}/variant.json`;
+}
+
+export function buildGitHubVariantJson(
+  v: Partial<ArtifactVariant>,
+  idx: number = 0
+): Record<string, any> {
+  const thumbRef =
+    typeof v.thumbnail === "string" && v.thumbnail.startsWith("__VAR_UPLOAD__:")
+      ? v.thumbnail
+      : resolveImageRefForJson(v.thumbnail, "thumbnail.png").replace(/^previews\//i, "");
+
+  const cleanSpecImgs: Record<string, string[]> = {};
+  if (v.specimenImages && typeof v.specimenImages === "object") {
+    for (const [specId, rawImgs] of Object.entries(v.specimenImages)) {
+      if (!specId || !Array.isArray(rawImgs) || rawImgs.length === 0) continue;
+      const sSlug = slugifyFolderName(specId, "spec");
+      const mapped = rawImgs
+        .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+        .map((u, imgIdx) =>
+          u.startsWith("__VAR_UPLOAD__:")
+            ? u
+            : resolveImageRefForJson(u, `previews/${sSlug}-${imgIdx + 1}.png`)
+        );
+      if (mapped.length > 0) {
+        cleanSpecImgs[specId] = mapped;
+      }
+    }
+  }
+
+  return {
+    id: v.id || `var_${Date.now()}_${idx + 1}`,
+    name: v.name || `Variant ${idx + 1}`,
+    ...(v.code ? { code: v.code } : {}),
+    thumbnail: thumbRef,
+    ...(v.focalLanguage ? { focalLanguage: v.focalLanguage } : {}),
+    ...(v.typography ? { typography: v.typography } : {}),
+    ...(v.colorway ? { colorway: v.colorway } : {}),
+    ...(v.colorHex ? { colorHex: v.colorHex } : {}),
+    ...(v.inscription ? { inscription: v.inscription } : {}),
+    ...(v.notes ? { notes: v.notes } : {}),
+    availabilityRule: v.availabilityRule || "limited_quantity",
+    ...(typeof v.limitedQuantity === "number" && v.limitedQuantity >= 0
+      ? { limitedQuantity: v.limitedQuantity }
+      : {}),
+    ...(v.releaseWindowStart ? { releaseWindowStart: v.releaseWindowStart } : {}),
+    ...(v.releaseWindowEnd ? { releaseWindowEnd: v.releaseWindowEnd } : {}),
+    ...(v.status ? { status: v.status } : {}),
+    specimenImages: cleanSpecImgs,
+  };
+}
+
+export function buildGitHubArtifactJson(
+  art: Partial<Artifact>,
+  options?: { includeVariants?: boolean }
+): Record<string, any> {
   const statusVal: ArtifactStatus =
     art.status || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
   const isComing = statusVal === "coming_soon";
@@ -163,6 +249,11 @@ export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, 
           ? art.graphic.split("?")[0]
           : null)
       : null;
+
+  const serializedVariants =
+    options?.includeVariants && Array.isArray(art.variants) && art.variants.length > 0
+      ? art.variants.map((v, idx) => buildGitHubVariantJson(v, idx))
+      : undefined;
 
   return {
     id: art.id || `art_${Date.now()}`,
@@ -194,6 +285,7 @@ export function buildGitHubArtifactJson(art: Partial<Artifact>): Record<string, 
     ...(typeof art.setPriceOverride === "number" && art.setPriceOverride > 0
       ? { setPriceOverride: art.setPriceOverride }
       : {}),
+    ...(serializedVariants && serializedVariants.length > 0 ? { variants: serializedVariants } : {}),
   };
 }
 
@@ -247,6 +339,18 @@ export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string,
     finish: spec.finish || "",
     dimensions: spec.dimensions || "",
     capacity: spec.capacity || "",
+    ...(spec.variantName ? { variantName: spec.variantName } : {}),
+    ...(spec.variantCode ? { variantCode: spec.variantCode } : {}),
+    ...(spec.focalLanguage ? { focalLanguage: spec.focalLanguage } : {}),
+    ...(spec.typography ? { typography: spec.typography } : {}),
+    ...(spec.variantInscription ? { variantInscription: spec.variantInscription } : {}),
+    ...(spec.variantNotes ? { variantNotes: spec.variantNotes } : {}),
+    ...(spec.availabilityRule ? { availabilityRule: spec.availabilityRule } : {}),
+    ...(typeof spec.limitedQuantity === "number" && spec.limitedQuantity >= 0
+      ? { limitedQuantity: spec.limitedQuantity }
+      : {}),
+    ...(spec.releaseWindowStart ? { releaseWindowStart: spec.releaseWindowStart } : {}),
+    ...(spec.releaseWindowEnd ? { releaseWindowEnd: spec.releaseWindowEnd } : {}),
     previewImage: previewRef,
     images: cleanImages,
   };
@@ -1043,6 +1147,51 @@ export function normalizeArtifact(rawArt: any): Artifact {
   const statusVal = (art.status as ArtifactStatus) || (art.isComingSoon || art.comingSoon ? "coming_soon" : "published");
   const comingSoonFlag = statusVal === "coming_soon" || String(statusVal) === "coming-soon" || Boolean(art.isComingSoon) || Boolean(art.comingSoon);
 
+  const normalizedVariants: ArtifactVariant[] | undefined =
+    Array.isArray(art.variants) && art.variants.length > 0
+      ? art.variants
+          .filter((v: any) => v && typeof v === "object")
+          .map((v: any, idx: number): ArtifactVariant => {
+            const specImgs: Record<string, string[]> = {};
+            if (v.specimenImages && typeof v.specimenImages === "object" && !Array.isArray(v.specimenImages)) {
+              for (const [specId, arr] of Object.entries(v.specimenImages)) {
+                if (!specId || !Array.isArray(arr)) continue;
+                const cleanArr = arr.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+                if (cleanArr.length > 0) specImgs[specId] = cleanArr;
+              }
+            }
+            const rule =
+              v.availabilityRule === "release_window" || v.availabilityRule === "limited_quantity"
+                ? v.availabilityRule
+                : v.releaseWindowEnd
+                  ? "release_window"
+                  : "limited_quantity";
+            return {
+              id: String(v.id || `var_${Date.now()}_${idx + 1}`),
+              name: String(v.name || `Variant ${idx + 1}`),
+              code: typeof v.code === "string" ? v.code : "",
+              thumbnail: typeof v.thumbnail === "string" && v.thumbnail.trim() ? v.thumbnail : (art.graphic || heroImage),
+              focalLanguage: typeof v.focalLanguage === "string" ? v.focalLanguage : "",
+              typography: typeof v.typography === "string" ? v.typography : "",
+              colorway: typeof v.colorway === "string" ? v.colorway : "",
+              colorHex: typeof v.colorHex === "string" ? v.colorHex : "",
+              inscription: typeof v.inscription === "string" ? v.inscription : "",
+              notes: typeof v.notes === "string" ? v.notes : "",
+              availabilityRule: rule,
+              limitedQuantity:
+                typeof v.limitedQuantity === "number" && v.limitedQuantity >= 0
+                  ? v.limitedQuantity
+                  : undefined,
+              releaseWindowStart: typeof v.releaseWindowStart === "string" ? v.releaseWindowStart : "",
+              releaseWindowEnd: typeof v.releaseWindowEnd === "string" ? v.releaseWindowEnd : "",
+              status: (v.status as SpecimenStatus) || "available",
+              specimenImages: specImgs,
+              createdAt: typeof v.createdAt === "number" ? v.createdAt : undefined,
+              updatedAt: typeof v.updatedAt === "number" ? v.updatedAt : undefined,
+            };
+          })
+      : undefined;
+
   return {
     id: art.id || `art_${Date.now()}`,
     artifactId: art.artifactId || art.id || "SYM-ART",
@@ -1069,6 +1218,7 @@ export function normalizeArtifact(rawArt: any): Artifact {
     launchDate: art.launchDate || "",
     launchAnnouncement: art.launchAnnouncement || "",
     specimenIds: Array.isArray(art.specimenIds) ? art.specimenIds : [],
+    ...(normalizedVariants && normalizedVariants.length > 0 ? { variants: normalizedVariants } : {}),
     setPriceOverride: typeof art.setPriceOverride === "number" ? art.setPriceOverride : null,
     setDiscountPercentage: typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 0,
     completeSetDiscountPercent: typeof art.completeSetDiscountPercent === "number" ? art.completeSetDiscountPercent : (typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 0),
@@ -1116,6 +1266,24 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
     finish: spec.finish || "",
     dimensions: spec.dimensions || "",
     capacity: spec.capacity || "",
+    variantName: spec.variantName || "",
+    variantCode: spec.variantCode || "",
+    focalLanguage: spec.focalLanguage || "",
+    typography: spec.typography || "",
+    variantInscription: spec.variantInscription || "",
+    variantNotes: spec.variantNotes || "",
+    availabilityRule:
+      spec.availabilityRule === "release_window" || spec.availabilityRule === "limited_quantity"
+        ? spec.availabilityRule
+        : spec.releaseWindowEnd
+          ? "release_window"
+          : "limited_quantity",
+    limitedQuantity:
+      typeof spec.limitedQuantity === "number" && spec.limitedQuantity >= 0
+        ? spec.limitedQuantity
+        : undefined,
+    releaseWindowStart: spec.releaseWindowStart || "",
+    releaseWindowEnd: spec.releaseWindowEnd || "",
     createdAt: spec.createdAt || Date.now(),
     updatedAt: spec.updatedAt || Date.now()
   };
@@ -1261,7 +1429,89 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
   delete rawCopy.specimens;
   const normalized = normalizeArtifact({ ...rawCopy, updatedAt: Date.now() });
   const folder = getArtifactFolderSlug(normalized);
-  const artifactJson = buildGitHubArtifactJson(normalized);
+
+  const prevCached = getCachedArtifacts().find((a) => a.id === normalized.id);
+  const prevVariantFolders = (prevCached?.variants || []).map((v, i) => getVariantFolderSlug(v, i));
+
+  // Extract inline base64 variant uploads into dedicated variant folder uploads
+  const variantMediaUploads: Array<{
+    key: string;
+    variantId: string;
+    variantFolder: string;
+    kind: "thumbnail" | "specimen";
+    dataUrl: string;
+    filenameHint: string;
+  }> = [];
+  const uploadDataUrlByKey: Record<string, string> = {};
+  const folderByVariantId: Record<string, string> = {};
+  const usedVarFolders = new Set<string>();
+  let preparedArtifact = normalized;
+
+  if (Array.isArray(normalized.variants) && normalized.variants.length > 0) {
+    const stamp = Date.now().toString().slice(-5);
+    const tokenizedVariants = normalized.variants.map((v, vIdx) => {
+      const baseSlug = getVariantFolderSlug(v, vIdx);
+      let varFolderSlug = baseSlug;
+      let dedup = 2;
+      while (usedVarFolders.has(varFolderSlug)) {
+        varFolderSlug = `${baseSlug}-${dedup++}`;
+      }
+      usedVarFolders.add(varFolderSlug);
+      folderByVariantId[v.id] = varFolderSlug;
+
+      let nextThumb = v.thumbnail;
+      if (typeof nextThumb === "string" && nextThumb.startsWith("data:image/")) {
+        const key = `${varFolderSlug}_thumb_${stamp}`;
+        variantMediaUploads.push({
+          key,
+          variantId: v.id,
+          variantFolder: varFolderSlug,
+          kind: "thumbnail",
+          dataUrl: nextThumb,
+          filenameHint: "thumbnail",
+        });
+        uploadDataUrlByKey[key] = nextThumb;
+        nextThumb = `__VAR_UPLOAD__:${key}`;
+      }
+
+      const nextSpecImgs: Record<string, string[]> = {};
+      for (const [specId, arr] of Object.entries(v.specimenImages || {})) {
+        if (!Array.isArray(arr) || arr.length === 0) continue;
+        const sSlug = slugifyFolderName(specId, "spec");
+        nextSpecImgs[specId] = arr.map((img, imgIdx) => {
+          if (typeof img === "string" && img.startsWith("data:image/")) {
+            const key = `${varFolderSlug}_${sSlug}_${imgIdx + 1}_${stamp}`;
+            variantMediaUploads.push({
+              key,
+              variantId: v.id,
+              variantFolder: varFolderSlug,
+              kind: "specimen",
+              dataUrl: img,
+              filenameHint: `${sSlug}-${imgIdx + 1}-${stamp}`,
+            });
+            uploadDataUrlByKey[key] = img;
+            return `__VAR_UPLOAD__:${key}`;
+          }
+          return img;
+        });
+      }
+
+      return {
+        ...v,
+        thumbnail: nextThumb,
+        specimenImages: nextSpecImgs,
+      };
+    });
+    preparedArtifact = { ...normalized, variants: tokenizedVariants };
+  }
+
+  const variantsPayload = (preparedArtifact.variants || []).map((v, idx) => ({
+    folder: folderByVariantId[v.id] || getVariantFolderSlug(v, idx),
+    variantJson: buildGitHubVariantJson(v, idx),
+  }));
+  const removedVariantFolders = prevVariantFolders.filter((rf) => !usedVarFolders.has(rf));
+
+  const artifactJson = buildGitHubArtifactJson(preparedArtifact);
   const graphicDataUrl =
     typeof normalized.graphic === "string" && normalized.graphic.startsWith("data:image/")
       ? normalized.graphic
@@ -1269,6 +1519,8 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
 
   let resolvedGraphic = normalized.graphic;
   let resolvedFolder = folder;
+  let resolvedVariantMediaUrls: Record<string, string> = {};
+  let resolvedVariantMediaFilenames: Record<string, string> = {};
 
   if (typeof window !== "undefined") {
     try {
@@ -1280,6 +1532,9 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
             folder,
             artifactJson,
             graphicDataUrl,
+            variantsPayload,
+            ...(removedVariantFolders.length > 0 ? { removedVariantFolders } : {}),
+            ...(variantMediaUploads.length > 0 ? { variantMediaUploads } : {}),
           }),
         },
         { "Content-Type": "application/json" }
@@ -1295,6 +1550,17 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
             }
             if (resolvedGraphic) {
               registerImageFilename(resolvedGraphic, data.savedGraphicFilename);
+            }
+          }
+          if (data?.variantMediaUrls && typeof data.variantMediaUrls === "object") {
+            resolvedVariantMediaUrls = data.variantMediaUrls;
+          }
+          if (data?.variantMediaFilenames && typeof data.variantMediaFilenames === "object") {
+            resolvedVariantMediaFilenames = data.variantMediaFilenames;
+          }
+          for (const [k, url] of Object.entries(resolvedVariantMediaUrls)) {
+            if (url && resolvedVariantMediaFilenames[k]) {
+              registerImageFilename(url, resolvedVariantMediaFilenames[k]);
             }
           }
           if (data?.github) recordGitHubSyncResult(data.github, `save artifact (${resolvedFolder})`);
@@ -1323,9 +1589,34 @@ export async function saveArtifact(artifact: Artifact, suppressEvent: boolean = 
   }
 
   registerArtifactFolder(normalized.id, resolvedFolder);
+  (preparedArtifact.variants || []).forEach((v, idx) => {
+    const varFolder = folderByVariantId[v.id] || getVariantFolderSlug(v, idx);
+    registerVariantFolder(v.id, resolvedFolder, varFolder);
+  });
+
+  // Hydrate variant uploaded tokens back to live server media URLs (or inline dataUrl fallback when serverless)
+  const hydratedVariants = preparedArtifact.variants?.map((v) => {
+    const hydrateVal = (val: string): string => {
+      if (val.startsWith("__VAR_UPLOAD__:")) {
+        const key = val.slice("__VAR_UPLOAD__:".length);
+        return resolvedVariantMediaUrls[key] || uploadDataUrlByKey[key] || val;
+      }
+      return val;
+    };
+    const nextSpecImgs: Record<string, string[]> = {};
+    for (const [specId, arr] of Object.entries(v.specimenImages || {})) {
+      nextSpecImgs[specId] = arr.map(hydrateVal);
+    }
+    return {
+      ...v,
+      thumbnail: hydrateVal(v.thumbnail),
+      specimenImages: nextSpecImgs,
+    };
+  });
 
   const finalArtifact: Artifact = {
     ...normalized,
+    ...(hydratedVariants && hydratedVariants.length > 0 ? { variants: hydratedVariants } : { variants: undefined }),
     graphic: resolvedGraphic,
     thumbnailImage: resolvedGraphic,
     images:

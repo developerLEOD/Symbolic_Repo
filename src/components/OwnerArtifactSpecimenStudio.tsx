@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { 
   Artifact, 
+  ArtifactVariant,
   Specimen, 
   ArtifactWithSpecimens, 
   SpecimenMediumConfig, 
   ArtifactStatus, 
   SpecimenStatus,
+  VariantAvailabilityRule,
   ComingSoonCampaignConfig
 } from "../types";
 import { 
@@ -19,8 +21,10 @@ import {
   isArtifactComingSoon,
   buildGitHubArtifactJson,
   buildGitHubSpecimenJson,
+  buildGitHubVariantJson,
   getArtifactJsonFilePath,
   getSpecimenJsonFilePath,
+  getVariantJsonFilePath,
   getArtifactFolderPath
 } from "../lib/artifactService";
 import { 
@@ -55,6 +59,29 @@ import {
 } from "lucide-react";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import LiquidCarveButton from "./LiquidCarveButton";
+import {
+  useSpecimenTrackingMap,
+  resetArtifactVariantTrackingCount,
+} from "../lib/specimenTrackingService";
+import {
+  getArtifactVariantAvailabilityState,
+  useRealtimeNow,
+} from "../lib/variantAvailability";
+
+function toLocalDateTimeInput(iso?: string): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromLocalDateTimeInput(localVal: string): string {
+  if (!localVal) return "";
+  const ms = Date.parse(localVal);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
 
 interface OwnerArtifactSpecimenStudioProps {
   onDataChanged?: () => void;
@@ -73,6 +100,12 @@ export default function OwnerArtifactSpecimenStudio({
 
   // Edit / Create artifact modal state
   const [editingArtifact, setEditingArtifact] = useState<Partial<Artifact> | null>(null);
+  const [expandedVariantId, setExpandedVariantId] = useState<string | null>(null);
+  const [specimenGrantUrlDrafts, setSpecimenGrantUrlDrafts] = useState<Record<string, string>>({});
+  const [resettingVariantId, setResettingVariantId] = useState<string | null>(null);
+
+  const trackingMap = useSpecimenTrackingMap();
+  const studioNowMs = useRealtimeNow(Boolean(editingArtifact?.variants?.length) || artifactsWithSpecs.some((a) => Boolean(a.variants?.length)));
 
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -140,6 +173,22 @@ export default function OwnerArtifactSpecimenStudio({
       showNotification("success", `COPIED // PASTE INTO ${targetPath}`);
     } catch {
       showNotification("error", "Could not write artifact JSON to clipboard.");
+    }
+  };
+
+  const copyVariantJson = async (
+    art: Partial<Artifact>,
+    variant: Partial<ArtifactVariant>,
+    idx: number
+  ) => {
+    const jsonToCopy = buildGitHubVariantJson(variant, idx);
+    const targetPath = getVariantJsonFilePath(art, variant, idx);
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(jsonToCopy, null, 2));
+      soundManager.playSuccess(0.12);
+      showNotification("success", `COPIED // PASTE INTO ${targetPath}`);
+    } catch {
+      showNotification("error", "Could not write variant JSON to clipboard.");
     }
   };
 
@@ -389,6 +438,111 @@ export default function OwnerArtifactSpecimenStudio({
     }
   };
 
+  // Artifact Variant Studio CRUD helpers
+  const updateEditingVariant = (variantId: string, updater: (v: ArtifactVariant) => ArtifactVariant) => {
+    setEditingArtifact((prev) => {
+      if (!prev) return prev;
+      const list = Array.isArray(prev.variants) ? prev.variants : [];
+      return {
+        ...prev,
+        variants: list.map((v) => (v.id === variantId ? { ...updater(v), updatedAt: Date.now() } : v)),
+      };
+    });
+  };
+
+  const handleAddVariantToEditing = () => {
+    if (!editingArtifact) return;
+    soundManager.playClick(0.12);
+    const existing = Array.isArray(editingArtifact.variants) ? editingArtifact.variants : [];
+    const nextNum = String(existing.length + 1).padStart(2, "0");
+    const newVar: ArtifactVariant = {
+      id: `var_${Date.now()}`,
+      name: `Edition ${nextNum}`,
+      code: `VAR-${nextNum}`,
+      thumbnail: editingArtifact.graphic || "/Logo_NoName.jpg",
+      focalLanguage: "",
+      typography: "",
+      colorway: "",
+      colorHex: "#111111",
+      inscription: editingArtifact.inscription || "",
+      notes: "",
+      availabilityRule: "limited_quantity",
+      limitedQuantity: 25,
+      status: "active",
+      specimenImages: {},
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    setEditingArtifact({
+      ...editingArtifact,
+      variants: [...existing, newVar],
+    });
+    setExpandedVariantId(newVar.id);
+  };
+
+  const handleDeleteVariantFromEditing = (variantId: string) => {
+    soundManager.playClick(0.1);
+    setEditingArtifact((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        variants: (prev.variants || []).filter((v) => v.id !== variantId),
+      };
+    });
+    if (expandedVariantId === variantId) {
+      setExpandedVariantId(null);
+    }
+  };
+
+  const handleVariantThumbnailUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    variantId: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await processFileToCompressedDataUrl(file, 1400);
+      updateEditingVariant(variantId, (v) => ({ ...v, thumbnail: dataUrl }));
+      showNotification("success", "Variant thumbnail compressed and staged.");
+    } catch (err: any) {
+      showNotification("error", "Variant thumbnail upload failed: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleGrantSpecimenVariantUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    variantId: string,
+    specimenId: string
+  ) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const dataUrl = await processFileToCompressedDataUrl(file, 1400);
+        uploadedUrls.push(dataUrl);
+      }
+      updateEditingVariant(variantId, (v) => {
+        const currentMap = v.specimenImages || {};
+        const prevList = currentMap[specimenId] || [];
+        return {
+          ...v,
+          specimenImages: {
+            ...currentMap,
+            [specimenId]: [...prevList, ...uploadedUrls],
+          },
+        };
+      });
+      showNotification("success", `Granted ${uploadedUrls.length} variant image(s) to specimen.`);
+    } catch (err: any) {
+      showNotification("error", "Variant specimen upload failed: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   return (
     <div className="space-y-8 select-none">
       {/* Toast Notification */}
@@ -599,11 +753,12 @@ export default function OwnerArtifactSpecimenStudio({
                       soundManager.playClick(0.12);
                       const { specimens: _ignoreSpecimens, ...cleanArtifact } = art;
                       setEditingArtifact(cleanArtifact);
+                      setExpandedVariantId(cleanArtifact.variants?.[0]?.id || null);
                     }}
                     className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
                   >
                     <Edit3 size={13} />
-                    <span>EDIT</span>
+                    <span>EDIT / VARIANTS</span>
                   </button>
 
                   {confirmDeleteArtifactId === art.id ? (
@@ -639,6 +794,66 @@ export default function OwnerArtifactSpecimenStudio({
                   )}
                 </div>
               </div>
+
+              {/* Limited Edition Variants Summary Strip (Only shown if artifact already has variants) */}
+              {art.variants && art.variants.length > 0 && (
+                <div className="space-y-2.5 border-b-2 border-brand-text/20 pb-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-black uppercase tracking-wider text-brand-accent flex items-center gap-2">
+                      <Layers size={13} />
+                      <span>LIMITED EDITION VARIANTS ({art.variants.length})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const { specimens: _ignoreSpecimens, ...cleanArtifact } = art;
+                        setEditingArtifact(cleanArtifact);
+                        setExpandedVariantId(art.variants?.[0]?.id || null);
+                      }}
+                      className="font-mono text-[10px] font-black uppercase text-brand-text hover:text-brand-accent underline cursor-pointer"
+                    >
+                      MANAGE VARIANTS
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {art.variants.map((v) => {
+                      const vAvail = getArtifactVariantAvailabilityState(v, trackingMap, studioNowMs);
+                      const grantedCount = (art.specimens || []).filter(
+                        (s) => (v.specimenImages?.[s.id] || []).length > 0
+                      ).length;
+                      return (
+                        <div key={v.id} className="bg-brand-bg border-2 border-brand-text p-2.5 flex items-center gap-3">
+                          <img
+                            src={v.thumbnail || art.graphic || "/Logo_NoName.jpg"}
+                            alt={v.name}
+                            className="w-11 h-11 object-cover border border-brand-text shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 font-mono">
+                            <div className="flex items-center gap-1.5">
+                              {v.colorHex && (
+                                <span
+                                  className="w-2.5 h-2.5 border border-brand-text shrink-0"
+                                  style={{ backgroundColor: v.colorHex }}
+                                />
+                              )}
+                              <span className="text-[11px] font-black uppercase text-brand-text truncate">
+                                {v.name}
+                              </span>
+                            </div>
+                            <div className="text-[9px] font-bold uppercase text-brand-accent tabular-nums truncate">
+                              {v.code} · {vAvail.badgeText}
+                            </div>
+                            <div className="text-[8.5px] font-bold uppercase text-brand-text/60">
+                              {grantedCount}/{(art.specimens || []).length} SPECIMENS GRANTED
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Specimens Subtable */}
               <div className="space-y-3">
@@ -918,6 +1133,545 @@ export default function OwnerArtifactSpecimenStudio({
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e, "artifact_graphic")} />
                   </label>
                 </div>
+              </div>
+
+              {/* ── LIMITED EDITION ARTIFACT VARIANTS MANAGER ── */}
+              <div className="border-t-2 border-brand-text pt-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-black text-xs uppercase text-brand-accent flex items-center gap-1.5">
+                      <Layers size={13} />
+                      <span>LIMITED EDITION VARIANTS ({editingArtifact.variants?.length || 0})</span>
+                    </span>
+                    <p className="text-[10px] text-brand-text/65 mt-0.5 normal-case">
+                      Variants stack behind the main artifact thumbnail. Grant variant images to specific specimens to include them in variant previews.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddVariantToEditing}
+                    className="px-3 py-1.5 bg-brand-accent hover:bg-black text-white font-black uppercase text-[10px] border border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer shrink-0 flex items-center gap-1"
+                  >
+                    <Plus size={12} />
+                    <span>ADD VARIANT</span>
+                  </button>
+                </div>
+
+                {(!editingArtifact.variants || editingArtifact.variants.length === 0) ? (
+                  <div className="bg-brand-surface border border-dashed border-brand-text/40 p-3 text-center text-[10px] text-brand-text/60 uppercase">
+                    No variants configured — main artifact displays alone with zero variant stack.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {editingArtifact.variants.map((variant, vIdx) => {
+                      const isOpen = expandedVariantId === variant.id;
+                      const vAvail = getArtifactVariantAvailabilityState(variant, trackingMap, studioNowMs);
+                      const childSpecsForArt =
+                        artifactsWithSpecs.find((a) => a.id === editingArtifact.id)?.specimens || [];
+
+                      return (
+                        <div key={variant.id} className="border-2 border-brand-text bg-brand-surface">
+                          {/* Collapsible Variant Header */}
+                          <div
+                            onClick={() => setExpandedVariantId(isOpen ? null : variant.id)}
+                            className="p-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-brand-bg transition-colors"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.jpg"}
+                                alt={variant.name}
+                                className="w-9 h-9 object-cover border border-brand-text shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-black text-[11px] uppercase text-brand-text truncate">
+                                    {variant.name || `Variant ${vIdx + 1}`}
+                                  </span>
+                                  <span className="text-[9px] font-black text-brand-accent">
+                                    [{variant.code || `VAR-0${vIdx + 1}`}]
+                                  </span>
+                                </div>
+                                <div className="text-[9px] text-brand-text/65 uppercase tabular-nums">
+                                  {vAvail.headlineText}
+                                </div>
+                                <div className="text-[8px] font-mono text-brand-text/45 truncate">
+                                  {getVariantJsonFilePath(editingArtifact, variant, vIdx)}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copyVariantJson(editingArtifact, variant, vIdx);
+                                }}
+                                className="p-1.5 text-brand-text hover:bg-brand-bg border border-brand-text/30 cursor-pointer"
+                                title="Copy variant.json"
+                              >
+                                <Copy size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteVariantFromEditing(variant.id);
+                                }}
+                                className="p-1.5 text-red-500 hover:bg-red-950/30 border border-brand-text/30 cursor-pointer"
+                                title="Delete Variant"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </div>
+                          </div>
+
+                          {/* Expanded Variant Form */}
+                          {isOpen && (
+                            <div className="p-3 border-t border-brand-text/30 bg-brand-bg space-y-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Variant Name
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.name}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({ ...v, name: e.target.value }))
+                                    }
+                                    placeholder="e.g. Arabic Crimson Edition"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-xs"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Variant Code
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.code || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({ ...v, code: e.target.value }))
+                                    }
+                                    placeholder="VAR-01"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-xs uppercase"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Variant Artifact Thumbnail */}
+                              <div>
+                                <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                  Variant Artifact Thumbnail (Comes Over Main on Click)
+                                </label>
+                                <div className="flex items-center gap-2">
+                                  <img
+                                    src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.jpg"}
+                                    alt="Variant thumb"
+                                    className="w-10 h-10 object-cover border border-brand-text shrink-0"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={variant.thumbnail || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({ ...v, thumbnail: e.target.value }))
+                                    }
+                                    placeholder="URL or upload thumbnail"
+                                    className="flex-1 bg-brand-surface border border-brand-text p-1.5 text-[11px]"
+                                  />
+                                  <label className="px-2.5 py-1.5 bg-brand-text text-brand-bg font-bold cursor-pointer uppercase text-[9.5px] shrink-0">
+                                    UPLOAD
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => handleVariantThumbnailUpload(e, variant.id)}
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+
+                              {/* Differentiation Fields */}
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Focal Language
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.focalLanguage || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({
+                                        ...v,
+                                        focalLanguage: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Arabic / Urdu"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-[11px]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Typography
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.typography || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({
+                                        ...v,
+                                        typography: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Thuluth Script"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-[11px]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Colorway
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.colorway || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({
+                                        ...v,
+                                        colorway: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Oxblood / Gold"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-[11px]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Swatch Hex
+                                  </label>
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="color"
+                                      value={variant.colorHex || "#111111"}
+                                      onChange={(e) =>
+                                        updateEditingVariant(variant.id, (v) => ({
+                                          ...v,
+                                          colorHex: e.target.value,
+                                        }))
+                                      }
+                                      className="w-7 h-7 border border-brand-text bg-brand-surface cursor-pointer shrink-0"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={variant.colorHex || "#111111"}
+                                      onChange={(e) =>
+                                        updateEditingVariant(variant.id, (v) => ({
+                                          ...v,
+                                          colorHex: e.target.value,
+                                        }))
+                                      }
+                                      className="w-full bg-brand-surface border border-brand-text p-1.5 text-[10px]"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Variant Inscription
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.inscription || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({
+                                        ...v,
+                                        inscription: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 font-serif text-sm"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-brand-text/70 block mb-1">
+                                    Design Distinction Notes
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={variant.notes || ""}
+                                    onChange={(e) =>
+                                      updateEditingVariant(variant.id, (v) => ({
+                                        ...v,
+                                        notes: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Metallic ink + woven neck label"
+                                    className="w-full bg-brand-surface border border-brand-text p-1.5 text-[11px]"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Availability Rule & Live Tracking */}
+                              <div className="border border-brand-text/30 bg-brand-surface p-2.5 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[9.5px] font-black uppercase text-brand-text">
+                                    AVAILABILITY RULE &amp; TRACKING
+                                  </span>
+                                  <div className="inline-flex border border-brand-text">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateEditingVariant(variant.id, (v) => ({
+                                          ...v,
+                                          availabilityRule: "limited_quantity",
+                                        }))
+                                      }
+                                      className={`px-2 py-0.5 text-[9px] font-black uppercase cursor-pointer ${
+                                        (variant.availabilityRule || "limited_quantity") === "limited_quantity"
+                                          ? "bg-brand-text text-brand-bg"
+                                          : "bg-brand-bg text-brand-text"
+                                      }`}
+                                    >
+                                      LIMITED PIECES
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateEditingVariant(variant.id, (v) => ({
+                                          ...v,
+                                          availabilityRule: "release_window",
+                                        }))
+                                      }
+                                      className={`px-2 py-0.5 text-[9px] font-black uppercase cursor-pointer ${
+                                        variant.availabilityRule === "release_window"
+                                          ? "bg-brand-accent text-white"
+                                          : "bg-brand-bg text-brand-text"
+                                      }`}
+                                    >
+                                      RELEASE WINDOW
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  <div>
+                                    <label className="text-[8.5px] font-bold uppercase text-brand-text/65 block mb-0.5">
+                                      Piece Cap (Limited Qty)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={variant.limitedQuantity ?? ""}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        updateEditingVariant(variant.id, (v) => ({
+                                          ...v,
+                                          limitedQuantity: val === "" ? undefined : Math.max(0, Number(val)),
+                                        }));
+                                      }}
+                                      placeholder="25"
+                                      className="w-full bg-brand-bg border border-brand-text p-1.5 text-xs tabular-nums"
+                                    />
+                                  </div>
+
+                                  {variant.availabilityRule === "release_window" && (
+                                    <>
+                                      <div>
+                                        <label className="text-[8.5px] font-bold uppercase text-brand-text/65 block mb-0.5">
+                                          Window Opens (Optional)
+                                        </label>
+                                        <input
+                                          type="datetime-local"
+                                          value={toLocalDateTimeInput(variant.releaseWindowStart)}
+                                          onChange={(e) =>
+                                            updateEditingVariant(variant.id, (v) => ({
+                                              ...v,
+                                              releaseWindowStart: fromLocalDateTimeInput(e.target.value),
+                                            }))
+                                          }
+                                          className="w-full bg-brand-bg border border-brand-text p-1 text-[10px]"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[8.5px] font-bold uppercase text-brand-text/65 block mb-0.5">
+                                          Release Deadline (Ends At)
+                                        </label>
+                                        <input
+                                          type="datetime-local"
+                                          value={toLocalDateTimeInput(variant.releaseWindowEnd)}
+                                          onChange={(e) =>
+                                            updateEditingVariant(variant.id, (v) => ({
+                                              ...v,
+                                              releaseWindowEnd: fromLocalDateTimeInput(e.target.value),
+                                            }))
+                                          }
+                                          className="w-full bg-brand-bg border border-brand-text p-1 text-[10px]"
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[9px] font-bold uppercase">
+                                  <span className="text-brand-text/75 tabular-nums">
+                                    TRACKED: {vAvail.claimedCount} CLAIMED // {vAvail.headlineText}
+                                  </span>
+                                  {vAvail.claimedCount > 0 && editingArtifact.id && (
+                                    <button
+                                      type="button"
+                                      disabled={resettingVariantId === variant.id}
+                                      onClick={async () => {
+                                        setResettingVariantId(variant.id);
+                                        await resetArtifactVariantTrackingCount(
+                                          variant.id,
+                                          editingArtifact.id!,
+                                          0
+                                        );
+                                        setResettingVariantId(null);
+                                        showNotification("success", `Reset claimed counter for ${variant.name}.`);
+                                      }}
+                                      className="px-2 py-0.5 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[8.5px] font-black cursor-pointer disabled:opacity-50"
+                                    >
+                                      {resettingVariantId === variant.id ? "RESETTING..." : "RESET CLAIMS (0)"}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Grant Variant Images Per Physical Specimen */}
+                              <div className="border border-brand-text/30 bg-brand-surface p-2.5 space-y-2">
+                                <div className="text-[9.5px] font-black uppercase text-brand-text">
+                                  GRANT VARIANT IMAGES PER SPECIMEN
+                                </div>
+                                {childSpecsForArt.length === 0 ? (
+                                  <p className="text-[9px] text-brand-text/60 uppercase">
+                                    Save this artifact first and add physical specimens (Hoodie, Tee, etc.) to grant variant specimen imagery.
+                                  </p>
+                                ) : (
+                                  <div className="space-y-2">
+                                    {childSpecsForArt.map((spec) => {
+                                      const grantedImgs = variant.specimenImages?.[spec.id] || [];
+                                      const draftKey = `${variant.id}_${spec.id}`;
+                                      return (
+                                        <div
+                                          key={`grant-${variant.id}-${spec.id}`}
+                                          className="border border-brand-text/25 bg-brand-bg p-2 space-y-1.5"
+                                        >
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-black uppercase text-brand-text">
+                                              {spec.medium} <span className="text-brand-text/50">({spec.sku})</span>
+                                            </span>
+                                            <span
+                                              className={`text-[8px] font-black uppercase px-1.5 py-0.5 border ${
+                                                grantedImgs.length > 0
+                                                  ? "bg-emerald-500/15 text-emerald-700 border-emerald-600"
+                                                  : "bg-brand-surface text-brand-text/55 border-brand-text/30"
+                                              }`}
+                                            >
+                                              {grantedImgs.length > 0
+                                                ? `GRANTED (${grantedImgs.length}) · SHOWN`
+                                                : "NOT GRANTED · HIDDEN IN VARIANT"}
+                                            </span>
+                                          </div>
+
+                                          {grantedImgs.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {grantedImgs.map((imgUrl, imgIdx) => (
+                                                <div
+                                                  key={`${spec.id}-gimg-${imgIdx}`}
+                                                  className="relative w-12 h-12 border border-brand-text bg-brand-surface overflow-hidden group/gimg"
+                                                >
+                                                  <img
+                                                    src={imgUrl}
+                                                    alt={`${spec.medium} variant`}
+                                                    className="w-full h-full object-contain"
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      updateEditingVariant(variant.id, (v) => {
+                                                        const prevMap = v.specimenImages || {};
+                                                        const nextArr = (prevMap[spec.id] || []).filter(
+                                                          (_, i) => i !== imgIdx
+                                                        );
+                                                        const nextMap = { ...prevMap };
+                                                        if (nextArr.length > 0) {
+                                                          nextMap[spec.id] = nextArr;
+                                                        } else {
+                                                          delete nextMap[spec.id];
+                                                        }
+                                                        return { ...v, specimenImages: nextMap };
+                                                      })
+                                                    }
+                                                    className="absolute top-0 right-0 bg-red-600 text-white p-0.5 cursor-pointer"
+                                                    title="Remove granted image"
+                                                  >
+                                                    <X size={9} />
+                                                  </button>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
+
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="text"
+                                              value={specimenGrantUrlDrafts[draftKey] || ""}
+                                              onChange={(e) =>
+                                                setSpecimenGrantUrlDrafts((prev) => ({
+                                                  ...prev,
+                                                  [draftKey]: e.target.value,
+                                                }))
+                                              }
+                                              placeholder="Paste variant specimen image URL..."
+                                              className="flex-1 bg-brand-surface border border-brand-text px-2 py-1 text-[10px]"
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const url = (specimenGrantUrlDrafts[draftKey] || "").trim();
+                                                if (!url) return;
+                                                updateEditingVariant(variant.id, (v) => ({
+                                                  ...v,
+                                                  specimenImages: {
+                                                    ...(v.specimenImages || {}),
+                                                    [spec.id]: [...((v.specimenImages || {})[spec.id] || []), url],
+                                                  },
+                                                }));
+                                                setSpecimenGrantUrlDrafts((prev) => ({ ...prev, [draftKey]: "" }));
+                                              }}
+                                              className="px-2 py-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[9px] font-black uppercase cursor-pointer"
+                                            >
+                                              ADD URL
+                                            </button>
+                                            <label className="px-2 py-1 bg-brand-text text-brand-bg font-bold cursor-pointer uppercase text-[9px] shrink-0">
+                                              UPLOAD
+                                              <input
+                                                type="file"
+                                                accept="image/*"
+                                                multiple
+                                                className="hidden"
+                                                onChange={(e) =>
+                                                  handleGrantSpecimenVariantUpload(e, variant.id, spec.id)
+                                                }
+                                              />
+                                            </label>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 

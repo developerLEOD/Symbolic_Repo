@@ -609,23 +609,23 @@ function StorefrontApp() {
     }
   };
 
-  const handleProductSelect = (productOrArtifact: any, specimenId?: string) => {
+  const handleProductSelect = (productOrArtifact: any, specimenId?: string, variantId?: string) => {
     // Navigate to canonical URL for this artifact or specimen
     const identifier = productOrArtifact.artifactId || productOrArtifact.productId || productOrArtifact.sku || productOrArtifact.id;
-    if (specimenId) {
-      navigate(`/artifact/${identifier}?specimen=${specimenId}`);
-    } else {
-      navigate(`/artifact/${identifier}`);
-    }
+    const params = new URLSearchParams();
+    if (specimenId) params.set("specimen", specimenId);
+    if (variantId) params.set("variant", variantId);
+    const q = params.toString();
+    navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
   };
 
-  const handleAcquireSelect = (productOrArtifact: any, specimenId?: string) => {
+  const handleAcquireSelect = (productOrArtifact: any, specimenId?: string, variantId?: string) => {
     const identifier = productOrArtifact.artifactId || productOrArtifact.productId || productOrArtifact.sku || productOrArtifact.id;
-    if (specimenId) {
-      navigate(`/acquisitions/${identifier}?specimen=${specimenId}`);
-    } else {
-      navigate(`/acquisitions/${identifier}`);
-    }
+    const params = new URLSearchParams();
+    if (specimenId) params.set("specimen", specimenId);
+    if (variantId) params.set("variant", variantId);
+    const q = params.toString();
+    navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
   };
 
   const handleOpenReferral = () => {

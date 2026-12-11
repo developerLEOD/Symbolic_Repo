@@ -72,6 +72,10 @@ import {
   releasePrivilegePassRedemption,
   consumePrivilegePassRedemptionAsOwner,
 } from "../lib/privilegePassService";
+import {
+  claimSpecimensForOrder,
+  releaseSpecimensForOrder,
+} from "../lib/specimenTrackingService";
 import { invalidateUserOrdersCache } from "./UserProfileModal";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -550,6 +554,22 @@ export default function OwnerOrdersManager({
         }
       }
 
+      if (!wasCancelled && willCancel && !order.specimenStockReleased && Array.isArray(order.items) && order.items.length > 0) {
+        try {
+          await releaseSpecimensForOrder(order.items);
+          updates.specimenStockReleased = true;
+        } catch (stockErr) {
+          console.warn("Specimen stock release note:", stockErr);
+        }
+      } else if (wasCancelled && !willCancel && order.specimenStockReleased && Array.isArray(order.items) && order.items.length > 0) {
+        try {
+          await claimSpecimensForOrder(order.items);
+          updates.specimenStockReleased = false;
+        } catch (stockErr) {
+          console.warn("Specimen stock re-claim note:", stockErr);
+        }
+      }
+
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
       if (order.userId) {
@@ -752,6 +772,19 @@ export default function OwnerOrdersManager({
           passRestored = true;
         } catch (passErr) {
           console.warn("Could not restore privilege pass on order delete:", passErr);
+        }
+      }
+
+      if (
+        orderToDelete.status !== "cancelled" &&
+        !orderToDelete.specimenStockReleased &&
+        Array.isArray(orderToDelete.items) &&
+        orderToDelete.items.length > 0
+      ) {
+        try {
+          await releaseSpecimensForOrder(orderToDelete.items);
+        } catch (stockErr) {
+          console.warn("Could not release specimen stock on order delete:", stockErr);
         }
       }
 

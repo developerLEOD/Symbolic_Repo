@@ -15,7 +15,8 @@ import {
   Share2, 
   ShoppingBag,
   ChevronRight,
-  MessageCircle
+  MessageCircle,
+  Clock
 } from "lucide-react";
 import { Artifact, Specimen, CartItem, Product, ProductVariant } from "../types";
 import {
@@ -29,12 +30,24 @@ import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISP
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { useAuth } from "../lib/AuthContext";
+import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
+import {
+  getArtifactVariantAvailabilityState,
+  getArtifactVariantDifferentiators,
+  getGrantedSpecimensForVariant,
+  getSpecimenDisplayTitle,
+  getVariantAvailabilityState,
+  getVariantDifferentiators,
+  resolveVariantRule,
+  useRealtimeNow
+} from "../lib/variantAvailability";
 
 interface ArtifactAcquisitionPageProps {
   artifact?: Artifact | null;
   specimens?: Specimen[];
   product?: Product | null;
   initialSpecimenId?: string;
+  initialVariantId?: string;
   onBackToSpec: () => void;
   onAddToCart: (item: CartItem) => void;
   onOpenLedger?: () => void;
@@ -45,23 +58,57 @@ export default function ArtifactAcquisitionPage({
   specimens = [],
   product,
   initialSpecimenId,
+  initialVariantId,
   onBackToSpec,
   onAddToCart,
   onOpenLedger
 }: ArtifactAcquisitionPageProps) {
   const { isOwner } = useAuth();
+  const trackingMap = useSpecimenTrackingMap();
   const [searchParams] = useSearchParams();
   const queryMode = searchParams.get("mode");
   const querySpecimen = searchParams.get("specimen") || searchParams.get("specimenId") || initialSpecimenId;
+  const queryVariant = searchParams.get("variant") || searchParams.get("variantId") || initialVariantId;
 
-  // Child specimens for the active artifact
-  const childSpecimens = artifact 
+  const artifactVariants = artifact && Array.isArray(artifact.variants) ? artifact.variants : [];
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(() => {
+    if (queryVariant && artifactVariants.some((v) => v.id === queryVariant)) {
+      return queryVariant;
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (queryVariant && artifactVariants.some((v) => v.id === queryVariant)) {
+      setSelectedVariantId(queryVariant);
+    }
+  }, [queryVariant, artifactVariants]);
+
+  const activeVariant = selectedVariantId
+    ? artifactVariants.find((v) => v.id === selectedVariantId) || null
+    : null;
+
+  // All raw child specimens for the active artifact
+  const rawChildSpecimens = artifact 
     ? specimens.filter(s => 
         s.parentArtifactId === artifact.id || 
         s.parentArtifactId === artifact.artifactId ||
         artifact.specimenIds?.includes(s.id)
       )
     : [];
+
+  // Strict filtering: if an Artifact Variant is active, ONLY specimens granted images appear
+  const grantedEntries = getGrantedSpecimensForVariant(activeVariant, rawChildSpecimens);
+  const childSpecimens: Specimen[] = grantedEntries.map(({ specimen, images }) => ({
+    ...specimen,
+    images,
+    thumbnailImage: images[0] || specimen.thumbnailImage,
+  }));
+
+  const hasAnyReleaseWindow =
+    rawChildSpecimens.some((s) => resolveVariantRule(s) === "release_window") ||
+    artifactVariants.some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd));
+  const nowMs = useRealtimeNow(Boolean(artifact) && hasAnyReleaseWindow);
 
   // Acquisition mode: "individual" or "set"
   const [acquisitionMode, setAcquisitionMode] = useState<"individual" | "set">(() => 
@@ -77,12 +124,40 @@ export default function ArtifactAcquisitionPage({
   });
 
   useEffect(() => {
+    if (childSpecimens.length === 0) {
+      setSelectedSpecimenId("");
+    } else if (!childSpecimens.some((s) => s.id === selectedSpecimenId)) {
+      setSelectedSpecimenId(childSpecimens[0].id);
+    }
+  }, [childSpecimens, selectedSpecimenId]);
+
+  useEffect(() => {
     if (queryMode === "set") {
       setAcquisitionMode("set");
     }
   }, [queryMode]);
 
   const activeSpecimen = childSpecimens.find(s => s.id === selectedSpecimenId) || childSpecimens[0];
+  const activeAvailability = activeSpecimen
+    ? getVariantAvailabilityState(activeSpecimen, trackingMap, nowMs)
+    : null;
+  const activeVariantAvailability = activeVariant
+    ? getArtifactVariantAvailabilityState(activeVariant, trackingMap, nowMs)
+    : null;
+  const activeDifferentiators = activeVariant
+    ? getArtifactVariantDifferentiators(activeVariant, artifact)
+    : activeSpecimen
+      ? getVariantDifferentiators(activeSpecimen, artifact)
+      : [];
+  const specimenCapQty = activeAvailability
+    ? Math.max(1, activeAvailability.remainingQuantity || (activeAvailability.hasReleaseWindow ? 10 : 1))
+    : 1;
+  const variantCapQty = activeVariantAvailability && activeVariantAvailability.totalLimit > 0
+    ? Math.max(1, activeVariantAvailability.remainingQuantity)
+    : specimenCapQty;
+  const maxSelectableQty = activeVariant
+    ? Math.max(1, Math.min(specimenCapQty, variantCapQty))
+    : specimenCapQty;
 
   // Options for active specimen
   const [selectedSize, setSelectedSize] = useState<string>("");
@@ -119,6 +194,10 @@ export default function ArtifactAcquisitionPage({
     }
   }, [selectedSpecimenId, activeSpecimen]);
 
+  useEffect(() => {
+    setQuantity((q) => Math.max(1, Math.min(q, maxSelectableQty)));
+  }, [maxSelectableQty]);
+
   // Fallback support for legacy Product
   const [legacySelectedOptions, setLegacySelectedOptions] = useState<{ [key: string]: string }>({});
   const [legacyQuantity, setLegacyQuantity] = useState(1);
@@ -142,12 +221,24 @@ export default function ArtifactAcquisitionPage({
     ? calculateArtifactSetPrice(artifact, childSpecimens)
     : { availableSpecimens: [], individualTotal: 0, setPrice: 0, savings: 0, discountPercent: 0, specimenCount: 0, hasDiscount: false };
 
-  // Specimen images
+  const setBlockedSpecimen = setCalculation.availableSpecimens.find(
+    (s) => !getVariantAvailabilityState(s, trackingMap, nowMs).isPurchasable
+  );
+  const isSetPurchasable = setCalculation.availableSpecimens.length > 0 && !setBlockedSpecimen;
+
+  // Specimen images (respecting active variant)
   const displayImages = activeSpecimen?.images?.length
     ? activeSpecimen.images
-    : (artifact?.images?.length ? artifact.images : [artifact?.graphic || product?.graphic || "/Logo_NoName.jpg"]);
+    : activeVariant?.thumbnail
+      ? [activeVariant.thumbnail]
+      : (artifact?.images?.length ? artifact.images : [artifact?.graphic || product?.graphic || "/Logo_NoName.jpg"]);
 
-  const isSpecimenSoldOut = !activeSpecimen || !activeSpecimen.availability || activeSpecimen.status === "sold_out" || activeSpecimen.inventory <= 0;
+  const isVariantBlocked = Boolean(activeVariant && activeVariantAvailability && !activeVariantAvailability.isPurchasable);
+  const isSpecimenSoldOut =
+    !activeSpecimen ||
+    !activeAvailability ||
+    !activeAvailability.isPurchasable ||
+    isVariantBlocked;
 
   // Handle acquiring individual specimen
   const handleAcquireSpecimen = () => {
@@ -155,21 +246,30 @@ export default function ArtifactAcquisitionPage({
     soundManager.playClick();
 
     const options: { [key: string]: string } = {};
+    if (activeVariant) options["Variant"] = activeVariant.name;
+    if (activeVariant?.focalLanguage || activeSpecimen.focalLanguage) {
+      options["Language"] = activeVariant?.focalLanguage || activeSpecimen.focalLanguage!;
+    }
     if (selectedSize) options["Size"] = selectedSize;
     if (selectedColor) options["Color"] = selectedColor;
     if (activeSpecimen.type) options["Type"] = activeSpecimen.type;
 
+    const variantLabel = activeVariant ? ` (${activeVariant.name})` : "";
     const cartItem: CartItem = {
-      id: `${activeSpecimen.id}_${selectedSize}_${selectedColor}`.replace(/\s+/g, "_"),
+      id: `${activeSpecimen.id}_${activeVariant?.id || "main"}_${selectedSize}_${selectedColor}`.replace(/\s+/g, "_"),
       productId: activeSpecimen.id,
       specimenId: activeSpecimen.id,
       artifactId: artifact.id,
-      name: `${artifact.name} — ${activeSpecimen.medium}`,
+      variantId: activeVariant?.id,
+      variantName: activeVariant?.name,
+      variantCode: activeVariant?.code,
+      variantGraphic: activeVariant?.thumbnail,
+      name: `${artifact.name}${variantLabel} — ${getSpecimenDisplayTitle(activeSpecimen)}`,
       price: activeSpecimen.price,
       quantity,
-      image: displayImages[0] || artifact.graphic,
+      image: displayImages[0] || activeVariant?.thumbnail || artifact.graphic,
       categoryLabel: activeSpecimen.mediumCategory?.toUpperCase() || "SPECIMEN",
-      medium: activeSpecimen.medium,
+      medium: getSpecimenDisplayTitle(activeSpecimen),
       options
     };
 
@@ -180,7 +280,7 @@ export default function ArtifactAcquisitionPage({
 
   // Handle acquiring complete artifact set
   const handleAcquireSet = () => {
-    if (!artifact || setCalculation.availableSpecimens.length === 0) return;
+    if (!artifact || !isSetPurchasable || setCalculation.availableSpecimens.length === 0) return;
     soundManager.playClick();
 
     const includedSpecimens = setCalculation.availableSpecimens.map(spec => ({
@@ -531,6 +631,100 @@ export default function ArtifactAcquisitionPage({
         {/* ─── 2. ACQUISITION CONFIGURATOR VIEW ─── */}
         {acquisitionMode === "individual" ? (
           <div>
+            {/* Edition / Variant Selector (ONLY shown when artifact has variants) */}
+            {artifactVariants.length > 0 && (
+              <div className="mb-8 border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-2">
+                  <span className="text-xs font-mono font-black uppercase tracking-wider text-brand-text flex items-center gap-1.5">
+                    <Layers size={14} className="text-brand-accent" />
+                    <span>EDITION VARIANT SELECTOR</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold uppercase text-brand-text/60">
+                    Switching edition updates granted specimens &amp; scarcity tracking
+                  </span>
+                </div>
+
+                <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playToggle(0.06);
+                      setSelectedVariantId(null);
+                    }}
+                    className={`shrink-0 w-[180px] snap-start p-2.5 border-2 text-left flex items-center gap-2.5 cursor-pointer ${
+                      !activeVariant
+                        ? "border-brand-accent bg-brand-bg ring-1 ring-brand-accent"
+                        : "border-brand-text/40 bg-brand-bg hover:border-brand-text"
+                    }`}
+                  >
+                    <img
+                      src={artifact.graphic}
+                      alt="Main Edition"
+                      className="w-11 h-11 object-contain border border-brand-text/30 shrink-0"
+                    />
+                    <div className="min-w-0 font-mono">
+                      <div className="text-[10px] font-black uppercase text-brand-text truncate">MAIN EDITION</div>
+                      <div className="text-[8.5px] font-bold uppercase text-brand-text/60">
+                        {rawChildSpecimens.length} SPECIMENS
+                      </div>
+                    </div>
+                  </button>
+
+                  {artifactVariants.map((v, vIdx) => {
+                    const isVarSelected = activeVariant?.id === v.id;
+                    const vAvail = getArtifactVariantAvailabilityState(v, trackingMap, nowMs);
+                    const vGranted = rawChildSpecimens.filter(
+                      (s) => (v.specimenImages?.[s.id] || []).length > 0
+                    ).length;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playToggle(0.08);
+                          setSelectedVariantId(v.id);
+                        }}
+                        className={`shrink-0 w-[215px] snap-start p-2.5 border-2 text-left flex items-center gap-2.5 cursor-pointer ${
+                          isVarSelected
+                            ? "border-brand-accent bg-brand-bg ring-1 ring-brand-accent shadow-[3px_3px_0px_#ff4500]"
+                            : "border-brand-text/40 bg-brand-bg hover:border-brand-text"
+                        }`}
+                      >
+                        <img
+                          src={v.thumbnail || artifact.graphic}
+                          alt={v.name}
+                          className="w-11 h-11 object-contain border border-brand-text/30 shrink-0"
+                        />
+                        <div className="min-w-0 font-mono">
+                          <div className="text-[10px] font-black uppercase text-brand-text truncate">
+                            {v.code || `VAR-0${vIdx + 1}`} · {v.name}
+                          </div>
+                          <div className="text-[8px] font-black uppercase text-brand-accent tabular-nums truncate">
+                            {vAvail.badgeText}
+                          </div>
+                          <div className="text-[7.5px] font-bold uppercase text-brand-text/60">
+                            {vGranted} SPECIMENS GRANTED
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeVariant && activeVariantAvailability && (
+                  <div className="bg-brand-bg border border-brand-text p-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                    <span className="font-black uppercase text-brand-accent flex items-center gap-1.5">
+                      {activeVariantAvailability.hasReleaseWindow && <Clock size={12} />}
+                      <span>{activeVariant.name}: {activeVariantAvailability.headlineText}</span>
+                    </span>
+                    <span className="font-bold uppercase text-brand-text/70 tabular-nums">
+                      {activeVariantAvailability.sublineText}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Step 1: Choose What Specimens to Buy */}
             <div className="mb-8">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-brand-text pb-2">
@@ -541,15 +735,24 @@ export default function ArtifactAcquisitionPage({
                   </h2>
                 </div>
                 <span className="text-[10px] font-mono font-bold uppercase text-brand-text/60">
-                  Tap a specimen plate to view valuation and configure specifications {childSpecimens.length > 3 ? "// SCROLL HORIZONTALLY →" : ""}
+                  {activeVariant
+                    ? `Granted for ${activeVariant.name}: ${childSpecimens.length} specimen(s)`
+                    : `Tap a specimen plate to view valuation and configure specifications ${childSpecimens.length > 3 ? "// SCROLL HORIZONTALLY →" : ""}`}
                 </span>
               </div>
+
+              {activeVariant && childSpecimens.length === 0 && (
+                <div className="border-2 border-dashed border-brand-text/40 bg-brand-surface p-6 text-center font-mono text-xs uppercase text-brand-text/70">
+                  No physical specimens have granted variant imagery for {activeVariant.name} yet. Switch back to Main Edition or grant specimen images in Studio.
+                </div>
+              )}
 
               {/* Horizontal Specimen Plates Strip */}
               <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-mandatory">
                 {childSpecimens.map((spec, idx) => {
                   const isSelected = spec.id === selectedSpecimenId;
-                  const isSold = !spec.availability || spec.status === "sold_out" || spec.inventory <= 0;
+                  const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
+                  const isSold = !specState.isPurchasable;
                   const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
 
                   return (
@@ -570,17 +773,17 @@ export default function ArtifactAcquisitionPage({
                       <div className="w-full h-28 bg-brand-bg border border-brand-text/30 overflow-hidden flex items-center justify-center relative mb-2">
                         <img
                           src={specImg}
-                          alt={spec.medium}
+                          alt={getSpecimenDisplayTitle(spec)}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain p-1.5 select-none pointer-events-none"
                         />
-                        <div className="absolute top-1 right-1 px-1 py-0.5 bg-brand-surface text-brand-text text-[7px] font-black uppercase tracking-wider border border-brand-text/40">
-                          0{idx + 1}
+                        <div className="absolute top-1 right-1 px-1 py-0.5 bg-brand-surface text-brand-text text-[7px] font-black uppercase tracking-wider border border-brand-text/40 tabular-nums">
+                          {spec.variantCode || `0${idx + 1}`}
                         </div>
                         {isSold && (
                           <div className="absolute inset-0 bg-stone-900/60 flex items-center justify-center">
                             <span className="text-[8px] font-black text-white bg-red-600 px-1.5 py-0.5 uppercase">
-                              ALLOTTED
+                              {specState.isExpired ? "CLOSED" : specState.isUpcoming ? "UPCOMING" : "ALLOTTED"}
                             </span>
                           </div>
                         )}
@@ -590,18 +793,22 @@ export default function ArtifactAcquisitionPage({
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-[10.5px] font-black uppercase text-brand-text truncate">
-                            {spec.medium}
+                            {getSpecimenDisplayTitle(spec)}
                           </span>
                           {isSelected && <Check size={12} className="text-brand-accent shrink-0 ml-1" />}
                         </div>
-                        <p className="text-[8px] font-bold text-brand-text/60 uppercase truncate">
-                          {spec.material || "Canonical"}
+                        <p
+                          className={`text-[8px] font-bold uppercase truncate tabular-nums ${
+                            specState.isUrgent ? "text-brand-accent" : "text-brand-text/60"
+                          }`}
+                        >
+                          {specState.badgeText || spec.focalLanguage || spec.material || "Canonical"}
                         </p>
                         
                         {/* Specimen Valuation - PROUDLY DISPLAYED ON ACQUISITION PAGE */}
                         <div className="pt-1.5 border-t border-brand-text/20 flex items-baseline justify-between">
                           <span className="text-[7.5px] font-bold uppercase text-brand-text/50">VALUATION</span>
-                          <span className="text-[11px] font-black text-brand-accent">
+                          <span className="text-[11px] font-black text-brand-accent tabular-nums">
                             PKR {spec.price.toLocaleString()}
                           </span>
                         </div>
@@ -648,10 +855,16 @@ export default function ArtifactAcquisitionPage({
 
                     {/* Allotment status badge */}
                     <div className="absolute top-3 right-3 z-10">
-                      <span className={`text-[8.5px] font-mono font-black uppercase px-2 py-0.5 border shadow-[1px_1px_0px_#050505] ${
-                        isSpecimenSoldOut ? "bg-red-600 text-white border-red-700" : "bg-emerald-600 text-white border-emerald-700"
-                      }`}>
-                        {isSpecimenSoldOut ? "ALLOTTED // WAITLIST ONLY" : "IN STOCK & READY TO DISPATCH"}
+                      <span
+                        className={`text-[8.5px] font-mono font-black uppercase px-2 py-0.5 border shadow-[1px_1px_0px_#050505] tabular-nums ${
+                          isSpecimenSoldOut
+                            ? "bg-red-600 text-white border-red-700"
+                            : activeAvailability?.isUrgent
+                            ? "bg-brand-accent text-white border-brand-text"
+                            : "bg-emerald-600 text-white border-emerald-700"
+                        }`}
+                      >
+                        {activeAvailability?.badgeText || (isSpecimenSoldOut ? "ALLOTTED" : "IN STOCK")}
                       </span>
                     </div>
                   </div>
@@ -681,7 +894,15 @@ export default function ArtifactAcquisitionPage({
 
                   {/* Material & Physical DNA Card */}
                   <div className="border border-brand-text/30 bg-brand-surface p-4 shadow-[3px_3px_0px_#050505] text-[9.5px] uppercase space-y-1.5">
-                    <span className="text-[8px] font-black text-brand-text/60 block">PHYSICAL MANIFESTATION ATTRIBUTES // {activeSpecimen.medium}:</span>
+                    <span className="text-[8px] font-black text-brand-text/60 block">
+                      PHYSICAL MANIFESTATION ATTRIBUTES // {getSpecimenDisplayTitle(activeSpecimen)}:
+                    </span>
+                    {activeDifferentiators.map((diff) => (
+                      <div key={diff.key} className="flex justify-between border-b border-brand-text/10 pb-1">
+                        <span className="text-brand-text/60">{diff.label}</span>
+                        <span className="font-black text-brand-accent">{diff.value}</span>
+                      </div>
+                    ))}
                     {getSpecimenArchitectureSpecs(activeSpecimen).map((specItem, idx) => (
                       <div key={idx} className="flex justify-between border-b border-brand-text/10 pb-1">
                         <span className="text-brand-text/60">{specItem.label}</span>
@@ -696,12 +917,17 @@ export default function ArtifactAcquisitionPage({
                   <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[6px_6px_0px_#050505]">
                     
                     {/* Header with Title and PRICING (ONLY ON THIS PAGE) */}
-                    <div className="border-b-2 border-brand-text pb-5 mb-6">
+                    <div className="border-b-2 border-brand-text pb-5 mb-6 space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
                         <div>
                           <span className="text-[9px] font-bold uppercase tracking-wider text-brand-text/60 block">
                             SPECIMEN VALUATION // DIRECT ATELIER
                           </span>
+                          {activeSpecimen.variantName && (
+                            <span className="text-[11px] font-black uppercase text-brand-accent block mt-0.5">
+                              {activeSpecimen.variantName}
+                            </span>
+                          )}
                           <h2 className="text-2xl sm:text-3xl font-black uppercase text-brand-text leading-tight mt-0.5">
                             {activeSpecimen.medium}
                           </h2>
@@ -715,7 +941,7 @@ export default function ArtifactAcquisitionPage({
                           <span className="text-[8.5px] font-bold text-brand-text/60 uppercase block">
                             ACQUISITION PRICE
                           </span>
-                          <div className="text-3xl sm:text-4xl font-black text-brand-text tracking-tight">
+                          <div className="text-3xl sm:text-4xl font-black text-brand-text tracking-tight tabular-nums">
                             PKR {activeSpecimen.price.toLocaleString()}
                           </div>
                           <span className="text-[8px] font-bold text-brand-text/50 uppercase">
@@ -723,6 +949,34 @@ export default function ArtifactAcquisitionPage({
                           </span>
                         </div>
                       </div>
+
+                      {activeAvailability && (
+                        <div className="border border-brand-text bg-brand-bg p-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                            <span className="font-black uppercase tracking-wider text-brand-text flex items-center gap-1.5">
+                              {activeAvailability.hasReleaseWindow && (
+                                <Clock size={12} className="text-brand-accent shrink-0" />
+                              )}
+                              <span>{activeAvailability.headlineText}</span>
+                            </span>
+                            <span className="font-bold uppercase text-brand-text/70 tabular-nums">
+                              {activeAvailability.sublineText}
+                            </span>
+                          </div>
+                          <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-500 ${
+                                !activeAvailability.isPurchasable
+                                  ? "bg-brand-text/30"
+                                  : activeAvailability.isUrgent
+                                  ? "bg-brand-accent"
+                                  : "bg-brand-text"
+                              }`}
+                              style={{ width: `${Math.round(activeAvailability.progressRatio * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Step 2 Controls: Specifications (Size, Color, Quantity) */}
@@ -829,17 +1083,19 @@ export default function ArtifactAcquisitionPage({
                               type="button"
                               onClick={() => {
                                 soundManager.playClick(0.04);
-                                setQuantity(q => Math.min(activeSpecimen.inventory || 10, q + 1));
+                                setQuantity(q => Math.min(maxSelectableQty, q + 1));
                               }}
-                              disabled={quantity >= (activeSpecimen.inventory || 10)}
+                              disabled={isSpecimenSoldOut || quantity >= maxSelectableQty}
                               className="p-2.5 hover:bg-brand-text hover:text-white transition-colors disabled:opacity-30 cursor-pointer"
                             >
                               <Plus size={16} />
                             </button>
                           </div>
 
-                          <span className="text-[10px] font-bold uppercase text-brand-text/60">
-                            {isSpecimenSoldOut ? "CURRENTLY ALLOTTED" : `${activeSpecimen.inventory} AVAILABLE IN ARCHIVE`}
+                          <span className="text-[10px] font-bold uppercase text-brand-text/60 tabular-nums">
+                            {isSpecimenSoldOut
+                              ? activeAvailability?.headlineText || "CURRENTLY ALLOTTED"
+                              : `${activeAvailability?.remainingQuantity ?? activeSpecimen.inventory} AVAILABLE IN ARCHIVE`}
                           </span>
                         </div>
                       </div>
@@ -853,13 +1109,13 @@ export default function ArtifactAcquisitionPage({
                         <div className="flex items-baseline justify-between">
                           <div>
                             <span className="text-xs font-black uppercase text-brand-text block">
-                              {artifact.name} — {activeSpecimen.medium}
+                              {artifact.name} — {getSpecimenDisplayTitle(activeSpecimen)}
                             </span>
                             <span className="text-[10px] font-bold text-brand-accent uppercase block">
                               {selectedSize ? `Size: ${selectedSize}` : ""} {selectedColor ? `• Color: ${selectedColor}` : ""} • Qty: {quantity}
                             </span>
                           </div>
-                          <span className="text-2xl font-black text-brand-text">
+                          <span className="text-2xl font-black text-brand-text tabular-nums">
                             PKR {activeTotal.toLocaleString()}
                           </span>
                         </div>
@@ -884,12 +1140,18 @@ export default function ArtifactAcquisitionPage({
                               <Check size={20} />
                               <span>SPECIMEN SECURED TO LEDGER</span>
                             </>
+                          ) : activeVariantAvailability && !activeVariantAvailability.isPurchasable ? (
+                            <span>VARIANT {activeVariantAvailability.badgeText}</span>
+                          ) : activeAvailability?.isUpcoming ? (
+                            <span>RELEASE WINDOW UPCOMING ({activeAvailability.badgeText})</span>
+                          ) : activeAvailability?.isExpired ? (
+                            <span>RELEASE WINDOW CLOSED</span>
                           ) : isSpecimenSoldOut ? (
                             <span>SPECIMEN ALLOTTED (SOLD OUT)</span>
                           ) : (
                             <>
                               <ShoppingBag size={20} />
-                              <span>SECURE {activeSpecimen.medium.toUpperCase()} SPECIMEN • PKR {activeTotal.toLocaleString()}</span>
+                              <span>SECURE {getSpecimenDisplayTitle(activeSpecimen).toUpperCase()} • PKR {activeTotal.toLocaleString()}</span>
                             </>
                           )}
                         </button>
@@ -1080,13 +1342,23 @@ export default function ArtifactAcquisitionPage({
               </div>
 
               {/* Complete Set Acquisition CTA */}
+              {!isSetPurchasable && setBlockedSpecimen && (
+                <div className="mb-4 p-3 border border-red-600 bg-red-50 text-xs font-mono font-bold text-red-900">
+                  Complete set paused: {getSpecimenDisplayTitle(setBlockedSpecimen)} is currently unavailable (
+                  {getVariantAvailabilityState(setBlockedSpecimen, trackingMap, nowMs).headlineText}).
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleAcquireSet}
-                className={`w-full py-5 px-6 font-mono text-base sm:text-lg font-black uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                  addedSet
-                    ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505]"
-                    : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px]"
+                disabled={!isSetPurchasable}
+                className={`w-full py-5 px-6 font-mono text-base sm:text-lg font-black uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 ${
+                  !isSetPurchasable
+                    ? "bg-stone-300 text-stone-600 border-stone-400 cursor-not-allowed"
+                    : addedSet
+                      ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                      : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
                 }`}
               >
                 {addedSet ? (
@@ -1094,6 +1366,8 @@ export default function ArtifactAcquisitionPage({
                     <Check size={20} />
                     <span>COMPLETE ARTIFACT SET SECURED TO LEDGER</span>
                   </>
+                ) : !isSetPurchasable ? (
+                  <span>COMPLETE SET CURRENTLY UNAVAILABLE</span>
                 ) : (
                   <>
                     <Box size={20} />

@@ -37,7 +37,18 @@ import {
   CheckCircle2,
   AlertCircle,
   Minus,
+  Clock,
+  Sparkles as VariantIcon,
 } from "lucide-react";
+import {
+  resetSpecimenTrackingCount,
+  useSpecimenTrackingMap,
+} from "../lib/specimenTrackingService";
+import {
+  getSpecimenDisplayTitle,
+  getVariantAvailabilityState,
+  resolveVariantRule,
+} from "../lib/variantAvailability";
 
 export interface SpecimenEditorTarget {
   artifactId?: string;
@@ -151,7 +162,25 @@ function buildNewSpecimenDraft(artifact: Artifact): Partial<Specimen> {
     capacity: "",
     images: [fallbackImg],
     thumbnailImage: fallbackImg,
+    availabilityRule: "limited_quantity",
+    limitedQuantity: 25,
   };
+}
+
+function isoToDatetimeLocalValue(iso?: string): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function datetimeLocalValueToIso(val: string): string {
+  if (!val || !val.trim()) return "";
+  const parsed = new Date(val);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString();
 }
 
 export default function OwnerSpecimenEditorTab({
@@ -162,6 +191,8 @@ export default function OwnerSpecimenEditorTab({
   const [specimens, setSpecimens] = useState<Specimen[]>([]);
   const [taxonomyMediums, setTaxonomyMediums] = useState<Medium[]>(DEFAULT_CLASSIFICATIONS);
   const [selectedArtifactId, setSelectedArtifactId] = useState<string>("");
+  const trackingMap = useSpecimenTrackingMap();
+  const [resettingClaims, setResettingClaims] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -567,14 +598,20 @@ export default function OwnerSpecimenEditorTab({
     }
   };
 
-  const handleDuplicateCurrent = () => {
+  const handleDuplicateCurrent = (asVariant: boolean = false) => {
     if (!draft || !activeParentArtifact) return;
     soundManager.playClick(0.12);
     const clone: Partial<Specimen> = {
       ...draft,
       id: `spec_${Date.now()}`,
-      sku: `${draft.sku || "SYM-SPEC"}-COPY`,
-      status: "draft",
+      sku: `${draft.sku || "SYM-SPEC"}-${asVariant ? "VAR" : "COPY"}`,
+      variantName: asVariant
+        ? draft.variantName
+          ? `${draft.variantName} II`
+          : "Variant Edition"
+        : draft.variantName,
+      variantCode: asVariant ? "" : draft.variantCode,
+      status: asVariant ? "available" : "draft",
       availability: true,
     };
     setSelectedSpecimenId(null);
@@ -582,7 +619,26 @@ export default function OwnerSpecimenEditorTab({
     setDraft(clone);
     setSavedSnapshot("");
     setPricePkrText(pkrToInputString(clone.price));
-    showNotification("success", "Duplicated specimen into a new draft. Adjust medium or details and save.");
+    showNotification(
+      "success",
+      asVariant
+        ? "Created a new variant draft retaining the parent artifact & medium. Customize language, typography, colorway, or availability rule and save."
+        : "Duplicated specimen into a new draft. Adjust medium or details and save."
+    );
+  };
+
+  const handleResetTrackedClaims = async (specId: string, parentArtId?: string) => {
+    setResettingClaims(true);
+    soundManager.playClick(0.1);
+    try {
+      await resetSpecimenTrackingCount(specId, parentArtId, 0);
+      soundManager.playSuccess(0.12);
+      showNotification("success", "Reset live tracked claimed count to 0 for this specimen.");
+    } catch (err: any) {
+      showNotification("error", err?.message || "Failed to reset tracked claims.");
+    } finally {
+      setResettingClaims(false);
+    }
   };
 
   const handleRemoveSpecimen = async (specimenId: string) => {
@@ -1078,7 +1134,7 @@ export default function OwnerSpecimenEditorTab({
 
                     <div className="min-w-0">
                       <div className="text-xs font-black uppercase truncate">
-                        {spec.medium}
+                        {getSpecimenDisplayTitle(spec)}
                       </div>
                       <div
                         className={`text-[11px] tabular-nums ${
@@ -1089,7 +1145,7 @@ export default function OwnerSpecimenEditorTab({
                         {spec.status === "draft"
                           ? "Draft"
                           : isAvailable
-                          ? `Qty ${spec.inventory ?? 0}`
+                          ? getVariantAvailabilityState(spec, trackingMap).badgeText
                           : "Sold Out"}
                       </div>
                     </div>
@@ -1230,7 +1286,17 @@ export default function OwnerSpecimenEditorTab({
                   <>
                     <button
                       type="button"
-                      onClick={handleDuplicateCurrent}
+                      onClick={() => handleDuplicateCurrent(true)}
+                      className="px-3 py-2 bg-brand-surface hover:bg-brand-accent hover:text-white border border-brand-text text-xs font-bold uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                      title="Create a new limited variant under the same artifact and medium"
+                    >
+                      <VariantIcon size={13} />
+                      <span>+ Variant</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicateCurrent(false)}
                       className="px-3 py-2 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text text-xs font-bold uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                     >
                       <Copy size={13} />
@@ -1707,11 +1773,79 @@ export default function OwnerSpecimenEditorTab({
                   </div>
                 </div>
 
-                {/* B. PRICING, INVENTORY & AVAILABILITY */}
+                {/* B. PRICING, INVENTORY, AVAILABILITY RULE & REAL-TIME TRACKING */}
                 <div className="space-y-4 pt-4 border-t border-brand-text/20">
-                  <h4 className="text-sm font-black uppercase tracking-wide text-brand-text">
-                    Pricing &amp; Availability
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-black uppercase tracking-wide text-brand-text">
+                      Pricing &amp; Availability Rule
+                    </h4>
+                    {!isCreatingNew && draft.id && (
+                      <div className="flex items-center gap-2 text-[11px] font-mono">
+                        <span className="px-2 py-0.5 bg-brand-bg border border-brand-text/40 font-bold tabular-nums">
+                          Tracked Claimed: {trackingMap[draft.id]?.claimedCount ?? 0}
+                        </span>
+                        {(trackingMap[draft.id]?.claimedCount ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            disabled={resettingClaims}
+                            onClick={() => handleResetTrackedClaims(draft.id!, activeParentArtifact?.id)}
+                            className="px-2 py-0.5 bg-brand-bg hover:bg-brand-accent hover:text-white border border-brand-text text-[10px] font-bold uppercase cursor-pointer disabled:opacity-50"
+                          >
+                            {resettingClaims ? "Resetting..." : "Reset Claims"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Rule Mode Selector */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: "limited_quantity",
+                          title: "Strictly Limited Quantity",
+                          desc: "Tracks remaining piece count individually (e.g. X of Y remaining).",
+                        },
+                        {
+                          id: "release_window",
+                          title: "Timed Release Window",
+                          desc: "Displays live countdown & closes acquisition at deadline.",
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = resolveVariantRule(draft) === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              availabilityRule: opt.id,
+                            })
+                          }
+                          className={`p-3 border-2 border-brand-text text-left cursor-pointer transition-colors ${
+                            active
+                              ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#ff4500]"
+                              : "bg-brand-bg text-brand-text hover:bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-black uppercase">
+                            <span>{opt.title}</span>
+                            {opt.id === "release_window" && <Clock size={13} className="shrink-0" />}
+                          </div>
+                          <p
+                            className={`text-[10px] mt-1 ${
+                              active ? "text-brand-bg/80" : "text-brand-text/65"
+                            }`}
+                          >
+                            {opt.desc}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div>
@@ -1825,6 +1959,161 @@ export default function OwnerSpecimenEditorTab({
                           );
                         })}
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Rule-Specific Configuration */}
+                  {resolveVariantRule(draft) === "release_window" ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-brand-bg border border-brand-text/40 p-3.5">
+                      <div>
+                        <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                          Release Window Start (Optional)
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={isoToDatetimeLocalValue(draft.releaseWindowStart)}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              releaseWindowStart: datetimeLocalValueToIso(e.target.value),
+                            })
+                          }
+                          className="w-full bg-brand-surface border border-brand-text px-3 py-2 text-xs text-brand-text"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                          Release Window Deadline (Ends At)
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={isoToDatetimeLocalValue(draft.releaseWindowEnd)}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              releaseWindowEnd: datetimeLocalValueToIso(e.target.value),
+                            })
+                          }
+                          className="w-full bg-brand-surface border border-brand-text px-3 py-2 text-xs text-brand-text"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-brand-bg border border-brand-text/40 p-3.5">
+                      <div>
+                        <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                          Edition Cap / Limited Quantity (Pieces)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.limitedQuantity ?? draft.inventory ?? 0}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              limitedQuantity: Math.max(0, parseInt(e.target.value, 10) || 0),
+                            })
+                          }
+                          className="w-full bg-brand-surface border border-brand-text px-3 py-2 text-xs font-black tabular-nums text-brand-text"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <p className="text-[11px] text-brand-text/65 leading-snug">
+                          Live storefront subtracts tracked customer claims from Inventory Qty and compares against this total run size.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* B2. VARIANT DIFFERENTIATION (Focal Language, Typography, Inscription, Variant Code) */}
+                <div className="space-y-4 pt-4 border-t border-brand-text/20">
+                  <div>
+                    <h4 className="text-sm font-black uppercase tracking-wide text-brand-text">
+                      Variant Differentiation
+                    </h4>
+                    <p className="text-[11px] text-brand-text/65">
+                      Optional fields distinguishing limited-edition variants of the same artifact while retaining core identity.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Variant Title (e.g. Arabic Kufic Edition)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.variantName || ""}
+                        onChange={(e) => setDraft({ ...draft, variantName: e.target.value })}
+                        placeholder="Urdu Script Edition / Oxide Wash"
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs text-brand-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Variant Code (e.g. V-01, AR-02)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.variantCode || ""}
+                        onChange={(e) => setDraft({ ...draft, variantCode: e.target.value })}
+                        placeholder="V-01"
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs font-mono uppercase text-brand-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Focal Language
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.focalLanguage || ""}
+                        onChange={(e) => setDraft({ ...draft, focalLanguage: e.target.value })}
+                        placeholder="Arabic / Urdu / English-Latin"
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs text-brand-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Typography / Script Style
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.typography || ""}
+                        onChange={(e) => setDraft({ ...draft, typography: e.target.value })}
+                        placeholder="Square Kufic / Nastaliq / Archival Grotesque"
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs text-brand-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Variant Inscription (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.variantInscription || ""}
+                        onChange={(e) => setDraft({ ...draft, variantInscription: e.target.value })}
+                        placeholder="مقاومة / Custom script..."
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs text-brand-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-brand-text/75 block mb-1">
+                        Design Distinction Note
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.variantNotes || ""}
+                        onChange={(e) => setDraft({ ...draft, variantNotes: e.target.value })}
+                        placeholder="Tonal back inscription, woven neck script..."
+                        className="w-full bg-brand-bg border border-brand-text px-3 py-2 text-xs text-brand-text"
+                      />
                     </div>
                   </div>
                 </div>

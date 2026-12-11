@@ -65,6 +65,16 @@
         "finish": { "type": "string" },
         "dimensions": { "type": "string" },
         "capacity": { "type": "string" },
+        "variantName": { "type": "string" },
+        "variantCode": { "type": "string" },
+        "focalLanguage": { "type": "string" },
+        "typography": { "type": "string" },
+        "variantInscription": { "type": "string" },
+        "variantNotes": { "type": "string" },
+        "availabilityRule": { "type": "string", "enum": ["limited_quantity", "release_window"] },
+        "limitedQuantity": { "type": "number" },
+        "releaseWindowStart": { "type": "string" },
+        "releaseWindowEnd": { "type": "string" },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" }
       },
@@ -175,6 +185,8 @@
         "privilegePassDiscountValue": { "type": "number" },
         "privilegePassFreeShipping": { "type": "boolean" },
         "privilegePassRedemptionReleased": { "type": "boolean" },
+        "specimenStockTracked": { "type": "boolean" },
+        "specimenStockReleased": { "type": "boolean" },
         "whatsappVerification": { "type": "object" },
         "courierName": { "type": "string", "maxLength": 80 },
         "trackingNumber": { "type": "string", "maxLength": 120 },
@@ -300,6 +312,19 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["code", "label", "discountType", "discountValue", "isActive", "usageCount", "createdAt", "updatedAt"]
+    },
+    "specimenTracking": {
+      "title": "SpecimenTrackingRecord",
+      "description": "Real-time claim counter for each individual physical specimen/variant",
+      "type": "object",
+      "properties": {
+        "specimenId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentArtifactId": { "type": "string", "maxLength": 128 },
+        "claimedCount": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "lastClaimedAt": { "type": "number" }
+      },
+      "required": ["specimenId", "claimedCount", "updatedAt"]
     }
   },
   "firestore": {
@@ -358,6 +383,10 @@
     "/privilege_passes/{passId}": {
       "schema": "privilegePass",
       "description": "Confidential registry of Studio-issued Privilege Pass discount codes indexed by normalized uppercase code"
+    },
+    "/specimen_tracking/{specimenId}": {
+      "schema": "specimenTracking",
+      "description": "Real-time individual claimed count tracking for each artifact specimen variant"
     }
   }
 }

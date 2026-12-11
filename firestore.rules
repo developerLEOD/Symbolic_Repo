@@ -116,6 +116,7 @@ service cloud.firestore {
                'privilegePassDiscountType',
                'privilegePassDiscountValue',
                'privilegePassFreeShipping',
+               'specimenStockTracked',
                'whatsappVerification',
                'source',
                'createdAt',
@@ -152,6 +153,7 @@ service cloud.firestore {
              (!('privilegePassDiscountType' in data) || data.privilegePassDiscountType == null || data.privilegePassDiscountType in ['percentage', 'fixed']) &&
              (!('privilegePassDiscountValue' in data) || (data.privilegePassDiscountValue is number && data.privilegePassDiscountValue >= 0)) &&
              (!('privilegePassFreeShipping' in data) || data.privilegePassFreeShipping is bool) &&
+             (!('specimenStockTracked' in data) || data.specimenStockTracked is bool) &&
              (!('source' in data) || data.source == 'web_checkout') &&
              (!('whatsappVerification' in data) || (
                data.whatsappVerification is map &&
@@ -276,6 +278,46 @@ service cloud.firestore {
       allow update: if (isOwner() && isValidPassId(passId) && isValidPrivilegePass(request.resource.data, passId)) ||
                     (request.auth != null && isValidPassId(passId) && isValidPrivilegePassRedemption());
       allow delete: if isOwner() && isValidPassId(passId);
+    }
+
+    function isValidSpecimenTrackingId(specimenId) {
+      return specimenId is string &&
+             specimenId.size() >= 1 &&
+             specimenId.size() <= 128 &&
+             specimenId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSpecimenTrackingPayload(data, specimenId) {
+      return data.keys().hasAll(['specimenId', 'claimedCount', 'updatedAt']) &&
+             data.keys().hasOnly(['specimenId', 'parentArtifactId', 'claimedCount', 'updatedAt', 'lastClaimedAt']) &&
+             data.specimenId is string && data.specimenId == specimenId && isValidSpecimenTrackingId(data.specimenId) &&
+             (!('parentArtifactId' in data) || (data.parentArtifactId is string && data.parentArtifactId.size() <= 128)) &&
+             data.claimedCount is number && data.claimedCount >= 0 && data.claimedCount <= 100000 &&
+             data.updatedAt is number &&
+             (!('lastClaimedAt' in data) || data.lastClaimedAt == null || data.lastClaimedAt is number);
+    }
+
+    function isValidSpecimenTrackingClaimUpdate(specimenId) {
+      return isValidSpecimenTrackingPayload(request.resource.data, specimenId) &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedCount', 'updatedAt', 'lastClaimedAt']) &&
+             resource.data.claimedCount is number &&
+             request.resource.data.claimedCount > resource.data.claimedCount &&
+             request.resource.data.claimedCount <= resource.data.claimedCount + 50;
+    }
+
+    // Individual Specimen Tracking: public read for live scarcity badges; customers increment on checkout; owners manage/reset
+    match /specimen_tracking/{specimenId} {
+      allow read: if true;
+      allow create: if isValidSpecimenTrackingId(specimenId) &&
+                    isValidSpecimenTrackingPayload(request.resource.data, specimenId) && (
+                      isOwner() ||
+                      (request.auth != null && request.resource.data.claimedCount >= 1 && request.resource.data.claimedCount <= 50)
+                    );
+      allow update: if isValidSpecimenTrackingId(specimenId) && (
+                      (isOwner() && isValidSpecimenTrackingPayload(request.resource.data, specimenId)) ||
+                      (request.auth != null && isValidSpecimenTrackingClaimUpdate(specimenId))
+                    );
+      allow delete: if isOwner() && isValidSpecimenTrackingId(specimenId);
     }
 
     // Default catch-all

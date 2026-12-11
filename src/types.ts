@@ -83,6 +83,8 @@ export interface SpecimenMediumConfig {
   defaultPrice?: number;
 }
 
+export type VariantAvailabilityRule = "limited_quantity" | "release_window";
+
 export interface Specimen {
   id: string; // Unique specimen ID e.g. "spec_sumud_tshirt"
   parentArtifactId: string; // Links to parent Artifact
@@ -97,6 +99,20 @@ export interface Specimen {
   status: SpecimenStatus;
   images: string[];
   thumbnailImage?: string;
+
+  // Variant identity & differentiation (limited-edition specimens)
+  variantName?: string;        // e.g. "Arabic Calligraphic Cut", "English Stencil Edition"
+  variantCode?: string;        // e.g. "V-01", "AR-CUT"
+  focalLanguage?: string;      // e.g. "Arabic", "English", "Bilingual (AR / EN)"
+  typography?: string;         // e.g. "Thuluth Script", "Monospace Stencil"
+  variantInscription?: string; // Optional variant-specific inscription
+  variantNotes?: string;       // Editorial note describing what differentiates this variant
+
+  // Variant availability rules & individual specimen release constraints
+  availabilityRule?: VariantAvailabilityRule; // "limited_quantity" | "release_window"
+  limitedQuantity?: number;    // Edition cap (total pieces allotted for limited_quantity)
+  releaseWindowStart?: string; // Optional ISO timestamp for window start
+  releaseWindowEnd?: string;   // ISO timestamp deadline for release_window
   
   // Physical & tactile parameters
   color?: string;
@@ -120,6 +136,35 @@ export interface Specimen {
   artifactGraphic?: string;
   artifactInscription?: string;
   
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export interface SpecimenTrackingRecord {
+  specimenId: string;
+  parentArtifactId?: string;
+  claimedCount: number;
+  updatedAt: number;
+  lastClaimedAt?: number;
+}
+
+export interface ArtifactVariant {
+  id: string;
+  name: string;
+  code?: string;
+  thumbnail: string;
+  focalLanguage?: string;
+  typography?: string;
+  colorway?: string;
+  colorHex?: string;
+  inscription?: string;
+  notes?: string;
+  availabilityRule: VariantAvailabilityRule;
+  limitedQuantity?: number;
+  releaseWindowStart?: string;
+  releaseWindowEnd?: string;
+  status?: SpecimenStatus;
+  specimenImages: Record<string, string[]>;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -154,6 +199,7 @@ export interface Artifact {
   launchAnnouncement?: string;
   
   specimenIds: string[]; // List of attached specimen IDs
+  variants?: ArtifactVariant[]; // Limited-edition artifact variants with own thumbnails & granted specimen images
   
   // Complete Artifact Set Pricing
   setPriceOverride?: number | null; // Optional custom complete artifact set price
@@ -262,6 +308,9 @@ export interface CartItem {
   id: string; // composite id: productId + variantId or artifactId_set
   productId: string;
   variantId?: string;
+  variantName?: string;
+  variantCode?: string;
+  variantGraphic?: string;
   specimenId?: string;
   artifactId?: string;
   isCompleteArtifactSet?: boolean;
@@ -356,6 +405,8 @@ export interface Order {
   privilegePassDiscountValue?: number;
   privilegePassFreeShipping?: boolean;
   privilegePassRedemptionReleased?: boolean;
+  specimenStockTracked?: boolean;
+  specimenStockReleased?: boolean;
   whatsappVerification?: WhatsAppVerificationInfo;
   courierName?: string;
   trackingNumber?: string;

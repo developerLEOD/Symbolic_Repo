@@ -56,6 +56,11 @@ import {
   STUDIO_WHATSAPP_LOCAL_DISPLAY
 } from "../lib/whatsappService";
 import { invalidateUserOrdersCache } from "./UserProfileModal";
+import { fetchArtifacts, fetchSpecimens } from "../lib/artifactService";
+import {
+  claimSpecimensForOrder,
+  validateCartItemsAvailability,
+} from "../lib/specimenTrackingService";
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -518,6 +523,23 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       }
     }
 
+    // Re-verify live individual specimen & artifact variant availability & release window status prior to saving
+    const [allSpecimens, allArtifacts] = await Promise.all([
+      fetchSpecimens().catch(() => []),
+      fetchArtifacts().catch(() => []),
+    ]);
+    if ((allSpecimens.length > 0 || allArtifacts.length > 0) && !isFirestoreQuotaExceeded()) {
+      const stockCheck = await validateCartItemsAvailability(items, allSpecimens, allArtifacts);
+      if (!stockCheck.ok) {
+        setSubmitError(
+          stockCheck.reason ||
+            "One or more selected specimen variants are no longer available."
+        );
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     const activePass = valuation.isPrivilegePassEligible ? appliedPrivilegePass : null;
     const activeReferral = valuation.isReferralEligible ? appliedReferral : null;
 
@@ -596,6 +618,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       paymentReference: trimmedRef || undefined,
       customerNotes: trimmedNotes || undefined,
       source: "web_checkout" as const,
+      specimenStockTracked: true,
       ...(isOptionalWa
         ? {
             whatsappVerification: {
@@ -644,6 +667,15 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           await recordPrivilegePassRedemption(activePass.code);
         } catch (passErr) {
           console.warn("Privilege Pass usage logging note:", passErr);
+        }
+      }
+
+      // Claim individual specimen inventory tracking counts (non-blocking)
+      if (!isLocalFallback) {
+        try {
+          await claimSpecimensForOrder(items, allSpecimens);
+        } catch (stockErr) {
+          console.warn("Specimen tracking claim note:", stockErr);
         }
       }
 

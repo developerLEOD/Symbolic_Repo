@@ -755,7 +755,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
     express.static(artifactsRootDir)
   );
 
-  // Live-scan every /src/Artifacts/<artifact>/artifact.json and its specimen folders
+  // Live-scan every /src/Artifacts/<artifact>/artifact.json, its specimen folders, and dedicated variants/<variant>/ folders
   app.get("/api/artifacts-repo", (_req, res) => {
     try {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -763,13 +763,19 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       res.setHeader("Expires", "0");
 
       if (isServerless || !fs.existsSync(artifactsRootDir)) {
-        return res.json({ exists: false, artifacts: [], specimens: [] });
+        return res.json({ exists: false, artifacts: [], specimens: [], variants: [] });
       }
 
       const artifacts: Array<{ folder: string; data: any; imageFiles: string[] }> = [];
       const specimens: Array<{
         artifactFolder: string;
         specimenFolder: string;
+        data: any;
+        imageFiles: string[];
+      }> = [];
+      const variants: Array<{
+        artifactFolder: string;
+        variantFolder: string;
         data: any;
         imageFiles: string[];
       }> = [];
@@ -797,6 +803,61 @@ export function createApiApp(options: CreateApiAppOptions): Express {
 
           for (const sub of dirFiles) {
             if (!sub.isDirectory() || sub.name.startsWith("_")) continue;
+
+            // Dedicated Variants folder: /src/Artifacts/<art>/variants/<varFolder>/
+            if (sub.name.toLowerCase() === "variants") {
+              const variantsRoot = path.join(artDir, sub.name);
+              const varEntries = fs
+                .readdirSync(variantsRoot, { withFileTypes: true })
+                .sort((a, b) =>
+                  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+                );
+
+              for (const varSub of varEntries) {
+                if (!varSub.isDirectory() || varSub.name.startsWith("_") || varSub.name.startsWith(".")) {
+                  continue;
+                }
+                const varDir = path.join(variantsRoot, varSub.name);
+                const varFiles = fs.readdirSync(varDir, { withFileTypes: true });
+                const varJsonFile =
+                  varFiles.find((f) => f.isFile() && f.name.toLowerCase() === "variant.json") ||
+                  varFiles.find((f) => f.isFile() && f.name.toLowerCase().endsWith(".json"));
+                if (!varJsonFile) continue;
+
+                try {
+                  const varData = JSON.parse(
+                    fs.readFileSync(path.join(varDir, varJsonFile.name), "utf-8")
+                  );
+                  const varImageFiles: string[] = varFiles
+                    .filter((f) => f.isFile() && ARTIFACT_IMAGE_EXT_REGEX.test(f.name))
+                    .map((f) => f.name);
+
+                  const previewsDir = path.join(varDir, "previews");
+                  if (fs.existsSync(previewsDir) && fs.statSync(previewsDir).isDirectory()) {
+                    const prevFiles = fs.readdirSync(previewsDir, { withFileTypes: true });
+                    for (const pf of prevFiles) {
+                      if (pf.isFile() && ARTIFACT_IMAGE_EXT_REGEX.test(pf.name)) {
+                        varImageFiles.push(`previews/${pf.name}`);
+                      }
+                    }
+                  }
+
+                  varImageFiles.sort((a, b) =>
+                    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+                  );
+
+                  variants.push({
+                    artifactFolder: artEntry.name,
+                    variantFolder: varSub.name,
+                    data: varData,
+                    imageFiles: varImageFiles,
+                  });
+                } catch {}
+              }
+              continue;
+            }
+
+            // Specimen subfolder: /src/Artifacts/<art>/<specimen>/
             const specDir = path.join(artDir, sub.name);
             const specFiles = fs.readdirSync(specDir, { withFileTypes: true });
             const jsonFile =
@@ -825,16 +886,24 @@ export function createApiApp(options: CreateApiAppOptions): Express {
         } catch {}
       }
 
-      return res.json({ exists: true, artifacts, specimens });
+      return res.json({ exists: true, artifacts, specimens, variants });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || "Failed to read /src/Artifacts" });
     }
   });
 
-  // Save a single Artifact directly to /src/Artifacts/<folder>/artifact.json (+ graphic image if uploaded)
+  // Save a single Artifact directly to /src/Artifacts/<folder>/artifact.json (+ dedicated variants/<variant>/ subfolders)
   app.post("/api/artifacts-repo/artifact", requireOwnerAuth, async (req, res) => {
     try {
-      const { folder, artifactJson, graphicDataUrl, graphicFilename } = req.body || {};
+      const {
+        folder,
+        artifactJson,
+        graphicDataUrl,
+        graphicFilename,
+        variantsPayload,
+        removedVariantFolders,
+        variantMediaUploads,
+      } = req.body || {};
       if (!artifactJson || typeof artifactJson !== "object" || Array.isArray(artifactJson)) {
         return res.status(400).json({ error: "Missing artifactJson payload" });
       }
@@ -849,10 +918,18 @@ export function createApiApp(options: CreateApiAppOptions): Express {
         return res.status(400).json({ error: "Invalid artifact folder name" });
       }
 
+      // Keep artifact.json clean without inline variants array (stored inside variants/<variantFolder>/variant.json)
       const payloadToWrite: Record<string, any> = { ...artifactJson };
+      delete payloadToWrite.variants;
+
       const upserts: GitHubFileUpsert[] = [];
+      const deletePrefixes: string[] = [];
       let savedGraphicFilename: string | null = null;
       let graphicUrl: string | null = null;
+      const variantMediaFilenames: Record<string, string> = {};
+      const variantMediaUrls: Record<string, string> = {};
+      const savedVariantFolders: string[] = [];
+      const nowStamp = Date.now();
 
       if (typeof graphicDataUrl === "string" && graphicDataUrl.startsWith("data:image/")) {
         const decoded = decodeImageDataUrl(graphicDataUrl);
@@ -870,12 +947,144 @@ export function createApiApp(options: CreateApiAppOptions): Express {
               content: decoded.buffer,
             });
             payloadToWrite.previewGraphic = savedGraphicFilename;
-            // Only return live /api/artifacts-media URL when the file actually exists on a writable server
             if (imgWritten) {
-              graphicUrl = `/api/artifacts-media/${encodeURIComponent(targetFolder)}/${encodeURIComponent(savedGraphicFilename)}?t=${Date.now()}`;
+              graphicUrl = `/api/artifacts-media/${encodeURIComponent(targetFolder)}/${encodeURIComponent(savedGraphicFilename)}?t=${nowStamp}`;
             }
           }
         }
+      }
+
+      // Process uploaded Variant thumbnails (variants/<varFolder>/thumbnail.<ext>) & previews (variants/<varFolder>/previews/<file>)
+      if (Array.isArray(variantMediaUploads)) {
+        for (let i = 0; i < variantMediaUploads.length; i++) {
+          const item = variantMediaUploads[i];
+          if (!item || typeof item.key !== "string" || typeof item.dataUrl !== "string") continue;
+          if (!item.dataUrl.startsWith("data:image/")) continue;
+          const decoded = decodeImageDataUrl(item.dataUrl);
+          if (!decoded) continue;
+
+          const varFolderSlug = sanitizeFolderSlug(
+            item.variantFolder || item.variantId || `var-${i + 1}`,
+            `var-${i + 1}`
+          );
+          const isPreview = item.kind === "specimen";
+          const fname = sanitizeImageFilename(
+            item.filenameHint || (isPreview ? `preview-${i + 1}` : "thumbnail"),
+            isPreview ? `preview-${i + 1}` : "thumbnail",
+            decoded.ext
+          );
+
+          const relPathInsideVariant = isPreview ? `previews/${fname}` : fname;
+          const assetTarget = isPreview
+            ? resolveSafeArtifactPath(targetFolder, "variants", varFolderSlug, "previews", fname)
+            : resolveSafeArtifactPath(targetFolder, "variants", varFolderSlug, fname);
+          if (!assetTarget) continue;
+
+          const assetWritten = !isServerless && tryWriteFile(assetTarget, decoded.buffer);
+          upserts.push({
+            repoPath: `src/Artifacts/${targetFolder}/variants/${varFolderSlug}/${relPathInsideVariant}`,
+            content: decoded.buffer,
+          });
+          variantMediaFilenames[item.key] = relPathInsideVariant;
+          if (assetWritten) {
+            const mediaSegs = relPathInsideVariant
+              .split("/")
+              .map((s) => encodeURIComponent(s))
+              .join("/");
+            variantMediaUrls[item.key] = `/api/artifacts-media/${encodeURIComponent(targetFolder)}/variants/${encodeURIComponent(varFolderSlug)}/${mediaSegs}?t=${nowStamp}`;
+          }
+        }
+      }
+
+      // Write dedicated variant.json inside /src/Artifacts/<targetFolder>/variants/<varFolder>/
+      const activeVariantFolderSet = new Set<string>();
+      if (Array.isArray(variantsPayload)) {
+        const resolveToken = (val: unknown): unknown => {
+          if (typeof val === "string" && val.startsWith("__VAR_UPLOAD__:")) {
+            const key = val.slice("__VAR_UPLOAD__:".length);
+            return variantMediaFilenames[key] || val;
+          }
+          return val;
+        };
+
+        for (let idx = 0; idx < variantsPayload.length; idx++) {
+          const entry = variantsPayload[idx];
+          const vRaw = entry?.variantJson || entry;
+          if (!vRaw || typeof vRaw !== "object") continue;
+
+          const varFolderSlug = sanitizeFolderSlug(
+            entry?.folder || vRaw.code || vRaw.name || vRaw.id || `var-${idx + 1}`,
+            `var-${idx + 1}`
+          );
+          activeVariantFolderSet.add(varFolderSlug);
+          savedVariantFolders.push(varFolderSlug);
+
+          const nextV: Record<string, any> = { ...vRaw };
+          nextV.thumbnail = resolveToken(nextV.thumbnail);
+          if (nextV.specimenImages && typeof nextV.specimenImages === "object") {
+            const nextSpecImgs: Record<string, string[]> = {};
+            for (const [specId, arr] of Object.entries(nextV.specimenImages)) {
+              if (!Array.isArray(arr)) continue;
+              const cleaned = arr
+                .map((img) => resolveToken(img))
+                .filter((img): img is string => typeof img === "string" && img.length > 0);
+              if (cleaned.length > 0) {
+                nextSpecImgs[specId] = cleaned;
+              }
+            }
+            nextV.specimenImages = nextSpecImgs;
+          }
+
+          const varJsonTarget = resolveSafeArtifactPath(
+            targetFolder,
+            "variants",
+            varFolderSlug,
+            "variant.json"
+          );
+          if (!varJsonTarget) continue;
+
+          const varJsonString = JSON.stringify(nextV, null, 2) + "\n";
+          if (!isServerless) {
+            tryWriteFile(varJsonTarget, varJsonString);
+          }
+          upserts.push({
+            repoPath: `src/Artifacts/${targetFolder}/variants/${varFolderSlug}/variant.json`,
+            content: varJsonString,
+          });
+        }
+      }
+
+      // Clean up any stale or removed variant folders on local disk & GitHub
+      const staleFolderSet = new Set<string>();
+      if (Array.isArray(removedVariantFolders)) {
+        for (const rf of removedVariantFolders) {
+          const cleanRf = sanitizeFolderSlug(rf, "");
+          if (cleanRf && !activeVariantFolderSet.has(cleanRf)) {
+            staleFolderSet.add(cleanRf);
+          }
+        }
+      }
+
+      if (!isServerless) {
+        const localVariantsDir = resolveSafeArtifactPath(targetFolder, "variants");
+        if (localVariantsDir && fs.existsSync(localVariantsDir)) {
+          try {
+            for (const sub of fs.readdirSync(localVariantsDir, { withFileTypes: true })) {
+              if (!sub.isDirectory() || sub.name.startsWith("_") || sub.name.startsWith(".")) continue;
+              if (!activeVariantFolderSet.has(sub.name)) {
+                staleFolderSet.add(sub.name);
+              }
+            }
+          } catch {}
+        }
+      }
+
+      for (const staleVar of staleFolderSet) {
+        const staleDir = resolveSafeArtifactPath(targetFolder, "variants", staleVar);
+        if (staleDir && !isServerless && fs.existsSync(staleDir)) {
+          tryRemoveDir(staleDir);
+        }
+        deletePrefixes.push(`src/Artifacts/${targetFolder}/variants/${staleVar}`);
       }
 
       const jsonTarget = resolveSafeArtifactPath(targetFolder, "artifact.json");
@@ -901,6 +1110,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       const github = await commitChangesToGitHub({
         message: `chore(artifacts): save ${label} (${targetFolder})`,
         upserts: mergedUpserts,
+        ...(deletePrefixes.length > 0 ? { deletePrefixes } : {}),
         inspectRemoteTree: true,
       });
 
@@ -911,6 +1121,9 @@ export function createApiApp(options: CreateApiAppOptions): Express {
         jsonPath: `src/Artifacts/${targetFolder}/artifact.json`,
         savedGraphicFilename,
         graphicUrl,
+        savedVariantFolders,
+        variantMediaFilenames,
+        variantMediaUrls,
         diskWritten,
         github,
       });

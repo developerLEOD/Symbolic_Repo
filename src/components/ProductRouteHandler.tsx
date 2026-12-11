@@ -33,6 +33,7 @@ export default function ProductRouteHandler({
   const location = useLocation();
   const isAcquisitionPage = mode === "acquire" || location.pathname.endsWith("/acquire");
   const querySpecimenId = searchParams.get("specimen") || searchParams.get("specimenId") || undefined;
+  const queryVariantId = searchParams.get("variant") || searchParams.get("variantId") || undefined;
   const navigate = useNavigate();
   const { isOwner } = useAuth();
 
@@ -225,13 +226,15 @@ export default function ProductRouteHandler({
 
   // If user navigated to acquisition page (/acquisitions/:id or /artifact/:id/acquire)
   if (isAcquisitionPage) {
-    const specTargetRoute = `/artifact/${artifact ? (artifact.artifactId || artifact.id) : (product?.productId || product?.id)}`;
+    const baseSpecRoute = `/artifact/${artifact ? (artifact.artifactId || artifact.id) : (product?.productId || product?.id)}`;
+    const specTargetRoute = queryVariantId ? `${baseSpecRoute}?variant=${encodeURIComponent(queryVariantId)}` : baseSpecRoute;
     return (
       <ArtifactAcquisitionPage
         artifact={artifact}
         specimens={specimens}
         product={product}
         initialSpecimenId={initialSpecimenId}
+        initialVariantId={queryVariantId}
         onBackToSpec={() => navigate(specTargetRoute)}
         onAddToCart={onAddToCart}
         onOpenLedger={onOpenLedger}
@@ -246,14 +249,18 @@ export default function ProductRouteHandler({
         artifact={artifact}
         specimens={specimens}
         initialSpecimenId={initialSpecimenId}
+        initialVariantId={queryVariantId}
         onClose={handleClose}
         onAddToCart={onAddToCart}
         onOpenLedger={onOpenLedger}
         onEditArtifact={isOwner && onEditProduct ? () => onEditProduct(artifact.id) : undefined}
         onDeleteArtifact={isOwner ? handleDeleteArtifact : undefined}
-        onAcquireClick={(specimenId) => {
-          const query = specimenId ? `?specimen=${specimenId}` : "";
-          navigate(`/acquisitions/${artifact.artifactId || artifact.id}${query}`);
+        onAcquireClick={(specimenId, variantId) => {
+          const params = new URLSearchParams();
+          if (specimenId) params.set("specimen", specimenId);
+          if (variantId) params.set("variant", variantId);
+          const q = params.toString();
+          navigate(`/acquisitions/${artifact.artifactId || artifact.id}${q ? `?${q}` : ""}`);
         }}
       />
     );

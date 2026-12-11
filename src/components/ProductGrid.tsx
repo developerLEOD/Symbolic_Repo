@@ -25,14 +25,20 @@ import {
 } from "../lib/artifactService";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
+import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
+import {
+  getArtifactVariantAvailabilityState,
+  getVariantAvailabilityState,
+  useRealtimeNow,
+} from "../lib/variantAvailability";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
 
 interface ProductGridProps {
   activeCategoryId: string | null;
   onCategoryChange?: (id: string | null) => void;
-  onProductClick: (productOrArtifact: any, specimenId?: string) => void;
-  onAcquireClick?: (productOrArtifact: any, specimenId?: string) => void;
+  onProductClick: (productOrArtifact: any, specimenId?: string, variantId?: string) => void;
+  onAcquireClick?: (productOrArtifact: any, specimenId?: string, variantId?: string) => void;
   onTryOnClick?: (entity: any, specimenId?: string) => void;
   refreshKey?: number;
   onCategoriesLoaded?: (categories: Category[]) => void;
@@ -48,6 +54,7 @@ export default function ProductGrid({
 }: ProductGridProps) {
   const { isOwner } = useAuth();
   const { enabled: comingSoonEnabled } = useComingSoonCampaignState();
+  const trackingMap = useSpecimenTrackingMap();
   // Master Archival state
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
@@ -57,18 +64,31 @@ export default function ProductGrid({
   const [reverifying, setReverifying] = useState(false);
   const [selectedCollection, setSelectedCollection] = useState<"all" | "be-symbolic" | "be-palestine">("all");
   const [viewMode, setViewMode] = useState<"exhibition" | "grid" | "ledger">("exhibition");
+  const hasTimedVariant = useMemo(
+    () =>
+      specimens.some((s) => s.availabilityRule === "release_window" || Boolean(s.releaseWindowEnd)) ||
+      artifacts.some((a) =>
+        (a.variants || []).some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd))
+      ),
+    [specimens, artifacts]
+  );
+  const nowMs = useRealtimeNow(viewMode === "ledger" && hasTimedVariant);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [expandedLedgerArtifactIds, setExpandedLedgerArtifactIds] = useState<Record<string, boolean>>({});
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleAcquireEntity = useCallback((entity: any, specimenId?: string) => {
+  const handleAcquireEntity = useCallback((entity: any, specimenId?: string, variantId?: string) => {
     if (onAcquireClick) {
-      onAcquireClick(entity, specimenId);
+      onAcquireClick(entity, specimenId, variantId);
     } else {
       const identifier = entity.artifactId || entity.productId || entity.sku || entity.id;
-      navigate(specimenId ? `/acquisitions/${identifier}?specimen=${specimenId}` : `/acquisitions/${identifier}`);
+      const params = new URLSearchParams();
+      if (specimenId) params.set("specimen", specimenId);
+      if (variantId) params.set("variant", variantId);
+      const q = params.toString();
+      navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
     }
   }, [onAcquireClick, navigate]);
 
@@ -685,56 +705,152 @@ export default function ProductGrid({
                     </tr>
 
                     {/* Nested Separate Specimens Records */}
-                    {isExpanded && childSpecs.map((spec) => (
-                      <tr
-                        key={spec.id}
-                        onClick={() => {
-                          soundManager.playClick(0.12);
-                          onProductClick(art, spec.id);
-                        }}
-                        className="bg-brand-text/[0.02] hover:bg-brand-accent/5 border-t border-brand-text/10 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 pl-12 pr-3.5" colSpan={2}>
-                          <div className="flex items-center gap-3">
-                            <div className="w-7 h-7 bg-brand-surface border border-brand-text/40 p-0.5 flex items-center justify-center shrink-0">
-                              <img
-                                src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.jpg"}
-                                alt={spec.medium}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-contain"
-                              />
-                            </div>
-                            <div>
-                              <div className="font-black uppercase text-[10px] text-brand-text flex items-center gap-2">
-                                <span className="text-brand-accent">↳</span>
-                                <span>{spec.medium}</span>
-                                <span className="text-[8px] font-normal text-brand-text/60">
-                                  [SKU: {spec.sku}]
-                                </span>
+                    {isExpanded && childSpecs.map((spec) => {
+                      const avail = getVariantAvailabilityState(spec, trackingMap, nowMs);
+                      const variantDetails = [
+                        spec.variantName,
+                        spec.focalLanguage,
+                        spec.typography,
+                        spec.material,
+                        spec.fit,
+                      ]
+                        .filter(Boolean)
+                        .join(" // ");
+
+                      return (
+                        <tr
+                          key={spec.id}
+                          onClick={() => {
+                            soundManager.playClick(0.12);
+                            onProductClick(art, spec.id);
+                          }}
+                          className="bg-brand-text/[0.02] hover:bg-brand-accent/5 border-t border-brand-text/10 cursor-pointer transition-colors"
+                        >
+                          <td className="py-2.5 pl-12 pr-3.5" colSpan={2}>
+                            <div className="flex items-center gap-3">
+                              <div className="w-7 h-7 bg-brand-surface border border-brand-text/40 p-0.5 flex items-center justify-center shrink-0">
+                                <img
+                                  src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.jpg"}
+                                  alt={spec.medium}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-contain"
+                                />
                               </div>
-                              <div className="text-[8.5px] text-brand-text/70 uppercase">
-                                {spec.material} {spec.fabricGsm ? `// ${spec.fabricGsm}` : ""} {spec.fit ? `// ${spec.fit}` : ""}
+                              <div>
+                                <div className="font-black uppercase text-[10px] text-brand-text flex items-center gap-2 flex-wrap">
+                                  <span className="text-brand-accent">↳</span>
+                                  <span>{spec.medium}</span>
+                                  {spec.variantName && (
+                                    <span className="text-brand-accent text-[9px]">
+                                      · {spec.variantName}
+                                    </span>
+                                  )}
+                                  <span className="text-[8px] font-normal text-brand-text/60">
+                                    [SKU: {spec.sku}]
+                                  </span>
+                                </div>
+                                <div className="text-[8.5px] text-brand-text/70 uppercase">
+                                  {variantDetails || "ARCHIVAL SPECIMEN"}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3.5">
-                          <span className="text-[9px] font-bold text-brand-text/70 uppercase">
-                            {spec.editionDetails || "ARCHIVAL SPECIMEN"}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3.5">
-                          <span className={`text-[9px] font-black uppercase ${spec.availability && spec.status !== "sold_out" ? "text-emerald-700" : "text-red-600"}`}>
-                            {spec.availability && spec.status !== "sold_out" ? "IN STOCK" : "ALLOTTED"}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3.5 text-right">
-                          <span className="text-[8.5px] font-black uppercase text-brand-text underline hover:text-brand-accent">
-                            VIEW SPECIMEN
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-2.5 px-3.5">
+                            <span className="text-[9px] font-bold text-brand-text/70 uppercase">
+                              {spec.editionDetails || spec.edition || "ARCHIVAL SPECIMEN"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5">
+                            <span
+                              className={`text-[9px] font-black uppercase tabular-nums ${
+                                avail.isSoldOut || avail.isExpired
+                                  ? "text-red-600"
+                                  : avail.isUrgent
+                                    ? "text-brand-accent"
+                                    : "text-emerald-700"
+                              }`}
+                            >
+                              {avail.badgeText}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right">
+                            <span className="text-[8.5px] font-black uppercase text-brand-text underline hover:text-brand-accent">
+                              VIEW SPECIMEN
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {/* Nested Limited Artifact Variants (Only when art.variants has entries) */}
+                    {isExpanded && (art.variants || []).map((variant) => {
+                      const vAvail = getArtifactVariantAvailabilityState(variant, trackingMap, nowMs);
+                      const vDiff = [
+                        variant.focalLanguage,
+                        variant.typography,
+                        variant.colorway,
+                      ]
+                        .filter(Boolean)
+                        .join(" // ");
+                      return (
+                        <tr
+                          key={`ledger-var-${variant.id}`}
+                          onClick={() => {
+                            soundManager.playClick(0.12);
+                            onProductClick(art, undefined, variant.id);
+                          }}
+                          className="bg-brand-accent/[0.04] hover:bg-brand-accent/10 border-t border-brand-text/15 cursor-pointer transition-colors"
+                        >
+                          <td className="py-2.5 pl-12 pr-3.5" colSpan={2}>
+                            <div className="flex items-center gap-3">
+                              <div className="w-7 h-7 bg-brand-surface border border-brand-accent p-0.5 flex items-center justify-center shrink-0">
+                                <img
+                                  src={variant.thumbnail || art.graphic || "/Logo_NoName.jpg"}
+                                  alt={variant.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <div>
+                                <div className="font-black uppercase text-[10px] text-brand-accent flex items-center gap-2 flex-wrap">
+                                  <span>↳ VARIANT // {variant.name}</span>
+                                  {variant.code && (
+                                    <span className="text-[8px] font-bold text-brand-text/60">
+                                      [{variant.code}]
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[8.5px] text-brand-text/70 uppercase">
+                                  {vDiff || "LIMITED ARTIFACT VARIANT"}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3.5">
+                            <span className="text-[9px] font-bold text-brand-accent uppercase">
+                              {Object.keys(variant.specimenImages || {}).filter((k) => (variant.specimenImages[k] || []).length > 0).length} SPECIMENS GRANTED
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5">
+                            <span
+                              className={`text-[9px] font-black uppercase tabular-nums ${
+                                vAvail.isSoldOut || vAvail.isExpired
+                                  ? "text-red-600"
+                                  : vAvail.isUrgent
+                                    ? "text-brand-accent"
+                                    : "text-emerald-700"
+                              }`}
+                            >
+                              {vAvail.badgeText}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right">
+                            <span className="text-[8.5px] font-black uppercase text-brand-accent underline">
+                              OPEN VARIANT
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </React.Fragment>
                 );
               })}
@@ -756,8 +872,8 @@ export default function ProductGrid({
               key={art.id}
               artifact={art}
               specimens={specimens}
-              onClick={(specimenId) => onProductClick(art, specimenId)}
-              onAcquireClick={(specimenId) => handleAcquireEntity(art, specimenId)}
+              onClick={(specimenId, variantId) => onProductClick(art, specimenId, variantId)}
+              onAcquireClick={(specimenId, variantId) => handleAcquireEntity(art, specimenId, variantId)}
               index={idx}
             />
           ))}
@@ -775,8 +891,8 @@ export default function ProductGrid({
             artifacts={filteredArtifacts}
             specimens={specimens}
             categories={categories} 
-            onProductClick={(entity, specimenId) => onProductClick(entity, specimenId)} 
-            onAcquireClick={(entity, specimenId) => handleAcquireEntity(entity, specimenId)}
+            onProductClick={(entity, specimenId, variantId) => onProductClick(entity, specimenId, variantId)} 
+            onAcquireClick={(entity, specimenId, variantId) => handleAcquireEntity(entity, specimenId, variantId)}
           />
         </motion.div>
       )}

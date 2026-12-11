@@ -32,6 +32,13 @@ Artifacts/
 │   └── [any-other-specimen-medium]/
 │       ├── specimen.json
 │       └── preview.png
+│
+│   └── variants/                         (Dedicated Variant directory)
+│       └── [variant-folder]/             (e.g., var-01, crimson-edition)
+│           ├── variant.json              (Dedicated Variant JSON)
+│           ├── thumbnail.webp            (Variant cover thumbnail)
+│           └── previews/                 (Granted specimen preview images)
+│               └── hoodie-1.webp
 ```
 
 ---
@@ -156,3 +163,29 @@ Placed at the root of each artifact folder to define the philosophical concept a
 3. Create subfolders for each specimen type you want (e.g. `hoodie/`, `t-shirt/`, `full-sleeve/`, `p-caps/`).
 4. In each subfolder, place `specimen.json` and `preview.png`.
 5. That's it! The system automatically detects and compiles them into the live store catalog without requiring database writes.
+
+---
+
+## 5. Dedicated Variant Folders (`variants/<variant-folder>/variant.json`)
+
+Each Artifact may optionally contain a `variants/` subdirectory holding dedicated subfolders per limited-edition variant:
+
+```json
+{
+  "id": "var_1796400001",
+  "name": "CRIMSON EDITION",
+  "code": "VAR-01",
+  "thumbnail": "thumbnail.webp",
+  "focalLanguage": "Arabic Diacritic Accent",
+  "colorway": "Crimson / Carbon",
+  "colorHex": "#B91C1C",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "status": "available",
+  "specimenImages": {
+    "spec_id_hoodie": ["previews/hoodie-1.webp"]
+  }
+}
+```
+- `thumbnail`: image file placed directly inside `variants/<variant-folder>/`.
+- `specimenImages`: maps parent Specimen IDs to preview image paths inside `variants/<variant-folder>/previews/`.

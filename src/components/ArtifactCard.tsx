@@ -1,13 +1,16 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen } from "../types";
-import { ArrowUpRight, Layers, Box, Check, Sparkles, Camera, Eye, ShoppingBag, Clock } from "lucide-react";
+import { ArrowUpRight, Layers, Box, Camera, ShoppingBag, Clock } from "lucide-react";
 import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import ArtifactVariantThumbnailStack, { VariantAvailabilityBanner } from "./ArtifactVariantThumbnailStack";
+import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
+import { getGrantedSpecimensForVariant } from "../lib/variantAvailability";
 import { useAuth } from "../lib/AuthContext";
 import { getGridCardFrameStyle, useImageDimensions } from "../lib/artifactFrameSizing";
 
@@ -15,92 +18,117 @@ interface ArtifactCardProps {
   key?: React.Key;
   artifact: Artifact;
   specimens: Specimen[];
-  onClick: (specimenId?: string) => void;
-  onAcquireClick?: (specimenId?: string) => void;
+  onClick: (specimenId?: string, variantId?: string) => void;
+  onAcquireClick?: (specimenId?: string, variantId?: string) => void;
   index?: number;
 }
 
-export default function ArtifactCard({ 
-  artifact, 
-  specimens, 
+export default function ArtifactCard({
+  artifact,
+  specimens,
   onClick,
   onAcquireClick,
-  index = 0 
+  index = 0,
 }: ArtifactCardProps) {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
   const [hoverCycleIndex, setHoverCycleIndex] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [selectedSpecimenId, setSelectedSpecimenId] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hoverLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      return window.innerWidth < 768;
-    }
-    return false;
-  });
 
   useEffect(() => {
     return () => {
-      if (hoverTimerRef.current) {
-        clearTimeout(hoverTimerRef.current);
-      }
-      if (hoverLeaveTimerRef.current) {
-        clearTimeout(hoverLeaveTimerRef.current);
-      }
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+      if (hoverLeaveTimerRef.current) clearTimeout(hoverLeaveTimerRef.current);
     };
-  }, []);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const { isOwner } = useAuth();
-  const artifactNum = String(index + 1).padStart(2, '0');
+  const trackingMap = useSpecimenTrackingMap();
+  const artifactNum = String(index + 1).padStart(2, "0");
   const isComingSoon = isArtifactComingSoon(artifact);
   const isDraft = artifact.status === "draft";
   const maskAsComingSoon = isComingSoon && !isOwner;
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
+
+  const variants = useMemo(
+    () => (Array.isArray(artifact.variants) ? artifact.variants : []),
+    [artifact.variants]
+  );
+  const activeVariant = useMemo(
+    () => (selectedVariantId ? variants.find((v) => v.id === selectedVariantId) || null : null),
+    [variants, selectedVariantId]
+  );
+
   const childSpecimens = useMemo(() => {
-    return specimens.filter(s => 
-      s.parentArtifactId === artifact.id || 
-      s.parentArtifactId === artifact.artifactId ||
-      artifact.specimenIds?.includes(s.id)
+    return specimens.filter(
+      (s) =>
+        s.parentArtifactId === artifact.id ||
+        s.parentArtifactId === artifact.artifactId ||
+        artifact.specimenIds?.includes(s.id)
     );
   }, [specimens, artifact.id, artifact.artifactId, artifact.specimenIds]);
 
-  // Build full multi-angle sequential list across all specimens attached to artifact
+  const grantedEntries = useMemo(
+    () => (maskAsComingSoon ? [] : getGrantedSpecimensForVariant(activeVariant, childSpecimens)),
+    [maskAsComingSoon, activeVariant, childSpecimens]
+  );
+
+  const effectiveSpecimens = useMemo<Specimen[]>(
+    () =>
+      grantedEntries.map(({ specimen, images }) => ({
+        ...specimen,
+        images,
+        thumbnailImage: images[0] || specimen.thumbnailImage,
+      })),
+    [grantedEntries]
+  );
+
+  const baseGraphic = activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.jpg";
+
+  const handleSelectVariant = (variantId: string | null) => {
+    setSelectedVariantId(variantId);
+    if (selectedSpecimenId) {
+      const nextVar = variantId ? variants.find((v) => v.id === variantId) || null : null;
+      const nextGranted = getGrantedSpecimensForVariant(nextVar, childSpecimens);
+      if (!nextGranted.some((entry) => entry.specimen.id === selectedSpecimenId)) {
+        setSelectedSpecimenId(null);
+      }
+    }
+  };
+
+  // Multi-angle sequential list across granted specimens
   const angleSequence = useMemo(() => {
     if (maskAsComingSoon) return [];
-    return buildSpecimenAngleSequence(childSpecimens, artifact.graphic);
-  }, [childSpecimens, artifact.graphic, maskAsComingSoon]);
+    return buildSpecimenAngleSequence(effectiveSpecimens, baseGraphic);
+  }, [effectiveSpecimens, baseGraphic, maskAsComingSoon]);
 
-  // Interval-driven clean cycling on hover through all specimen angles (desktop only)
   useEffect(() => {
-    if (maskAsComingSoon || !isHovered || angleSequence.length === 0 || selectedSpecimenId !== null || (typeof window !== "undefined" && window.innerWidth < 768)) {
+    if (
+      maskAsComingSoon ||
+      !isHovered ||
+      angleSequence.length === 0 ||
+      selectedSpecimenId !== null ||
+      (typeof window !== "undefined" && window.innerWidth < 768)
+    ) {
       setHoverCycleIndex(0);
       return;
     }
 
     setHoverCycleIndex(0);
-
-    // Continuous relaxed interval cycle through all specimen angles
     const interval = setInterval(() => {
-      setHoverCycleIndex(prev => (prev + 1) % angleSequence.length);
+      setHoverCycleIndex((prev) => (prev + 1) % angleSequence.length);
     }, 1500);
 
     return () => clearInterval(interval);
   }, [isHovered, angleSequence.length, selectedSpecimenId, maskAsComingSoon]);
 
-  // Pre-fetch all angle images on hover so perspective cycling is completely seamless
   useEffect(() => {
     if (!maskAsComingSoon && isHovered && angleSequence.length > 0) {
-      angleSequence.forEach(item => {
+      angleSequence.forEach((item) => {
         if (item.image) {
           const img = new Image();
           img.src = item.image;
@@ -109,8 +137,8 @@ export default function ArtifactCard({
     }
   }, [isHovered, angleSequence, maskAsComingSoon]);
 
-  // Determine active display item
-  const isAutoCycling = !maskAsComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
+  const isAutoCycling =
+    !maskAsComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
   const currentAngleItem: SpecimenAngleSequenceItem | null = isAutoCycling
     ? angleSequence[hoverCycleIndex % angleSequence.length]
     : null;
@@ -118,26 +146,28 @@ export default function ArtifactCard({
   const activeSpecimen = maskAsComingSoon
     ? null
     : selectedSpecimenId
-      ? childSpecimens.find(s => s.id === selectedSpecimenId) || null
+      ? effectiveSpecimens.find((s) => s.id === selectedSpecimenId) || null
       : currentAngleItem
-        ? childSpecimens.find(s => s.id === currentAngleItem.specimenId) || null
+        ? effectiveSpecimens.find((s) => s.id === currentAngleItem.specimenId) || null
         : null;
 
   const specimenCount = childSpecimens.length;
-  const availableCount = childSpecimens.filter(s => s.availability && s.status !== "sold_out").length;
-
   const setCalculation = calculateArtifactSetPrice(artifact, childSpecimens);
 
-  // Active image to display: either cycling angle, manually pinned specimen, or central graphic
   const displayImage = currentAngleItem
     ? currentAngleItem.image
     : activeSpecimen
-      ? activeSpecimen.images?.[0] || activeSpecimen.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg"
-      : artifact.graphic || "/Logo_NoName.jpg";
+      ? activeSpecimen.images?.[0] || activeSpecimen.thumbnailImage || baseGraphic
+      : baseGraphic;
 
   const observedUrls = useMemo(
-    () => [artifact.graphic, displayImage, ...angleSequence.map((a) => a.image)],
-    [artifact.graphic, displayImage, angleSequence]
+    () => [
+      artifact.graphic,
+      displayImage,
+      ...variants.map((v) => v.thumbnail),
+      ...angleSequence.map((a) => a.image),
+    ],
+    [artifact.graphic, displayImage, variants, angleSequence]
   );
   const { getDimensions, handleImageLoad } = useImageDimensions(observedUrls);
   const displayDims = getDimensions(displayImage);
@@ -145,13 +175,7 @@ export default function ArtifactCard({
 
   const handleCardClick = () => {
     soundManager.playClick();
-    onClick(selectedSpecimenId || activeSpecimen?.id || undefined);
-  };
-
-  const handleSpecimenClick = (e: React.MouseEvent, specId: string) => {
-    e.stopPropagation();
-    soundManager.playToggle(0.08);
-    setSelectedSpecimenId(selectedSpecimenId === specId ? null : specId);
+    onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
   };
 
   if (maskAsComingSoon) {
@@ -173,34 +197,32 @@ export default function ArtifactCard({
         <span className="absolute -top-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
         <span className="absolute -bottom-1.5 -left-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
         <span className="absolute -bottom-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <ComingSoonArtifactCover
-          artifactCode={artifactSequenceLabel}
-          variant="card"
-          className="flex-1 min-h-[335px]"
-        />
+        <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="card" className="flex-1 min-h-[335px]" />
       </motion.div>
     );
   }
 
+  const activeInscription = activeVariant?.inscription || artifact.inscription;
+
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ 
-        type: "spring", 
-        stiffness: 240, 
-        damping: 24, 
-        delay: Math.min(index * 0.035, 0.22) 
+      transition={{
+        type: "spring",
+        stiffness: 240,
+        damping: 24,
+        delay: Math.min(index * 0.035, 0.22),
       }}
-      whileHover={{ 
-        y: -4, 
-        scale: 1.012, 
-        transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] } 
+      whileHover={{
+        y: -4,
+        scale: 1.012,
+        transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
       }}
-      whileTap={{ 
+      whileTap={{
         scale: 0.985,
         y: -1,
-        transition: { duration: 0.12, ease: "easeOut" }
+        transition: { duration: 0.12, ease: "easeOut" },
       }}
       ref={cardRef}
       className={`group artifact-card cursor-pointer rounded-none border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-4 transform-gpu will-change-transform ${
@@ -251,15 +273,15 @@ export default function ArtifactCard({
       {/* Top Identification Header */}
       <div className="flex items-center justify-between border-b-2 border-brand-text pb-2 mb-3">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text bg-brand-text/10 px-2.5 py-0.5 rounded-none border border-brand-text/40">
+          <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text bg-brand-text/10 px-2.5 py-0.5 border border-brand-text/40">
             ARTIFACT {artifactNum}
           </span>
-          <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5 rounded-none">
+          <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5">
             {artifact.collectionName?.toUpperCase() || "CANONICAL"}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 font-mono text-[8.5px] font-black uppercase bg-brand-accent/10 text-brand-accent px-2.5 py-0.5 rounded-none border border-brand-accent/30">
+        <div className="flex items-center gap-1 font-mono text-[8.5px] font-black uppercase bg-brand-accent/10 text-brand-accent px-2.5 py-0.5 border border-brand-accent/30">
           {isDraft ? (
             <>
               <Clock size={10} />
@@ -273,153 +295,141 @@ export default function ArtifactCard({
           ) : (
             <>
               <Layers size={10} />
-              <span>{specimenCount} {specimenCount === 1 ? "SPECIMEN" : "SPECIMENS"}</span>
+              <span>
+                {activeVariant
+                  ? `${grantedEntries.length} GRANTED`
+                  : `${specimenCount} ${specimenCount === 1 ? "SPECIMEN" : "SPECIMENS"}`}
+              </span>
             </>
           )}
         </div>
       </div>
 
-      {/* Central Visual Graphic / Artwork — tight border around actual image, balanced per orientation */}
-      <div className="w-full h-[272px] sm:h-[282px] flex items-center justify-center mb-3">
-        <div
-          data-preview-canvas="true"
-          data-specimen-preview="true"
-          data-orientation={displayDims.orientation}
-          style={maskAsComingSoon ? undefined : canvasFrameStyle}
-          className={`relative flex items-center justify-center overflow-hidden rounded-none transition-[width] duration-300 ease-out ${
-            maskAsComingSoon ? "w-full h-full bg-white" : "max-h-full bg-brand-bg shadow-[2px_2px_0px_#050505]"
-          } border-2 border-brand-text group/canvas`}
-        >
-          {maskAsComingSoon ? (
-            <ComingSoonArtifactCover
-              artifactCode={artifactSequenceLabel}
-              variant="card"
-            />
-          ) : (
-            <>
-              <motion.img 
-                key={displayImage}
-                src={displayImage} 
-                alt={activeSpecimen ? `${artifact.name} — ${activeSpecimen.medium}` : artifact.name}
-                referrerPolicy="no-referrer"
-                onLoad={handleImageLoad(displayImage)}
-                loading={index < 3 ? "eager" : "lazy"}
-                decoding="async"
-                initial={{ opacity: 0.88, scale: 1.02 }}
-                animate={{ 
-                  opacity: 1,
-                  scale: 1,
-                  transition: {
-                    type: "spring",
-                    stiffness: 650,
-                    damping: 28,
-                    mass: 0.4
-                  }
-                }}
-                whileHover={{
-                  scale: 1.04,
-                  transition: {
-                    type: "spring",
-                    stiffness: 450,
-                    damping: 18
-                  }
-                }}
-                className="w-full h-full object-cover object-center block select-none pointer-events-none"
-              />
-
-        {/* Archival Watermark on Central Graphic / Artwork */}
-        {(!activeSpecimen && !currentAngleItem || displayImage === artifact.graphic) && (
-          <ArtifactWatermark
-            artifactName={artifact.name}
-            artifactId={artifact.artifactId}
-            collectionName={artifact.collectionName}
-            variant="subtle"
-          />
-        )}
-
-        {/* Top Artifact ID Ribbon & Specimen Tag */}
-        <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
-          <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#050505]">
-            {artifact.artifactId || `ART-${artifactNum}`}
-          </span>
-          {activeSpecimen && (
-            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
-              {activeSpecimen.medium}
-            </span>
-          )}
-        </div>
-
-        {/* Top Right Specimen & Angle Tag */}
-        <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-          {currentAngleItem ? (
-            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
-              <Camera size={9} className="text-brand-accent" />
-              <span>
-                {currentAngleItem.medium} (ANG 0{currentAngleItem.angleIndex + 1}/0{currentAngleItem.totalAnglesForSpecimen})
-              </span>
-            </span>
-          ) : (
-            <span className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_#050505] ${
-              activeSpecimen 
-                ? "bg-brand-accent text-white border-brand-text" 
-                : "bg-brand-surface/90 text-brand-text/80 border-brand-text/60"
-            }`}>
-              {activeSpecimen ? "SPECIMEN PINNED" : "ARTWORK"}
-            </span>
-          )}
-        </div>
-
-        {/* Clean segment dots on hover */}
-        {isAutoCycling && angleSequence.length > 1 && (
-          <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-center gap-1">
-            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#050505]">
-              {angleSequence.map((item, aIdx) => {
-                const isActive = aIdx === (hoverCycleIndex % angleSequence.length);
-                return (
-                  <div 
-                    key={item.id}
-                    className={`h-1.5 rounded-none transition-all duration-200 ${
-                      isActive 
-                        ? "w-3 bg-brand-accent" 
-                        : "w-1.5 bg-brand-text/30"
-                    }`}
+      {/* Central Visual Graphic + Stacked Variant Thumbnail Corners (Fanned out on hover if variants exist) */}
+      <div className="w-full flex items-center justify-center mb-3 h-[272px] sm:h-[282px]">
+        <div style={canvasFrameStyle} className="relative h-full max-h-full">
+          <ArtifactVariantThumbnailStack
+            artifact={artifact}
+            variants={variants}
+            activeVariantId={activeVariant?.id || null}
+            onSelectVariant={handleSelectVariant}
+            trackingMap={trackingMap}
+            frontImageUrl={displayImage}
+            frontImageAlt={
+              activeSpecimen
+                ? `${artifact.name} — ${activeSpecimen.medium}`
+                : activeVariant
+                  ? `${artifact.name} — ${activeVariant.name}`
+                  : artifact.name
+            }
+            onFrontImageLoad={handleImageLoad(displayImage)}
+            density="card"
+            isFocused={isHovered}
+            revealOnlyOnHover
+            frontOverlay={
+              <>
+                {((!activeSpecimen && !currentAngleItem) || displayImage === baseGraphic) && (
+                  <ArtifactWatermark
+                    artifactName={artifact.name}
+                    artifactId={artifact.artifactId}
+                    collectionName={artifact.collectionName}
+                    variant="subtle"
                   />
-                );
-              })}
-            </div>
-          </div>
-        )}
+                )}
 
-        {/* Arabic Inscription Plaque (when not cycling or on left corner) */}
-        {!isAutoCycling && artifact.inscription && (
-          <div className="absolute bottom-2 left-2 z-10">
-            <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505] flex items-center">
-              <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
-                {artifact.inscription.startsWith('#') ? artifact.inscription : `# ${artifact.inscription}`}
-              </span>
-            </div>
-          </div>
-        )}
+                <div className="absolute top-2 left-2 z-10 flex items-center gap-1 flex-wrap">
+                  <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#050505]">
+                    {artifact.artifactId || `ART-${artifactNum}`}
+                  </span>
+                  {activeVariant && (
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                      {activeVariant.code || activeVariant.name}
+                    </span>
+                  )}
+                  {activeSpecimen && (
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                      {activeSpecimen.medium}
+                    </span>
+                  )}
+                </div>
 
-        {/* Central Graphic Reset Button if a specimen is currently pinned manually */}
-        {selectedSpecimenId && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedSpecimenId(null);
-              }}
-              className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
-            >
-              VIEW ARTWORK
-            </button>
-          )}
-          </>
-          )}
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                  {currentAngleItem ? (
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
+                      <Camera size={9} className="text-brand-accent" />
+                      <span>
+                        {currentAngleItem.medium} (0{currentAngleItem.angleIndex + 1}/0
+                        {currentAngleItem.totalAnglesForSpecimen})
+                      </span>
+                    </span>
+                  ) : (
+                    <span
+                      className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_#050505] ${
+                        activeSpecimen || activeVariant
+                          ? "bg-brand-accent text-white border-brand-text"
+                          : variants.length > 0
+                            ? "bg-brand-surface text-brand-text border-brand-accent"
+                            : "bg-brand-surface/90 text-brand-text/80 border-brand-text/60"
+                      }`}
+                    >
+                      {activeSpecimen
+                        ? "SPECIMEN PINNED"
+                        : activeVariant
+                          ? "VARIANT"
+                          : variants.length > 0
+                            ? `ARTWORK · +${variants.length} VAR`
+                            : "ARTWORK"}
+                    </span>
+                  )}
+                </div>
+
+                {isAutoCycling && angleSequence.length > 1 && (
+                  <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-center gap-1">
+                    <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#050505]">
+                      {angleSequence.map((item, aIdx) => {
+                        const isActiveDot = aIdx === (hoverCycleIndex % angleSequence.length);
+                        return (
+                          <div
+                            key={item.id}
+                            className={`h-1.5 transition-all duration-200 ${
+                              isActiveDot ? "w-3 bg-brand-accent" : "w-1.5 bg-brand-text/30"
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {!isAutoCycling && activeInscription && (
+                  <div className="absolute bottom-2 left-2 z-10">
+                    <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505] flex items-center">
+                      <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
+                        {activeInscription.startsWith("#") ? activeInscription : `# ${activeInscription}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {selectedSpecimenId && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedSpecimenId(null);
+                    }}
+                    className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
+                  >
+                    VIEW {activeVariant ? "VARIANT" : "ARTWORK"}
+                  </button>
+                )}
+              </>
+            }
+          />
         </div>
       </div>
 
-      {/* Artifact Title & Concept Statement */}
+      {/* Artifact Title, Concept, Active Variant Availability, & Specimen Selector */}
       <div className="space-y-2.5 flex-1 flex flex-col justify-between">
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -427,10 +437,14 @@ export default function ArtifactCard({
               {artifact.name}
             </h3>
             <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
-              {maskAsComingSoon ? "COMING SOON!" : activeSpecimen ? activeSpecimen.medium : `${specimenCount} SPECIMENS`}
+              {activeSpecimen
+                ? activeSpecimen.medium
+                : activeVariant
+                  ? activeVariant.name
+                  : `${specimenCount} SPECIMENS`}
             </span>
           </div>
-          
+
           {(() => {
             const cleanCopy = (val?: string) => {
               const trimmed = (val || "").trim();
@@ -442,9 +456,10 @@ export default function ArtifactCard({
               }
               return trimmed;
             };
-            const summary = maskAsComingSoon
-              ? (cleanCopy(artifact.launchAnnouncement) || cleanCopy(artifact.shortDescription) || cleanCopy(artifact.concept) || "Upcoming archival artifact release announcement.")
-              : (cleanCopy(artifact.shortDescription) || cleanCopy(artifact.concept) || cleanCopy(artifact.symbolicTagline));
+            const summary =
+              cleanCopy(artifact.shortDescription) ||
+              cleanCopy(artifact.concept) ||
+              cleanCopy(artifact.symbolicTagline);
             return summary ? (
               <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
                 {summary}
@@ -453,70 +468,50 @@ export default function ArtifactCard({
           })()}
         </div>
 
-        {/* Inside Specimen Selector: Shown IFF side-specimens-preview is null AND screen resolution is mobile phone size */}
-        {isMobile && !maskAsComingSoon && childSpecimens.length > 0 && (
-          <div className="border-t-2 border-brand-text/30 pt-2 space-y-1.5 bg-brand-text/5 p-2 border border-brand-text/20">
-            <div className="flex items-center justify-between text-[8px] font-mono font-black uppercase text-brand-text/80">
-              <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
-                <span>SEPARATE SPECIMENS ({specimenCount}):</span>
-              </span>
-              <span className={availableCount > 0 ? "text-emerald-700" : "text-red-600"}>
-                {availableCount > 0 ? `${availableCount} IN STOCK` : "ALLOTTED"}
+        {/* Real-time Availability Banner ONLY when an Artifact Variant is active */}
+        {activeVariant && (
+          <VariantAvailabilityBanner
+            artifact={artifact}
+            variant={activeVariant}
+            trackingMap={trackingMap}
+            grantedSpecimenCount={grantedEntries.length}
+            onReturnToMain={() => handleSelectVariant(null)}
+            compact
+          />
+        )}
+
+        {/* Specimen Chips (Filtered strictly to granted variant images when Variant active!) */}
+        {grantedEntries.length > 0 && (
+          <div className="border-t border-brand-text/20 pt-2">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[7.5px] font-mono font-black uppercase text-brand-text/60">
+                {activeVariant ? `VARIANT SPECIMENS (${grantedEntries.length})` : `SEPARATE SPECIMENS (${grantedEntries.length})`}
               </span>
             </div>
-
-            <div className={`grid gap-2 py-1.5 px-0.5 ${
-              childSpecimens.length <= 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"
-            }`}>
-              {childSpecimens.map((spec, specIdx) => {
-                const isSelected = selectedSpecimenId === spec.id;
-                const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic || artifact.images?.[0];
-
+            <div className="flex flex-wrap gap-1.5">
+              {grantedEntries.slice(0, 4).map(({ specimen: spec, images: specImgs }) => {
+                const isPinned = selectedSpecimenId === spec.id;
                 return (
                   <button
                     key={spec.id}
                     type="button"
-                    onClick={(e) => handleSpecimenClick(e, spec.id)}
-                    onMouseEnter={() => soundManager.playHover(0.02)}
-                    className={`relative p-1.5 text-left font-mono border-2 transition-colors cursor-pointer flex flex-col justify-between ${
-                      isSelected
-                        ? "bg-brand-surface border-brand-accent ring-2 ring-brand-accent shadow-[3px_3px_0px_#ff4500] z-10"
-                        : "bg-brand-surface border-brand-text shadow-[2px_2px_0px_#050505] hover:border-brand-accent hover:shadow-[3px_3px_0px_#050505]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      soundManager.playToggle(0.06);
+                      setSelectedSpecimenId((prev) => (prev === spec.id ? null : spec.id));
+                    }}
+                    className={`px-1.5 py-0.5 border font-mono text-[8px] font-black uppercase flex items-center gap-1 cursor-pointer transition-colors ${
+                      isPinned
+                        ? "bg-brand-accent text-white border-brand-text"
+                        : "bg-brand-bg text-brand-text border-brand-text/50 hover:border-brand-accent"
                     }`}
-                    title={spec.medium}
                   >
-                    {/* Specimen Thumbnail Container */}
-                    <div className="w-full h-14 bg-brand-bg border border-brand-text/30 overflow-hidden flex items-center justify-center relative">
-                      <img
-                        src={specImg}
-                        alt={spec.medium}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain p-0.5 select-none pointer-events-none"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      {isSelected ? (
-                        <div className="absolute top-0.5 right-0.5 px-1 py-0.2 bg-brand-accent text-white text-[6.5px] font-black uppercase tracking-wider leading-none shadow-[1px_1px_0px_#050505]">
-                          ACTIVE
-                        </div>
-                      ) : (
-                        <div className="absolute top-0.5 right-0.5 px-0.5 py-0.2 bg-brand-surface/90 text-brand-text text-[6px] font-black leading-none">
-                          0{specIdx + 1}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Specimen Metadata Info */}
-                    <div className="pt-1 space-y-0.5">
-                      <div className="text-[8.5px] font-black uppercase truncate flex items-center justify-between text-brand-text">
-                        <span className="truncate">{spec.medium}</span>
-                        {isSelected && <Check size={8} className="text-brand-accent shrink-0 ml-0.5" />}
-                      </div>
-                      <div className={`text-[7px] font-bold uppercase truncate ${isSelected ? "text-brand-accent" : "text-brand-text/60"}`}>
-                        {spec.material || "CANONICAL"}
-                      </div>
-                    </div>
+                    <img
+                      src={specImgs[0] || baseGraphic}
+                      alt={spec.medium}
+                      className="w-3.5 h-3.5 object-cover border border-current shrink-0"
+                    />
+                    <span className="truncate max-w-[75px]">{spec.medium}</span>
                   </button>
                 );
               })}
@@ -524,16 +519,14 @@ export default function ArtifactCard({
           </div>
         )}
 
-        {/* Complete Set Acquisition Teaser (No price in previews) */}
-        {!maskAsComingSoon && setCalculation.hasDiscount && setCalculation.setPrice > 0 && (
+        {/* Complete Set Acquisition Teaser */}
+        {setCalculation.hasDiscount && setCalculation.setPrice > 0 && !activeVariant && (
           <div className="bg-brand-accent/5 border border-brand-accent/30 p-1.5 flex items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent" />
               <span>COMPLETE SET ({setCalculation.specimenCount} SPECIMENS):</span>
             </div>
-            <div className="flex items-center gap-1">
-              <span className="font-black text-brand-accent uppercase tracking-wider">BUNDLE AVAILABLE</span>
-            </div>
+            <span className="font-black text-brand-accent uppercase tracking-wider">BUNDLE AVAILABLE</span>
           </div>
         )}
 
@@ -545,49 +538,46 @@ export default function ArtifactCard({
             onClick={(e) => {
               e.stopPropagation();
               soundManager.playClick();
-              onClick(maskAsComingSoon ? undefined : (selectedSpecimenId || activeSpecimen?.id || undefined));
+              onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
             }}
             className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
           >
             <span className="truncate">
-              {maskAsComingSoon
-                ? "EXPLORE ANNOUNCEMENT"
-                : activeSpecimen
-                  ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+              {activeSpecimen
+                ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+                : activeVariant
+                  ? `EXPLORE ${activeVariant.name.toUpperCase()}`
                   : "EXPLORE ARTIFACT & SPECIMENS"}
             </span>
             <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
           </button>
 
-          {!maskAsComingSoon ? (
-            <button
-              type="button"
-              data-action="true"
-              onClick={(e) => {
-                e.stopPropagation();
-                soundManager.playClick(0.14);
-                const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
-                if (onAcquireClick) {
-                  onAcquireClick(specId);
-                } else {
-                  const identifier = artifact.artifactId || artifact.id;
-                  navigate(specId ? `/acquisitions/${identifier}?specimen=${specId}` : `/acquisitions/${identifier}`);
-                }
-              }}
-              className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
-            >
-              <ShoppingBag size={11} className="shrink-0" />
-              <span>ACQUIRE</span>
-            </button>
-          ) : (
-            <span className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-white text-[#ff4500] border border-brand-text font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] whitespace-nowrap">
-              <Clock size={10} className="shrink-0" />
-              <span>SOON!</span>
-            </span>
-          )}
+          <button
+            type="button"
+            data-action="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundManager.playClick(0.14);
+              const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
+              const varId = activeVariant?.id;
+              if (onAcquireClick) {
+                onAcquireClick(specId, varId);
+              } else {
+                const identifier = artifact.artifactId || artifact.id;
+                const params = new URLSearchParams();
+                if (specId) params.set("specimen", specId);
+                if (varId) params.set("variant", varId);
+                const q = params.toString();
+                navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
+              }
+            }}
+            className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
+          >
+            <ShoppingBag size={11} className="shrink-0" />
+            <span>ACQUIRE</span>
+          </button>
         </div>
       </div>
     </motion.div>
   );
 }
-
