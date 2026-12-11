@@ -320,7 +320,7 @@ export default function ComingSoonIntroOverlay({
           {/* Pure Enlarged Typographic Centerpiece (In + Choreographed Out) */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-6xl px-5 sm:px-10 text-center cursor-default flex flex-col items-center"
+            className="relative z-10 w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 text-center cursor-default flex flex-col items-center"
           >
             {/* Expanding Editorial Kicker Typography */}
             <motion.div

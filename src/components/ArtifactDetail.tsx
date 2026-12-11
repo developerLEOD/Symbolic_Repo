@@ -12,6 +12,8 @@ import {
   Maximize2,
   Package,
   Clock,
+  Ruler,
+  ShoppingBag,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen, CartItem } from "../types";
@@ -20,6 +22,7 @@ import {
   isArtifactComingSoon,
   formatArtifactSequenceLabel,
 } from "../lib/artifactService";
+import { resolveDirectSpecimenCartItem } from "../lib/possessionHelper";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
 import { motion } from "motion/react";
@@ -48,7 +51,6 @@ interface ArtifactDetailProps {
   onEditArtifact?: (artifactId: string) => void;
   onAddSpecimen?: (artifactId: string) => void;
   onDeleteArtifact?: (artifactId: string, artifactName: string) => Promise<void> | void;
-  onAcquireClick?: (specimenId?: string, variantId?: string) => void;
 }
 
 interface SpecFieldRow {
@@ -100,9 +102,10 @@ export default function ArtifactDetail({
   initialSpecimenId,
   initialVariantId,
   onClose,
+  onAddToCart,
+  onOpenLedger,
   onEditArtifact,
   onAddSpecimen,
-  onAcquireClick,
 }: ArtifactDetailProps) {
   const { isOwner } = useAuth();
   const navigate = useNavigate();
@@ -212,6 +215,10 @@ export default function ArtifactDetail({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedColorId, setSelectedColorId] = useState<string>("");
   const [selectedSizePreview, setSelectedSizePreview] = useState<string>("");
+  const [setWearableSize, setSetWearableSize] = useState<string>("L");
+  const [addedSet, setAddedSet] = useState(false);
+  const [addedSpecimen, setAddedSpecimen] = useState(false);
+  const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [showFullscreenImage, setShowFullscreenImage] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -293,28 +300,107 @@ export default function ArtifactDetail({
     !activeAvailability.isPurchasable ||
     Boolean(activeVariant && activeVariantAvailability && !activeVariantAvailability.isPurchasable);
 
+  const syncInspectionUrl = (specId?: string | null, varId?: string | null) => {
+    const artKey = artifact.artifactId || artifact.id;
+    const params = new URLSearchParams();
+    if (specId && specId !== "central_artwork") params.set("specimen", specId);
+    if (varId) params.set("variant", varId);
+    const q = params.toString();
+
+    const matchedSpec =
+      specId && specId !== "central_artwork"
+        ? childSpecimens.find((s) => s.id === specId) ||
+          rawChildSpecimens.find((s) => s.id === specId)
+        : null;
+    const matchedVar = varId
+      ? artifactVariants.find((v) => v.id === varId)
+      : null;
+
+    const transitionLabel = matchedSpec?.medium
+      ? matchedSpec.medium
+      : specId === "central_artwork"
+        ? matchedVar?.name || "Central Artwork"
+        : matchedVar?.name || undefined;
+
+    navigate(q ? `/artifact/${artKey}?${q}` : `/artifact/${artKey}`, {
+      replace: true,
+      state: transitionLabel ? { transitionLabel } : undefined,
+    });
+  };
+
+  const setBlockedSpecimen = setCalculation.availableSpecimens.find(
+    (s) => !getVariantAvailabilityState(s, trackingMap, nowMs).isPurchasable
+  );
+  const isSetPurchasable = setCalculation.availableSpecimens.length > 0 && !setBlockedSpecimen;
+
   const handleProceedToAcquire = (specimenId?: string) => {
-    soundManager.playClick();
-    if (onAcquireClick) {
-      onAcquireClick(specimenId, activeVariant?.id);
-    } else {
-      const targetSpecimenId = specimenId || activeSpecimen?.id;
-      const params = new URLSearchParams();
-      if (targetSpecimenId) params.set("specimen", targetSpecimenId);
-      if (activeVariant?.id) params.set("variant", activeVariant.id);
-      const q = params.toString();
-      navigate(`/acquisitions/${artifact.artifactId || artifact.id}${q ? `?${q}` : ""}`);
+    const targetSpecimenId = specimenId || activeSpecimen?.id || childSpecimens[0]?.id;
+    const { cartItem } = resolveDirectSpecimenCartItem({
+      artifact,
+      specimens,
+      specimenId: targetSpecimenId,
+      variantId: activeVariant?.id,
+      selectedSize: selectedSizePreview,
+      selectedColorId,
+      quantity: 1,
+      trackingMap,
+      isOwner,
+    });
+
+    if (!cartItem) return;
+    soundManager.playAcquire(0.28);
+    if (onAddToCart) {
+      onAddToCart(cartItem);
+      setAddedSpecimen(true);
+      setTimeout(() => setAddedSpecimen(false), 2400);
+      if (onOpenLedger) {
+        onOpenLedger();
+      }
     }
   };
 
   const handleProceedToSetAcquire = () => {
+    if (!isSetPurchasable || setCalculation.availableSpecimens.length === 0) return;
     soundManager.playClick();
-    if (onAcquireClick) {
-      onAcquireClick(undefined, activeVariant?.id);
-    } else {
-      const params = new URLSearchParams({ mode: "set" });
-      if (activeVariant?.id) params.set("variant", activeVariant.id);
-      navigate(`/acquisitions/${artifact.artifactId || artifact.id}?${params.toString()}`);
+    if (onAddToCart) {
+      const includedSpecimens = setCalculation.availableSpecimens.map((spec) => ({
+        specimenId: spec.id,
+        medium: spec.medium,
+        price: spec.price,
+        size:
+          spec.mediumCategory === "wear" || spec.availableSizes?.includes(setWearableSize)
+            ? setWearableSize
+            : spec.availableSizes?.[0] || "Standard",
+        color: spec.color || spec.availableColors?.[0]?.name || "Standard",
+      }));
+
+      const cartItem: CartItem = {
+        id: `set_${artifact.id}_${setWearableSize}_${Date.now()}`,
+        productId: `set_${artifact.id}`,
+        artifactId: artifact.id,
+        name: `${artifact.name} — COMPLETE ARTIFACT SET (${setCalculation.specimenCount} SPECIMENS)`,
+        price: setCalculation.setPrice,
+        quantity: 1,
+        image:
+          artifact.graphic ||
+          setCalculation.availableSpecimens[0]?.images?.[0] ||
+          "/Logo_NoName.jpg",
+        categoryLabel: "COMPLETE SET",
+        isSetBundle: true,
+        includedSpecimens,
+        options: {
+          Edition: "Complete Physical Series",
+          "Wearable Size": setWearableSize,
+          "Total Specimens": `${setCalculation.specimenCount} Pieces`,
+        },
+      };
+
+      onAddToCart(cartItem);
+      setAddedSet(true);
+      setTimeout(() => setAddedSet(false), 3000);
+      if (onOpenLedger) {
+        onOpenLedger();
+      }
     }
   };
 
@@ -330,6 +416,7 @@ export default function ArtifactDetail({
   const handleSelectSpecimen = (specId: string, scrollIntoStage = false) => {
     soundManager.playClick();
     setActiveSpecimenId(specId);
+    syncInspectionUrl(specId, activeVariant?.id);
     if (scrollIntoStage && stageRef.current) {
       stageRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -497,8 +584,8 @@ export default function ArtifactDetail({
   return (
     <div className="w-full min-h-screen bg-brand-bg text-brand-text selection:bg-brand-accent selection:text-white pb-24">
       {/* Compact Sticky Exhibition Utility Bar */}
-      <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-6 lg:px-8 py-2.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5">
+        <div className="w-full max-w-none flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -592,7 +679,7 @@ export default function ArtifactDetail({
         </div>
       </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10">
+      <main className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 pt-6 sm:pt-10">
         {/* ─── 1. IMMEDIATE ABOVE-THE-FOLD ASYMMETRIC CURATORIAL STAGE & DOSSIER ─── */}
         <section ref={stageRef} aria-label="Artifact Exhibition Stage" className="pb-12 border-b-2 border-brand-text">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
@@ -1010,6 +1097,7 @@ export default function ArtifactDetail({
                         soundManager.playToggle(0.06);
                         setActiveVariantId(null);
                         setActiveSpecimenId("central_artwork");
+                        syncInspectionUrl("central_artwork", null);
                       }}
                       className={`group relative text-left border-2 transition-all p-3 flex items-center gap-3.5 cursor-pointer ${
                         !activeVariant
@@ -1064,6 +1152,7 @@ export default function ArtifactDetail({
                             setActiveVariantId(variant.id);
                             setActiveSpecimenId("central_artwork");
                             setActiveImageIndex(0);
+                            syncInspectionUrl("central_artwork", variant.id);
                           }}
                           className={`group relative text-left border-2 transition-all p-3 flex items-center gap-3.5 cursor-pointer ${
                             isSelectedVar
@@ -1446,10 +1535,25 @@ export default function ArtifactDetail({
                             <span className="font-bold uppercase tracking-[0.14em] text-brand-text/60">
                               Available Sizes / Format
                             </span>
-                            <span className="text-brand-text/55 tabular-nums">
-                              {activeSpecimen.availableSizes.length}{" "}
-                              {activeSpecimen.availableSizes.length === 1 ? "Option" : "Options"}
-                            </span>
+                            <div className="flex items-center gap-3">
+                              <span className="text-brand-text/55 tabular-nums">
+                                {activeSpecimen.availableSizes.length}{" "}
+                                {activeSpecimen.availableSizes.length === 1 ? "Option" : "Options"}
+                              </span>
+                              {activeSpecimen.mediumCategory === "wear" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundManager.playClick(0.05);
+                                    setShowSizeGuide(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-brand-text/70 hover:text-brand-accent underline underline-offset-4 cursor-pointer"
+                                >
+                                  <Ruler size={12} />
+                                  <span>Size Guide</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {activeSpecimen.availableSizes.map((size) => {
@@ -1505,31 +1609,52 @@ export default function ArtifactDetail({
                       </div>
                     )}
 
-                    {/* Primary Acquisition CTA */}
+                    {/* Primary Direct-to-Possession CTA */}
                     <div className="pt-2 space-y-2.5">
                       <button
                         type="button"
                         onClick={() => handleProceedToAcquire(activeSpecimen.id)}
-                        className="w-full py-4 px-6 bg-brand-accent hover:bg-brand-text text-white border-2 border-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group"
+                        disabled={maskAsComingSoon || isSpecimenSoldOut}
+                        className={`w-full py-4 px-6 border-2 border-brand-text transition-all flex items-center justify-between gap-4 group ${
+                          maskAsComingSoon || isSpecimenSoldOut
+                            ? "bg-brand-surface text-brand-text/45 cursor-not-allowed"
+                            : addedSpecimen
+                            ? "bg-emerald-700 text-white shadow-[6px_6px_0px_#050505] cursor-pointer"
+                            : "bg-brand-accent hover:bg-brand-text text-white shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
+                        }`}
                       >
                         <div className="text-left">
-                          <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-white/85">
-                            {activeAvailability?.isUpcoming
+                          <span className="block text-[11px] font-bold uppercase tracking-[0.14em] opacity-85">
+                            {maskAsComingSoon
+                              ? "Release Upcoming"
+                              : activeAvailability?.isUpcoming
                               ? activeAvailability.headlineText
                               : activeAvailability?.isExpired
                               ? "Release Window Closed"
                               : isSpecimenSoldOut
-                              ? "View Acquisition Options"
-                              : `Configure & Acquire ${getSpecimenDisplayTitle(activeSpecimen)}`}
-                          </span>
-                          <span className="text-lg sm:text-xl font-bold uppercase tracking-tight">
-                            {activeAvailability?.isUpcoming
-                              ? "Release Upcoming"
-                              : activeAvailability?.isExpired
-                              ? "Window Concluded"
-                              : isSpecimenSoldOut
                               ? "Specimen Allotted"
-                              : "Acquire Specimen"}
+                              : addedSpecimen
+                              ? "Added Straight to Your Possessions"
+                              : `Direct to Possession · ${getSpecimenDisplayTitle(activeSpecimen)}`}
+                          </span>
+                          <span className="text-lg sm:text-xl font-bold uppercase tracking-tight flex items-center gap-2">
+                            {addedSpecimen ? (
+                              <>
+                                <Check size={18} />
+                                <span>Secured to Possession</span>
+                              </>
+                            ) : maskAsComingSoon || activeAvailability?.isUpcoming ? (
+                              <span>Release Upcoming</span>
+                            ) : activeAvailability?.isExpired ? (
+                              <span>Window Concluded</span>
+                            ) : isSpecimenSoldOut ? (
+                              <span>Specimen Allotted</span>
+                            ) : (
+                              <>
+                                <ShoppingBag size={18} />
+                                <span>Acquire Specimen</span>
+                              </>
+                            )}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-sm font-bold tabular-nums shrink-0">
@@ -1541,18 +1666,27 @@ export default function ArtifactDetail({
                         </div>
                       </button>
 
-                      {setCalculation.specimenCount > 1 && (
+                      {setCalculation.specimenCount > 1 && onAddToCart && (
                         <button
                           type="button"
                           onClick={handleProceedToSetAcquire}
-                          className="w-full py-3 px-4 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border-2 border-brand-text text-xs font-bold uppercase tracking-wider flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                          disabled={!isSetPurchasable}
+                          className={`w-full py-3 px-4 border-2 border-brand-text text-xs font-bold uppercase tracking-wider flex items-center justify-between gap-2 transition-colors ${
+                            !isSetPurchasable
+                              ? "bg-brand-surface text-brand-text/45 cursor-not-allowed"
+                              : addedSet
+                              ? "bg-emerald-700 text-white cursor-pointer"
+                              : "bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg cursor-pointer"
+                          }`}
                         >
                           <span>
-                            Acquire Complete Set ({setCalculation.specimenCount} Specimens
-                            {setCalculation.hasDiscount
-                              ? ` · Save ${setCalculation.discountPercent}%`
-                              : ""}
-                            )
+                            {addedSet
+                              ? "Complete Set Secured to Ledger"
+                              : `Secure Complete Set (${setCalculation.specimenCount} Specimens${
+                                  setCalculation.hasDiscount
+                                    ? ` · Save ${setCalculation.discountPercent}%`
+                                    : ""
+                                })`}
                           </span>
                           <span className="tabular-nums font-bold">
                             PKR {setCalculation.setPrice.toLocaleString()}
@@ -1620,31 +1754,71 @@ export default function ArtifactDetail({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-5 lg:shrink-0 border-t lg:border-t-0 pt-5 lg:pt-0 border-brand-bg/20">
-                <div className="text-left sm:text-right tabular-nums">
-                  {setCalculation.hasDiscount && (
-                    <div className="text-xs text-brand-bg/50 line-through">
-                      PKR {setCalculation.individualTotal.toLocaleString()}
-                    </div>
-                  )}
-                  <div className="text-3xl font-bold text-brand-bg">
-                    PKR {setCalculation.setPrice.toLocaleString()}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 lg:shrink-0 border-t lg:border-t-0 pt-5 lg:pt-0 border-brand-bg/20">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-bg/60 mr-1">
+                      Wearable Size:
+                    </span>
+                    {["S", "M", "L", "XL"].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.04);
+                          setSetWearableSize(sz);
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                          setWearableSize === sz
+                            ? "bg-brand-accent text-white border-brand-accent"
+                            : "bg-transparent text-brand-bg/80 border-brand-bg/30 hover:border-brand-bg"
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
                   </div>
-                  {setCalculation.hasDiscount && (
-                    <div className="text-xs font-bold text-brand-accent">
-                      Save PKR {setCalculation.savings.toLocaleString()}
+
+                  <div className="text-left sm:text-right tabular-nums">
+                    {setCalculation.hasDiscount && (
+                      <div className="text-xs text-brand-bg/50 line-through">
+                        PKR {setCalculation.individualTotal.toLocaleString()}
+                      </div>
+                    )}
+                    <div className="text-3xl font-bold text-brand-bg">
+                      PKR {setCalculation.setPrice.toLocaleString()}
                     </div>
-                  )}
+                    {setCalculation.hasDiscount && (
+                      <div className="text-xs font-bold text-brand-accent">
+                        Save PKR {setCalculation.savings.toLocaleString()}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleProceedToSetAcquire}
-                  className="px-6 py-4 bg-brand-accent hover:bg-brand-bg text-white hover:text-brand-text text-xs font-bold uppercase tracking-wider border-2 border-brand-bg/30 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
-                >
-                  <span>Acquire Complete Set</span>
-                  <ArrowRight size={15} />
-                </button>
+                {onAddToCart && (
+                  <button
+                    type="button"
+                    onClick={handleProceedToSetAcquire}
+                    disabled={!isSetPurchasable}
+                    className={`px-6 py-4 text-xs font-bold uppercase tracking-wider border-2 border-brand-bg/30 transition-colors inline-flex items-center justify-center gap-2 shrink-0 ${
+                      !isSetPurchasable
+                        ? "bg-brand-bg/15 text-brand-bg/45 cursor-not-allowed"
+                        : addedSet
+                        ? "bg-emerald-600 text-white cursor-pointer"
+                        : "bg-brand-accent hover:bg-brand-bg text-white hover:text-brand-text cursor-pointer"
+                    }`}
+                  >
+                    <span>
+                      {addedSet
+                        ? "Complete Set Secured"
+                        : !isSetPurchasable
+                        ? "Set Currently Unavailable"
+                        : "Acquire Complete Set"}
+                    </span>
+                    <ArrowRight size={15} />
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -1894,6 +2068,79 @@ export default function ArtifactDetail({
                 variant="full"
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Size Guide Modal */}
+      {showSizeGuide && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowSizeGuide(false)}
+        >
+          <div
+            className="bg-brand-surface border-2 border-brand-text p-5 sm:p-6 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#050505]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center pb-3 mb-4 border-b-2 border-brand-text">
+              <h3 className="text-sm sm:text-base font-bold uppercase tracking-tight text-brand-text">
+                Heavyweight Archival Sizing Matrix
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSizeGuide(false)}
+                className="p-1 hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b-2 border-brand-text bg-brand-bg">
+                    <th className="p-2.5 font-bold uppercase">Size</th>
+                    <th className="p-2.5 font-bold uppercase">Chest (in)</th>
+                    <th className="p-2.5 font-bold uppercase">Length (in)</th>
+                    <th className="p-2.5 font-bold uppercase">Shoulder (in)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-brand-text/20">
+                  <tr>
+                    <td className="p-2.5 font-bold">S</td>
+                    <td className="p-2.5">21.0&quot;</td>
+                    <td className="p-2.5">27.0&quot;</td>
+                    <td className="p-2.5">19.5&quot;</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-bold">M</td>
+                    <td className="p-2.5">22.0&quot;</td>
+                    <td className="p-2.5">28.0&quot;</td>
+                    <td className="p-2.5">20.5&quot;</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-bold">L</td>
+                    <td className="p-2.5">23.0&quot;</td>
+                    <td className="p-2.5">29.0&quot;</td>
+                    <td className="p-2.5">21.5&quot;</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-bold">XL</td>
+                    <td className="p-2.5">24.0&quot;</td>
+                    <td className="p-2.5">30.0&quot;</td>
+                    <td className="p-2.5">22.5&quot;</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-bold">2XL</td>
+                    <td className="p-2.5">25.0&quot;</td>
+                    <td className="p-2.5">31.0&quot;</td>
+                    <td className="p-2.5">23.5&quot;</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-brand-text/70 mt-4 leading-relaxed">
+              Engineered with an authentic boxy drop-shoulder cut. Size down one step for a tailored profile.
+            </p>
           </div>
         </div>
       )}

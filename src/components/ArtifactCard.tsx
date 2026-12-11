@@ -568,7 +568,7 @@ export default function ArtifactCard({
                 if (specId) params.set("specimen", specId);
                 if (varId) params.set("variant", varId);
                 const q = params.toString();
-                navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
+                navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
               }
             }}
             className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"

@@ -155,7 +155,7 @@ export default function Breadcrumbs({
       return items;
     }
 
-    // 3. Artifact Specific Dossier (/artifact/:id)
+    // 3. Artifact Specific Inspection Dossier (/artifact/:id)
     if (pathname.startsWith("/artifact/")) {
       const parts = pathname.split("/").filter(Boolean);
       const artifactId = parts[1];

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { getCachedArtifacts, getCachedSpecimens } from "../lib/artifactService";
 
 // Global pointer tracking supporting touch, pointerdown, and click on all devices
 let globalClick = { 
@@ -420,15 +421,66 @@ export function TileOverlay({
   );
 }
 
-export function formatRouteName(pathname: string): string {
+export function formatRouteName(
+  pathname: string,
+  search: string = "",
+  transitionLabel?: string
+): string {
+  if (transitionLabel && transitionLabel.trim()) {
+    return transitionLabel.trim().toUpperCase();
+  }
   if (pathname === "/") return "HOME";
   if (pathname === "/artifacts") return "ALL ARTIFACTS";
   if (pathname.startsWith("/artifacts/")) {
     const cat = pathname.replace("/artifacts/", "").replace(/-/g, " ").toUpperCase();
     return cat || "ARTIFACTS";
   }
-  if (pathname.startsWith("/artifact/")) return "SPECIFICATION";
-  if (pathname.startsWith("/acquisitions/") || pathname.endsWith("/acquire")) return "ACQUISITION PROTOCOL";
+  if (pathname.startsWith("/artifact/")) {
+    const params = new URLSearchParams(search);
+    const specParam = params.get("specimen") || params.get("specimenId");
+    const varParam = params.get("variant") || params.get("variantId");
+
+    if (specParam) {
+      if (specParam.toLowerCase() === "central_artwork") {
+        return "CENTRAL ARTWORK";
+      }
+      const lowerSpec = specParam.toLowerCase().trim();
+      const matchedSpec = getCachedSpecimens().find(
+        (s) =>
+          s.id.toLowerCase() === lowerSpec ||
+          (s.sku && s.sku.toLowerCase() === lowerSpec)
+      );
+      if (matchedSpec?.medium) {
+        return matchedSpec.medium.toUpperCase();
+      }
+      // Fallback medium parsing from specimen slug
+      if (lowerSpec.includes("p-cap") || lowerSpec.includes("pcap")) return "P-CAP";
+      if (lowerSpec.includes("t-shirt") || lowerSpec.includes("tshirt") || lowerSpec.includes("tee")) return "T-SHIRT";
+      if (lowerSpec.includes("tote-bag") || lowerSpec.includes("tote")) return "TOTE BAG";
+      if (lowerSpec.includes("full-sleeve")) return "FULL SLEEVE";
+      if (lowerSpec.includes("sweatshirt")) return "SWEATSHIRT";
+      if (lowerSpec.includes("hoodie")) return "HOODIE";
+      if (lowerSpec.includes("mug")) return "MUG";
+      const lastSegment = specParam.split(/[_/]/).pop();
+      if (lastSegment) {
+        return lastSegment.replace(/-/g, " ").toUpperCase();
+      }
+    }
+
+    if (varParam) {
+      const lowerVar = varParam.toLowerCase().trim();
+      for (const art of getCachedArtifacts()) {
+        const foundVar = (art.variants || []).find(
+          (v) => v.id.toLowerCase() === lowerVar || (v.code && v.code.toLowerCase() === lowerVar)
+        );
+        if (foundVar) {
+          return (foundVar.name || foundVar.code || "VARIANT").toUpperCase();
+        }
+      }
+    }
+
+    return "SPECIFICATION";
+  }
   if (pathname.startsWith("/collection/")) {
     const col = pathname.replace("/collection/", "").replace(/-/g, " ").toUpperCase();
     return col || "COLLECTION";

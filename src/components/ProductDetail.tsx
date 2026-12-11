@@ -314,7 +314,7 @@ export default function ProductDetail({
     >
       {/* 1. TOP ARCHIVAL DOSSIER NAVIGATION BAR */}
       <header className="sticky top-14 sm:top-16 z-30 bg-brand-bg/95 backdrop-blur-md border-b-2 border-brand-text shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-4">
+        <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-4">
           
           {/* Left: Return action & Specimen Reference */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
@@ -431,7 +431,7 @@ export default function ProductDetail({
       {/* 2. OWNER ARCHIVIST CONTROLS (When Edit/Delete are provided) */}
       {(onEditProduct || onDeleteProduct) && (
         <div className="bg-brand-surface border-b-2 border-brand-text">
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2.5 flex items-center justify-between">
+          <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2 font-mono text-[10px] uppercase font-black tracking-widest text-brand-accent">
               <Sliders size={13} />
               <span>STUDIO ARCHIVIST CONTROLS // {product.productId || product.sku}</span>
@@ -461,7 +461,7 @@ export default function ProductDetail({
       )}
 
       {/* MAIN SPECIMEN DOSSIER BODY */}
-      <main className="max-w-7xl mx-auto px-6 sm:px-10 py-12 sm:py-16 space-y-24">
+      <main className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-16 space-y-24">
 
         {/* ============================================================
             SECTION 1: ARTIFACT IDENTIFICATION
@@ -1114,22 +1114,22 @@ export default function ProductDetail({
             <div className="pt-2 space-y-4">
               <button
                 type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  navigate(`/acquisitions/${product.productId || product.sku || product.id}`);
-                }}
-                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent text-white hover:bg-brand-text border-2 border-brand-text shadow-[6px_6px_0px_#050505] hover:shadow-[8px_8px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group"
+                onClick={handlePossess}
+                disabled={isSoldOut}
+                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent text-white hover:bg-brand-text border-2 border-brand-text shadow-[6px_6px_0px_#050505] hover:shadow-[8px_8px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <div className="flex flex-col text-left">
                   <span className="text-[10px] sm:text-xs font-bold text-white/80 uppercase tracking-widest">
                     ARCHIVAL PROTOCOL //
                   </span>
                   <span className="text-base sm:text-2xl font-black text-white uppercase tracking-wider">
-                    ACQUIRE SPECIMEN
+                    {added ? "SECURED TO POSSESSION" : "ACQUIRE SPECIMEN"}
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 bg-brand-text/30 px-4 py-3 border border-white/20 shrink-0 group-hover:bg-brand-accent transition-colors">
-                  <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">PROCEED TO SELECTION</span>
+                  <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">
+                    {added ? "OPENING LEDGER" : "ADD TO POSSESSION"}
+                  </span>
                   <ArrowRight size={22} className="group-hover:translate-x-1 transition-transform text-white" />
                 </div>
               </button>
@@ -1199,7 +1199,7 @@ export default function ProductDetail({
         <div
           className="fixed bottom-0 inset-x-0 z-50 bg-brand-bg/95 backdrop-blur-md border-t-2 border-brand-text p-3 sm:p-4 shadow-[0px_-4px_12px_rgba(0,0,0,0.15)]"
         >
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs font-black uppercase text-brand-accent hidden sm:inline">
                 ARTIFACT / {artifactNumber}
@@ -1228,13 +1228,10 @@ export default function ProductDetail({
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      soundManager.playClick();
-                      navigate(`/acquisitions/${product.productId || product.sku || product.id}`);
-                    }}
+                    onClick={handlePossess}
                     className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-accent text-white hover:bg-brand-text border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>ACQUIRE SPECIMEN</span>
+                    <span>{added ? "SECURED TO POSSESSION" : "ACQUIRE SPECIMEN"}</span>
                     <ArrowRight size={14} />
                   </button>
                 </>

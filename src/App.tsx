@@ -34,7 +34,9 @@ import CustomCursor from "./components/CustomCursor";
 import { TileOverlay, formatRouteName } from "./components/TileTransition";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { fetchCategories, deleteProductAndVariants, isProductLive, fetchProducts, getCachedProducts } from "./lib/productService";
-import { fetchArtifacts, fetchSpecimens } from "./lib/artifactService";
+import { fetchArtifacts, fetchSpecimens, getCachedSpecimens } from "./lib/artifactService";
+import { useSpecimenTrackingMap } from "./lib/specimenTrackingService";
+import { resolveDirectSpecimenCartItem, resolveLegacyProductCartItem } from "./lib/possessionHelper";
 import { trackReferralVisit, subscribeReferralSettings } from "./lib/referralService";
 import { soundManager } from "./lib/soundEffects";
 import ReferralNotification from "./components/ReferralNotification";
@@ -347,6 +349,7 @@ function StudioSubUrlRouteView({
 
 function StorefrontApp() {
   const { user, isOwner } = useAuth();
+  const trackingMap = useSpecimenTrackingMap();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -366,10 +369,11 @@ function StorefrontApp() {
     }
     if (prevLocationRef.current !== currentLocation) {
       prevLocationRef.current = currentLocation;
-      setDestinationName(formatRouteName(location.pathname));
+      const navState = location.state as { transitionLabel?: string } | null;
+      setDestinationName(formatRouteName(location.pathname, location.search, navState?.transitionLabel));
       setIsTransitioning(true);
     }
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, location.state]);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -619,13 +623,56 @@ function StorefrontApp() {
     navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
   };
 
-  const handleAcquireSelect = (productOrArtifact: any, specimenId?: string, variantId?: string) => {
-    const identifier = productOrArtifact.artifactId || productOrArtifact.productId || productOrArtifact.sku || productOrArtifact.id;
-    const params = new URLSearchParams();
-    if (specimenId) params.set("specimen", specimenId);
-    if (variantId) params.set("variant", variantId);
-    const q = params.toString();
-    navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
+  const handleAcquireSelect = async (productOrArtifact: any, specimenId?: string, variantId?: string) => {
+    const isArtifactEntity =
+      Array.isArray(productOrArtifact?.specimenIds) ||
+      Array.isArray(productOrArtifact?.variants) ||
+      Boolean(productOrArtifact?.artifactId);
+
+    if (isArtifactEntity) {
+      let cachedSpecs = getCachedSpecimens();
+      if (cachedSpecs.length === 0) {
+        try {
+          cachedSpecs = await fetchSpecimens();
+        } catch {}
+      }
+      const { cartItem } = resolveDirectSpecimenCartItem({
+        artifact: productOrArtifact,
+        specimens: cachedSpecs,
+        specimenId,
+        variantId,
+        trackingMap,
+        isOwner,
+      });
+      if (cartItem) {
+        soundManager.playAcquire(0.28);
+        handleAddToCart(cartItem);
+        return;
+      }
+    } else if (productOrArtifact) {
+      const { cartItem } = resolveLegacyProductCartItem({
+        product: productOrArtifact,
+        isOwner,
+      });
+      if (cartItem) {
+        soundManager.playAcquire(0.28);
+        handleAddToCart(cartItem);
+        return;
+      }
+    }
+
+    const identifier =
+      productOrArtifact?.artifactId ||
+      productOrArtifact?.productId ||
+      productOrArtifact?.sku ||
+      productOrArtifact?.id;
+    if (identifier) {
+      const params = new URLSearchParams();
+      if (specimenId) params.set("specimen", specimenId);
+      if (variantId) params.set("variant", variantId);
+      const q = params.toString();
+      navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
+    }
   };
 
   const handleOpenReferral = () => {
@@ -877,26 +924,11 @@ function StorefrontApp() {
             }
           />
 
-          {/* Direct Artifact Specification Dossier */}
+          {/* Direct Artifact Inspection Dossier */}
           <Route
             path="/artifact/:id"
             element={
               <ProductRouteHandler
-                mode="spec"
-                onAddToCart={handleAddToCart}
-                onOpenLedger={() => setIsCartOpen(true)}
-                onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
-                onProductDeleted={handleProductPublished}
-              />
-            }
-          />
-
-          {/* Dedicated Artifact Acquisition Protocol Suite */}
-          <Route
-            path="/acquisitions/:id"
-            element={
-              <ProductRouteHandler
-                mode="acquire"
                 onAddToCart={handleAddToCart}
                 onOpenLedger={() => setIsCartOpen(true)}
                 onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
@@ -905,10 +937,9 @@ function StorefrontApp() {
             }
           />
           <Route
-            path="/artifact/:id/acquire"
+            path="/artifact/:id/inspect"
             element={
               <ProductRouteHandler
-                mode="acquire"
                 onAddToCart={handleAddToCart}
                 onOpenLedger={() => setIsCartOpen(true)}
                 onEditProduct={isOwner ? handleEditProductFromDetail : undefined}

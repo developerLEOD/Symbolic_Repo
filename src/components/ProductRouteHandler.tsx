@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import ProductDetail from "./ProductDetail";
 import ArtifactDetail from "./ArtifactDetail";
-import ArtifactAcquisitionPage from "./ArtifactAcquisitionPage";
 import { Product, CartItem, Artifact, Specimen } from "../types";
 import { fetchProductBySlugOrId, deleteProductAndVariants } from "../lib/productService";
 import { 
@@ -14,7 +13,6 @@ import {
 import { useAuth } from "../lib/AuthContext";
 
 interface ProductRouteHandlerProps {
-  mode?: "spec" | "acquire";
   onAddToCart: (item: CartItem) => void;
   onOpenLedger: () => void;
   onEditProduct?: (id: string) => void;
@@ -22,17 +20,18 @@ interface ProductRouteHandlerProps {
 }
 
 export default function ProductRouteHandler({
-  mode,
   onAddToCart,
   onOpenLedger,
   onEditProduct,
   onProductDeleted
 }: ProductRouteHandlerProps) {
-  const { id } = useParams<{ id: string }>();
+  const { id, specimenId: pathSpecimenId } = useParams<{ id: string; specimenId?: string }>();
   const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const isAcquisitionPage = mode === "acquire" || location.pathname.endsWith("/acquire");
-  const querySpecimenId = searchParams.get("specimen") || searchParams.get("specimenId") || undefined;
+  const querySpecimenId =
+    pathSpecimenId ||
+    searchParams.get("specimen") ||
+    searchParams.get("specimenId") ||
+    undefined;
   const queryVariantId = searchParams.get("variant") || searchParams.get("variantId") || undefined;
   const navigate = useNavigate();
   const { isOwner } = useAuth();
@@ -224,25 +223,7 @@ export default function ProductRouteHandler({
     );
   }
 
-  // If user navigated to acquisition page (/acquisitions/:id or /artifact/:id/acquire)
-  if (isAcquisitionPage) {
-    const baseSpecRoute = `/artifact/${artifact ? (artifact.artifactId || artifact.id) : (product?.productId || product?.id)}`;
-    const specTargetRoute = queryVariantId ? `${baseSpecRoute}?variant=${encodeURIComponent(queryVariantId)}` : baseSpecRoute;
-    return (
-      <ArtifactAcquisitionPage
-        artifact={artifact}
-        specimens={specimens}
-        product={product}
-        initialSpecimenId={initialSpecimenId}
-        initialVariantId={queryVariantId}
-        onBackToSpec={() => navigate(specTargetRoute)}
-        onAddToCart={onAddToCart}
-        onOpenLedger={onOpenLedger}
-      />
-    );
-  }
-
-  // If we resolved an Artifact and its Specimens, display ArtifactDetail (Specification Page)
+  // If we resolved an Artifact and its Specimens, display ArtifactDetail (Inspection Page)
   if (artifact) {
     return (
       <ArtifactDetail
@@ -255,13 +236,6 @@ export default function ProductRouteHandler({
         onOpenLedger={onOpenLedger}
         onEditArtifact={isOwner && onEditProduct ? () => onEditProduct(artifact.id) : undefined}
         onDeleteArtifact={isOwner ? handleDeleteArtifact : undefined}
-        onAcquireClick={(specimenId, variantId) => {
-          const params = new URLSearchParams();
-          if (specimenId) params.set("specimen", specimenId);
-          if (variantId) params.set("variant", variantId);
-          const q = params.toString();
-          navigate(`/acquisitions/${artifact.artifactId || artifact.id}${q ? `?${q}` : ""}`);
-        }}
       />
     );
   }

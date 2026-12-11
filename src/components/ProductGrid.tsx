@@ -88,7 +88,7 @@ export default function ProductGrid({
       if (specimenId) params.set("specimen", specimenId);
       if (variantId) params.set("variant", variantId);
       const q = params.toString();
-      navigate(q ? `/acquisitions/${identifier}?${q}` : `/acquisitions/${identifier}`);
+      navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
     }
   }, [onAcquireClick, navigate]);
 
