@@ -35,6 +35,10 @@ import {
   getFriendDiscountPercentage
 } from "../lib/referralService";
 import { useAuth } from "../lib/AuthContext";
+import {
+  STANDARD_SHIPPING_FEE,
+  COMPLIMENTARY_SHIPPING_THRESHOLD,
+} from "../lib/financialValuation";
 
 interface OwnerReferralManagerProps {
   onNotify: (type: "success" | "error", message: string) => void;
@@ -155,8 +159,8 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
     : simRawDiscount;
   const isSimEligible = settings.isEnabled && (settings.minimumOrderAmount === 0 || simCartSubtotal >= settings.minimumOrderAmount);
   const simFinalDiscount = isSimEligible ? simCappedDiscount : 0;
-  const isComplimentarySimShipping = simCartSubtotal >= 15000;
-  const simShipping = simCartSubtotal > 0 ? (isComplimentarySimShipping ? 0 : 500) : 0;
+  const isComplimentarySimShipping = simCartSubtotal >= COMPLIMENTARY_SHIPPING_THRESHOLD;
+  const simShipping = simCartSubtotal > 0 ? (isComplimentarySimShipping ? 0 : STANDARD_SHIPPING_FEE) : 0;
   const simFinalTotal = Math.max(0, simCartSubtotal - simFinalDiscount + simShipping);
 
   // Aggregate stats
@@ -680,7 +684,7 @@ export default function OwnerReferralManager({ onNotify }: OwnerReferralManagerP
 
                 <div className="flex justify-between opacity-70">
                   <span>Archival Courier Dispatch</span>
-                  <span>{isComplimentarySimShipping ? "COMPLIMENTARY (Rs. 0)" : "Rs. 500"}</span>
+                  <span>{isComplimentarySimShipping ? "COMPLIMENTARY (Rs. 0)" : `Rs. ${STANDARD_SHIPPING_FEE.toLocaleString()}`}</span>
                 </div>
 
                 <div className="flex justify-between pt-2 border-t-2 border-brand-text text-sm font-black uppercase text-brand-text">

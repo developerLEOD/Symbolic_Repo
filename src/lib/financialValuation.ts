@@ -6,7 +6,7 @@
 import { PrivilegePassDiscountType, ReferralSettings } from "../types";
 
 export const COMPLIMENTARY_SHIPPING_THRESHOLD = 15000;
-export const STANDARD_SHIPPING_FEE = 500;
+export const STANDARD_SHIPPING_FEE = 300;
 
 export interface FinancialValuationItem {
   price: number | string;

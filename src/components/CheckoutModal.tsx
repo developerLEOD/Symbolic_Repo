@@ -1286,7 +1286,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           {valuation.isComplimentaryShipping ? (
                             <span className="text-emerald-700 font-black">COMPLIMENTARY</span>
                           ) : (
-                            "Rs. 500 PKR"
+                            `Rs. ${valuation.shippingFee.toLocaleString()} PKR`
                           )}
                         </span>
                       </label>
