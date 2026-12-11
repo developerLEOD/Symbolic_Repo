@@ -29,6 +29,7 @@ import { fetchProductVariantsCached, normalizeProductCategory, normalizeProductC
 import { soundManager } from "../lib/soundEffects";
 import { PRESET_SYMBOL_KNOWLEDGE } from "../lib/symbolKnowledge";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
+import SizeGuideModal from "./SizeGuideModal";
 import { motion, AnimatePresence } from "motion/react";
 
 interface ProductDetailProps {
@@ -1274,85 +1275,15 @@ export default function ProductDetail({
         </div>
       )}
 
-      {/* DETAILED SIZE CHART MODAL */}
-      {showSizeGuide && (
-        <div className="fixed inset-0 z-[110] bg-black/70 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
-          <div className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6 text-brand-text font-mono">
-            <div className="flex items-center justify-between border-b-2 border-brand-text pb-3">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-brand-accent block">
-                  TECHNICAL GRADING TABLE
-                </span>
-                <h3 className="text-xl font-black uppercase">GARMENT DIMENSIONS</h3>
-              </div>
-              <button 
-                type="button"
-                onClick={() => setShowSizeGuide(false)}
-                className="p-1 border border-brand-text hover:bg-brand-text hover:text-white transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse border border-brand-text">
-                <thead>
-                  <tr className="bg-brand-text text-brand-bg uppercase">
-                    <th className="p-2 border border-brand-text">SIZE</th>
-                    <th className="p-2 border border-brand-text">CHEST (PIT-TO-PIT)</th>
-                    <th className="p-2 border border-brand-text">LENGTH</th>
-                    <th className="p-2 border border-brand-text">SHOULDER</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-text">
-                  <tr>
-                    <td className="p-2 font-black border border-brand-text">S</td>
-                    <td className="p-2 border border-brand-text">56 cm / 22"</td>
-                    <td className="p-2 border border-brand-text">70 cm / 27.5"</td>
-                    <td className="p-2 border border-brand-text">52 cm / 20.5"</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2 font-black border border-brand-text">M</td>
-                    <td className="p-2 border border-brand-text">59 cm / 23.2"</td>
-                    <td className="p-2 border border-brand-text">72 cm / 28.3"</td>
-                    <td className="p-2 border border-brand-text">54 cm / 21.2"</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2 font-black border border-brand-text">L</td>
-                    <td className="p-2 border border-brand-text">62 cm / 24.4"</td>
-                    <td className="p-2 border border-brand-text">74 cm / 29.1"</td>
-                    <td className="p-2 border border-brand-text">56 cm / 22"</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2 font-black border border-brand-text">XL</td>
-                    <td className="p-2 border border-brand-text">65 cm / 25.6"</td>
-                    <td className="p-2 border border-brand-text">76 cm / 30"</td>
-                    <td className="p-2 border border-brand-text">58 cm / 22.8"</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2 font-black border border-brand-text">2XL</td>
-                    <td className="p-2 border border-brand-text">68 cm / 26.8"</td>
-                    <td className="p-2 border border-brand-text">78 cm / 30.7"</td>
-                    <td className="p-2 border border-brand-text">60 cm / 23.6"</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <p className="text-[10px] uppercase text-brand-text/70 leading-relaxed">
-              *All measurements are taken flat. Designed for a relaxed architectural boxy fit. Take your normal size for the intended drape, or size down for a slimmer silhouette.
-            </p>
-
-            <button
-              type="button"
-              onClick={() => setShowSizeGuide(false)}
-              className="w-full py-2.5 font-mono text-xs font-black uppercase bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text transition-colors cursor-pointer"
-            >
-              CLOSE DIMENSION MATRIX
-            </button>
-          </div>
-        </div>
-      )}
+      {/* DETAILED INTERACTIVE SIZE CHART MODAL */}
+      <SizeGuideModal
+        isOpen={showSizeGuide}
+        onClose={() => setShowSizeGuide(false)}
+        initialMedium={product.medium || product.name}
+        selectedSize={selectedOptions.Size}
+        availableSizes={product.availableSizes}
+        onSelectSize={(sz) => setSelectedOptions((prev) => ({ ...prev, Size: sz }))}
+      />
 
       {/* DELETE CONFIRMATION MODAL */}
       {showDeleteModal && (

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Check, MessageCircle } from "lucide-react";
+import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Check, MessageCircle, Ruler } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { CartItem, ProductVariant, ReferralSettings } from "../types";
 import { soundManager } from "../lib/soundEffects";
@@ -7,6 +7,7 @@ import { fetchProductVariantsCached, STUDIO_FALLBACK_IMAGE } from "../lib/produc
 import { calculateFinancialValuation } from "../lib/financialValuation";
 import { subscribeReferralSettings, validateReferralCode } from "../lib/referralService";
 import { buildWhatsAppCartInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
+import SizeGuideModal from "./SizeGuideModal";
 
 interface CartProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export default function Cart({
     discountPercentage: number;
     message?: string;
   } | null>(null);
+  const [sizeGuideState, setSizeGuideState] = useState<{ item: CartItem; medium: string } | null>(null);
   const cartContainerRef = useRef<HTMLDivElement>(null);
 
   // Synced single-source-of-truth financial valuation
@@ -119,13 +121,13 @@ export default function Cart({
   // Keyboard shortcut listener: ESC to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape" && isOpen && !sizeGuideState) {
         onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, sizeGuideState, onClose]);
 
   // Derive monumental artifact number and identifier
   const getArtifactCode = (item: CartItem, index: number): string => {
@@ -191,6 +193,7 @@ export default function Cart({
   };
 
   return (
+    <>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -454,8 +457,24 @@ export default function Cart({
                             {/* Interactive Size / Variant Switcher (if wearable or variants exist) */}
                             {sizeOptions.length > 0 && (
                               <div className="pt-0.5">
-                                <div className="text-[8px] uppercase font-bold text-brand-text/50 mb-1">
-                                  SWITCH SIZE / FIT:
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <span className="text-[8px] uppercase font-bold text-brand-text/50">
+                                    SWITCH SIZE / FIT:
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundManager.playClick(0.05);
+                                      setSizeGuideState({
+                                        item,
+                                        medium: item.medium || item.name,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 text-[8.5px] font-bold uppercase text-brand-text/70 hover:text-brand-accent underline underline-offset-2 cursor-pointer"
+                                  >
+                                    <Ruler size={10} />
+                                    <span>Size Guide</span>
+                                  </button>
                                 </div>
                                 <div className="flex flex-wrap gap-1">
                                   {sizeOptions.map((size) => {
@@ -671,5 +690,16 @@ export default function Cart({
         </>
       )}
     </AnimatePresence>
+
+    {sizeGuideState && (
+      <SizeGuideModal
+        isOpen={Boolean(sizeGuideState)}
+        onClose={() => setSizeGuideState(null)}
+        initialMedium={sizeGuideState.medium}
+        selectedSize={sizeGuideState.item.options?.Size || sizeGuideState.item.options?.size}
+        onSelectSize={(sz) => handleSelectOption(sizeGuideState.item, "Size", sz)}
+      />
+    )}
+    </>
   );
 }

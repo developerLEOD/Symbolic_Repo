@@ -28,6 +28,7 @@ import { useAuth } from "../lib/AuthContext";
 import { motion } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
+import SizeGuideModal from "./SizeGuideModal";
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
 import {
   formatDeadlineDate,
@@ -1540,19 +1541,17 @@ export default function ArtifactDetail({
                                 {activeSpecimen.availableSizes.length}{" "}
                                 {activeSpecimen.availableSizes.length === 1 ? "Option" : "Options"}
                               </span>
-                              {activeSpecimen.mediumCategory === "wear" && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    soundManager.playClick(0.05);
-                                    setShowSizeGuide(true);
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-brand-text/70 hover:text-brand-accent underline underline-offset-4 cursor-pointer"
-                                >
-                                  <Ruler size={12} />
-                                  <span>Size Guide</span>
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playClick(0.05);
+                                  setShowSizeGuide(true);
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-brand-text/70 hover:text-brand-accent underline underline-offset-4 cursor-pointer"
+                              >
+                                <Ruler size={12} />
+                                <span>Size Guide</span>
+                              </button>
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -2072,78 +2071,15 @@ export default function ArtifactDetail({
         </div>
       )}
 
-      {/* Size Guide Modal */}
-      {showSizeGuide && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowSizeGuide(false)}
-        >
-          <div
-            className="bg-brand-surface border-2 border-brand-text p-5 sm:p-6 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#050505]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center pb-3 mb-4 border-b-2 border-brand-text">
-              <h3 className="text-sm sm:text-base font-bold uppercase tracking-tight text-brand-text">
-                Heavyweight Archival Sizing Matrix
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowSizeGuide(false)}
-                className="p-1 hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs tabular-nums">
-                <thead>
-                  <tr className="border-b-2 border-brand-text bg-brand-bg">
-                    <th className="p-2.5 font-bold uppercase">Size</th>
-                    <th className="p-2.5 font-bold uppercase">Chest (in)</th>
-                    <th className="p-2.5 font-bold uppercase">Length (in)</th>
-                    <th className="p-2.5 font-bold uppercase">Shoulder (in)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-text/20">
-                  <tr>
-                    <td className="p-2.5 font-bold">S</td>
-                    <td className="p-2.5">21.0&quot;</td>
-                    <td className="p-2.5">27.0&quot;</td>
-                    <td className="p-2.5">19.5&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">M</td>
-                    <td className="p-2.5">22.0&quot;</td>
-                    <td className="p-2.5">28.0&quot;</td>
-                    <td className="p-2.5">20.5&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">L</td>
-                    <td className="p-2.5">23.0&quot;</td>
-                    <td className="p-2.5">29.0&quot;</td>
-                    <td className="p-2.5">21.5&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">XL</td>
-                    <td className="p-2.5">24.0&quot;</td>
-                    <td className="p-2.5">30.0&quot;</td>
-                    <td className="p-2.5">22.5&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">2XL</td>
-                    <td className="p-2.5">25.0&quot;</td>
-                    <td className="p-2.5">31.0&quot;</td>
-                    <td className="p-2.5">23.5&quot;</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-brand-text/70 mt-4 leading-relaxed">
-              Engineered with an authentic boxy drop-shoulder cut. Size down one step for a tailored profile.
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Interactive Specimen Size Guide Modal */}
+      <SizeGuideModal
+        isOpen={showSizeGuide}
+        onClose={() => setShowSizeGuide(false)}
+        initialMedium={activeSpecimen?.medium}
+        selectedSize={selectedSizePreview}
+        availableSizes={activeSpecimen?.availableSizes}
+        onSelectSize={(sz) => setSelectedSizePreview(sz)}
+      />
     </div>
   );
 }
