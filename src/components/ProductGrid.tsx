@@ -321,131 +321,132 @@ export default function ProductGrid({
         onBackToHome={handleBackToHome}
       />
 
-      <div className="px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 space-y-8">
+      <div className="px-3 sm:px-8 lg:px-12 xl:px-16 py-4 sm:py-10 space-y-3 sm:space-y-7">
         {/* 1. CLEAN ARCHITECTURAL HEADER */}
-        <div className="border-b-2 border-brand-text pb-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-block w-2.5 h-2.5 rounded-none bg-brand-accent"></span>
-              <span className="font-mono text-[9.5px] font-black uppercase tracking-widest text-brand-accent bg-brand-accent/10 px-3 py-1 rounded-none border border-brand-accent/30">
-                {selectedCollection === "be-palestine" ? "COLLECTION FALASTEEN" : selectedCollection === "be-symbolic" ? "COLLECTION BE SYMBOLIC" : "PERMANENT ARCHIVE"}
-              </span>
+        <div className="border-b sm:border-b-2 border-brand-text pb-3 sm:pb-5 space-y-2.5 sm:space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2.5 sm:gap-4">
+            <div className="space-y-1 sm:space-y-2">
+              <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono font-black uppercase tracking-widest text-brand-accent">
+                <span>
+                  {selectedCollection === "be-palestine"
+                    ? "COLLECTION FALASTEEN"
+                    : selectedCollection === "be-symbolic"
+                      ? "COLLECTION BE SYMBOLIC"
+                      : "PERMANENT ARCHIVE"}
+                </span>
+                <span aria-hidden="true" className="text-brand-text/30">·</span>
+                <span className="text-brand-text/65 tabular-nums">
+                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS · {totalSpecimensCount} SPECIMENS
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between sm:justify-start gap-2.5 flex-wrap">
+                <h2 className="text-xl sm:text-4xl lg:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
+                  THE COLLECTION
+                </h2>
+                <span className="sm:hidden font-mono text-[10px] font-bold text-brand-text/65 uppercase tracking-wider tabular-nums whitespace-nowrap">
+                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS · {totalSpecimensCount} SPECIMENS
+                </span>
+              </div>
             </div>
-            <div className="flex items-baseline gap-3 flex-wrap">
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                THE COLLECTION
-              </h2>
-              <span className="font-mono text-xs font-bold text-brand-text/70 uppercase tracking-widest bg-brand-surface/90 px-3 py-1 rounded-none border border-brand-text/25">
-                [{totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS // {totalSpecimensCount} SPECIMENS]
-              </span>
+
+            {/* Perspective View Switcher */}
+            <div className="grid grid-cols-3 sm:inline-flex p-0.5 sm:p-1 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] sm:shadow-[4px_4px_0px_#050505] gap-0.5 sm:gap-1 shrink-0">
+              <button
+                id="view-mode-exhibition-btn"
+                type="button"
+                onClick={() => {
+                  soundManager.playToggle(0.06);
+                  setViewMode("exhibition");
+                }}
+                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                  viewMode === "exhibition"
+                    ? "bg-brand-text text-brand-bg"
+                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                }`}
+                title="Exhibition View: Curated interactive overlapping artifacts showcase"
+                aria-label="Switch to Exhibition View"
+              >
+                <LayoutGrid size={12} className="shrink-0" />
+                <span>EXHIBITION</span>
+              </button>
+              <button
+                id="view-mode-cards-btn"
+                type="button"
+                onClick={() => {
+                  soundManager.playToggle(0.06);
+                  setViewMode("grid");
+                }}
+                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                  viewMode === "grid"
+                    ? "bg-brand-text text-brand-bg"
+                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                }`}
+                title="Cards View: Clean structured catalogue grid"
+                aria-label="Switch to Cards Grid View"
+              >
+                <Grid size={12} className="shrink-0" />
+                <span>CARDS</span>
+              </button>
+              <button
+                id="view-mode-ledger-btn"
+                type="button"
+                onClick={() => {
+                  soundManager.playToggle(0.06);
+                  setViewMode("ledger");
+                }}
+                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                  viewMode === "ledger"
+                    ? "bg-brand-text text-brand-bg"
+                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                }`}
+                title="Ledger View: Technical inventory specification table"
+                aria-label="Switch to Registry Ledger View"
+              >
+                <List size={12} className="shrink-0" />
+                <span>LEDGER</span>
+              </button>
             </div>
           </div>
 
-          {/* Perspective View Switcher */}
-          <div className="inline-flex p-1 border-[2.5px] border-brand-text bg-brand-surface shadow-[4px_4px_0px_#050505] gap-1 shrink-0">
-            <button
-              id="view-mode-exhibition-btn"
-              type="button"
-              onClick={() => {
-                soundManager.playToggle(0.06);
-                setViewMode("exhibition");
-              }}
-              className={`px-3.5 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer select-none ${
-                viewMode === "exhibition"
-                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                  : "bg-transparent text-brand-text hover:bg-brand-text/10"
-              }`}
-              title="Exhibition View: Curated interactive overlapping artifacts showcase"
-              aria-label="Switch to Exhibition View"
-            >
-              <LayoutGrid size={13} className="shrink-0" />
-              <span>EXHIBITION</span>
-            </button>
-            <button
-              id="view-mode-cards-btn"
-              type="button"
-              onClick={() => {
-                soundManager.playToggle(0.06);
-                setViewMode("grid");
-              }}
-              className={`px-3.5 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer select-none ${
-                viewMode === "grid"
-                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                  : "bg-transparent text-brand-text hover:bg-brand-text/10"
-              }`}
-              title="Cards View: Clean structured catalogue grid"
-              aria-label="Switch to Cards Grid View"
-            >
-              <Grid size={13} className="shrink-0" />
-              <span>CARDS</span>
-            </button>
-            <button
-              id="view-mode-ledger-btn"
-              type="button"
-              onClick={() => {
-                soundManager.playToggle(0.06);
-                setViewMode("ledger");
-              }}
-              className={`px-3.5 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer select-none ${
-                viewMode === "ledger"
-                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                  : "bg-transparent text-brand-text hover:bg-brand-text/10"
-              }`}
-              title="Ledger View: Technical inventory specification table"
-              aria-label="Switch to Registry Ledger View"
-            >
-              <List size={13} className="shrink-0" />
-              <span>LEDGER</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text p-4 rounded-none shadow-[4px_4px_0px_#050505] max-w-2xl relative">
-          <span className="absolute -top-1.5 -left-1.5 font-mono text-[9px] font-black text-brand-text select-none pointer-events-none">+</span>
-          <span className="absolute -top-1.5 -right-1.5 font-mono text-[9px] font-black text-brand-text select-none pointer-events-none">+</span>
-          <p className="font-space-grotesk text-xs sm:text-sm text-brand-text/95 normal-case leading-relaxed font-bold">
+          <p className="hidden sm:block font-space-grotesk text-sm text-brand-text/80 leading-relaxed max-w-2xl">
             Master artworks featuring their central graphic inscription, materialized across separate physical specimens.
           </p>
         </div>
-      </div>
 
-      {/* 2. MEDIUMS & COLLECTION FILTERS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-brand-text/20">
-        {/* Primary Medium Tabs (Wear, Carry, Headwear, Vessels) as Capsule Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[9px] font-black uppercase tracking-widest text-brand-text/60 mr-1">
-            MEDIUMS //
-          </span>
-          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 border-[2.5px] border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505]">
-            {mediums.map((item) => {
-              const isSelected = activeMedium === item.id;
-              return (
-                <button
-                  key={item.id ?? "all"}
-                  type="button"
-                  onClick={() => {
-                    soundManager.playClick(0.08);
-                    if (onCategoryChange) onCategoryChange(item.id);
-                  }}
-                  className={`px-3.5 sm:px-4 py-1.5 rounded-full text-[10px] font-mono font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                      : "bg-transparent text-brand-text hover:bg-brand-text/10"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+        {/* 2. MEDIUMS & COLLECTION FILTERS — Single-line Horizontal Rails on Mobile */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-4 pb-2.5 sm:pb-4 border-b border-brand-text/20">
+          {/* Primary Medium Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-0.5 sm:pb-0">
+            <span className="hidden sm:inline font-mono text-[9px] font-black uppercase tracking-widest text-brand-text/60 shrink-0">
+              MEDIUMS //
+            </span>
+            <div className="inline-flex items-center gap-1 sm:p-1 sm:border-2 sm:border-brand-text sm:bg-brand-surface sm:shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
+              {mediums.map((item) => {
+                const isSelected = activeMedium === item.id;
+                return (
+                  <button
+                    key={item.id ?? "all"}
+                    type="button"
+                    onClick={() => {
+                      soundManager.playClick(0.08);
+                      if (onCategoryChange) onCategoryChange(item.id);
+                    }}
+                    className={`px-2.5 sm:px-3.5 py-1.5 text-[9.5px] sm:text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center whitespace-nowrap shrink-0 border sm:border-0 ${
+                      isSelected
+                        ? "bg-brand-text text-brand-bg border-brand-text"
+                        : "bg-brand-surface sm:bg-transparent text-brand-text border-brand-text/25 hover:bg-brand-text/10"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Ethos Collections & Availability */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Collection switcher */}
-            <div className="inline-flex items-center gap-1 p-1 border-[2.5px] border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505]">
+          {/* Ethos Collections & Availability */}
+          <div className="flex items-center gap-1.5 sm:gap-3 overflow-x-auto hide-scrollbar pb-0.5 sm:pb-0">
+            <div className="inline-flex items-center gap-1 sm:p-1 sm:border-2 sm:border-brand-text sm:bg-brand-surface sm:shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
               {ethosCollections.map((col) => {
                 const isSelected = selectedCollection === col.id;
                 return (
@@ -456,10 +457,10 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       setSelectedCollection(col.id);
                     }}
-                    className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[9px] sm:text-[10px] font-mono font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1.5 text-[9px] sm:text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 border sm:border-0 ${
                       isSelected
-                        ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
-                        : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                        ? "bg-brand-text text-brand-bg border-brand-text"
+                        : "bg-brand-surface sm:bg-transparent text-brand-text border-brand-text/25 hover:bg-brand-text/10"
                     }`}
                   >
                     {col.label}
@@ -476,28 +477,19 @@ export default function ProductGrid({
                 soundManager.playToggle(0.06);
                 setInStockOnly(!inStockOnly);
               }}
-              className={`px-3.5 py-1.5 rounded-full border-2 border-brand-text font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 shadow-[3px_3px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505] select-none ${
-                inStockOnly 
-                  ? "bg-brand-accent text-white shadow-[2px_2px_0px_#050505]" 
+              className={`px-2.5 sm:px-3.5 py-1.5 border border-brand-text/40 sm:border-2 sm:border-brand-text font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 sm:shadow-[3px_3px_0px_#050505] whitespace-nowrap shrink-0 select-none ${
+                inStockOnly
+                  ? "bg-brand-accent text-white border-brand-text"
                   : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
               }`}
               title="Filter by availability: toggle between showing all items or only artifacts currently in stock"
               aria-pressed={inStockOnly}
               aria-label="Filter artifacts in stock only"
             >
-              <span className={`w-2 h-2 rounded-none border border-black/30 transition-colors ${inStockOnly ? "bg-white animate-pulse" : "bg-brand-accent"}`} />
-              <span>AVAILABLE ONLY</span>
-              {inStockOnly && (
-                <span className="text-[8.5px] opacity-80 border-l border-white/40 pl-1.5 font-bold">
-                  [ACTIVE]
-                </span>
-              )}
+              <span>IN STOCK ONLY</span>
             </button>
           </div>
         </div>
-
-
-      </div>
 
       {/* 3. ARTIFACTS DISPLAY: EXHIBITION, CARDS, OR ARCHIVAL LEDGER */}
       {filteredArtifacts.length === 0 ? (

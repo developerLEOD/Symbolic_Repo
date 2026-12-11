@@ -225,10 +225,10 @@ export default function ArtifactCard({
         transition: { duration: 0.12, ease: "easeOut" },
       }}
       ref={cardRef}
-      className={`group artifact-card cursor-pointer rounded-none border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-4 transform-gpu will-change-transform ${
+      className={`group artifact-card cursor-pointer rounded-none border-2 sm:border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-3 sm:p-4 transform-gpu will-change-transform ${
         isHovered
           ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#050505] -translate-x-[1px] -translate-y-[1px]"
-          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
+          : "border-brand-text bg-brand-surface shadow-[4px_4px_0px_#050505] sm:shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
       } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]`}
       data-product-card="true"
       data-artifact-card="true"
@@ -271,42 +271,26 @@ export default function ArtifactCard({
       <span className="absolute -bottom-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none group-hover:text-brand-accent transition-colors">+</span>
 
       {/* Top Identification Header */}
-      <div className="flex items-center justify-between border-b-2 border-brand-text pb-2 mb-3">
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text bg-brand-text/10 px-2.5 py-0.5 border border-brand-text/40">
-            ARTIFACT {artifactNum}
-          </span>
-          <span className="font-mono text-[8px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5">
-            {artifact.collectionName?.toUpperCase() || "CANONICAL"}
-          </span>
+      <div className="flex items-center justify-between border-b sm:border-b-2 border-brand-text pb-1.5 sm:pb-2 mb-2 sm:mb-3 text-[9px] font-mono font-black uppercase">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-brand-text/75 tabular-nums">#{artifactNum}</span>
+          <span className="hidden sm:inline text-brand-text/30">·</span>
+          <span className="text-brand-text truncate">{artifact.collectionName || "CANONICAL"}</span>
         </div>
 
-        <div className="flex items-center gap-1 font-mono text-[8.5px] font-black uppercase bg-brand-accent/10 text-brand-accent px-2.5 py-0.5 border border-brand-accent/30">
-          {isDraft ? (
-            <>
-              <Clock size={10} />
-              <span>DRAFT</span>
-            </>
-          ) : isComingSoon ? (
-            <>
-              <Clock size={10} />
-              <span>COMING SOON</span>
-            </>
-          ) : (
-            <>
-              <Layers size={10} />
-              <span>
-                {activeVariant
-                  ? `${grantedEntries.length} GRANTED`
-                  : `${specimenCount} ${specimenCount === 1 ? "SPECIMEN" : "SPECIMENS"}`}
-              </span>
-            </>
-          )}
-        </div>
+        <span className="text-[8.5px] font-black uppercase text-brand-accent shrink-0">
+          {isDraft
+            ? "DRAFT"
+            : isComingSoon
+              ? "COMING SOON"
+              : activeVariant
+                ? `${grantedEntries.length} GRANTED`
+                : `${specimenCount} SPECIMENS`}
+        </span>
       </div>
 
-      {/* Central Visual Graphic + Stacked Variant Thumbnail Corners (Fanned out on hover if variants exist) */}
-      <div className="w-full flex items-center justify-center mb-3 h-[272px] sm:h-[282px]">
+      {/* Central Visual Graphic + Stacked Variant Thumbnail Corners */}
+      <div className="w-full flex items-center justify-center mb-2 sm:mb-3 h-[230px] sm:h-[282px]">
         <div style={canvasFrameStyle} className="relative h-full max-h-full">
           <ArtifactVariantThumbnailStack
             artifact={artifact}
@@ -461,36 +445,42 @@ export default function ArtifactCard({
               cleanCopy(artifact.concept) ||
               cleanCopy(artifact.symbolicTagline);
             return summary ? (
-              <p className="text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
+              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
                 {summary}
               </p>
             ) : null;
           })()}
         </div>
 
-        {/* Real-time Availability Banner ONLY when an Artifact Variant is active */}
+        {/* Real-time Availability Banner ONLY when an Artifact Variant is active on tablet+ */}
         {activeVariant && (
-          <VariantAvailabilityBanner
-            artifact={artifact}
-            variant={activeVariant}
-            trackingMap={trackingMap}
-            grantedSpecimenCount={grantedEntries.length}
-            onReturnToMain={() => handleSelectVariant(null)}
-            compact
-          />
+          <div className="hidden sm:block">
+            <VariantAvailabilityBanner
+              artifact={artifact}
+              variant={activeVariant}
+              trackingMap={trackingMap}
+              grantedSpecimenCount={grantedEntries.length}
+              onReturnToMain={() => handleSelectVariant(null)}
+              compact
+            />
+          </div>
         )}
 
-        {/* Specimen Chips (Filtered strictly to granted variant images when Variant active!) */}
+        {/* Horizontally Stacked Specimen Previews (Frameless + Organic Rotations) */}
         {grantedEntries.length > 0 && (
-          <div className="border-t border-brand-text/20 pt-2">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[7.5px] font-mono font-black uppercase text-brand-text/60">
-                {activeVariant ? `VARIANT SPECIMENS (${grantedEntries.length})` : `SEPARATE SPECIMENS (${grantedEntries.length})`}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {grantedEntries.slice(0, 4).map(({ specimen: spec, images: specImgs }) => {
+          <div className="border-t border-brand-text/20 pt-1">
+            <div className="flex items-center overflow-x-auto hide-scrollbar py-2.5 px-1.5 snap-x">
+              {grantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
                 const isPinned = selectedSpecimenId === spec.id;
+                const offsets = [
+                  { y: -2, rotate: -4 },
+                  { y: 3, rotate: 3.1 },
+                  { y: -2, rotate: -2.4 },
+                  { y: 4, rotate: 4.2 },
+                  { y: -3, rotate: -3.2 },
+                  { y: 2, rotate: 2.5 },
+                ];
+                const offset = offsets[sIdx % offsets.length];
                 return (
                   <button
                     key={spec.id}
@@ -500,18 +490,34 @@ export default function ArtifactCard({
                       soundManager.playToggle(0.06);
                       setSelectedSpecimenId((prev) => (prev === spec.id ? null : spec.id));
                     }}
-                    className={`px-1.5 py-0.5 border font-mono text-[8px] font-black uppercase flex items-center gap-1 cursor-pointer transition-colors ${
-                      isPinned
-                        ? "bg-brand-accent text-white border-brand-text"
-                        : "bg-brand-bg text-brand-text border-brand-text/50 hover:border-brand-accent"
-                    }`}
+                    style={{
+                      marginLeft: sIdx === 0 ? "0px" : "-12px",
+                      transform: isPinned
+                        ? "translateY(-4px) rotate(0deg) scale(1.06)"
+                        : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
+                      zIndex: isPinned ? 40 : 10 + sIdx,
+                    }}
+                    className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                   >
                     <img
                       src={specImgs[0] || baseGraphic}
                       alt={spec.medium}
-                      className="w-3.5 h-3.5 object-cover border border-current shrink-0"
+                      referrerPolicy="no-referrer"
+                      className={`h-[48px] w-[58px] object-contain bg-brand-bg p-0.5 block object-cover border-[1.5px] transition-all ${
+                        isPinned
+                          ? "border-brand-accent shadow-[3px_3px_0px_#ff4500]"
+                          : "border-brand-text shadow-[2px_2px_0px_#050505]"
+                      }`}
                     />
-                    <span className="truncate max-w-[75px]">{spec.medium}</span>
+                    <span
+                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1px_1px_0px_#050505] truncate max-w-[68px] ${
+                        isPinned
+                          ? "bg-brand-accent text-white"
+                          : "bg-brand-text text-brand-bg"
+                      }`}
+                    >
+                      {spec.medium}
+                    </span>
                   </button>
                 );
               })}
@@ -521,7 +527,7 @@ export default function ArtifactCard({
 
         {/* Complete Set Acquisition Teaser */}
         {setCalculation.hasDiscount && setCalculation.setPrice > 0 && !activeVariant && (
-          <div className="bg-brand-accent/5 border border-brand-accent/30 p-1.5 flex items-center justify-between font-mono text-[8px]">
+          <div className="hidden sm:flex bg-brand-accent/5 border border-brand-accent/30 p-1.5 items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent" />
               <span>COMPLETE SET ({setCalculation.specimenCount} SPECIMENS):</span>
@@ -531,7 +537,7 @@ export default function ArtifactCard({
         )}
 
         {/* Action Buttons */}
-        <div className="border-t-2 border-brand-text pt-2 flex items-stretch gap-2">
+        <div className="border-t sm:border-t-2 border-brand-text pt-2 flex items-stretch gap-2">
           <button
             type="button"
             data-action="true"
@@ -540,9 +546,12 @@ export default function ArtifactCard({
               soundManager.playClick();
               onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
             }}
-            className="flex-1 flex items-center justify-between gap-1 py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
+            className="flex-1 flex items-center justify-between gap-1 py-2 sm:py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] sm:text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
           >
-            <span className="truncate">
+            <span className="truncate sm:hidden">
+              {activeSpecimen ? activeSpecimen.medium.toUpperCase() : "EXPLORE"}
+            </span>
+            <span className="truncate hidden sm:inline">
               {activeSpecimen
                 ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
                 : activeVariant

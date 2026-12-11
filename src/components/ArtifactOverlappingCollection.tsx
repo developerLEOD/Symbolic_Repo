@@ -79,6 +79,16 @@ const SPECIMEN_OFFSETS = [
   { y: 12, rotate: 0.8 },
 ];
 
+const MINI_STACK_OFFSETS = [
+  { y: -3, rotate: -4.2 },
+  { y: 4, rotate: 3.1 },
+  { y: -2, rotate: -2.6 },
+  { y: 5, rotate: 4.4 },
+  { y: -4, rotate: -3.5 },
+  { y: 3, rotate: 2.4 },
+  { y: -2, rotate: 3.7 },
+];
+
 function stripGenericArtifactPlaceholder(value?: string, artifactName?: string): string {
   const trimmed = (value || "").trim();
   if (!trimmed) return "";
@@ -814,18 +824,20 @@ export default function ArtifactOverlappingCollection({
       mobileEffectiveSpecs.find((s) => s.id === mobileSelectedSpecId) || null;
 
     return (
-      <div className="w-full select-none py-2 space-y-4">
-        {/* Mobile Header Bar */}
-        <div className="px-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 bg-brand-accent inline-block" />
-            <span className="font-mono text-[9px] font-black uppercase tracking-wider text-brand-text">
-              ARTIFACT {String(activeMobileIdx + 1).padStart(2, "0")} /{" "}
-              {String(displayItems.length).padStart(2, "0")}
+      <div className="w-full select-none py-1 space-y-2.5">
+        {/* Compact Mobile Header Bar */}
+        <div className="px-3 flex items-center justify-between text-[9.5px] font-mono font-bold uppercase tracking-wider text-brand-text/75">
+          <div className="flex items-center gap-2 tabular-nums">
+            <span className="text-brand-accent font-black">
+              {String(activeMobileIdx + 1).padStart(2, "0")} / {String(displayItems.length).padStart(2, "0")}
+            </span>
+            <span aria-hidden="true" className="text-brand-text/30">·</span>
+            <span className="text-brand-text font-black truncate max-w-[160px]">
+              {activeMobileItem.name}
             </span>
           </div>
-          <span className="font-mono text-[8.5px] font-black uppercase bg-brand-text text-brand-bg px-2 py-0.5">
-            {activeMobileItem.collectionName?.toUpperCase() || "CANONICAL"}
+          <span className="text-[9px] font-black uppercase text-brand-text/60 shrink-0">
+            {activeMobileItem.collectionName || "CANONICAL"}
           </span>
         </div>
 
@@ -833,7 +845,7 @@ export default function ArtifactOverlappingCollection({
         <div
           ref={mobileContainerRef}
           onScroll={handleMobileScroll}
-          className="w-full flex items-center gap-5 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-6 py-6"
+          className="w-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-4 py-2"
         >
           {displayItems.map((item, idx) => {
             const isCurrent = activeMobileIdx === idx;
@@ -878,7 +890,7 @@ export default function ArtifactOverlappingCollection({
                       height: `${mobileFrameSize.height}px`,
                     }}
                     className={`bg-white border-3 border-brand-text overflow-hidden ${
-                      isCurrent ? "shadow-[8px_8px_0px_#050505] ring-2 ring-brand-accent" : "shadow-[3px_3px_0px_#050505]"
+                      isCurrent ? "shadow-[6px_6px_0px_#050505] ring-2 ring-brand-accent" : "shadow-[3px_3px_0px_#050505]"
                     }`}
                   >
                     <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="exhibition" />
@@ -909,47 +921,18 @@ export default function ArtifactOverlappingCollection({
                           />
                         )}
 
-                        {/* Top Accession Tag */}
-                        <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 flex-wrap">
-                          <span className="font-mono text-[8px] font-black bg-brand-surface text-brand-text px-1.5 py-0.5 border border-brand-text">
-                            {item.artifactId}
-                          </span>
-                          {cardVariant && (
-                            <span className="font-mono text-[7.5px] font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text">
-                              {cardVariant.code || cardVariant.name}
+                        {/* Clean Corner Tag */}
+                        {(itemActiveSpec || cardVariant) && (
+                          <div className="absolute top-2 left-2 z-10">
+                            <span className="font-mono text-[8px] font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text">
+                              {itemActiveSpec ? itemActiveSpec.medium : cardVariant?.code || cardVariant?.name}
                             </span>
-                          )}
-                          {itemActiveSpec && (
-                            <span className="font-mono text-[7.5px] font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text">
-                              {itemActiveSpec.medium}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Top Mode Badge */}
-                        <div className="absolute top-2.5 right-2.5 z-10">
-                          <span
-                            className={`font-mono text-[7.5px] font-black uppercase px-1.5 py-0.5 border ${
-                              itemActiveSpec || cardVariant
-                                ? "bg-brand-accent text-white border-brand-text"
-                                : item.variants.length > 0
-                                  ? "bg-brand-surface text-brand-text border-brand-accent"
-                                  : "bg-brand-surface/90 text-brand-text/75 border-brand-text/50"
-                            }`}
-                          >
-                            {itemActiveSpec
-                              ? "SPECIMEN"
-                              : cardVariant
-                                ? "VARIANT"
-                                : item.variants.length > 0
-                                  ? `GRAPHIC · +${item.variants.length} VAR`
-                                  : "CENTRAL GRAPHIC"}
-                          </span>
-                        </div>
+                          </div>
+                        )}
 
                         {/* Inscription */}
                         {(cardVariant?.inscription || item.inscription) && (
-                          <div className="absolute bottom-2.5 left-2.5 z-10 bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505]">
+                          <div className="absolute bottom-2 left-2 z-10 bg-brand-bg/95 border border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505]">
                             <span className="font-serif text-sm font-black text-brand-accent leading-none" dir="rtl">
                               {(cardVariant?.inscription || item.inscription || "").startsWith("#")
                                 ? cardVariant?.inscription || item.inscription
@@ -966,26 +949,15 @@ export default function ArtifactOverlappingCollection({
           })}
         </div>
 
-        {/* Mobile Curatorial Dossier & Variant / Specimen Selectors */}
+        {/* Clean Compact Mobile Variant & Specimen Rail */}
         {activeMobileItem && (!activeMobileItem.isComingSoon || isOwner) && (
-          <div className="mx-4 p-4 bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#050505] space-y-3 font-mono">
-            {/* Header */}
-            <div className="flex items-center justify-between text-[8.5px] text-brand-accent font-black uppercase tracking-widest border-b-2 border-brand-text pb-1.5">
-              <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
-                ARTIFACT // {String(activeMobileIdx + 1).padStart(2, "0")}
-                {activeMobileItem.isDraft && " [DRAFT]"}
-                {activeMobileItem.isComingSoon && " [COMING SOON]"}
-              </span>
-              <span className="text-brand-text/70">{activeMobileItem.artifactId}</span>
-            </div>
-
-            {/* Name */}
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-base font-black uppercase tracking-tight text-brand-text">
-                # {activeMobileItem.name}
+          <div className="mx-3 p-3 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text shadow-[4px_4px_0px_#050505] space-y-2.5 font-mono">
+            {/* Minimal Title Row */}
+            <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-brand-text/20">
+              <h3 className="text-sm font-black uppercase tracking-tight text-brand-text truncate">
+                {activeMobileItem.name}
               </h3>
-              <span className="text-[9px] font-black text-brand-accent uppercase tracking-wider">
+              <span className="text-[9px] font-bold text-brand-accent uppercase tracking-wider shrink-0">
                 {activeMobileSpecimen
                   ? activeMobileSpecimen.medium
                   : activeMobileVariant
@@ -994,27 +966,15 @@ export default function ArtifactOverlappingCollection({
               </span>
             </div>
 
-            {(activeMobileItem.concept || activeMobileItem.symbolicTagline) && (
-              <p className="text-[10px] font-bold text-brand-text/80 uppercase tracking-wide border-l-2 border-brand-accent pl-2">
-                {activeMobileItem.concept || activeMobileItem.symbolicTagline}
-              </p>
-            )}
-
             {activeMobileItem.isComingSoon && !isOwner ? (
-              <div className="border-t border-brand-text/20 pt-2.5 space-y-2">
-                <div className="bg-white border-2 border-brand-text p-3 flex items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <span className="text-[8px] font-black uppercase tracking-widest text-[#ff4500] flex items-center gap-1">
-                      <Clock size={10} />
-                      <span>PRE-LAUNCH ANNOUNCEMENT</span>
-                    </span>
-                    <p className="text-[10px] font-bold text-black uppercase">
-                      {activeMobileItem.launchAnnouncement ||
-                        `${formatArtifactSequenceLabel(activeMobileItem.rawEntity, activeMobileIdx)} launching soon.`}
-                    </p>
-                  </div>
-                  <span className="shrink-0 px-2 py-1 bg-[#ff4500] text-white text-[8px] font-black uppercase">
-                    COMING SOON!
+              <div className="space-y-2">
+                <div className="bg-white border border-brand-text p-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[9.5px] font-bold text-black uppercase truncate">
+                    {activeMobileItem.launchAnnouncement ||
+                      `${formatArtifactSequenceLabel(activeMobileItem.rawEntity, activeMobileIdx)} launching soon.`}
+                  </span>
+                  <span className="shrink-0 px-2 py-0.5 bg-[#ff4500] text-white text-[8px] font-black uppercase">
+                    SOON
                   </span>
                 </div>
 
@@ -1024,46 +984,66 @@ export default function ArtifactOverlappingCollection({
                     soundManager.playClick(0.14);
                     onProductClick(activeMobileItem.rawEntity);
                   }}
-                  className="w-full py-3 px-3 bg-brand-text hover:bg-brand-accent text-brand-bg hover:text-white text-[10.5px] sm:text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="w-full py-2.5 px-3 bg-brand-text hover:bg-brand-accent text-brand-bg hover:text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <span>EXPLORE LAUNCH ANNOUNCEMENT</span>
-                  <MoveRight size={13} className="shrink-0" />
+                  <span>PREVIEW DROP</span>
+                  <MoveRight size={12} className="shrink-0" />
                 </button>
               </div>
             ) : (
               <>
-                {/* Variant Switcher Strip (ONLY rendered when Artifact actually has variants!) */}
+                {/* Horizontally Stacked Variant Previews (Frameless + Organic Rotations) */}
                 {!mobileMaskComingSoon && activeMobileItem.variants.length > 0 && (
-                  <div className="border-t border-brand-text/20 pt-2.5 space-y-2">
-                    <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-wider text-brand-text/65">
-                      <span>LIMITED VARIANTS ({activeMobileItem.variants.length})</span>
-                      <span>TAP TO STACK OVER MAIN</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-brand-text/60">
+                      <span>VARIANTS ({activeMobileItem.variants.length + 1})</span>
                     </div>
 
-                    <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundManager.playToggle(0.06);
-                          handleSelectVariant(activeMobileItem, null);
-                        }}
-                        className={`shrink-0 px-2.5 py-1.5 border text-[8.5px] font-black uppercase flex items-center gap-1.5 cursor-pointer ${
-                          !activeMobileVariant
-                            ? "bg-brand-text text-brand-bg border-brand-text"
-                            : "bg-brand-bg text-brand-text border-brand-text/50"
-                        }`}
-                      >
-                        <img
-                          src={activeMobileItem.graphic}
-                          alt="Main"
-                          className="w-5 h-5 object-cover border border-current shrink-0"
-                        />
-                        <span>MAIN // 00</span>
-                      </button>
+                    <div className="flex items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      {(() => {
+                        const isMainActive = !activeMobileVariant;
+                        const mainOffset = MINI_STACK_OFFSETS[0];
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playToggle(0.06);
+                              handleSelectVariant(activeMobileItem, null);
+                            }}
+                            style={{
+                              transform: isMainActive
+                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                : `translateY(${mainOffset.y}px) rotate(${mainOffset.rotate}deg)`,
+                              zIndex: isMainActive ? 40 : 10,
+                            }}
+                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                          >
+                            <img
+                              src={activeMobileItem.graphic}
+                              alt="Main"
+                              referrerPolicy="no-referrer"
+                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                isMainActive
+                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                  : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                              }`}
+                            />
+                            <span
+                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[82px] ${
+                                isMainActive
+                                  ? "bg-brand-accent text-white"
+                                  : "bg-brand-text text-brand-bg"
+                              }`}
+                            >
+                              MAIN
+                            </span>
+                          </button>
+                        );
+                      })()}
 
                       {activeMobileItem.variants.map((variant, vIdx) => {
                         const isSelectedVar = activeMobileVariant?.id === variant.id;
-                        const vAvail = getArtifactVariantAvailabilityState(variant, trackingMap, nowMs);
+                        const offset = MINI_STACK_OFFSETS[(vIdx + 1) % MINI_STACK_OFFSETS.length];
                         return (
                           <button
                             key={variant.id}
@@ -1072,100 +1052,107 @@ export default function ArtifactOverlappingCollection({
                               soundManager.playToggle(0.08);
                               handleSelectVariant(activeMobileItem, variant.id);
                             }}
-                            className={`shrink-0 px-2.5 py-1.5 border text-left flex items-center gap-2 cursor-pointer ${
-                              isSelectedVar
-                                ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#050505]"
-                                : "bg-brand-bg text-brand-text border-brand-text/50"
-                            }`}
+                            style={{
+                              marginLeft: "-14px",
+                              transform: isSelectedVar
+                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
+                              zIndex: isSelectedVar ? 40 : 11 + vIdx,
+                            }}
+                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                           >
                             <img
                               src={variant.thumbnail || activeMobileItem.graphic}
                               alt={variant.name}
-                              className="w-6 h-6 object-cover border border-current shrink-0"
+                              referrerPolicy="no-referrer"
+                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                isSelectedVar
+                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                  : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                              }`}
                             />
-                            <div className="min-w-0">
-                              <div className="text-[8.5px] font-black uppercase truncate max-w-[110px]">
-                                {variant.code || `0${vIdx + 1}`} · {variant.name}
-                              </div>
-                              <div
-                                className={`text-[7px] font-bold uppercase tabular-nums ${
-                                  isSelectedVar ? "text-white/90" : "text-brand-text/65"
-                                }`}
-                              >
-                                {vAvail.badgeText}
-                              </div>
-                            </div>
+                            <span
+                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[86px] ${
+                                isSelectedVar
+                                  ? "bg-brand-accent text-white"
+                                  : "bg-brand-text text-brand-bg"
+                              }`}
+                            >
+                              {variant.name || variant.code || `VAR ${vIdx + 1}`}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-
-                    {activeMobileVariant && (
-                      <VariantAvailabilityBanner
-                        artifact={activeMobileItem}
-                        variant={activeMobileVariant}
-                        trackingMap={trackingMap}
-                        grantedSpecimenCount={mobileGrantedEntries.length}
-                        onReturnToMain={() => handleSelectVariant(activeMobileItem, null)}
-                        compact
-                      />
-                    )}
                   </div>
                 )}
 
-                {/* Specimen Satellites Strip (Filtered to granted variant images when variant active!) */}
-                <div className="border-t border-brand-text/20 pt-2.5 space-y-2">
-                  <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-wider text-brand-text/65">
-                    <span>
-                      {activeMobileVariant
-                        ? `VARIANT SPECIMENS (${mobileGrantedEntries.length} GRANTED)`
-                        : `SEPARATE SPECIMENS (${mobileGrantedEntries.length})`}
-                    </span>
+                {/* Horizontally Stacked Specimen Previews (Frameless + Organic Rotations) */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-brand-text/60">
+                    <span>SPECIMENS ({mobileGrantedEntries.length})</span>
                     {activeMobileSpecimen && (
                       <button
                         type="button"
                         onClick={() => handleSelectSpecimen(activeMobileItem.id, null)}
-                        className="text-brand-accent underline cursor-pointer"
+                        className="text-brand-accent underline cursor-pointer text-[8.5px] font-bold uppercase"
                       >
-                        VIEW {activeMobileVariant ? "VARIANT ARTWORK" : "CENTRAL GRAPHIC"}
+                        SHOW ARTWORK
                       </button>
                     )}
                   </div>
 
                   {mobileGrantedEntries.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }) => {
+                    <div className="flex items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
                         const isPinned = mobileSelectedSpecId === spec.id;
+                        const offset = MINI_STACK_OFFSETS[sIdx % MINI_STACK_OFFSETS.length];
                         return (
                           <button
                             key={spec.id}
                             type="button"
                             onClick={() => handleSelectSpecimen(activeMobileItem.id, spec.id)}
-                            className={`px-2 py-1 border text-[8.5px] font-black uppercase flex items-center gap-1.5 cursor-pointer transition-colors ${
-                              isPinned
-                                ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#050505]"
-                                : "bg-brand-bg text-brand-text border-brand-text hover:border-brand-accent"
-                            }`}
+                            style={{
+                              marginLeft: sIdx === 0 ? "0px" : "-15px",
+                              transform: isPinned
+                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
+                              zIndex: isPinned ? 40 : 10 + sIdx,
+                            }}
+                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                           >
                             <img
                               src={specImgs[0] || mobileBaseThumb}
                               alt={spec.medium}
-                              className="w-4 h-4 object-cover border border-current shrink-0"
+                              referrerPolicy="no-referrer"
+                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                isPinned
+                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                  : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                              }`}
                             />
-                            <span>{spec.medium}</span>
+                            <span
+                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[84px] ${
+                                isPinned
+                                  ? "bg-brand-accent text-white"
+                                  : "bg-brand-text text-brand-bg"
+                              }`}
+                            >
+                              {spec.medium}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
                   ) : (
-                    <p className="text-[8.5px] font-bold uppercase text-brand-text/55">
-                      No physical specimens granted images for this variant yet.
+                    <p className="text-[9px] font-bold uppercase text-brand-text/55">
+                      No specimens in this edition.
                     </p>
                   )}
                 </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 mt-2">
+                {/* Compact Single-Row Actions */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -1176,16 +1163,12 @@ export default function ArtifactOverlappingCollection({
                         activeMobileVariant?.id
                       );
                     }}
-                    className="flex-1 min-w-[180px] py-3 px-3 bg-brand-text hover:bg-brand-bg text-brand-bg hover:text-brand-text text-[10.5px] sm:text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="py-2.5 px-2.5 bg-brand-text hover:bg-brand-bg text-brand-bg hover:text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
-                    <span>
-                      {activeMobileSpecimen
-                        ? `OPEN ${activeMobileSpecimen.medium.toUpperCase()} DOSSIER`
-                        : activeMobileVariant
-                          ? `EXPLORE ${activeMobileVariant.name.toUpperCase()}`
-                          : "EXPLORE ARTIFACT & SPECIMENS"}
+                    <span className="truncate">
+                      {activeMobileSpecimen ? activeMobileSpecimen.medium.toUpperCase() : "EXPLORE"}
                     </span>
-                    <MoveRight size={13} className="shrink-0" />
+                    <MoveRight size={12} className="shrink-0" />
                   </button>
 
                   <button
@@ -1198,9 +1181,9 @@ export default function ArtifactOverlappingCollection({
                         activeMobileVariant?.id
                       );
                     }}
-                    className="shrink-0 py-3 px-4 bg-brand-accent hover:bg-brand-text text-white text-[10.5px] sm:text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="py-2.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
-                    <ShoppingBag size={13} className="shrink-0" />
+                    <ShoppingBag size={12} className="shrink-0" />
                     <span>ACQUIRE</span>
                   </button>
                 </div>

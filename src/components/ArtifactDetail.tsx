@@ -680,12 +680,12 @@ export default function ArtifactDetail({
         </div>
       </div>
 
-      <main className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 pt-6 sm:pt-10">
+      <main className="w-full max-w-none px-3 sm:px-8 lg:px-12 xl:px-16 pt-4 sm:pt-10">
         {/* ─── 1. IMMEDIATE ABOVE-THE-FOLD ASYMMETRIC CURATORIAL STAGE & DOSSIER ─── */}
-        <section ref={stageRef} aria-label="Artifact Exhibition Stage" className="pb-12 border-b-2 border-brand-text">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
+        <section ref={stageRef} aria-label="Artifact Exhibition Stage" className="pb-8 sm:pb-12 border-b-2 border-brand-text">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 xl:gap-12 items-start">
             {/* LEFT STAGE (6 Cols · Sticky on Desktop): Hero Canvas + Multi-Angle + Showroom Catalogue Strip */}
-            <div className="lg:col-span-6 lg:sticky lg:top-28 space-y-6">
+            <div className="lg:col-span-6 lg:sticky lg:top-28 space-y-4 sm:space-y-6">
               {/* Primary Framed Canvas — Single Sculptural Neo-Brutalist Elevation */}
               <div className="relative">
                 {/* Tactile stacked back-layer peek ONLY when variants exist & viewing central/variant graphic */}
@@ -843,28 +843,127 @@ export default function ArtifactDetail({
                 </div>
               )}
 
-              {/* SHOWROOM CATALOGUE — Tight Architectural Contact Rail Bounded to Stage Width */}
+              {/* SHOWROOM CATALOGUE — Horizontal Rail on Mobile, Grid on Desktop */}
               {!maskAsComingSoon &&
                 (childSpecimens.length > 0 || cleanText(artifact.graphic) || activeVariant) && (
-                  <div className="pt-2">
-                    <div className="flex items-baseline justify-between gap-3 border-b-2 border-brand-text pb-2 mb-3">
+                  <div className="pt-1 sm:pt-2">
+                    <div className="flex items-baseline justify-between gap-3 border-b border-brand-text/30 sm:border-b-2 sm:border-brand-text pb-1.5 sm:pb-2 mb-2.5 sm:mb-3">
                       <div className="flex items-baseline gap-2.5">
-                        <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                        <h2 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
                           Showroom Catalogue
                         </h2>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-brand-accent tabular-nums">
+                        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-brand-accent tabular-nums">
                           {String(
                             childSpecimens.length + (activeVariant?.thumbnail || artifact.graphic ? 1 : 0)
                           ).padStart(2, "0")}{" "}
                           Exhibits
                         </span>
                       </div>
-                      <span className="text-[11px] text-brand-text/55 truncate">
+                      <span className="hidden sm:inline text-[11px] text-brand-text/55 truncate">
                         {activeVariant ? `Granted in ${activeVariant.name}` : "Select specimen or artwork"}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {/* Mobile (< 640px): Frameless Rotated Stacked Horizontal Specimen Rail */}
+                    <div className="flex sm:hidden items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      {(() => {
+                        const stackOffsets = [
+                          { y: -3, rotate: -4.2 },
+                          { y: 4, rotate: 3.1 },
+                          { y: -2, rotate: -2.6 },
+                          { y: 5, rotate: 4.4 },
+                          { y: -4, rotate: -3.5 },
+                          { y: 3, rotate: 2.4 },
+                        ];
+                        const hasArtThumb = Boolean(activeVariant?.thumbnail || artifact.graphic);
+                        return (
+                          <>
+                            {hasArtThumb && (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectSpecimen("central_artwork")}
+                                style={{
+                                  transform: isViewingArtwork
+                                    ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                    : `translateY(${stackOffsets[0].y}px) rotate(${stackOffsets[0].rotate}deg)`,
+                                  zIndex: isViewingArtwork ? 40 : 10,
+                                }}
+                                className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                              >
+                                <img
+                                  src={activeVariant?.thumbnail || artifact.graphic}
+                                  alt={activeVariant ? `${artifact.name} — ${activeVariant.name}` : artifact.name}
+                                  referrerPolicy="no-referrer"
+                                  className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                    isViewingArtwork
+                                      ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                      : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                                  }`}
+                                  loading="lazy"
+                                />
+                                <span
+                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[84px] ${
+                                    isViewingArtwork
+                                      ? "bg-brand-accent text-white"
+                                      : "bg-brand-text text-brand-bg"
+                                  }`}
+                                >
+                                  {activeVariant ? activeVariant.name : "Artwork"}
+                                </span>
+                              </button>
+                            )}
+
+                            {childSpecimens.map((spec, idx) => {
+                              const isSelected = !isViewingArtwork && spec.id === activeSpecimen?.id;
+                              const specImg =
+                                spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg";
+                              const offIdx = hasArtThumb ? idx + 1 : idx;
+                              const off = stackOffsets[offIdx % stackOffsets.length];
+
+                              return (
+                                <button
+                                  key={`mob-cat-${spec.id}`}
+                                  type="button"
+                                  onClick={() => handleSelectSpecimen(spec.id)}
+                                  style={{
+                                    marginLeft: offIdx === 0 ? "0px" : "-14px",
+                                    transform: isSelected
+                                      ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                      : `translateY(${off.y}px) rotate(${off.rotate}deg)`,
+                                    zIndex: isSelected ? 40 : 10 + offIdx,
+                                  }}
+                                  className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                                >
+                                  <img
+                                    src={specImg}
+                                    alt={getSpecimenDisplayTitle(spec)}
+                                    referrerPolicy="no-referrer"
+                                    className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                      isSelected
+                                        ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                        : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                                    }`}
+                                    loading="lazy"
+                                  />
+                                  <span
+                                    className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[84px] ${
+                                      isSelected
+                                        ? "bg-brand-accent text-white"
+                                        : "bg-brand-text text-brand-bg"
+                                    }`}
+                                  >
+                                    {getSpecimenDisplayTitle(spec)}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Desktop (>= 640px): Structured Architectural Grid */}
+                    <div className="hidden sm:grid sm:grid-cols-4 gap-2">
                       {/* Exhibit 00: Central / Variant Graphic */}
                       {(activeVariant?.thumbnail || artifact.graphic) && (
                         <button
@@ -983,9 +1082,9 @@ export default function ArtifactDetail({
             </div>
 
             {/* RIGHT EDITORIAL DOSSIER (6 Cols): Monolith Header + Variants Folio + Active Specification Ledger */}
-            <div className="lg:col-span-6 space-y-8">
+            <div className="lg:col-span-6 space-y-6 sm:space-y-8">
               {/* Architectural Title Block + Inline Typographic Inscription */}
-              <header className="space-y-4 pb-6 border-b-2 border-brand-text">
+              <header className="space-y-3 sm:space-y-4 pb-4 sm:pb-6 border-b-2 border-brand-text">
                 {artifactMetadataLine.length > 0 && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold uppercase tracking-[0.14em] text-brand-text/60">
                     {artifactMetadataLine.map((item, idx) => (
@@ -1078,19 +1177,118 @@ export default function ArtifactDetail({
                 )}
               </header>
 
-              {/* ARTIFACT EDITIONS & VARIANTS — Tactile Layered Folio Selector (Integrated, Zero Boxy Shelf Void) */}
+              {/* ARTIFACT EDITIONS & VARIANTS — Horizontal Preview Rail on Mobile, Layered Folio Grid on Desktop */}
               {!maskAsComingSoon && artifactVariants.length > 0 && (
-                <section aria-label="Artifact Editions and Variants" className="space-y-3">
+                <section aria-label="Artifact Editions and Variants" className="space-y-2.5 sm:space-y-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                    <h2 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
                       Editions &amp; Variants ({String(artifactVariants.length + 1).padStart(2, "0")})
                     </h2>
-                    <span className="text-[11px] text-brand-text/55">
+                    <span className="hidden sm:inline text-[11px] text-brand-text/55">
                       Each edition curates its granted specimens
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Mobile (< 640px): Frameless Rotated Stacked Variant Rail */}
+                  <div className="flex sm:hidden items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                    {(() => {
+                      const stackOffsets = [
+                        { y: -3, rotate: -4.2 },
+                        { y: 4, rotate: 3.1 },
+                        { y: -2, rotate: -2.6 },
+                        { y: 5, rotate: 4.4 },
+                        { y: -4, rotate: -3.5 },
+                      ];
+                      const isMainActive = !activeVariant;
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playToggle(0.06);
+                              setActiveVariantId(null);
+                              setActiveSpecimenId("central_artwork");
+                              syncInspectionUrl("central_artwork", null);
+                            }}
+                            style={{
+                              transform: isMainActive
+                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                : `translateY(${stackOffsets[0].y}px) rotate(${stackOffsets[0].rotate}deg)`,
+                              zIndex: isMainActive ? 40 : 10,
+                            }}
+                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                          >
+                            <img
+                              src={artifact.graphic || "/Logo_NoName.jpg"}
+                              alt={`${artifact.name} Main Edition`}
+                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                isMainActive
+                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                  : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                              }`}
+                            />
+                            <span
+                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[82px] ${
+                                isMainActive
+                                  ? "bg-brand-accent text-white"
+                                  : "bg-brand-text text-brand-bg"
+                              }`}
+                            >
+                              MAIN
+                            </span>
+                          </button>
+
+                          {artifactVariants.map((variant, vIdx) => {
+                            const isSelectedVar = activeVariant?.id === variant.id;
+                            const offset = stackOffsets[(vIdx + 1) % stackOffsets.length];
+                            return (
+                              <button
+                                key={`mob-var-${variant.id}`}
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playToggle(0.08);
+                                  setActiveVariantId(variant.id);
+                                  setActiveSpecimenId("central_artwork");
+                                  setActiveImageIndex(0);
+                                  syncInspectionUrl("central_artwork", variant.id);
+                                }}
+                                style={{
+                                  marginLeft: "-14px",
+                                  transform: isSelectedVar
+                                    ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                    : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
+                                  zIndex: isSelectedVar ? 40 : 11 + vIdx,
+                                }}
+                                className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                              >
+                                <img
+                                  src={variant.thumbnail || artifact.graphic || "/Logo_NoName.jpg"}
+                                  alt={variant.name}
+                                  className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                                    isSelectedVar
+                                      ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                                      : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                                  }`}
+                                />
+                                <span
+                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[86px] ${
+                                    isSelectedVar
+                                      ? "bg-brand-accent text-white"
+                                      : "bg-brand-text text-brand-bg"
+                                  }`}
+                                >
+                                  {variant.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Desktop (>= 640px): Tactile Layered Folio Grid */}
+                  <div className="hidden sm:grid sm:grid-cols-2 gap-3">
                     {/* Main Edition Folio Plate */}
                     <button
                       type="button"
