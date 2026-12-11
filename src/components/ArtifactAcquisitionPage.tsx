@@ -1,29 +1,28 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { 
-  ArrowLeft, 
-  Check, 
-  Minus, 
-  Plus, 
-  Box, 
-  Layers, 
-  ShieldCheck, 
-  Truck, 
-  Ruler, 
-  X, 
-  ArrowRight, 
-  Share2, 
+import {
+  ArrowLeft,
+  Check,
+  Minus,
+  Plus,
+  Box,
+  Layers,
+  ShieldCheck,
+  Truck,
+  Ruler,
+  X,
+  ArrowRight,
+  Share2,
   ShoppingBag,
-  ChevronRight,
   MessageCircle,
-  Clock
+  Clock,
 } from "lucide-react";
-import { Artifact, Specimen, CartItem, Product, ProductVariant } from "../types";
+import { Artifact, Specimen, CartItem, Product } from "../types";
 import {
   calculateArtifactSetPrice,
   getSpecimenArchitectureSpecs,
   isArtifactComingSoon,
-  formatArtifactSequenceLabel
+  formatArtifactSequenceLabel,
 } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -39,7 +38,7 @@ import {
   getVariantAvailabilityState,
   getVariantDifferentiators,
   resolveVariantRule,
-  useRealtimeNow
+  useRealtimeNow,
 } from "../lib/variantAvailability";
 
 interface ArtifactAcquisitionPageProps {
@@ -61,7 +60,7 @@ export default function ArtifactAcquisitionPage({
   initialVariantId,
   onBackToSpec,
   onAddToCart,
-  onOpenLedger
+  onOpenLedger,
 }: ArtifactAcquisitionPageProps) {
   const { isOwner } = useAuth();
   const trackingMap = useSpecimenTrackingMap();
@@ -88,12 +87,12 @@ export default function ArtifactAcquisitionPage({
     ? artifactVariants.find((v) => v.id === selectedVariantId) || null
     : null;
 
-  // All raw child specimens for the active artifact
-  const rawChildSpecimens = artifact 
-    ? specimens.filter(s => 
-        s.parentArtifactId === artifact.id || 
-        s.parentArtifactId === artifact.artifactId ||
-        artifact.specimenIds?.includes(s.id)
+  const rawChildSpecimens = artifact
+    ? specimens.filter(
+        (s) =>
+          s.parentArtifactId === artifact.id ||
+          s.parentArtifactId === artifact.artifactId ||
+          artifact.specimenIds?.includes(s.id)
       )
     : [];
 
@@ -110,14 +109,12 @@ export default function ArtifactAcquisitionPage({
     artifactVariants.some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd));
   const nowMs = useRealtimeNow(Boolean(artifact) && hasAnyReleaseWindow);
 
-  // Acquisition mode: "individual" or "set"
-  const [acquisitionMode, setAcquisitionMode] = useState<"individual" | "set">(() => 
+  const [acquisitionMode, setAcquisitionMode] = useState<"individual" | "set">(() =>
     queryMode === "set" ? "set" : "individual"
   );
 
-  // Selected specimen for individual configuration
   const [selectedSpecimenId, setSelectedSpecimenId] = useState<string>(() => {
-    if (querySpecimen && childSpecimens.some(s => s.id === querySpecimen)) {
+    if (querySpecimen && childSpecimens.some((s) => s.id === querySpecimen)) {
       return querySpecimen;
     }
     return childSpecimens[0]?.id || "";
@@ -137,7 +134,7 @@ export default function ArtifactAcquisitionPage({
     }
   }, [queryMode]);
 
-  const activeSpecimen = childSpecimens.find(s => s.id === selectedSpecimenId) || childSpecimens[0];
+  const activeSpecimen = childSpecimens.find((s) => s.id === selectedSpecimenId) || childSpecimens[0];
   const activeAvailability = activeSpecimen
     ? getVariantAvailabilityState(activeSpecimen, trackingMap, nowMs)
     : null;
@@ -147,34 +144,29 @@ export default function ArtifactAcquisitionPage({
   const activeDifferentiators = activeVariant
     ? getArtifactVariantDifferentiators(activeVariant, artifact)
     : activeSpecimen
-      ? getVariantDifferentiators(activeSpecimen, artifact)
-      : [];
+    ? getVariantDifferentiators(activeSpecimen, artifact)
+    : [];
   const specimenCapQty = activeAvailability
     ? Math.max(1, activeAvailability.remainingQuantity || (activeAvailability.hasReleaseWindow ? 10 : 1))
     : 1;
-  const variantCapQty = activeVariantAvailability && activeVariantAvailability.totalLimit > 0
-    ? Math.max(1, activeVariantAvailability.remainingQuantity)
-    : specimenCapQty;
+  const variantCapQty =
+    activeVariantAvailability && activeVariantAvailability.totalLimit > 0
+      ? Math.max(1, activeVariantAvailability.remainingQuantity)
+      : specimenCapQty;
   const maxSelectableQty = activeVariant
     ? Math.max(1, Math.min(specimenCapQty, variantCapQty))
     : specimenCapQty;
 
-  // Options for active specimen
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-
-  // Set acquisition options
   const [setWearableSize, setSetWearableSize] = useState<string>("L");
-
-  // State feedback
   const [addedIndividual, setAddedIndividual] = useState(false);
   const [addedSet, setAddedSet] = useState(false);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Sync size & color whenever selected specimen changes
   useEffect(() => {
     if (activeSpecimen) {
       if (activeSpecimen.availableSizes && activeSpecimen.availableSizes.length > 0) {
@@ -198,7 +190,6 @@ export default function ArtifactAcquisitionPage({
     setQuantity((q) => Math.max(1, Math.min(q, maxSelectableQty)));
   }, [maxSelectableQty]);
 
-  // Fallback support for legacy Product
   const [legacySelectedOptions, setLegacySelectedOptions] = useState<{ [key: string]: string }>({});
   const [legacyQuantity, setLegacyQuantity] = useState(1);
   const [legacyAdded, setLegacyAdded] = useState(false);
@@ -216,31 +207,40 @@ export default function ArtifactAcquisitionPage({
     }
   }, [product, artifact]);
 
-  // Calculation for complete set bundle
-  const setCalculation = artifact 
+  const setCalculation = artifact
     ? calculateArtifactSetPrice(artifact, childSpecimens)
-    : { availableSpecimens: [], individualTotal: 0, setPrice: 0, savings: 0, discountPercent: 0, specimenCount: 0, hasDiscount: false };
+    : {
+        availableSpecimens: [],
+        individualTotal: 0,
+        setPrice: 0,
+        savings: 0,
+        discountPercent: 0,
+        specimenCount: 0,
+        hasDiscount: false,
+      };
 
   const setBlockedSpecimen = setCalculation.availableSpecimens.find(
     (s) => !getVariantAvailabilityState(s, trackingMap, nowMs).isPurchasable
   );
   const isSetPurchasable = setCalculation.availableSpecimens.length > 0 && !setBlockedSpecimen;
 
-  // Specimen images (respecting active variant)
   const displayImages = activeSpecimen?.images?.length
     ? activeSpecimen.images
     : activeVariant?.thumbnail
-      ? [activeVariant.thumbnail]
-      : (artifact?.images?.length ? artifact.images : [artifact?.graphic || product?.graphic || "/Logo_NoName.jpg"]);
+    ? [activeVariant.thumbnail]
+    : artifact?.images?.length
+    ? artifact.images
+    : [artifact?.graphic || product?.graphic || "/Logo_NoName.jpg"];
 
-  const isVariantBlocked = Boolean(activeVariant && activeVariantAvailability && !activeVariantAvailability.isPurchasable);
+  const isVariantBlocked = Boolean(
+    activeVariant && activeVariantAvailability && !activeVariantAvailability.isPurchasable
+  );
   const isSpecimenSoldOut =
     !activeSpecimen ||
     !activeAvailability ||
     !activeAvailability.isPurchasable ||
     isVariantBlocked;
 
-  // Handle acquiring individual specimen
   const handleAcquireSpecimen = () => {
     if (!activeSpecimen || isSpecimenSoldOut || !artifact) return;
     soundManager.playClick();
@@ -256,7 +256,10 @@ export default function ArtifactAcquisitionPage({
 
     const variantLabel = activeVariant ? ` (${activeVariant.name})` : "";
     const cartItem: CartItem = {
-      id: `${activeSpecimen.id}_${activeVariant?.id || "main"}_${selectedSize}_${selectedColor}`.replace(/\s+/g, "_"),
+      id: `${activeSpecimen.id}_${activeVariant?.id || "main"}_${selectedSize}_${selectedColor}`.replace(
+        /\s+/g,
+        "_"
+      ),
       productId: activeSpecimen.id,
       specimenId: activeSpecimen.id,
       artifactId: artifact.id,
@@ -270,7 +273,7 @@ export default function ArtifactAcquisitionPage({
       image: displayImages[0] || activeVariant?.thumbnail || artifact.graphic,
       categoryLabel: activeSpecimen.mediumCategory?.toUpperCase() || "SPECIMEN",
       medium: getSpecimenDisplayTitle(activeSpecimen),
-      options
+      options,
     };
 
     onAddToCart(cartItem);
@@ -278,19 +281,19 @@ export default function ArtifactAcquisitionPage({
     setTimeout(() => setAddedIndividual(false), 2400);
   };
 
-  // Handle acquiring complete artifact set
   const handleAcquireSet = () => {
     if (!artifact || !isSetPurchasable || setCalculation.availableSpecimens.length === 0) return;
     soundManager.playClick();
 
-    const includedSpecimens = setCalculation.availableSpecimens.map(spec => ({
+    const includedSpecimens = setCalculation.availableSpecimens.map((spec) => ({
       specimenId: spec.id,
       medium: spec.medium,
       price: spec.price,
-      size: (spec.mediumCategory === "wear" || spec.availableSizes?.includes(setWearableSize)) 
-        ? setWearableSize 
-        : (spec.availableSizes?.[0] || "Standard"),
-      color: spec.color || spec.availableColors?.[0]?.name || "Standard"
+      size:
+        spec.mediumCategory === "wear" || spec.availableSizes?.includes(setWearableSize)
+          ? setWearableSize
+          : spec.availableSizes?.[0] || "Standard",
+      color: spec.color || spec.availableColors?.[0]?.name || "Standard",
     }));
 
     const cartItem: CartItem = {
@@ -305,10 +308,10 @@ export default function ArtifactAcquisitionPage({
       isSetBundle: true,
       includedSpecimens,
       options: {
-        "Edition": "Complete Physical Series",
+        Edition: "Complete Physical Series",
         "Wearable Size": setWearableSize,
-        "Total Specimens": `${setCalculation.specimenCount} Pieces`
-      }
+        "Total Specimens": `${setCalculation.specimenCount} Pieces`,
+      },
     };
 
     onAddToCart(cartItem);
@@ -316,7 +319,6 @@ export default function ArtifactAcquisitionPage({
     setTimeout(() => setAddedSet(false), 2400);
   };
 
-  // Handle legacy product add to cart
   const handleLegacyAcquire = () => {
     if (!product) return;
     soundManager.playClick();
@@ -329,7 +331,7 @@ export default function ArtifactAcquisitionPage({
       quantity: legacyQuantity,
       image: product.graphic || product.images?.[0] || "/Logo_NoName.jpg",
       categoryLabel: product.medium?.toUpperCase() || product.categoryId?.toUpperCase() || "ARTIFACT",
-      options: legacySelectedOptions
+      options: legacySelectedOptions,
     };
 
     onAddToCart(cartItem);
@@ -346,48 +348,60 @@ export default function ArtifactAcquisitionPage({
     }
   };
 
-  // If rendering legacy product
+  // Legacy Product Fallback View
   if (!artifact && product) {
     return (
-      <div className="min-h-screen bg-transparent text-brand-text font-mono selection:bg-brand-text selection:text-white pb-24">
-        {/* Top Header Navigation */}
-        <div className="sticky top-14 sm:top-16 z-40 bg-brand-surface/95 backdrop-blur-md border-b-2 border-brand-text px-4 py-3 flex items-center justify-between shadow-[0_2px_0px_#050505]">
-          <button
-            type="button"
-            onClick={onBackToSpec}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text text-xs font-black uppercase shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-          >
-            <ArrowLeft size={14} />
-            <span>RETURN TO SPECIFICATIONS</span>
-          </button>
-          <span className="text-xs font-black uppercase text-brand-accent">
-            ACQUISITION PROTOCOL // {product.name}
-          </span>
+      <div className="min-h-screen bg-brand-bg text-brand-text selection:bg-brand-accent selection:text-white pb-24">
+        <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-6 lg:px-8 py-2.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={onBackToSpec}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+            >
+              <ArrowLeft size={13} />
+              <span>Return to Specifications</span>
+            </button>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-brand-accent truncate">
+              Acquisition Protocol · {product.name}
+            </span>
+          </div>
         </div>
 
-        <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
-          <div className="border-2 border-brand-text bg-brand-surface p-6 shadow-[6px_6px_0px_#050505]">
-            <h1 className="text-2xl sm:text-4xl font-black uppercase text-brand-text">{product.name}</h1>
-            <p className="text-xs uppercase text-brand-text/70 mt-1">{product.description}</p>
-            
-            {/* Price display ONLY on this page */}
-            <div className="mt-6 pt-4 border-t-2 border-brand-text flex items-baseline justify-between">
-              <span className="text-xs font-bold uppercase text-brand-text/60">ACQUISITION VALUATION:</span>
-              <span className="text-3xl font-black text-brand-text">Rs. {product.price.toLocaleString()} PKR</span>
+        <div className="max-w-3xl mx-auto px-4 py-12 space-y-6">
+          <div className="border-t-2 border-b-2 border-brand-text py-8 space-y-6">
+            <div>
+              <h1 className="text-3xl sm:text-5xl font-bold uppercase tracking-tight text-brand-text">
+                {product.name}
+              </h1>
+              <p className="text-sm text-brand-text/75 mt-2 max-w-prose">{product.description}</p>
             </div>
 
-            <div className="mt-6 space-y-4">
+            <div className="py-4 border-y border-brand-text/20 flex items-baseline justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-text/60">
+                Acquisition Valuation
+              </span>
+              <span className="text-3xl font-bold tabular-nums text-brand-text">
+                PKR {product.price.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="space-y-5">
               {product.availableSizes && product.availableSizes.length > 0 && (
                 <div>
-                  <span className="text-[10px] font-black uppercase block mb-1">SPECIFICATION // SIZE</span>
-                  <div className="flex gap-2">
-                    {product.availableSizes.map(sz => (
+                  <span className="text-[11px] font-bold uppercase tracking-wider block mb-2 text-brand-text/70">
+                    Size
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {product.availableSizes.map((sz) => (
                       <button
                         key={sz}
                         type="button"
-                        onClick={() => setLegacySelectedOptions(prev => ({ ...prev, Size: sz }))}
-                        className={`px-4 py-2 text-xs font-black border uppercase ${
-                          legacySelectedOptions["Size"] === sz ? "bg-brand-text text-brand-bg border-brand-text" : "bg-brand-bg text-brand-text border-brand-text/50"
+                        onClick={() => setLegacySelectedOptions((prev) => ({ ...prev, Size: sz }))}
+                        className={`px-4 py-2 text-xs font-bold border-2 uppercase cursor-pointer ${
+                          legacySelectedOptions["Size"] === sz
+                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#ff4500]"
+                            : "bg-brand-bg text-brand-text border-brand-text/30 hover:border-brand-text"
                         }`}
                       >
                         {sz}
@@ -398,34 +412,36 @@ export default function ArtifactAcquisitionPage({
               )}
 
               <div>
-                <span className="text-[10px] font-black uppercase block mb-1">QUANTITY</span>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center border-2 border-brand-text bg-brand-bg">
-                    <button
-                      type="button"
-                      onClick={() => setLegacyQuantity(q => Math.max(1, q - 1))}
-                      className="p-2 hover:bg-brand-text hover:text-white"
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <span className="px-4 font-black">{legacyQuantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => setLegacyQuantity(q => q + 1)}
-                      className="p-2 hover:bg-brand-text hover:text-white"
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
+                <span className="text-[11px] font-bold uppercase tracking-wider block mb-2 text-brand-text/70">
+                  Quantity
+                </span>
+                <div className="inline-flex items-center border-2 border-brand-text bg-brand-bg">
+                  <button
+                    type="button"
+                    onClick={() => setLegacyQuantity((q) => Math.max(1, q - 1))}
+                    className="p-2.5 hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="px-5 font-bold tabular-nums">{legacyQuantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setLegacyQuantity((q) => q + 1)}
+                    className="p-2.5 hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                  >
+                    <Plus size={14} />
+                  </button>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleLegacyAcquire}
-                className="w-full py-4 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white text-base font-black uppercase border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer mt-4"
+                className="w-full py-4 bg-brand-accent text-white hover:bg-brand-text text-sm sm:text-base font-bold uppercase tracking-wider border-2 border-brand-text shadow-[6px_6px_0px_#050505] cursor-pointer transition-colors"
               >
-                {legacyAdded ? "SPECIMEN SECURED TO LEDGER" : `ACQUIRE SPECIMEN • Rs. ${(product.price * legacyQuantity).toLocaleString()} PKR`}
+                {legacyAdded
+                  ? "Specimen Secured to Ledger"
+                  : `Acquire Specimen • PKR ${(product.price * legacyQuantity).toLocaleString()}`}
               </button>
             </div>
           </div>
@@ -438,54 +454,57 @@ export default function ArtifactAcquisitionPage({
     return null;
   }
 
+  // Coming Soon Pre-Launch Non-Owner Guard
   if (isArtifactComingSoon(artifact) && !isOwner) {
     const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, 0);
     return (
-      <div className="min-h-screen bg-transparent text-brand-text font-mono pb-24">
-        <div className="sticky top-14 sm:top-16 z-40 bg-brand-surface/95 backdrop-blur-md border-b-2 border-brand-text px-4 py-3 flex items-center justify-between shadow-[0_2px_0px_#050505]">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick();
-              onBackToSpec();
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-xs font-black uppercase shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-          >
-            <ArrowLeft size={14} />
-            <span>RETURN TO ANNOUNCEMENT</span>
-          </button>
-          <span className="bg-[#ff4500] text-white px-2.5 py-0.5 text-[10px] font-black uppercase">
-            COMING SOON!
-          </span>
+      <div className="min-h-screen bg-brand-bg text-brand-text pb-24">
+        <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-6 lg:px-8 py-2.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playClick();
+                onBackToSpec();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+            >
+              <ArrowLeft size={13} />
+              <span>Return to Announcement</span>
+            </button>
+            <span className="bg-brand-accent text-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest">
+              Coming Soon
+            </span>
+          </div>
         </div>
 
-        <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
-          <div className="border-2 border-brand-text bg-white aspect-[4/5] max-w-md mx-auto shadow-[8px_8px_0px_#050505]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-6 border-2 border-brand-text bg-white aspect-[4/5] shadow-[8px_8px_0px_#050505]">
             <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="detail" />
           </div>
 
-          <div className="border-2 border-brand-text bg-brand-surface p-6 shadow-[6px_6px_0px_#050505] space-y-3 text-center">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#ff4500] block">
-              {artifactSequenceLabel.toUpperCase()} // {artifact.launchDate || "UPCOMING LAUNCH"}
+          <div className="md:col-span-6 space-y-5">
+            <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-accent block">
+              {artifactSequenceLabel.toUpperCase()} · {artifact.launchDate || "Upcoming Launch"}
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase text-brand-text">
+            <h1 className="text-3xl sm:text-5xl font-bold uppercase tracking-tight text-brand-text leading-[0.94]">
               {artifact.name}
             </h1>
-            <p className="text-xs font-bold uppercase text-brand-text/80 max-w-xl mx-auto">
-              {artifact.launchAnnouncement || artifact.shortDescription || "This artifact is announced prior to launch. Physical specimens and acquisition open on release day."}
+            <p className="text-sm sm:text-base text-brand-text/80 leading-relaxed max-w-prose">
+              {artifact.launchAnnouncement ||
+                artifact.shortDescription ||
+                "This artifact is announced prior to launch. Physical specimens and acquisition open on release day."}
             </p>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  onBackToSpec();
-                }}
-                className="px-6 py-3 bg-brand-text text-brand-bg hover:bg-[#ff4500] hover:text-white text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer transition-colors"
-              >
-                BACK TO ARTIFACT DOSSIER
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playClick();
+                onBackToSpec();
+              }}
+              className="px-6 py-3.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white text-xs font-bold uppercase tracking-wider border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer transition-colors"
+            >
+              Back to Artifact Dossier
+            </button>
           </div>
         </div>
       </div>
@@ -493,473 +512,589 @@ export default function ArtifactAcquisitionPage({
   }
 
   const activeTotal = (activeSpecimen?.price || 0) * quantity;
+  const activeImgSrc =
+    displayImages[activeImageIndex] || activeSpecimen?.thumbnailImage || artifact.graphic;
 
   return (
-    <div className="min-h-screen bg-transparent text-brand-text font-mono selection:bg-brand-text selection:text-white pb-24">
-      {/* Background Architectural Grid Pattern */}
-      <div className="fixed inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#050505_1px,transparent_1px)] [background-size:24px_24px]" />
-
-      {/* Top Header Navigation Bar */}
-      <div className="sticky top-14 sm:top-16 z-40 bg-brand-surface/95 backdrop-blur-md border-b-2 border-brand-text px-4 py-3 flex items-center justify-between shadow-[0_2px_0px_#050505]">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick();
-              onBackToSpec();
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-xs font-black uppercase shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-          >
-            <ArrowLeft size={14} />
-            <span>RETURN TO SPECIFICATIONS</span>
-          </button>
-
-          <div className="hidden sm:flex items-center gap-2 text-[10px] text-brand-text/60">
-            <span>ARCHIVE</span>
-            <span>//</span>
-            <span className="text-brand-text font-bold uppercase">{artifact.collectionName}</span>
-            <span>//</span>
-            <span className="text-brand-accent font-black uppercase">{artifact.name}</span>
-            <span>//</span>
-            <span className="bg-brand-accent text-white px-1.5 py-0.2 font-black uppercase text-[9px]">
-              ACQUISITION SUITE
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {onOpenLedger && (
+    <div className="min-h-screen bg-brand-bg text-brand-text selection:bg-brand-accent selection:text-white pb-24">
+      {/* Sticky Architectural Utility Strip */}
+      <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-6 lg:px-8 py-2.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => {
                 soundManager.playClick();
-                onOpenLedger();
+                onBackToSpec();
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-xs font-black uppercase shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-[11px] font-bold uppercase tracking-wider cursor-pointer shrink-0"
             >
-              <ShoppingBag size={14} />
-              <span className="hidden sm:inline">VIEW LEDGER</span>
+              <ArrowLeft size={13} />
+              <span>Specifications</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={handleShare}
-            className="p-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
-            title="Copy acquisition link"
-          >
-            {copiedLink ? <Check size={16} className="text-emerald-600" /> : <Share2 size={16} />}
-          </button>
+            <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-2 text-[11px] uppercase tracking-wider text-brand-text/55 truncate">
+              <span className="truncate">{artifact.collectionName || "Archive"}</span>
+              <span aria-hidden="true">/</span>
+              <span className="text-brand-text font-bold truncate">{artifact.name}</span>
+              <span aria-hidden="true">/</span>
+              <span className="text-brand-accent font-bold">Acquisition Desk</span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenLedger && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playClick();
+                  onOpenLedger();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text transition-colors text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+              >
+                <ShoppingBag size={13} />
+                <span className="hidden sm:inline">View Ledger</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleShare}
+              className="p-2 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text/40 transition-colors cursor-pointer"
+              title="Copy acquisition link"
+              aria-label="Copy acquisition link"
+            >
+              {copiedLink ? <Check size={14} className="text-emerald-700" /> : <Share2 size={14} />}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-        
-        {/* ─── 1. ARTIFACT IDENTIFICATION & ACQUISITION SUITE HERO ─── */}
-        <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-7 shadow-[6px_6px_0px_#050505] mb-8 relative">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-brand-text pb-4 mb-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="font-mono text-[9.5px] font-black uppercase tracking-wider bg-brand-accent text-white px-2 py-0.5">
-                  ACQUISITION PROTOCOL
-                </span>
-                <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/60 border border-brand-text/30 px-2 py-0.5">
-                  CODE: {artifact.artifactId || "SYM-ART"}
-                </span>
-                <span className="font-mono text-[9.5px] font-black uppercase text-brand-text bg-brand-bg border border-brand-text/40 px-2 py-0.5">
-                  {childSpecimens.length} SPECIMENS CATALOGUED
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-4xl md:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                ACQUIRE {artifact.name}
-              </h1>
-            </div>
+      {/* Main 12-Col Asymmetric Atelier Workspace */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
+          {/* LEFT STAGE (6 Cols · Sticky on Desktop): Active Exhibition Pedestal + Multi-Angle + Physical DNA */}
+          <div className="lg:col-span-6 lg:sticky lg:top-28 space-y-6">
+            {acquisitionMode === "individual" && activeSpecimen ? (
+              <>
+                <div className="relative aspect-[4/5] bg-brand-surface neo-stripe-subtle border-2 border-brand-text shadow-[8px_8px_0px_#050505] flex items-center justify-center overflow-hidden">
+                  <img
+                    src={activeImgSrc}
+                    alt={`${artifact.name} ${activeSpecimen.medium}`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain p-5 sm:p-9 relative z-[1]"
+                  />
 
-            {/* Arabic Inscription Plaque */}
-            {artifact.inscription && (
-              <div className="bg-brand-bg border-2 border-brand-text px-4 py-2 shadow-[3px_3px_0px_#050505] flex items-center justify-center shrink-0">
-                <span className="font-serif text-2xl sm:text-3xl font-black text-brand-accent leading-none" dir="rtl">
-                  {artifact.inscription.startsWith('#') ? artifact.inscription : `# ${artifact.inscription}`}
-                </span>
+                  {(activeImgSrc === artifact.graphic ||
+                    (!displayImages[activeImageIndex] && !activeSpecimen.thumbnailImage)) && (
+                    <ArtifactWatermark
+                      artifactName={artifact.name}
+                      artifactId={artifact.artifactId}
+                      collectionName={artifact.collectionName}
+                      variant="subtle"
+                    />
+                  )}
+
+                  {/* Top-Left Exhibit Placard */}
+                  <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 bg-brand-text text-brand-bg px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em]">
+                    <span className="text-brand-accent">
+                      {activeSpecimen.variantCode ||
+                        String(
+                          Math.max(1, childSpecimens.findIndex((s) => s.id === activeSpecimen.id) + 1)
+                        ).padStart(2, "0")}
+                    </span>
+                    <span aria-hidden="true" className="text-brand-bg/35">·</span>
+                    <span>{activeSpecimen.medium}</span>
+                    {activeSpecimen.sku && (
+                      <>
+                        <span aria-hidden="true" className="text-brand-bg/35">·</span>
+                        <span className="text-brand-bg/75 tabular-nums">{activeSpecimen.sku}</span>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Top-Right Scarcity Status */}
+                  <div className="absolute top-3.5 right-3.5 z-10">
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 border border-brand-text tabular-nums ${
+                        isSpecimenSoldOut
+                          ? "bg-brand-warning text-white"
+                          : activeAvailability?.isUrgent
+                          ? "bg-brand-accent text-white"
+                          : "bg-brand-bg text-brand-text"
+                      }`}
+                    >
+                      {activeAvailability?.badgeText || (isSpecimenSoldOut ? "Allotted" : "In Stock")}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Multi-Angle Preview Contact Strip */}
+                {displayImages.length > 1 && (
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {displayImages.map((img, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.04);
+                          setActiveImageIndex(i);
+                        }}
+                        className={`w-14 h-16 shrink-0 border-2 bg-brand-surface p-1 transition-all cursor-pointer ${
+                          activeImageIndex === i
+                            ? "border-brand-accent shadow-[3px_3px_0px_#ff4500]"
+                            : "border-brand-text/30 hover:border-brand-text"
+                        }`}
+                      >
+                        <img
+                          src={img}
+                          alt={`Angle ${i + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Unboxed Physical DNA & Differentiators Ledger */}
+                {(activeDifferentiators.length > 0 ||
+                  getSpecimenArchitectureSpecs(activeSpecimen).length > 0) && (
+                  <div>
+                    <div className="flex items-baseline justify-between pb-2 border-b-2 border-brand-text">
+                      <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                        Physical Specification DNA
+                      </span>
+                      <span className="text-[11px] uppercase tracking-wider text-brand-text/55">
+                        {getSpecimenDisplayTitle(activeSpecimen)}
+                      </span>
+                    </div>
+                    <dl className="divide-y divide-brand-text/15 border-b-2 border-brand-text text-xs">
+                      {activeDifferentiators.map((diff) => (
+                        <div key={diff.key} className="py-2.5 flex justify-between gap-4">
+                          <dt className="text-brand-text/60">{diff.label}</dt>
+                          <dd className="font-bold text-brand-accent text-right">{diff.value}</dd>
+                        </div>
+                      ))}
+                      {getSpecimenArchitectureSpecs(activeSpecimen).map((specItem, idx) => (
+                        <div key={idx} className="py-2.5 flex justify-between gap-4">
+                          <dt className="text-brand-text/60">{specItem.label}</dt>
+                          <dd className="font-semibold text-brand-text text-right">{specItem.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+              </>
+            ) : acquisitionMode === "set" && setCalculation.availableSpecimens.length > 0 ? (
+              /* Set Mode Left Stage: Architectural Contact Collage + Manifest */
+              <div className="space-y-6">
+                <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[8px_8px_0px_#050505]">
+                  <div className="flex items-baseline justify-between border-b-2 border-brand-text pb-2.5 mb-4">
+                    <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                      Series Manifest · {setCalculation.specimenCount} Physical Pieces
+                    </span>
+                    <span className="text-xs font-bold uppercase text-brand-accent tabular-nums">
+                      {artifact.artifactId || "SERIES"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {setCalculation.availableSpecimens.map((spec, idx) => {
+                      const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
+                      return (
+                        <div
+                          key={`set-preview-${spec.id}`}
+                          className="border border-brand-text bg-brand-bg flex flex-col justify-between"
+                        >
+                          <div className="relative aspect-square w-full overflow-hidden flex items-center justify-center bg-white">
+                            <img
+                              src={specImg}
+                              alt={spec.medium}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain p-2 select-none pointer-events-none"
+                            />
+                            <span className="absolute bottom-0 left-0 px-1.5 py-0.5 bg-brand-text text-brand-bg text-[10px] font-bold tabular-nums">
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                          </div>
+                          <div className="px-2 py-1.5 border-t border-brand-text/20">
+                            <div className="text-[11px] font-bold uppercase text-brand-text truncate">
+                              {spec.medium}
+                            </div>
+                            <div className="text-[10px] font-bold text-brand-accent tabular-nums">
+                              PKR {spec.price.toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Set Itemized Manifest List */}
+                <div>
+                  <div className="pb-2 border-b-2 border-brand-text text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                    Included Archival Manifest
+                  </div>
+                  <div className="divide-y divide-brand-text/15 border-b-2 border-brand-text text-xs">
+                    {setCalculation.availableSpecimens.map((spec, idx) => (
+                      <div key={spec.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Check size={13} className="text-emerald-700 shrink-0" />
+                          <span className="font-bold uppercase text-brand-text truncate">
+                            {String(idx + 1).padStart(2, "0")} · {spec.medium}
+                          </span>
+                          <span className="text-brand-text/55 truncate">
+                            {spec.material || "Canonical"}
+                          </span>
+                        </div>
+                        <span className="font-bold text-brand-text tabular-nums shrink-0">
+                          PKR {spec.price.toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Fallback exhibition canvas if variant has 0 granted specimens */
+              <div className="aspect-[4/5] bg-brand-surface border-2 border-brand-text shadow-[8px_8px_0px_#050505] flex items-center justify-center p-8">
+                <img
+                  src={activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.jpg"}
+                  alt={artifact.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain"
+                />
               </div>
             )}
           </div>
 
-          <p className="text-xs sm:text-sm font-mono font-bold uppercase text-brand-text/80 leading-relaxed max-w-4xl">
-            Select what specimens you wish to acquire, configure specific physical parameters (sizing, fit, quantity), and review verified atelier valuation.
-          </p>
-
-          {/* Mode Switcher: Individual Specimen vs Complete Set */}
-          {setCalculation.specimenCount > 1 && (
-            <div className="mt-6 pt-5 border-t border-brand-text/20 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  setAcquisitionMode("individual");
-                }}
-                className={`px-4 py-2.5 font-mono text-xs font-black uppercase tracking-wider border-2 transition-all cursor-pointer flex items-center gap-2 ${
-                  acquisitionMode === "individual"
-                    ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#050505]"
-                    : "bg-brand-bg text-brand-text border-brand-text/40 hover:border-brand-text"
-                }`}
-              >
-                <Layers size={14} className={acquisitionMode === "individual" ? "text-brand-accent" : ""} />
-                <span>CHOOSE INDIVIDUAL SPECIMEN ({childSpecimens.length} AVAILABLE)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  setAcquisitionMode("set");
-                }}
-                className={`px-5 py-3 font-mono text-xs sm:text-sm font-black uppercase tracking-wider border-2 transition-all cursor-pointer flex items-center gap-2.5 ${
-                  acquisitionMode === "set"
-                    ? "bg-brand-accent text-white border-brand-text shadow-[4px_4px_0px_#050505]"
-                    : "bg-brand-accent text-white border-brand-text hover:bg-brand-text shadow-[4px_4px_0px_#050505]"
-                }`}
-              >
-                <Box size={16} />
-                <span>ACQUIRE FULL SET (SAVE {setCalculation.discountPercent}%)</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* ─── 2. ACQUISITION CONFIGURATOR VIEW ─── */}
-        {acquisitionMode === "individual" ? (
-          <div>
-            {/* Edition / Variant Selector (ONLY shown when artifact has variants) */}
-            {artifactVariants.length > 0 && (
-              <div className="mb-8 border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-2">
-                  <span className="text-xs font-mono font-black uppercase tracking-wider text-brand-text flex items-center gap-1.5">
-                    <Layers size={14} className="text-brand-accent" />
-                    <span>EDITION VARIANT SELECTOR</span>
-                  </span>
-                  <span className="text-[10px] font-mono font-bold uppercase text-brand-text/60">
-                    Switching edition updates granted specimens &amp; scarcity tracking
-                  </span>
-                </div>
-
-                <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playToggle(0.06);
-                      setSelectedVariantId(null);
-                    }}
-                    className={`shrink-0 w-[180px] snap-start p-2.5 border-2 text-left flex items-center gap-2.5 cursor-pointer ${
-                      !activeVariant
-                        ? "border-brand-accent bg-brand-bg ring-1 ring-brand-accent"
-                        : "border-brand-text/40 bg-brand-bg hover:border-brand-text"
-                    }`}
-                  >
-                    <img
-                      src={artifact.graphic}
-                      alt="Main Edition"
-                      className="w-11 h-11 object-contain border border-brand-text/30 shrink-0"
-                    />
-                    <div className="min-w-0 font-mono">
-                      <div className="text-[10px] font-black uppercase text-brand-text truncate">MAIN EDITION</div>
-                      <div className="text-[8.5px] font-bold uppercase text-brand-text/60">
-                        {rawChildSpecimens.length} SPECIMENS
-                      </div>
-                    </div>
-                  </button>
-
-                  {artifactVariants.map((v, vIdx) => {
-                    const isVarSelected = activeVariant?.id === v.id;
-                    const vAvail = getArtifactVariantAvailabilityState(v, trackingMap, nowMs);
-                    const vGranted = rawChildSpecimens.filter(
-                      (s) => (v.specimenImages?.[s.id] || []).length > 0
-                    ).length;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => {
-                          soundManager.playToggle(0.08);
-                          setSelectedVariantId(v.id);
-                        }}
-                        className={`shrink-0 w-[215px] snap-start p-2.5 border-2 text-left flex items-center gap-2.5 cursor-pointer ${
-                          isVarSelected
-                            ? "border-brand-accent bg-brand-bg ring-1 ring-brand-accent shadow-[3px_3px_0px_#ff4500]"
-                            : "border-brand-text/40 bg-brand-bg hover:border-brand-text"
-                        }`}
-                      >
-                        <img
-                          src={v.thumbnail || artifact.graphic}
-                          alt={v.name}
-                          className="w-11 h-11 object-contain border border-brand-text/30 shrink-0"
-                        />
-                        <div className="min-w-0 font-mono">
-                          <div className="text-[10px] font-black uppercase text-brand-text truncate">
-                            {v.code || `VAR-0${vIdx + 1}`} · {v.name}
-                          </div>
-                          <div className="text-[8px] font-black uppercase text-brand-accent tabular-nums truncate">
-                            {vAvail.badgeText}
-                          </div>
-                          <div className="text-[7.5px] font-bold uppercase text-brand-text/60">
-                            {vGranted} SPECIMENS GRANTED
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activeVariant && activeVariantAvailability && (
-                  <div className="bg-brand-bg border border-brand-text p-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
-                    <span className="font-black uppercase text-brand-accent flex items-center gap-1.5">
-                      {activeVariantAvailability.hasReleaseWindow && <Clock size={12} />}
-                      <span>{activeVariant.name}: {activeVariantAvailability.headlineText}</span>
-                    </span>
-                    <span className="font-bold uppercase text-brand-text/70 tabular-nums">
-                      {activeVariantAvailability.sublineText}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Step 1: Choose What Specimens to Buy */}
-            <div className="mb-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-brand-text pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 bg-brand-accent" />
-                  <h2 className="text-sm sm:text-base font-mono font-black uppercase tracking-tight text-brand-text">
-                    STEP 01 // CHOOSE SPECIMEN TO ACQUIRE
-                  </h2>
-                </div>
-                <span className="text-[10px] font-mono font-bold uppercase text-brand-text/60">
-                  {activeVariant
-                    ? `Granted for ${activeVariant.name}: ${childSpecimens.length} specimen(s)`
-                    : `Tap a specimen plate to view valuation and configure specifications ${childSpecimens.length > 3 ? "// SCROLL HORIZONTALLY →" : ""}`}
+          {/* RIGHT ATELIER DESK (6 Cols): Integrated Header + Mode Toggle + Variants + Specimen Grid + Configurator */}
+          <div className="lg:col-span-6 space-y-7">
+            {/* Editorial Acquisition Header */}
+            <header className="space-y-4 pb-6 border-b-2 border-brand-text">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold uppercase tracking-[0.14em] text-brand-text/60">
+                <span className="text-brand-accent">Acquisition Protocol</span>
+                <span aria-hidden="true">·</span>
+                <span>{artifact.artifactId || "SYM-ART"}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {childSpecimens.length} {childSpecimens.length === 1 ? "Specimen" : "Specimens"}
                 </span>
               </div>
 
-              {activeVariant && childSpecimens.length === 0 && (
-                <div className="border-2 border-dashed border-brand-text/40 bg-brand-surface p-6 text-center font-mono text-xs uppercase text-brand-text/70">
-                  No physical specimens have granted variant imagery for {activeVariant.name} yet. Switch back to Main Edition or grant specimen images in Studio.
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                <h1 className="text-3xl sm:text-5xl font-bold uppercase tracking-[-0.03em] text-brand-text leading-[0.92]">
+                  Acquire {artifact.name}
+                </h1>
+                {artifact.inscription && (
+                  <span
+                    className="text-3xl sm:text-4xl font-bold text-brand-accent leading-none shrink-0"
+                    dir="rtl"
+                  >
+                    {artifact.inscription}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs sm:text-sm text-brand-text/75 leading-relaxed max-w-prose">
+                Configure physical parameters, variant edition availability, and direct atelier allotment.
+              </p>
+
+              {/* Unified Mode Switcher */}
+              {setCalculation.specimenCount > 1 && (
+                <div className="grid grid-cols-2 border-2 border-brand-text">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playClick();
+                      setAcquisitionMode("individual");
+                    }}
+                    className={`py-3 px-3 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+                      acquisitionMode === "individual"
+                        ? "bg-brand-text text-brand-bg"
+                        : "bg-brand-bg text-brand-text hover:bg-brand-surface"
+                    }`}
+                  >
+                    <Layers
+                      size={14}
+                      className={acquisitionMode === "individual" ? "text-brand-accent" : ""}
+                    />
+                    <span>Individual ({childSpecimens.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playClick();
+                      setAcquisitionMode("set");
+                    }}
+                    className={`py-3 px-3 text-[11px] sm:text-xs font-bold uppercase tracking-wider border-l-2 border-brand-text transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+                      acquisitionMode === "set"
+                        ? "bg-brand-accent text-white"
+                        : "bg-brand-bg text-brand-text hover:bg-brand-surface"
+                    }`}
+                  >
+                    <Box size={14} />
+                    <span>
+                      Complete Set
+                      {setCalculation.hasDiscount ? ` · Save ${setCalculation.discountPercent}%` : ""}
+                    </span>
+                  </button>
                 </div>
               )}
+            </header>
 
-              {/* Horizontal Specimen Plates Strip */}
-              <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-mandatory">
-                {childSpecimens.map((spec, idx) => {
-                  const isSelected = spec.id === selectedSpecimenId;
-                  const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
-                  const isSold = !specState.isPurchasable;
-                  const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
-
-                  return (
-                    <button
-                      key={spec.id}
-                      type="button"
-                      onClick={() => {
-                        soundManager.playClick();
-                        setSelectedSpecimenId(spec.id);
-                      }}
-                      className={`shrink-0 w-[170px] sm:w-[195px] md:w-[215px] snap-start p-3 text-left border-2 font-mono transition-all flex flex-col justify-between cursor-pointer relative ${
-                        isSelected
-                          ? "bg-brand-surface border-brand-accent ring-2 ring-brand-accent shadow-[4px_4px_0px_#ff4500] z-10"
-                          : "bg-brand-surface border-brand-text shadow-[3px_3px_0px_#050505] hover:border-brand-accent hover:shadow-[4px_4px_0px_#050505]"
-                      }`}
-                    >
-                      {/* Thumbnail Container */}
-                      <div className="w-full h-28 bg-brand-bg border border-brand-text/30 overflow-hidden flex items-center justify-center relative mb-2">
-                        <img
-                          src={specImg}
-                          alt={getSpecimenDisplayTitle(spec)}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain p-1.5 select-none pointer-events-none"
-                        />
-                        <div className="absolute top-1 right-1 px-1 py-0.5 bg-brand-surface text-brand-text text-[7px] font-black uppercase tracking-wider border border-brand-text/40 tabular-nums">
-                          {spec.variantCode || `0${idx + 1}`}
-                        </div>
-                        {isSold && (
-                          <div className="absolute inset-0 bg-stone-900/60 flex items-center justify-center">
-                            <span className="text-[8px] font-black text-white bg-red-600 px-1.5 py-0.5 uppercase">
-                              {specState.isExpired ? "CLOSED" : specState.isUpcoming ? "UPCOMING" : "ALLOTTED"}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Info & Price ONLY on this page */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10.5px] font-black uppercase text-brand-text truncate">
-                            {getSpecimenDisplayTitle(spec)}
-                          </span>
-                          {isSelected && <Check size={12} className="text-brand-accent shrink-0 ml-1" />}
-                        </div>
-                        <p
-                          className={`text-[8px] font-bold uppercase truncate tabular-nums ${
-                            specState.isUrgent ? "text-brand-accent" : "text-brand-text/60"
-                          }`}
-                        >
-                          {specState.badgeText || spec.focalLanguage || spec.material || "Canonical"}
-                        </p>
-                        
-                        {/* Specimen Valuation - PROUDLY DISPLAYED ON ACQUISITION PAGE */}
-                        <div className="pt-1.5 border-t border-brand-text/20 flex items-baseline justify-between">
-                          <span className="text-[7.5px] font-bold uppercase text-brand-text/50">VALUATION</span>
-                          <span className="text-[11px] font-black text-brand-accent tabular-nums">
-                            PKR {spec.price.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Step 2: Configure Specifications & Sizing for Selected Specimen */}
-            {activeSpecimen && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12">
-                
-                {/* Left Preview Column (5 Cols) */}
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="relative aspect-square bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center justify-center overflow-hidden">
-                    <img 
-                      src={displayImages[activeImageIndex] || activeSpecimen.thumbnailImage || artifact.graphic} 
-                      alt={`${artifact.name} ${activeSpecimen.medium}`}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain p-6"
-                    />
-
-                    {/* Archival Watermark on Central Graphic */}
-                    {(displayImages[activeImageIndex] === artifact.graphic || (!displayImages[activeImageIndex] && !activeSpecimen.thumbnailImage)) && (
-                      <ArtifactWatermark
-                        artifactName={artifact.name}
-                        artifactId={artifact.artifactId}
-                        collectionName={artifact.collectionName}
-                        variant="subtle"
-                      />
-                    )}
-                    
-                    {/* Badge */}
-                    <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
-                      <span className="text-[9px] font-mono font-black uppercase bg-brand-text text-brand-bg px-2 py-0.5">
-                        CONFIGURING: {activeSpecimen.medium}
-                      </span>
-                      <span className="text-[8px] font-mono font-black uppercase bg-brand-bg text-brand-text px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
-                        SKU: {activeSpecimen.sku}
+            {acquisitionMode === "individual" ? (
+              <div className="space-y-7">
+                {/* 01 // Edition & Variant Selector (Only if artifact has variants) */}
+                {artifactVariants.length > 0 && (
+                  <section aria-label="Edition Variant Selector" className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                        01 · Select Edition ({artifactVariants.length + 1})
+                      </h2>
+                      <span className="text-[11px] text-brand-text/55">
+                        Filters granted specimens &amp; scarcity
                       </span>
                     </div>
 
-                    {/* Allotment status badge */}
-                    <div className="absolute top-3 right-3 z-10">
-                      <span
-                        className={`text-[8.5px] font-mono font-black uppercase px-2 py-0.5 border shadow-[1px_1px_0px_#050505] tabular-nums ${
-                          isSpecimenSoldOut
-                            ? "bg-red-600 text-white border-red-700"
-                            : activeAvailability?.isUrgent
-                            ? "bg-brand-accent text-white border-brand-text"
-                            : "bg-emerald-600 text-white border-emerald-700"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playToggle(0.06);
+                          setSelectedVariantId(null);
+                        }}
+                        className={`p-2.5 border-2 text-left flex items-center gap-3 transition-all cursor-pointer ${
+                          !activeVariant
+                            ? "border-brand-text bg-brand-text text-brand-bg shadow-[4px_4px_0px_#ff4500]"
+                            : "border-brand-text/35 bg-brand-surface/70 hover:border-brand-text text-brand-text"
                         }`}
                       >
-                        {activeAvailability?.badgeText || (isSpecimenSoldOut ? "ALLOTTED" : "IN STOCK")}
-                      </span>
+                        <img
+                          src={artifact.graphic}
+                          alt="Main Edition"
+                          className="w-11 h-12 object-contain bg-brand-bg border border-brand-text/40 shrink-0 p-0.5"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-brand-accent">
+                            MAIN // 00
+                          </div>
+                          <div className="text-xs font-bold uppercase truncate">
+                            Main Edition
+                          </div>
+                          <div
+                            className={`text-[10px] tabular-nums ${
+                              !activeVariant ? "text-brand-bg/70" : "text-brand-text/60"
+                            }`}
+                          >
+                            {rawChildSpecimens.length} Specimens
+                          </div>
+                        </div>
+                      </button>
+
+                      {artifactVariants.map((v, vIdx) => {
+                        const isVarSelected = activeVariant?.id === v.id;
+                        const vAvail = getArtifactVariantAvailabilityState(v, trackingMap, nowMs);
+                        const vGranted = rawChildSpecimens.filter(
+                          (s) => (v.specimenImages?.[s.id] || []).length > 0
+                        ).length;
+
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => {
+                              soundManager.playToggle(0.08);
+                              setSelectedVariantId(v.id);
+                            }}
+                            className={`p-2.5 border-2 text-left flex items-center gap-3 transition-all cursor-pointer ${
+                              isVarSelected
+                                ? "border-brand-text bg-brand-text text-brand-bg shadow-[4px_4px_0px_#ff4500]"
+                                : "border-brand-text/35 bg-brand-surface/70 hover:border-brand-text text-brand-text"
+                            }`}
+                          >
+                            <img
+                              src={v.thumbnail || artifact.graphic}
+                              alt={v.name}
+                              className="w-11 h-12 object-contain bg-brand-bg border border-brand-text/40 shrink-0 p-0.5"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider tabular-nums">
+                                <span className={isVarSelected ? "text-brand-accent" : "text-brand-text/60"}>
+                                  {v.code || `VAR-0${vIdx + 1}`}
+                                </span>
+                                <span
+                                  className={
+                                    vAvail.isSoldOut || vAvail.isExpired
+                                      ? "text-brand-warning"
+                                      : "text-brand-accent"
+                                  }
+                                >
+                                  {vAvail.badgeText}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold uppercase truncate">{v.name}</div>
+                              <div
+                                className={`text-[10px] tabular-nums ${
+                                  isVarSelected ? "text-brand-bg/70" : "text-brand-text/60"
+                                }`}
+                              >
+                                {vGranted} Granted
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
+
+                    {activeVariant && activeVariantAvailability && (
+                      <div className="border-y border-brand-text/20 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold uppercase text-brand-accent flex items-center gap-1.5">
+                          {activeVariantAvailability.hasReleaseWindow && <Clock size={12} />}
+                          <span>
+                            {activeVariant.name}: {activeVariantAvailability.headlineText}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-brand-text/65 tabular-nums">
+                          {activeVariantAvailability.sublineText}
+                        </span>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* 02 // Specimen Plates Contact Grid (Cleanly bounded inside 6-col rail) */}
+                <section aria-label="Specimen Plate Selector" className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
+                      {artifactVariants.length > 0 ? "02 · Choose Specimen" : "01 · Choose Specimen"}
+                    </h2>
+                    <span className="text-[11px] text-brand-text/55">
+                      {activeVariant
+                        ? `${childSpecimens.length} granted in ${activeVariant.name}`
+                        : "Select plate to configure"}
+                    </span>
                   </div>
 
-                  {/* Multi-angle preview thumbnails */}
-                  {displayImages.length > 1 && (
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {displayImages.map((img, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            soundManager.playClick(0.04);
-                            setActiveImageIndex(i);
-                          }}
-                          className={`w-16 h-16 shrink-0 border-2 bg-brand-surface p-1 transition-all cursor-pointer ${
-                            activeImageIndex === i 
-                              ? "border-brand-accent shadow-[2px_2px_0px_#050505] ring-1 ring-brand-accent" 
-                              : "border-brand-text/40 hover:border-brand-text"
-                          }`}
-                        >
-                          <img src={img} alt="" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
-                        </button>
-                      ))}
+                  {activeVariant && childSpecimens.length === 0 ? (
+                    <div className="border-y border-dashed border-brand-text/30 py-6 text-xs text-brand-text/70">
+                      No physical specimens have granted variant imagery for {activeVariant.name} yet. Switch to Main Edition or grant specimen images in Studio.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {childSpecimens.map((spec, idx) => {
+                        const isSelected = spec.id === selectedSpecimenId;
+                        const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
+                        const isSold = !specState.isPurchasable;
+                        const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
+
+                        return (
+                          <button
+                            key={spec.id}
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick();
+                              setSelectedSpecimenId(spec.id);
+                            }}
+                            className={`group text-left border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                              isSelected
+                                ? "border-brand-text bg-brand-text text-brand-bg shadow-[4px_4px_0px_#ff4500]"
+                                : "border-brand-text/35 bg-brand-surface/70 hover:border-brand-text text-brand-text"
+                            }`}
+                          >
+                            <div className="relative aspect-[4/3] w-full bg-brand-bg overflow-hidden flex items-center justify-center">
+                              <img
+                                src={specImg}
+                                alt={getSpecimenDisplayTitle(spec)}
+                                referrerPolicy="no-referrer"
+                                className={`w-full h-full object-contain p-2 select-none pointer-events-none ${
+                                  isSold ? "opacity-55 grayscale-[40%]" : ""
+                                }`}
+                              />
+                              <span
+                                className={`absolute bottom-0 left-0 px-1.5 py-0.5 text-[10px] font-bold uppercase tabular-nums ${
+                                  isSelected
+                                    ? "bg-brand-accent text-white"
+                                    : "bg-brand-text text-brand-bg"
+                                }`}
+                              >
+                                {spec.variantCode || String(idx + 1).padStart(2, "0")}
+                              </span>
+                              {isSold && (
+                                <span className="absolute top-1.5 right-1.5 text-[9px] font-bold uppercase bg-brand-warning text-white px-1.5 py-0.5">
+                                  {specState.isExpired
+                                    ? "Closed"
+                                    : specState.isUpcoming
+                                    ? "Soon"
+                                    : "Allotted"}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="p-2.5 space-y-0.5">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-bold uppercase truncate">
+                                  {getSpecimenDisplayTitle(spec)}
+                                </span>
+                                {isSelected && <Check size={12} className="text-brand-accent shrink-0" />}
+                              </div>
+                              <div className="text-[11px] font-bold text-brand-accent tabular-nums">
+                                PKR {spec.price.toLocaleString()}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
+                </section>
 
-                  {/* Material & Physical DNA Card */}
-                  <div className="border border-brand-text/30 bg-brand-surface p-4 shadow-[3px_3px_0px_#050505] text-[9.5px] uppercase space-y-1.5">
-                    <span className="text-[8px] font-black text-brand-text/60 block">
-                      PHYSICAL MANIFESTATION ATTRIBUTES // {getSpecimenDisplayTitle(activeSpecimen)}:
-                    </span>
-                    {activeDifferentiators.map((diff) => (
-                      <div key={diff.key} className="flex justify-between border-b border-brand-text/10 pb-1">
-                        <span className="text-brand-text/60">{diff.label}</span>
-                        <span className="font-black text-brand-accent">{diff.value}</span>
-                      </div>
-                    ))}
-                    {getSpecimenArchitectureSpecs(activeSpecimen).map((specItem, idx) => (
-                      <div key={idx} className="flex justify-between border-b border-brand-text/10 pb-1">
-                        <span className="text-brand-text/60">{specItem.label}</span>
-                        <span className="font-black text-brand-text">{specItem.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Right Configuration & Acquisition Column (7 Cols) */}
-                <div className="lg:col-span-7 space-y-6">
-                  <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[6px_6px_0px_#050505]">
-                    
-                    {/* Header with Title and PRICING (ONLY ON THIS PAGE) */}
-                    <div className="border-b-2 border-brand-text pb-5 mb-6 space-y-4">
+                {/* 03 // Direct Atelier Valuation & Parameter Console (Clean hairline layout) */}
+                {activeSpecimen && (
+                  <section aria-label="Specimen Configuration" className="border-t-2 border-brand-text pt-6 space-y-6">
+                    {/* Prominent Specimen Price & Scarcity Header */}
+                    <div className="space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
                         <div>
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-brand-text/60 block">
-                            SPECIMEN VALUATION // DIRECT ATELIER
+                          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-text/55 block">
+                            Direct Atelier Valuation
                           </span>
                           {activeSpecimen.variantName && (
-                            <span className="text-[11px] font-black uppercase text-brand-accent block mt-0.5">
+                            <span className="text-xs font-bold uppercase text-brand-accent block mt-0.5">
                               {activeSpecimen.variantName}
                             </span>
                           )}
-                          <h2 className="text-2xl sm:text-3xl font-black uppercase text-brand-text leading-tight mt-0.5">
+                          <h2 className="text-2xl sm:text-3xl font-bold uppercase tracking-tight text-brand-text mt-0.5">
                             {activeSpecimen.medium}
                           </h2>
-                          <p className="text-xs uppercase text-brand-text/70 mt-0.5">
+                          <p className="text-xs text-brand-text/65 mt-0.5">
                             {activeSpecimen.type || "Official Artifact Manifestation"}
                           </p>
                         </div>
 
-                        {/* PROMINENT PRICE DISPLAY */}
-                        <div className="text-left sm:text-right bg-brand-bg sm:bg-transparent p-3 sm:p-0 border sm:border-0 border-brand-text/30">
-                          <span className="text-[8.5px] font-bold text-brand-text/60 uppercase block">
-                            ACQUISITION PRICE
+                        <div className="text-left sm:text-right shrink-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-brand-text/55 block">
+                            Unit Valuation
                           </span>
-                          <div className="text-3xl sm:text-4xl font-black text-brand-text tracking-tight tabular-nums">
+                          <div className="text-3xl sm:text-4xl font-bold text-brand-text tracking-tight tabular-nums">
                             PKR {activeSpecimen.price.toLocaleString()}
                           </div>
-                          <span className="text-[8px] font-bold text-brand-text/50 uppercase">
-                            [INCLUSIVE OF TAXES • DISPATCH PRIVILEGE]
-                          </span>
                         </div>
                       </div>
 
                       {activeAvailability && (
-                        <div className="border border-brand-text bg-brand-bg p-3.5 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
-                            <span className="font-black uppercase tracking-wider text-brand-text flex items-center gap-1.5">
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold uppercase tracking-wider text-brand-text flex items-center gap-1.5">
                               {activeAvailability.hasReleaseWindow && (
                                 <Clock size={12} className="text-brand-accent shrink-0" />
                               )}
                               <span>{activeAvailability.headlineText}</span>
                             </span>
-                            <span className="font-bold uppercase text-brand-text/70 tabular-nums">
+                            <span className="font-semibold text-brand-text/65 tabular-nums">
                               {activeAvailability.sublineText}
                             </span>
                           </div>
@@ -979,502 +1114,455 @@ export default function ArtifactAcquisitionPage({
                       )}
                     </div>
 
-                    {/* Step 2 Controls: Specifications (Size, Color, Quantity) */}
-                    <div className="space-y-6">
-                      
-                      {/* Sizing Specification */}
-                      {activeSpecimen.availableSizes && activeSpecimen.availableSizes.length > 0 && (
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-brand-text">
-                              SELECT SPECIFICATION // SIZE:
-                            </span>
-                            {activeSpecimen.mediumCategory === "wear" && (
-                              <button
-                                type="button"
-                                onClick={() => setShowSizeGuide(true)}
-                                className="text-[9px] font-mono font-bold uppercase text-brand-accent hover:underline flex items-center gap-1 cursor-pointer"
-                              >
-                                <Ruler size={12} />
-                                <span>SIZE GUIDE & MEASUREMENTS</span>
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                            {activeSpecimen.availableSizes.map(sz => {
-                              const isSelected = selectedSize === sz;
-                              return (
-                                <button
-                                  key={sz}
-                                  type="button"
-                                  onClick={() => {
-                                    soundManager.playClick(0.04);
-                                    setSelectedSize(sz);
-                                  }}
-                                  className={`py-3 px-2 text-center font-mono text-sm font-black uppercase border-2 transition-all cursor-pointer ${
-                                    isSelected
-                                      ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#050505] -translate-y-0.5"
-                                      : "bg-brand-bg text-brand-text border-brand-text/40 hover:border-brand-text shadow-[1.5px_1.5px_0px_#050505]"
-                                  }`}
-                                >
-                                  {sz}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Color Specification (if multiple colors available) */}
-                      {activeSpecimen.availableColors && activeSpecimen.availableColors.length > 1 && (
-                        <div className="space-y-2">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-brand-text block">
-                            SELECT SPECIFICATION // COLOR:
+                    {/* Sizing Controls */}
+                    {activeSpecimen.availableSizes && activeSpecimen.availableSizes.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-[0.14em] text-brand-text">
+                            Size / Format
                           </span>
-                          <div className="flex flex-wrap gap-2">
-                            {activeSpecimen.availableColors.map(c => {
-                              const isSelected = selectedColor === c.name;
-                              return (
-                                <button
-                                  key={c.name}
-                                  type="button"
-                                  onClick={() => {
-                                    soundManager.playClick(0.04);
-                                    setSelectedColor(c.name);
-                                  }}
-                                  className={`px-3.5 py-2 font-mono text-xs font-black uppercase border-2 transition-all cursor-pointer flex items-center gap-2 ${
-                                    isSelected
-                                      ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#050505]"
-                                      : "bg-brand-bg text-brand-text border-brand-text/40 hover:border-brand-text"
-                                  }`}
-                                >
-                                  <span className="w-3 h-3 border border-brand-text shrink-0" style={{ backgroundColor: c.hex }} />
-                                  <span>{c.name}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Quantity Stepper */}
-                      <div className="space-y-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-brand-text block">
-                          SPECIMEN QUANTITY:
-                        </span>
-                        <div className="flex items-center gap-4">
-                          <div className="flex items-center border-2 border-brand-text bg-brand-bg shadow-[3px_3px_0px_#050505]">
+                          {activeSpecimen.mediumCategory === "wear" && (
                             <button
                               type="button"
-                              onClick={() => {
-                                soundManager.playClick(0.04);
-                                setQuantity(q => Math.max(1, q - 1));
-                              }}
-                              disabled={quantity <= 1}
-                              className="p-2.5 hover:bg-brand-text hover:text-white transition-colors disabled:opacity-30 cursor-pointer"
+                              onClick={() => setShowSizeGuide(true)}
+                              className="text-xs font-bold uppercase text-brand-accent hover:underline flex items-center gap-1 cursor-pointer"
                             >
-                              <Minus size={16} />
+                              <Ruler size={13} />
+                              <span>Size Guide &amp; Measurements</span>
                             </button>
-                            <span className="px-5 font-mono font-black text-base">
-                              {quantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                soundManager.playClick(0.04);
-                                setQuantity(q => Math.min(maxSelectableQty, q + 1));
-                              }}
-                              disabled={isSpecimenSoldOut || quantity >= maxSelectableQty}
-                              className="p-2.5 hover:bg-brand-text hover:text-white transition-colors disabled:opacity-30 cursor-pointer"
-                            >
-                              <Plus size={16} />
-                            </button>
-                          </div>
-
-                          <span className="text-[10px] font-bold uppercase text-brand-text/60 tabular-nums">
-                            {isSpecimenSoldOut
-                              ? activeAvailability?.headlineText || "CURRENTLY ALLOTTED"
-                              : `${activeAvailability?.remainingQuantity ?? activeSpecimen.inventory} AVAILABLE IN ARCHIVE`}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Order Line Item Summary with Live Calculated Total */}
-                      <div className="bg-brand-bg border-2 border-brand-text p-4 shadow-[3px_3px_0px_#050505] space-y-2">
-                        <div className="flex items-center justify-between text-[9px] font-bold uppercase text-brand-text/60 border-b border-brand-text/20 pb-1.5">
-                          <span>ITEM SPECIFICATION SUMMARY</span>
-                          <span>TOTAL SETTLEMENT</span>
-                        </div>
-                        <div className="flex items-baseline justify-between">
-                          <div>
-                            <span className="text-xs font-black uppercase text-brand-text block">
-                              {artifact.name} — {getSpecimenDisplayTitle(activeSpecimen)}
-                            </span>
-                            <span className="text-[10px] font-bold text-brand-accent uppercase block">
-                              {selectedSize ? `Size: ${selectedSize}` : ""} {selectedColor ? `• Color: ${selectedColor}` : ""} • Qty: {quantity}
-                            </span>
-                          </div>
-                          <span className="text-2xl font-black text-brand-text tabular-nums">
-                            PKR {activeTotal.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Primary Acquisition CTA Button */}
-                      <div>
-                        <button
-                          type="button"
-                          onClick={handleAcquireSpecimen}
-                          disabled={isSpecimenSoldOut}
-                          className={`w-full py-4 sm:py-5 px-6 font-mono text-base sm:text-lg font-black uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                            isSpecimenSoldOut 
-                              ? "bg-stone-300 text-stone-600 border-stone-400 cursor-not-allowed" 
-                              : addedIndividual
-                                ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505]"
-                                : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px]"
-                          }`}
-                        >
-                          {addedIndividual ? (
-                            <>
-                              <Check size={20} />
-                              <span>SPECIMEN SECURED TO LEDGER</span>
-                            </>
-                          ) : activeVariantAvailability && !activeVariantAvailability.isPurchasable ? (
-                            <span>VARIANT {activeVariantAvailability.badgeText}</span>
-                          ) : activeAvailability?.isUpcoming ? (
-                            <span>RELEASE WINDOW UPCOMING ({activeAvailability.badgeText})</span>
-                          ) : activeAvailability?.isExpired ? (
-                            <span>RELEASE WINDOW CLOSED</span>
-                          ) : isSpecimenSoldOut ? (
-                            <span>SPECIMEN ALLOTTED (SOLD OUT)</span>
-                          ) : (
-                            <>
-                              <ShoppingBag size={20} />
-                              <span>SECURE {getSpecimenDisplayTitle(activeSpecimen).toUpperCase()} • PKR {activeTotal.toLocaleString()}</span>
-                            </>
                           )}
-                        </button>
+                        </div>
 
-                        {addedIndividual && onOpenLedger && (
+                        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                          {activeSpecimen.availableSizes.map((sz) => {
+                            const isSelected = selectedSize === sz;
+                            return (
+                              <button
+                                key={sz}
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playClick(0.04);
+                                  setSelectedSize(sz);
+                                }}
+                                className={`py-2.5 px-2 text-center text-xs sm:text-sm font-bold uppercase border-2 transition-all cursor-pointer ${
+                                  isSelected
+                                    ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#ff4500]"
+                                    : "bg-brand-bg text-brand-text border-brand-text/30 hover:border-brand-text"
+                                }`}
+                              >
+                                {sz}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Colorway Selection */}
+                    {activeSpecimen.availableColors && activeSpecimen.availableColors.length > 1 && (
+                      <div className="space-y-2.5">
+                        <span className="text-xs font-bold uppercase tracking-[0.14em] text-brand-text block">
+                          Colorway
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {activeSpecimen.availableColors.map((c) => {
+                            const isSelected = selectedColor === c.name;
+                            return (
+                              <button
+                                key={c.name}
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playClick(0.04);
+                                  setSelectedColor(c.name);
+                                }}
+                                className={`px-3.5 py-2 text-xs font-bold uppercase border-2 transition-all cursor-pointer flex items-center gap-2 ${
+                                  isSelected
+                                    ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#ff4500]"
+                                    : "bg-brand-bg text-brand-text border-brand-text/30 hover:border-brand-text"
+                                }`}
+                              >
+                                <span
+                                  className="w-3 h-3 border border-current shrink-0"
+                                  style={{ backgroundColor: c.hex }}
+                                />
+                                <span>{c.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quantity Stepper */}
+                    <div className="space-y-2.5">
+                      <span className="text-xs font-bold uppercase tracking-[0.14em] text-brand-text block">
+                        Quantity
+                      </span>
+                      <div className="flex items-center gap-4">
+                        <div className="inline-flex items-center border-2 border-brand-text bg-brand-bg">
                           <button
                             type="button"
                             onClick={() => {
-                              soundManager.playClick();
-                              onOpenLedger();
+                              soundManager.playClick(0.04);
+                              setQuantity((q) => Math.max(1, q - 1));
                             }}
-                            className="w-full mt-2 py-3 px-4 font-mono text-xs font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                            disabled={quantity <= 1}
+                            className="p-2.5 hover:bg-brand-text hover:text-brand-bg transition-colors disabled:opacity-30 cursor-pointer"
+                            aria-label="Decrease quantity"
                           >
-                            <span>OPEN LEDGER &amp; COMPLETE ORDER ON WEBSITE</span>
-                            <ArrowRight size={14} />
+                            <Minus size={15} />
                           </button>
-                        )}
+                          <span className="px-5 font-bold text-base tabular-nums">{quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick(0.04);
+                              setQuantity((q) => Math.min(maxSelectableQty, q + 1));
+                            }}
+                            disabled={isSpecimenSoldOut || quantity >= maxSelectableQty}
+                            className="p-2.5 hover:bg-brand-text hover:text-brand-bg transition-colors disabled:opacity-30 cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus size={15} />
+                          </button>
+                        </div>
 
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono uppercase text-brand-text/60 px-1">
-                          <span>DIRECT WEBSITE ORDER &bull; TRACKED IN ACCOUNT</span>
-                          <a
-                            href={getWhatsAppUrl(buildWhatsAppProductInquiry({
+                        <span className="text-xs font-semibold text-brand-text/65 tabular-nums">
+                          {isSpecimenSoldOut
+                            ? activeAvailability?.headlineText || "Currently Allotted"
+                            : `${activeAvailability?.remainingQuantity ?? activeSpecimen.inventory} Available in Archive`}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Unboxed Settlement Ledger Line */}
+                    <div className="border-y-2 border-brand-text py-4 flex items-baseline justify-between gap-4">
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold uppercase text-brand-text block truncate">
+                          {artifact.name} — {getSpecimenDisplayTitle(activeSpecimen)}
+                        </span>
+                        <span className="text-xs text-brand-accent font-semibold block mt-0.5">
+                          {[selectedSize, selectedColor, `Qty ${quantity}`].filter(Boolean).join(" · ")}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-brand-text/55 block">
+                          Total Settlement
+                        </span>
+                        <span className="text-2xl sm:text-3xl font-bold text-brand-text tabular-nums">
+                          PKR {activeTotal.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Primary Acquisition CTA */}
+                    <div className="space-y-3">
+                      <button
+                        type="button"
+                        onClick={handleAcquireSpecimen}
+                        disabled={isSpecimenSoldOut}
+                        className={`w-full py-4 sm:py-5 px-6 text-sm sm:text-base font-bold uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 ${
+                          isSpecimenSoldOut
+                            ? "bg-stone-300 text-stone-600 border-stone-400 cursor-not-allowed"
+                            : addedIndividual
+                            ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                            : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
+                        }`}
+                      >
+                        {addedIndividual ? (
+                          <>
+                            <Check size={18} />
+                            <span>Specimen Secured to Ledger</span>
+                          </>
+                        ) : activeVariantAvailability && !activeVariantAvailability.isPurchasable ? (
+                          <span>Variant {activeVariantAvailability.badgeText}</span>
+                        ) : activeAvailability?.isUpcoming ? (
+                          <span>Release Window Upcoming ({activeAvailability.badgeText})</span>
+                        ) : activeAvailability?.isExpired ? (
+                          <span>Release Window Closed</span>
+                        ) : isSpecimenSoldOut ? (
+                          <span>Specimen Allotted (Sold Out)</span>
+                        ) : (
+                          <>
+                            <ShoppingBag size={18} />
+                            <span>
+                              Secure {getSpecimenDisplayTitle(activeSpecimen)} • PKR{" "}
+                              {activeTotal.toLocaleString()}
+                            </span>
+                          </>
+                        )}
+                      </button>
+
+                      {addedIndividual && onOpenLedger && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick();
+                            onOpenLedger();
+                          }}
+                          className="w-full py-3.5 px-4 text-xs font-bold uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[4px_4px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>Open Ledger &amp; Complete Order</span>
+                          <ArrowRight size={14} />
+                        </button>
+                      )}
+
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-text/65">
+                        <div className="flex items-center gap-4">
+                          <span className="inline-flex items-center gap-1.5">
+                            <ShieldCheck size={13} className="text-brand-accent" />
+                            <span>Heavyweight Specimen</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Truck size={13} className="text-brand-accent" />
+                            <span>Tracked Nationwide Dispatch</span>
+                          </span>
+                        </div>
+
+                        <a
+                          href={getWhatsAppUrl(
+                            buildWhatsAppProductInquiry({
                               name: artifact.name,
                               sku: activeSpecimen.sku,
                               productId: artifact.artifactId,
                               price: activeTotal,
                               medium: activeSpecimen.medium,
                               selectedSize: selectedSize || undefined,
-                              selectedColor: selectedColor || undefined
-                            }))}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
-                          >
-                            <MessageCircle size={11} />
-                            <span>Optional: Ask on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
-                          </a>
-                        </div>
+                              selectedColor: selectedColor || undefined,
+                            })
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-bold text-brand-text hover:text-brand-accent underline underline-offset-4 transition-colors cursor-pointer"
+                        >
+                          <MessageCircle size={12} />
+                          <span>Ask on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                        </a>
                       </div>
-
-                      {/* Studio Guarantee Badges */}
-                      <div className="pt-2 grid grid-cols-2 gap-3 text-[9px] uppercase text-brand-text/75">
-                        <div className="flex items-center gap-2 border border-brand-text/30 p-2 bg-brand-surface">
-                          <ShieldCheck size={14} className="text-brand-accent shrink-0" />
-                          <span>Guaranteed Heavyweight Physical Specimen</span>
-                        </div>
-                        <div className="flex items-center gap-2 border border-brand-text/30 p-2 bg-brand-surface">
-                          <Truck size={14} className="text-brand-accent shrink-0" />
-                          <span>Tracked Atelier Delivery Across Pakistan</span>
-                        </div>
-                      </div>
-
                     </div>
+                  </section>
+                )}
+              </div>
+            ) : (
+              /* COMPLETE ARTIFACT SET DESK */
+              <div className="space-y-7">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-accent block mb-1">
+                    Complete Series Acquisition
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-bold uppercase tracking-tight text-brand-text">
+                    Full {artifact.name} Artifact Set
+                  </h2>
+                  <p className="text-xs sm:text-sm text-brand-text/70 mt-1">
+                    Acquire all {setCalculation.specimenCount} catalogued physical specimens belonging to this symbol in a single release bundle.
+                  </p>
+                </div>
+
+                {/* Wearable Size Selector */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-brand-text">
+                      Wearable Specimen Size
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowSizeGuide(true)}
+                      className="text-xs font-bold uppercase text-brand-accent hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Ruler size={12} />
+                      <span>Sizing Matrix</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {["S", "M", "L", "XL"].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.04);
+                          setSetWearableSize(sz);
+                        }}
+                        className={`py-3 text-center text-sm font-bold uppercase border-2 transition-all cursor-pointer ${
+                          setWearableSize === sz
+                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#ff4500]"
+                            : "bg-brand-bg text-brand-text border-brand-text/30 hover:border-brand-text"
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* High-Contrast Complete Set Valuation Monolith */}
+                <div className="bg-brand-text text-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#ff4500] p-6 space-y-4">
+                  <div className="flex items-baseline justify-between text-xs text-brand-bg/65">
+                    <span className="uppercase tracking-wider">Individual Valuation Sum</span>
+                    <span className="line-through tabular-nums text-sm">
+                      PKR {setCalculation.individualTotal.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-4 border-t border-brand-bg/20 pt-4">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-wider text-brand-accent block">
+                        Set Privilege Valuation
+                      </span>
+                      {setCalculation.savings > 0 && (
+                        <span className="text-xs font-semibold text-brand-bg/80 block mt-0.5 tabular-nums">
+                          Save PKR {setCalculation.savings.toLocaleString()} ({setCalculation.discountPercent}% Off)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="text-3xl sm:text-4xl font-bold tabular-nums">
+                        PKR {setCalculation.setPrice.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] text-brand-bg/60 uppercase block">
+                        {setCalculation.specimenCount} Specimens Included
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {!isSetPurchasable && setBlockedSpecimen && (
+                  <div className="p-3.5 border-2 border-brand-warning bg-red-50 text-xs font-bold text-red-900">
+                    Complete set paused: {getSpecimenDisplayTitle(setBlockedSpecimen)} is currently unavailable (
+                    {getVariantAvailabilityState(setBlockedSpecimen, trackingMap, nowMs).headlineText}).
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleAcquireSet}
+                    disabled={!isSetPurchasable}
+                    className={`w-full py-4 sm:py-5 px-6 text-sm sm:text-base font-bold uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 ${
+                      !isSetPurchasable
+                        ? "bg-stone-300 text-stone-600 border-stone-400 cursor-not-allowed"
+                        : addedSet
+                        ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                        : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
+                    }`}
+                  >
+                    {addedSet ? (
+                      <>
+                        <Check size={18} />
+                        <span>Complete Set Secured to Ledger</span>
+                      </>
+                    ) : !isSetPurchasable ? (
+                      <span>Complete Set Currently Unavailable</span>
+                    ) : (
+                      <>
+                        <Box size={18} />
+                        <span>Acquire Complete Set • PKR {setCalculation.setPrice.toLocaleString()}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {addedSet && onOpenLedger && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playClick();
+                        onOpenLedger();
+                      }}
+                      className="w-full py-3.5 px-4 text-xs font-bold uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[4px_4px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Open Ledger &amp; Complete Order</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
+
+                  <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-text/65">
+                    <span>Direct Website Order · Tracked Dispatch</span>
+                    <a
+                      href={getWhatsAppUrl(
+                        buildWhatsAppProductInquiry({
+                          name: `Complete ${artifact.name} Set`,
+                          sku: `${(artifact.artifactId || "ART").toUpperCase()}-SET`,
+                          productId: artifact.artifactId,
+                          price: setCalculation.setPrice,
+                          medium: `Complete Set (${setCalculation.specimenCount} Specimens)`,
+                        })
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-brand-text hover:text-brand-accent underline underline-offset-4 transition-colors cursor-pointer"
+                    >
+                      <MessageCircle size={12} />
+                      <span>Ask about set on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
+                    </a>
                   </div>
                 </div>
               </div>
             )}
           </div>
-        ) : (
-          /* ─── COMPLETE ARTIFACT SET ACQUISITION VIEW ─── */
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-10 shadow-[8px_8px_0px_#050505]">
-              <div className="flex items-center gap-3 border-b-2 border-brand-text pb-4 mb-6">
-                <Box size={28} className="text-brand-accent" />
-                <div>
-                  <h2 className="text-2xl sm:text-3xl font-black uppercase text-brand-text">
-                    COMPLETE {artifact.name} ARTIFACT SET
-                  </h2>
-                  <p className="text-xs uppercase text-brand-text/70 mt-0.5">
-                    Acquire all {setCalculation.specimenCount} catalogued physical specimens belonging to this symbol
-                  </p>
-                </div>
-              </div>
-
-              {/* Included Specimens Horizontal Preview & Detailed Manifest */}
-              <div className="space-y-3 mb-6">
-                <span className="text-[10px] font-black uppercase text-brand-text block">
-                  ALL MANIFESTED SPECIMENS INCLUDED IN THIS ARCHIVAL SET:
-                </span>
-
-                <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pt-1 pb-2 snap-x snap-mandatory">
-                  {setCalculation.availableSpecimens.map((spec, idx) => {
-                    const specImg = spec.images?.[0] || spec.thumbnailImage || artifact.graphic;
-                    return (
-                      <div
-                        key={`set-preview-${spec.id}`}
-                        className="shrink-0 w-[155px] sm:w-[175px] snap-start p-2.5 border-2 border-brand-text bg-brand-bg flex flex-col justify-between shadow-[3px_3px_0px_#050505]"
-                      >
-                        <div className="w-full h-24 bg-brand-surface border border-brand-text/30 overflow-hidden flex items-center justify-center relative mb-2">
-                          <img
-                            src={specImg}
-                            alt={spec.medium}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain p-1 select-none pointer-events-none"
-                          />
-                          <span className="absolute top-1 right-1 px-1 py-0.5 bg-brand-surface text-brand-text text-[7px] font-black border border-brand-text/40">
-                            0{idx + 1}
-                          </span>
-                        </div>
-                        <div className="space-y-0.5">
-                          <div className="text-[10px] font-black uppercase text-brand-text truncate">{spec.medium}</div>
-                          <div className="text-[8.5px] font-black text-brand-accent">PKR {spec.price.toLocaleString()}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="bg-brand-bg border-2 border-brand-text p-4 space-y-2">
-                  {setCalculation.availableSpecimens.map((spec, idx) => (
-                    <div key={spec.id} className="flex items-center justify-between border-b border-brand-text/15 pb-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <Check size={14} className="text-emerald-700" />
-                        <span className="font-black text-brand-text">0{idx + 1} // {spec.medium}</span>
-                        <span className="text-brand-text/60 text-[10px]">({spec.material || "Canonical"})</span>
-                      </div>
-                      <span className="font-black text-brand-text">PKR {spec.price.toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Wearable Size Selection */}
-              <div className="space-y-2 mb-6">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-brand-text">
-                    SELECT SIZE FOR WEARABLE SPECIMENS (T-SHIRTS, HOODIES, SLEEVES):
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowSizeGuide(true)}
-                    className="text-[9px] font-bold uppercase text-brand-accent hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Ruler size={11} />
-                    <span>SIZING MATRIX</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {["S", "M", "L", "XL"].map(sz => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => {
-                        soundManager.playClick(0.04);
-                        setSetWearableSize(sz);
-                      }}
-                      className={`py-3 text-center font-mono text-sm font-black uppercase border-2 transition-all cursor-pointer ${
-                        setWearableSize === sz
-                          ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#050505]"
-                          : "bg-brand-bg text-brand-text border-brand-text/40 hover:border-brand-text"
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* PRICE BREAKDOWN AND COMPLETE SET VALUATION (ONLY ON THIS PAGE) */}
-              <div className="bg-brand-accent/10 border-2 border-brand-accent p-5 mb-6 space-y-3">
-                <div className="flex items-baseline justify-between text-xs text-brand-text/70">
-                  <span className="font-bold uppercase">INDIVIDUAL VALUATION SUM:</span>
-                  <span className="line-through font-mono text-sm">
-                    PKR {setCalculation.individualTotal.toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between border-t border-brand-accent/30 pt-3">
-                  <div>
-                    <span className="text-xs font-black uppercase text-brand-accent block">
-                      COMPLETE SET PRIVILEGE VALUATION
-                    </span>
-                    {setCalculation.savings > 0 && (
-                      <span className="text-[10px] font-black text-emerald-700 block">
-                        SAVE PKR {setCalculation.savings.toLocaleString()} ({setCalculation.discountPercent}% SET PRIVILEGE DISCOUNT)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="text-3xl sm:text-4xl font-black text-brand-text">
-                      PKR {setCalculation.setPrice.toLocaleString()}
-                    </span>
-                    <span className="text-[8px] font-bold text-brand-text/60 uppercase block">
-                      ALL {setCalculation.specimenCount} SPECIMENS INCLUDED
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Complete Set Acquisition CTA */}
-              {!isSetPurchasable && setBlockedSpecimen && (
-                <div className="mb-4 p-3 border border-red-600 bg-red-50 text-xs font-mono font-bold text-red-900">
-                  Complete set paused: {getSpecimenDisplayTitle(setBlockedSpecimen)} is currently unavailable (
-                  {getVariantAvailabilityState(setBlockedSpecimen, trackingMap, nowMs).headlineText}).
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleAcquireSet}
-                disabled={!isSetPurchasable}
-                className={`w-full py-5 px-6 font-mono text-base sm:text-lg font-black uppercase tracking-wider border-2 border-brand-text transition-all flex items-center justify-center gap-3 ${
-                  !isSetPurchasable
-                    ? "bg-stone-300 text-stone-600 border-stone-400 cursor-not-allowed"
-                    : addedSet
-                      ? "bg-emerald-700 text-white border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
-                      : "bg-brand-accent text-white hover:bg-brand-text shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
-                }`}
-              >
-                {addedSet ? (
-                  <>
-                    <Check size={20} />
-                    <span>COMPLETE ARTIFACT SET SECURED TO LEDGER</span>
-                  </>
-                ) : !isSetPurchasable ? (
-                  <span>COMPLETE SET CURRENTLY UNAVAILABLE</span>
-                ) : (
-                  <>
-                    <Box size={20} />
-                    <span>ACQUIRE COMPLETE SET • PKR {setCalculation.setPrice.toLocaleString()}</span>
-                  </>
-                )}
-              </button>
-
-              {addedSet && onOpenLedger && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundManager.playClick();
-                    onOpenLedger();
-                  }}
-                  className="w-full mt-2.5 py-3 px-4 font-mono text-xs font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>OPEN LEDGER &amp; COMPLETE ORDER ON WEBSITE</span>
-                  <ArrowRight size={14} />
-                </button>
-              )}
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono uppercase text-brand-text/60 px-1">
-                <span>DIRECT WEBSITE ORDER &bull; SAVED TO ARCHIVE</span>
-                <a
-                  href={getWhatsAppUrl(buildWhatsAppProductInquiry({
-                    name: `Complete ${artifact.name} Set`,
-                    sku: `${(artifact.artifactId || "ART").toUpperCase()}-SET`,
-                    productId: artifact.artifactId,
-                    price: setCalculation.setPrice,
-                    medium: `Complete Set (${setCalculation.specimenCount} Specimens)`
-                  }))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
-                >
-                  <MessageCircle size={11} />
-                  <span>Optional: Ask about set on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </div>
+        </div>
+      </main>
 
       {/* Sizing Specifications Modal */}
       {showSizeGuide && (
         <div
-          className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden"
+          className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-3 sm:p-4 overflow-hidden"
           onClick={() => setShowSizeGuide(false)}
         >
-          <div 
-            className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505]"
-            onClick={e => e.stopPropagation()}
+          <div
+            className="bg-brand-surface border-2 border-brand-text p-5 sm:p-6 max-w-lg w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#050505]"
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-brand-text pb-3 mb-4">
-              <h3 className="text-base font-mono font-black uppercase text-brand-text">
-                HEAVYWEIGHT ARCHIVAL SIZING MATRIX
+              <h3 className="text-base font-bold uppercase text-brand-text">
+                Heavyweight Archival Sizing Matrix
               </h3>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setShowSizeGuide(false)}
-                className="p-1 hover:bg-brand-text hover:text-white"
+                className="p-1.5 hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                aria-label="Close sizing matrix"
               >
                 <X size={16} />
               </button>
             </div>
-            
-            <table className="w-full text-left font-mono text-xs uppercase border-collapse mb-4">
+
+            <table className="w-full text-left text-xs uppercase border-collapse mb-4">
               <thead>
                 <tr className="border-b-2 border-brand-text bg-brand-bg">
-                  <th className="p-2">SIZE</th>
-                  <th className="p-2">CHEST (IN)</th>
-                  <th className="p-2">LENGTH (IN)</th>
-                  <th className="p-2">SHOULDER (IN)</th>
+                  <th className="p-2.5">Size</th>
+                  <th className="p-2.5">Chest (IN)</th>
+                  <th className="p-2.5">Length (IN)</th>
+                  <th className="p-2.5">Shoulder (IN)</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr className="border-b border-brand-text/30">
-                  <td className="p-2 font-black">S</td>
-                  <td className="p-2">21.5"</td>
-                  <td className="p-2">28.0"</td>
-                  <td className="p-2">20.5"</td>
+              <tbody className="divide-y divide-brand-text/20">
+                <tr>
+                  <td className="p-2.5 font-bold">S</td>
+                  <td className="p-2.5 tabular-nums">21.5&quot;</td>
+                  <td className="p-2.5 tabular-nums">28.0&quot;</td>
+                  <td className="p-2.5 tabular-nums">20.5&quot;</td>
                 </tr>
-                <tr className="border-b border-brand-text/30">
-                  <td className="p-2 font-black">M</td>
-                  <td className="p-2">22.5"</td>
-                  <td className="p-2">29.0"</td>
-                  <td className="p-2">21.5"</td>
+                <tr>
+                  <td className="p-2.5 font-bold">M</td>
+                  <td className="p-2.5 tabular-nums">22.5&quot;</td>
+                  <td className="p-2.5 tabular-nums">29.0&quot;</td>
+                  <td className="p-2.5 tabular-nums">21.5&quot;</td>
                 </tr>
-                <tr className="border-b border-brand-text/30">
-                  <td className="p-2 font-black">L</td>
-                  <td className="p-2">23.5"</td>
-                  <td className="p-2">30.0"</td>
-                  <td className="p-2">22.5"</td>
+                <tr>
+                  <td className="p-2.5 font-bold">L</td>
+                  <td className="p-2.5 tabular-nums">23.5&quot;</td>
+                  <td className="p-2.5 tabular-nums">30.0&quot;</td>
+                  <td className="p-2.5 tabular-nums">22.5&quot;</td>
                 </tr>
-                <tr className="border-b border-brand-text/30">
-                  <td className="p-2 font-black">XL</td>
-                  <td className="p-2">24.5"</td>
-                  <td className="p-2">31.0"</td>
-                  <td className="p-2">23.5"</td>
+                <tr>
+                  <td className="p-2.5 font-bold">XL</td>
+                  <td className="p-2.5 tabular-nums">24.5&quot;</td>
+                  <td className="p-2.5 tabular-nums">31.0&quot;</td>
+                  <td className="p-2.5 tabular-nums">23.5&quot;</td>
                 </tr>
               </tbody>
             </table>
-            <p className="text-[10px] font-mono uppercase text-brand-text/60">
-              Engineered with an authentic boxy drop-shoulder cut. If you prefer a tailored profile, size down one step.
+            <p className="text-xs text-brand-text/65">
+              Engineered with an authentic boxy drop-shoulder cut. Size down one step for a tailored profile.
             </p>
           </div>
         </div>
