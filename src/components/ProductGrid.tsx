@@ -413,14 +413,97 @@ export default function ProductGrid({
           </p>
         </div>
 
-        {/* 2. MEDIUMS & COLLECTION FILTERS — Single-line Horizontal Rails on Mobile */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-4 pb-2.5 sm:pb-4 border-b border-brand-text/20">
+        {/* 2. MEDIUMS & COLLECTION FILTERS — Side-by-Side Dropdowns on Mobile, Rails on Desktop */}
+        {/* Mobile (< 640px): Side-by-Side Dropdowns + Compact In-Stock Toggle */}
+        <div className="sm:hidden flex items-stretch gap-1.5 pb-2.5 border-b border-brand-text/20">
+          {/* Mediums Dropdown */}
+          <div className="relative flex-1 min-w-0">
+            <select
+              aria-label="Filter by medium"
+              value={activeMedium ?? ""}
+              onChange={(e) => {
+                soundManager.playClick(0.08);
+                const val = e.target.value;
+                if (onCategoryChange) onCategoryChange(val ? val : null);
+              }}
+              className={`w-full h-full appearance-none pl-2.5 pr-6 py-2 font-mono text-[9px] font-black uppercase tracking-wider border transition-colors cursor-pointer truncate focus:outline-none ${
+                activeMedium !== null
+                  ? "bg-brand-text text-brand-bg border-brand-text"
+                  : "bg-brand-surface text-brand-text border-brand-text/40"
+              }`}
+            >
+              {mediums.map((item) => (
+                <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-surface text-brand-text">
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${
+                activeMedium !== null ? "text-brand-bg" : "text-brand-text/70"
+              }`}
+            />
+          </div>
+
+          {/* Collections Dropdown */}
+          <div className="relative flex-1 min-w-0">
+            <select
+              aria-label="Filter by collection"
+              value={selectedCollection}
+              onChange={(e) => {
+                soundManager.playClick(0.08);
+                setSelectedCollection(e.target.value as "all" | "be-symbolic" | "be-palestine");
+              }}
+              className={`w-full h-full appearance-none pl-2.5 pr-6 py-2 font-mono text-[9px] font-black uppercase tracking-wider border transition-colors cursor-pointer truncate focus:outline-none ${
+                selectedCollection !== "all"
+                  ? "bg-brand-text text-brand-bg border-brand-text"
+                  : "bg-brand-surface text-brand-text border-brand-text/40"
+              }`}
+            >
+              {ethosCollections.map((col) => (
+                <option key={col.id} value={col.id} className="bg-brand-surface text-brand-text">
+                  {col.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${
+                selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/70"
+              }`}
+            />
+          </div>
+
+          {/* Compact In-Stock Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playToggle(0.06);
+              setInStockOnly(!inStockOnly);
+            }}
+            aria-pressed={inStockOnly}
+            aria-label="Filter artifacts in stock only"
+            className={`px-2 py-2 border font-mono text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              inStockOnly
+                ? "bg-brand-accent text-white border-brand-text"
+                : "bg-brand-surface text-brand-text border-brand-text/40"
+            }`}
+          >
+            IN STOCK
+          </button>
+        </div>
+
+        {/* Desktop (>= 640px): Mediums & Collection Rails */}
+        <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-brand-text/20">
           {/* Primary Medium Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-0.5 sm:pb-0">
-            <span className="hidden sm:inline font-mono text-[9px] font-black uppercase tracking-widest text-brand-text/60 shrink-0">
+          <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
+            <span className="font-mono text-[9px] font-black uppercase tracking-widest text-brand-text/60 shrink-0">
               MEDIUMS //
             </span>
-            <div className="inline-flex items-center gap-1 sm:p-1 sm:border-2 sm:border-brand-text sm:bg-brand-surface sm:shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
+            <div className="inline-flex items-center gap-1 p-1 border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
               {mediums.map((item) => {
                 const isSelected = activeMedium === item.id;
                 return (
@@ -431,10 +514,10 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       if (onCategoryChange) onCategoryChange(item.id);
                     }}
-                    className={`px-2.5 sm:px-3.5 py-1.5 text-[9.5px] sm:text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center whitespace-nowrap shrink-0 border sm:border-0 ${
+                    className={`px-3.5 py-1.5 text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-surface sm:bg-transparent text-brand-text border-brand-text/25 hover:bg-brand-text/10"
+                        ? "bg-brand-text text-brand-bg"
+                        : "bg-transparent text-brand-text hover:bg-brand-text/10"
                     }`}
                   >
                     <span>{item.label}</span>
@@ -445,8 +528,8 @@ export default function ProductGrid({
           </div>
 
           {/* Ethos Collections & Availability */}
-          <div className="flex items-center gap-1.5 sm:gap-3 overflow-x-auto hide-scrollbar pb-0.5 sm:pb-0">
-            <div className="inline-flex items-center gap-1 sm:p-1 sm:border-2 sm:border-brand-text sm:bg-brand-surface sm:shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
+          <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar">
+            <div className="inline-flex items-center gap-1 p-1 border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
               {ethosCollections.map((col) => {
                 const isSelected = selectedCollection === col.id;
                 return (
@@ -457,10 +540,10 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       setSelectedCollection(col.id);
                     }}
-                    className={`px-2.5 sm:px-3 py-1.5 text-[9px] sm:text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 border sm:border-0 ${
+                    className={`px-3 py-1.5 text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-surface sm:bg-transparent text-brand-text border-brand-text/25 hover:bg-brand-text/10"
+                        ? "bg-brand-text text-brand-bg"
+                        : "bg-transparent text-brand-text hover:bg-brand-text/10"
                     }`}
                   >
                     {col.label}
@@ -477,9 +560,9 @@ export default function ProductGrid({
                 soundManager.playToggle(0.06);
                 setInStockOnly(!inStockOnly);
               }}
-              className={`px-2.5 sm:px-3.5 py-1.5 border border-brand-text/40 sm:border-2 sm:border-brand-text font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 sm:shadow-[3px_3px_0px_#050505] whitespace-nowrap shrink-0 select-none ${
+              className={`px-3.5 py-1.5 border-2 border-brand-text font-mono text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 shadow-[3px_3px_0px_#050505] whitespace-nowrap shrink-0 select-none ${
                 inStockOnly
-                  ? "bg-brand-accent text-white border-brand-text"
+                  ? "bg-brand-accent text-white"
                   : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
               }`}
               title="Filter by availability: toggle between showing all items or only artifacts currently in stock"

@@ -299,3 +299,69 @@ export function getGridCardFrameStyle(dims: ImageDimensions): {
     aspectRatio: `${width} / ${height}`,
   };
 }
+
+/**
+ * Computes orientation-balanced, equal-perceived-area dimensions for compact
+ * horizontal mini-stack specimen & variant previews (mobile rails and grid cards).
+ * Strictly preserves natural aspect ratios so frames wrap flush around artwork
+ * without letterbox padding, while keeping horizontal previews compact relative to vertical ones.
+ */
+export function getMiniStackFrameSize(
+  dims: ImageDimensions,
+  density: "mobile" | "card" = "mobile"
+): ComputedFrameSize {
+  const { width: natW, height: natH, ratio, orientation } = dims;
+  const safeRatio = Number.isFinite(ratio) && ratio > 0 ? ratio : 0.75;
+  const aspectRatio = `${natW} / ${natH}`;
+
+  const config =
+    density === "card"
+      ? {
+          verticalArea: 2800,
+          squareArea: 2600,
+          horizontalArea: 2350,
+          maxW: 72,
+          maxH: 64,
+          minSide: 32,
+        }
+      : {
+          verticalArea: 4700,
+          squareArea: 4350,
+          horizontalArea: 3950,
+          maxW: 90,
+          maxH: 82,
+          minSide: 38,
+        };
+
+  const targetArea =
+    orientation === "vertical"
+      ? config.verticalArea
+      : orientation === "horizontal"
+        ? config.horizontalArea
+        : config.squareArea;
+
+  let h = Math.sqrt(targetArea / safeRatio);
+  let w = h * safeRatio;
+
+  if (w > config.maxW) {
+    w = config.maxW;
+    h = w / safeRatio;
+  }
+  if (h > config.maxH) {
+    h = config.maxH;
+    w = h * safeRatio;
+  }
+  if (Math.min(w, h) < config.minSide) {
+    const bump = config.minSide / Math.min(w, h);
+    w *= bump;
+    h *= bump;
+  }
+
+  return {
+    width: Math.round(w),
+    height: Math.round(h),
+    orientation,
+    aspectRatio,
+  };
+}
+

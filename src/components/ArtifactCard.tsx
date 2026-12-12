@@ -12,7 +12,7 @@ import ArtifactVariantThumbnailStack, { VariantAvailabilityBanner } from "./Arti
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
 import { getGrantedSpecimensForVariant } from "../lib/variantAvailability";
 import { useAuth } from "../lib/AuthContext";
-import { getGridCardFrameStyle, useImageDimensions } from "../lib/artifactFrameSizing";
+import { getGridCardFrameStyle, getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -165,9 +165,10 @@ export default function ArtifactCard({
       artifact.graphic,
       displayImage,
       ...variants.map((v) => v.thumbnail),
+      ...grantedEntries.map(({ specimen: s, images }) => images[0] || s.thumbnailImage),
       ...angleSequence.map((a) => a.image),
     ],
-    [artifact.graphic, displayImage, variants, angleSequence]
+    [artifact.graphic, displayImage, variants, grantedEntries, angleSequence]
   );
   const { getDimensions, handleImageLoad } = useImageDimensions(observedUrls);
   const displayDims = getDimensions(displayImage);
@@ -469,7 +470,8 @@ export default function ArtifactCard({
         {/* Horizontally Stacked Specimen Previews (Frameless + Organic Rotations) */}
         {grantedEntries.length > 0 && (
           <div className="border-t border-brand-text/20 pt-1">
-            <div className="flex items-center overflow-x-auto hide-scrollbar py-2.5 px-1.5 snap-x">
+            <div className="w-full flex overflow-x-auto hide-scrollbar py-2.5 px-1.5 snap-x">
+              <div className="mx-auto inline-flex items-center shrink-0">
               {grantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
                 const isPinned = selectedSpecimenId === spec.id;
                 const offsets = [
@@ -481,6 +483,8 @@ export default function ArtifactCard({
                   { y: 2, rotate: 2.5 },
                 ];
                 const offset = offsets[sIdx % offsets.length];
+                const specImgUrl = specImgs[0] || baseGraphic;
+                const specFrame = getMiniStackFrameSize(getDimensions(specImgUrl), "card");
                 return (
                   <button
                     key={spec.id}
@@ -500,10 +504,15 @@ export default function ArtifactCard({
                     className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                   >
                     <img
-                      src={specImgs[0] || baseGraphic}
+                      src={specImgUrl}
                       alt={spec.medium}
                       referrerPolicy="no-referrer"
-                      className={`h-[48px] w-[58px] object-contain bg-brand-bg p-0.5 block object-cover border-[1.5px] transition-all ${
+                      onLoad={handleImageLoad(specImgUrl)}
+                      style={{
+                        width: `${specFrame.width}px`,
+                        height: `${specFrame.height}px`,
+                      }}
+                      className={`block object-cover border-[1.5px] transition-all ${
                         isPinned
                           ? "border-brand-accent shadow-[3px_3px_0px_#ff4500]"
                           : "border-brand-text shadow-[2px_2px_0px_#050505]"
@@ -521,6 +530,7 @@ export default function ArtifactCard({
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>
         )}

@@ -34,6 +34,7 @@ import { useAuth } from "../lib/AuthContext";
 import {
   DEFAULT_ARTIFACT_DIMENSIONS,
   getExhibitionFrameSize,
+  getMiniStackFrameSize,
   useImageDimensions,
 } from "../lib/artifactFrameSizing";
 
@@ -340,6 +341,10 @@ export default function ArtifactOverlappingCollection({
       });
       const selectedSpecId = selectedSpecimenMap[item.id];
       const { effectiveSpecimens } = getEffectivePreviewData(item);
+      effectiveSpecimens.forEach((s) => {
+        const primaryThumb = s.images?.[0] || s.thumbnailImage;
+        if (primaryThumb) urls.push(primaryThumb);
+      });
       if (selectedSpecId) {
         const spec = effectiveSpecimens.find((s) => s.id === selectedSpecId);
         const img = spec?.images?.[0] || spec?.thumbnailImage;
@@ -999,10 +1004,13 @@ export default function ArtifactOverlappingCollection({
                       <span>VARIANTS ({activeMobileItem.variants.length + 1})</span>
                     </div>
 
-                    <div className="flex items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      <div className="mx-auto inline-flex items-center shrink-0">
                       {(() => {
                         const isMainActive = !activeMobileVariant;
                         const mainOffset = MINI_STACK_OFFSETS[0];
+                        const mainImgUrl = activeMobileItem.graphic;
+                        const mainFrame = getMiniStackFrameSize(getDimensions(mainImgUrl), "mobile");
                         return (
                           <button
                             type="button"
@@ -1019,10 +1027,15 @@ export default function ArtifactOverlappingCollection({
                             className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                           >
                             <img
-                              src={activeMobileItem.graphic}
+                              src={mainImgUrl}
                               alt="Main"
                               referrerPolicy="no-referrer"
-                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                              onLoad={handleImageLoad(mainImgUrl)}
+                              style={{
+                                width: `${mainFrame.width}px`,
+                                height: `${mainFrame.height}px`,
+                              }}
+                              className={`block object-cover border-[1.5px] transition-all ${
                                 isMainActive
                                   ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
                                   : "border-brand-text shadow-[3px_3px_0px_#050505]"
@@ -1044,6 +1057,8 @@ export default function ArtifactOverlappingCollection({
                       {activeMobileItem.variants.map((variant, vIdx) => {
                         const isSelectedVar = activeMobileVariant?.id === variant.id;
                         const offset = MINI_STACK_OFFSETS[(vIdx + 1) % MINI_STACK_OFFSETS.length];
+                        const varImgUrl = variant.thumbnail || activeMobileItem.graphic;
+                        const varFrame = getMiniStackFrameSize(getDimensions(varImgUrl), "mobile");
                         return (
                           <button
                             key={variant.id}
@@ -1062,10 +1077,15 @@ export default function ArtifactOverlappingCollection({
                             className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                           >
                             <img
-                              src={variant.thumbnail || activeMobileItem.graphic}
+                              src={varImgUrl}
                               alt={variant.name}
                               referrerPolicy="no-referrer"
-                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                              onLoad={handleImageLoad(varImgUrl)}
+                              style={{
+                                width: `${varFrame.width}px`,
+                                height: `${varFrame.height}px`,
+                              }}
+                              className={`block object-cover border-[1.5px] transition-all ${
                                 isSelectedVar
                                   ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
                                   : "border-brand-text shadow-[3px_3px_0px_#050505]"
@@ -1083,6 +1103,7 @@ export default function ArtifactOverlappingCollection({
                           </button>
                         );
                       })}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1103,10 +1124,13 @@ export default function ArtifactOverlappingCollection({
                   </div>
 
                   {mobileGrantedEntries.length > 0 ? (
-                    <div className="flex items-center overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      <div className="mx-auto inline-flex items-center shrink-0">
                       {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
                         const isPinned = mobileSelectedSpecId === spec.id;
                         const offset = MINI_STACK_OFFSETS[sIdx % MINI_STACK_OFFSETS.length];
+                        const specImgUrl = specImgs[0] || mobileBaseThumb;
+                        const specFrame = getMiniStackFrameSize(getDimensions(specImgUrl), "mobile");
                         return (
                           <button
                             key={spec.id}
@@ -1122,10 +1146,15 @@ export default function ArtifactOverlappingCollection({
                             className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
                           >
                             <img
-                              src={specImgs[0] || mobileBaseThumb}
+                              src={specImgUrl}
                               alt={spec.medium}
                               referrerPolicy="no-referrer"
-                              className={`h-[52px] w-[68px] object-contain bg-brand-bg p-1 block object-cover border-[1.5px] transition-all ${
+                              onLoad={handleImageLoad(specImgUrl)}
+                              style={{
+                                width: `${specFrame.width}px`,
+                                height: `${specFrame.height}px`,
+                              }}
+                              className={`block object-cover border-[1.5px] transition-all ${
                                 isPinned
                                   ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
                                   : "border-brand-text shadow-[3px_3px_0px_#050505]"
@@ -1143,6 +1172,7 @@ export default function ArtifactOverlappingCollection({
                           </button>
                         );
                       })}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-[9px] font-bold uppercase text-brand-text/55">
