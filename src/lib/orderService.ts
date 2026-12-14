@@ -19,6 +19,8 @@ import {
   OrderPaymentChannel,
   OrderPaymentStatus,
   OrderStatus,
+  QualityCheckReminderInfo,
+  QualityCheckStatus,
   WhatsAppVerificationInfo,
 } from "../types";
 import { handleFirestoreError, OperationType } from "./firestoreErrors";
@@ -31,6 +33,7 @@ import {
 const STUDIO_ORDERS_CACHE_KEY = "sym_studio_cached_orders_v1";
 const ORDERS_CACHE_TTL_MS = 2 * 60 * 1000;
 const NEW_ORDER_THRESHOLD_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+export const TWO_MONTHS_THRESHOLD_MS = 60 * 24 * 60 * 60 * 1000; // ~2 months (60 days)
 const MAX_ORDERS_FETCH = 250;
 
 let memoryOrdersCache: { orders: Order[]; fetchedAt: number } | null = null;
@@ -165,6 +168,29 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
     whatsappVerification = { status: "verified" };
   }
 
+  const qaRaw = raw?.qualityCheckReminder;
+  const validQaStatuses: QualityCheckStatus[] = ["pending", "sent", "responded", "dismissed"];
+  let qualityCheckReminder: QualityCheckReminderInfo | undefined = undefined;
+  if (qaRaw && typeof qaRaw === "object") {
+    const qaStatus: QualityCheckStatus = validQaStatuses.includes(qaRaw.status)
+      ? qaRaw.status
+      : "pending";
+    qualityCheckReminder = {
+      status: qaStatus,
+      sentAt: qaRaw.sentAt ? parseTimestampToMs(qaRaw.sentAt) : undefined,
+      sentBy: qaRaw.sentBy ? String(qaRaw.sentBy) : undefined,
+      channel:
+        qaRaw.channel === "whatsapp" || qaRaw.channel === "email" || qaRaw.channel === "manual"
+          ? qaRaw.channel
+          : undefined,
+      messageDraft: qaRaw.messageDraft ? String(qaRaw.messageDraft) : undefined,
+      customerFeedback: qaRaw.customerFeedback ? String(qaRaw.customerFeedback) : undefined,
+      respondedAt: qaRaw.respondedAt ? parseTimestampToMs(qaRaw.respondedAt) : undefined,
+      dismissedAt: qaRaw.dismissedAt ? parseTimestampToMs(qaRaw.dismissedAt) : undefined,
+      dismissedBy: qaRaw.dismissedBy ? String(qaRaw.dismissedBy) : undefined,
+    };
+  }
+
   const paymentChannel: OrderPaymentChannel | undefined =
     raw?.paymentChannel ||
     whatsappVerification?.paymentChannel ||
@@ -234,6 +260,7 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
     privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
     privilegePassRedemptionReleased: Boolean(raw?.privilegePassRedemptionReleased),
     whatsappVerification,
+    qualityCheckReminder,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
     studioNotes: raw?.studioNotes ? String(raw.studioNotes) : undefined,
@@ -252,8 +279,23 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
   };
 }
 
+export const STUDIO_ORDERS_UPDATED_EVENT = "sym_studio_orders_updated";
+
+function dispatchOrdersUpdatedEvent() {
+  if (typeof window !== "undefined") {
+    try {
+      window.dispatchEvent(new CustomEvent(STUDIO_ORDERS_UPDATED_EVENT));
+    } catch {}
+  }
+}
+
+export function countPendingOrders(orders: Order[]): number {
+  return orders.filter((o) => !o.archived && isOrderPendingAction(o)).length;
+}
+
 export function invalidateOrdersCache() {
   memoryOrdersCache = null;
+  dispatchOrdersUpdatedEvent();
 }
 
 function saveOrdersCache(orders: Order[]) {
@@ -263,6 +305,7 @@ function saveOrdersCache(orders: Order[]) {
       localStorage.setItem(STUDIO_ORDERS_CACHE_KEY, JSON.stringify(orders));
     } catch {}
   }
+  dispatchOrdersUpdatedEvent();
 }
 
 function loadOrdersCache(): Order[] {
@@ -289,6 +332,49 @@ export function isOldOrder(order: Order): boolean {
   if (order.status === "delivered" || order.status === "cancelled") return true;
   const ageMs = Date.now() - (order.createdAt || Date.now());
   return ageMs > NEW_ORDER_THRESHOLD_MS;
+}
+
+/**
+ * Returns full days elapsed since an order was placed.
+ */
+export function getOrderAgeDays(order: Pick<Order, "createdAt">, nowMs: number = Date.now()): number {
+  const diffMs = Math.max(0, nowMs - (order.createdAt || nowMs));
+  return Math.floor(diffMs / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * Returns true if the order is at least two months (~60 days) old.
+ */
+export function isOrderTwoMonthsOld(
+  order: Pick<Order, "createdAt">,
+  nowMs: number = Date.now()
+): boolean {
+  const diffMs = Math.max(0, nowMs - (order.createdAt || nowMs));
+  return diffMs >= TWO_MONTHS_THRESHOLD_MS;
+}
+
+/**
+ * Returns true when an order is 2+ months old, not cancelled, and has not yet had its
+ * quality assurance check-in sent, responded to, or dismissed.
+ */
+export function isOrderDueForQualityCheck(
+  order: Pick<Order, "createdAt" | "status" | "qualityCheckReminder">,
+  nowMs: number = Date.now()
+): boolean {
+  if (order.status === "cancelled") return false;
+  if (!isOrderTwoMonthsOld(order, nowMs)) return false;
+  const qaStatus = order.qualityCheckReminder?.status;
+  return qaStatus !== "sent" && qaStatus !== "responded" && qaStatus !== "dismissed";
+}
+
+export function formatOrderQualityAgeLabel(
+  order: Pick<Order, "createdAt">,
+  nowMs: number = Date.now()
+): string {
+  const days = getOrderAgeDays(order, nowMs);
+  if (days < 30) return `${days}D OLD`;
+  const months = Math.floor(days / 30);
+  return `${months}MO+ (${days}D)`;
 }
 
 export function getOrderReferenceCode(order: Order): string {

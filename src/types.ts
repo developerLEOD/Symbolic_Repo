@@ -372,6 +372,24 @@ export interface WhatsAppVerificationInfo {
   note?: string;
 }
 
+export type QualityCheckStatus =
+  | 'pending'
+  | 'sent'
+  | 'responded'
+  | 'dismissed';
+
+export interface QualityCheckReminderInfo {
+  status: QualityCheckStatus;
+  sentAt?: number;
+  sentBy?: string;
+  channel?: 'whatsapp' | 'email' | 'manual';
+  messageDraft?: string;
+  customerFeedback?: string;
+  respondedAt?: number;
+  dismissedAt?: number;
+  dismissedBy?: string;
+}
+
 export interface Order {
   id: string;
   orderNumber?: string;
@@ -408,6 +426,7 @@ export interface Order {
   specimenStockTracked?: boolean;
   specimenStockReleased?: boolean;
   whatsappVerification?: WhatsAppVerificationInfo;
+  qualityCheckReminder?: QualityCheckReminderInfo;
   courierName?: string;
   trackingNumber?: string;
   studioNotes?: string;

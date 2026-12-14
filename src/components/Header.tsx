@@ -5,6 +5,11 @@ import { motion, AnimatePresence } from "motion/react";
 import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { fetchCategories } from "../lib/productService";
+import {
+  fetchAllOrders,
+  countPendingOrders,
+  STUDIO_ORDERS_UPDATED_EVENT,
+} from "../lib/orderService";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
@@ -29,6 +34,7 @@ export default function Header({
   const { user, userProfile, isOwner } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"corpus" | "collections" | "manifestoes" | null>(null);
   const [isProductHovered, setIsProductHovered] = useState(false);
@@ -171,6 +177,48 @@ export default function Header({
     loadCategories();
   }, []);
 
+  // Studio owners only: check Firestore (cached / quota-safe) for pending new orders
+  useEffect(() => {
+    if (!isOwner || !user) {
+      setPendingOrdersCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const syncPendingOrders = async () => {
+      try {
+        const list = await fetchAllOrders(false);
+        if (!cancelled) {
+          setPendingOrdersCount(countPendingOrders(list));
+        }
+      } catch {
+        // Silent fail on transient network/quota errors
+      }
+    };
+
+    void syncPendingOrders();
+
+    const handleOrdersUpdated = () => {
+      void syncPendingOrders();
+    };
+    const handleFocus = () => {
+      if (document.visibilityState === "visible") {
+        void syncPendingOrders();
+      }
+    };
+
+    window.addEventListener(STUDIO_ORDERS_UPDATED_EVENT, handleOrdersUpdated);
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleFocus);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener(STUDIO_ORDERS_UPDATED_EVENT, handleOrdersUpdated);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleFocus);
+    };
+  }, [isOwner, user?.uid]);
+
   const formattedCartCount = String(cartCount).padStart(2, "0");
 
   // Canonical Mediums
@@ -260,8 +308,46 @@ export default function Header({
         </Link>
       </div>
 
-      {/* Top Right: Actions (Auth, Cart) */}
+      {/* Top Right: Actions (Studio [Owner Only], Auth/Profile, Cart) */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Studio Button (Owner Only) - Right beside Profile button */}
+        {isOwner && onOwnerClick && (
+          <motion.button
+            type="button"
+            onClick={() => {
+              soundManager.playClick(0.12);
+              onOwnerClick();
+            }}
+            className={`h-7 relative flex items-center justify-center gap-1.5 px-2.5 text-[9px] font-mono uppercase font-black tracking-wider rounded-none transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer border border-brand-text bg-white text-brand-text hover:bg-black hover:text-white ${
+              scrolled
+                ? "sm:h-7 sm:px-2.5 sm:text-[9px] sm:rounded-none sm:shadow-[1.5px_1.5px_0px_#050505] sm:border sm:bg-white sm:text-brand-text"
+                : "sm:h-12 sm:px-5 sm:text-xs sm:tracking-widest sm:rounded-full sm:shadow-[2px_2px_0px_#050505] sm:border-2 sm:bg-brand-surface"
+            }`}
+            title={
+              pendingOrdersCount > 0
+                ? `Open Studio (${pendingOrdersCount} pending order${pendingOrdersCount === 1 ? "" : "s"})`
+                : "Open Studio Manager"
+            }
+            aria-label={
+              pendingOrdersCount > 0
+                ? `Studio (${pendingOrdersCount} new pending order${pendingOrdersCount === 1 ? "" : "s"})`
+                : "Studio"
+            }
+          >
+            <Sliders size={12} className="text-brand-accent shrink-0" />
+            <span className="shrink-0">STUDIO</span>
+            {pendingOrdersCount > 0 && (
+              <span
+                className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0"
+                aria-hidden="true"
+              >
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-accent opacity-80" />
+                <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-brand-accent border border-brand-text" />
+              </span>
+            )}
+          </motion.button>
+        )}
+
         {/* User Account */}
         <motion.button
           onClick={() => {

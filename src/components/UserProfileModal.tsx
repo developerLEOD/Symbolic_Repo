@@ -9,7 +9,6 @@ import {
   AlertCircle, 
   ShoppingBag, 
   Clock, 
-  Sliders, 
   Users, 
   Copy, 
   CheckCheck, 
@@ -53,7 +52,6 @@ export function invalidateUserOrdersCache(uid?: string) {
 interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenOwnerManager?: () => void;
   initialTab?: "profile" | "orders" | "referral";
 }
 
@@ -178,7 +176,7 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
   };
 }
 
-export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, initialTab }: UserProfileModalProps) {
+export default function UserProfileModal({ isOpen, onClose, initialTab }: UserProfileModalProps) {
   const { user, userProfile, isOwner, signOutUser, updateUserProfileData, isQuotaExceeded, quotaUpgradeUrl } = useAuth();
   const [ordersRefreshTick, setOrdersRefreshTick] = useState(0);
   
@@ -421,21 +419,6 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
             </div>
             
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {isOwner && onOpenOwnerManager && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundManager.playClick(0.08);
-                    onClose();
-                    onOpenOwnerManager();
-                  }}
-                  className="flex items-center gap-1 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px]"
-                  title="Open Studio Manager"
-                >
-                  <Sliders size={11} className="text-brand-accent" />
-                  <span>STUDIO</span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -1006,16 +989,6 @@ export default function UserProfileModal({ isOpen, onClose, onOpenOwnerManager, 
                   >
                     <span>{savingProfile ? "SAVING..." : "SAVE PROFILE DATA"}</span>
                   </LiquidCarveButton>
-
-                  {isOwner && onOpenOwnerManager && (
-                    <button
-                      type="button"
-                      onClick={() => { onClose(); onOpenOwnerManager(); }}
-                      className="text-[10px] font-mono font-black uppercase text-brand-accent hover:underline cursor-pointer"
-                    >
-                      [ OPEN STUDIO MANAGER ]
-                    </button>
-                  )}
                 </div>
               </form>
             )}

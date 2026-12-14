@@ -188,6 +188,7 @@
         "specimenStockTracked": { "type": "boolean" },
         "specimenStockReleased": { "type": "boolean" },
         "whatsappVerification": { "type": "object" },
+        "qualityCheckReminder": { "type": "object", "description": "2-month post-order quality assurance check-in state and customer fabric/printing feedback" },
         "courierName": { "type": "string", "maxLength": 80 },
         "trackingNumber": { "type": "string", "maxLength": 120 },
         "studioNotes": { "type": "string", "maxLength": 2000 },

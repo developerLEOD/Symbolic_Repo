@@ -261,7 +261,102 @@ export type StudioWhatsAppTemplateType =
   | "payment_details"
   | "payment_confirmed"
   | "dispatched"
-  | "follow_up";
+  | "follow_up"
+  | "quality_check";
+
+/**
+ * Formats an order's line items into a clear, readable breakdown for customer messages.
+ */
+export function formatOrderDetailLinesForCustomer(order: Order): string {
+  const items = order.items || [];
+  if (items.length === 0) {
+    return "• SYMBOLIC Physical Artifact";
+  }
+
+  return items
+    .map((item, idx) => {
+      const mediumTag = item.medium ? ` [${item.medium}]` : "";
+      const opts = item.options
+        ? Object.entries(item.options)
+            .filter(([, v]) => v && v !== "undefined" && v !== "null")
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(", ")
+        : "";
+      const optsText = opts ? ` (${opts})` : "";
+      const qty = item.quantity || 1;
+      let line = `${idx + 1}. ${item.name}${mediumTag}${optsText} × ${qty}`;
+      if (item.isCompleteArtifactSet && item.includedSpecimens && item.includedSpecimens.length > 0) {
+        const pieces = item.includedSpecimens.map((s) => s.medium).join(", ");
+        line += ` — Includes: ${pieces}`;
+      }
+      return line;
+    })
+    .join("\n");
+}
+
+/**
+ * Builds the 2-Month Quality Assurance Check-In message personalized with customer name,
+ * itemized order details, and specific questions about fabric comfort/durability and print quality.
+ */
+export function buildQualityCheckMessage(
+  order: Order,
+  options?: {
+    format?: "whatsapp" | "plain";
+    customNote?: string;
+    nowMs?: number;
+  }
+): string {
+  const isPlain = options?.format === "plain";
+  const b = (text: string) => (isPlain ? text : `*${text}*`);
+  const refNo = order.orderNumber || order.id.slice(0, 10).toUpperCase();
+  const fullName =
+    `${order.customerInfo?.firstName || ""} ${order.customerInfo?.lastName || ""}`.trim() ||
+    "Valued Custodian";
+  const orderDateText = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : "earlier this season";
+
+  const nowMs = options?.nowMs ?? Date.now();
+  const ageDays = Math.max(0, Math.floor((nowMs - (order.createdAt || nowMs)) / (24 * 60 * 60 * 1000)));
+  const agePhrase =
+    ageDays >= 60
+      ? `${Math.floor(ageDays / 30)} month${Math.floor(ageDays / 30) === 1 ? "" : "s"}`
+      : "a little while";
+
+  const itemsSummary = formatOrderDetailLinesForCustomer(order);
+  const totalText = `Rs. ${(order.total || 0).toLocaleString()} PKR`;
+  const customSuffix = options?.customNote?.trim()
+    ? `\n\n${b("STUDIO NOTE:")}\n${options.customNote.trim()}`
+    : "";
+
+  return (
+    `${b("SYMBOLIC // 2-MONTH QUALITY ASSURANCE CHECK-IN")}\n` +
+    `----------------------------------------\n` +
+    `Assalamu Alaikum ${b(fullName)},\n\n` +
+    `It has been ${agePhrase} since you placed Order ${b(`#${refNo}`)} (${orderDateText} • ${totalText}), and we wanted to check in personally on your piece${(order.items?.length || 0) > 1 ? "s" : ""}.\n\n` +
+    `${b(`ORDER DETAILS (#${refNo}):`)}\n` +
+    `${itemsSummary}\n\n` +
+    `At SYMBOLIC, long-term craftsmanship matters to us just as much as day one. Whenever you have a moment, could you let us know:\n` +
+    `• How is the ${b("fabric")} doing? (comfort, weight, softness, stitching, and fit after wear)\n` +
+    `• How is the ${b("printing")} holding up? (crispness, ink/detail durability, and look after washing)\n\n` +
+    `Your honest feedback helps us protect our quality standards and refine every upcoming release. Thank you for wearing & carrying SYMBOLIC!${customSuffix}`
+  );
+}
+
+export function buildQualityCheckEmailSubject(order: Order): string {
+  const refNo = order.orderNumber || order.id.slice(0, 10).toUpperCase();
+  const firstName = (order.customerInfo?.firstName || "").trim();
+  const namePrefix = firstName ? `${firstName}, quick ` : "Quick ";
+  return `${namePrefix}2-Month Quality Check-In on Your SYMBOLIC Order #${refNo}`;
+}
+
+export function getMailtoUrl(email: string, subject: string, body: string): string {
+  return `mailto:${encodeURIComponent(email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 /**
  * Generates Studio-to-Customer WhatsApp verification & fulfillment messages.
@@ -276,6 +371,13 @@ export function buildWhatsAppOrderVerificationMessage(
     customNote?: string;
   }
 ): string {
+  if (templateType === "quality_check") {
+    return buildQualityCheckMessage(order, {
+      format: "whatsapp",
+      customNote: context?.customNote,
+    });
+  }
+
   const refNo = order.orderNumber || order.id.slice(0, 10).toUpperCase();
   const fullName = `${order.customerInfo?.firstName || ""} ${order.customerInfo?.lastName || ""}`.trim() || "Custodian";
   const addressParts = [

@@ -45,6 +45,7 @@ import {
   OrderPaymentChannel,
   OrderPaymentStatus,
   OrderStatus,
+  QualityCheckReminderInfo,
   WhatsAppVerificationStatus,
   WhatsAppVerificationInfo,
 } from "../types";
@@ -54,6 +55,10 @@ import {
   createOrderRecord,
   deleteOrderRecord,
   isOldOrder,
+  getOrderAgeDays,
+  isOrderTwoMonthsOld,
+  isOrderDueForQualityCheck,
+  formatOrderQualityAgeLabel,
   getOrderReferenceCode,
   formatRelativeOrderAge,
   formatPaymentMethodLabel,
@@ -63,6 +68,9 @@ import {
 import {
   normalizeCustomerWhatsAppPhone,
   buildWhatsAppOrderVerificationMessage,
+  buildQualityCheckMessage,
+  buildQualityCheckEmailSubject,
+  getMailtoUrl,
   parseWhatsAppOrderDirectiveText,
   getWhatsAppUrl,
   StudioWhatsAppTemplateType,
@@ -87,10 +95,11 @@ interface OwnerOrdersManagerProps {
     pendingReview: number;
     pendingWa: number;
     newOrders: number;
+    dueQualityCheck?: number;
   }) => void;
 }
 
-type OrderSubView = "all" | "new" | "pending_review" | "wa_queue" | "old";
+type OrderSubView = "all" | "new" | "pending_review" | "qa_check" | "wa_queue" | "old";
 type OrderSortOption = "newest" | "oldest" | "highest_value" | "pending_priority";
 
 const STATUS_META: Record<
@@ -236,6 +245,9 @@ export default function OwnerOrdersManager({
   const [courierInput, setCourierInput] = useState("");
   const [trackingInput, setTrackingInput] = useState("");
   const [studioNotesInput, setStudioNotesInput] = useState("");
+  const [qaDraftMessage, setQaDraftMessage] = useState("");
+  const [qaFeedbackInput, setQaFeedbackInput] = useState("");
+  const [showQaQueueBanner, setShowQaQueueBanner] = useState(true);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
 
   // Copy feedback
@@ -294,11 +306,13 @@ export default function OwnerOrdersManager({
           o.whatsappVerification?.status === "awaiting_reply")
     ).length;
     const newOrders = orders.filter((o) => !isOldOrder(o)).length;
+    const dueQualityCheck = orders.filter((o) => isOrderDueForQualityCheck(o)).length;
     onOrdersCountChangeRef.current({
       total: orders.length,
       pendingReview,
       pendingWa,
       newOrders,
+      dueQualityCheck,
     });
   }, [orders, hasLoadedOrders]);
 
@@ -352,11 +366,18 @@ export default function OwnerOrdersManager({
     setCourierInput(selectedOrder.courierName || "");
     setTrackingInput(selectedOrder.trackingNumber || "");
     setStudioNotesInput(selectedOrder.studioNotes || "");
+    setQaDraftMessage(
+      selectedOrder.qualityCheckReminder?.messageDraft ||
+        buildQualityCheckMessage(selectedOrder, { format: "whatsapp" })
+    );
+    setQaFeedbackInput(selectedOrder.qualityCheckReminder?.customerFeedback || "");
     setShowOptionalWaTools(isWhatsAppOrder(selectedOrder));
 
     const defaultTemplate: StudioWhatsAppTemplateType =
       selectedOrder.status === "shipped"
         ? "dispatched"
+        : isOrderDueForQualityCheck(selectedOrder)
+        ? "quality_check"
         : selectedOrder.status === "confirmed" ||
           selectedOrder.whatsappVerification?.status === "verified"
         ? "payment_confirmed"
@@ -408,6 +429,10 @@ export default function OwnerOrdersManager({
     const pendingReviewValue = pendingReviewList.reduce((sum, o) => sum + (o.total || 0), 0);
     const totalDiscounts = nonCancelled.reduce((sum, o) => sum + (o.discount || 0), 0);
     const referralOrderCount = nonCancelled.filter((o) => Boolean(o.referralCode)).length;
+    const dueQualityCheckList = orders.filter((o) => isOrderDueForQualityCheck(o));
+    const twoMonthTotalCount = orders.filter(
+      (o) => o.status !== "cancelled" && isOrderTwoMonthsOld(o)
+    ).length;
 
     return {
       total: orders.length,
@@ -421,7 +446,15 @@ export default function OwnerOrdersManager({
       totalRevenue,
       totalDiscounts,
       referralOrderCount,
+      dueQualityCheckCount: dueQualityCheckList.length,
+      twoMonthTotalCount,
     };
+  }, [orders]);
+
+  const dueQaOrders = useMemo(() => {
+    return orders
+      .filter((o) => isOrderDueForQualityCheck(o))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   }, [orders]);
 
   // Filtered and sorted orders
@@ -432,6 +465,9 @@ export default function OwnerOrdersManager({
       if (subView === "new" && isOldOrder(o)) return false;
       if (subView === "old" && !isOldOrder(o)) return false;
       if (subView === "pending_review" && !isOrderPendingAction(o)) return false;
+      if (subView === "qa_check" && (o.status === "cancelled" || !isOrderTwoMonthsOld(o))) {
+        return false;
+      }
       if (subView === "wa_queue" && !isWhatsAppOrder(o)) return false;
 
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
@@ -482,6 +518,14 @@ export default function OwnerOrdersManager({
         return 5;
       };
       sorted.sort((a, b) => score(a) - score(b) || (b.createdAt || 0) - (a.createdAt || 0));
+    } else if (subView === "qa_check" && sortBy === "newest") {
+      // In QA Check view, prioritize due orders first, then oldest first
+      sorted.sort((a, b) => {
+        const aDue = isOrderDueForQualityCheck(a) ? 0 : 1;
+        const bDue = isOrderDueForQualityCheck(b) ? 0 : 1;
+        if (aDue !== bDue) return aDue - bDue;
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      });
     } else {
       sorted.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
@@ -734,6 +778,111 @@ export default function OwnerOrdersManager({
     }
   };
 
+  const handleMarkQualityCheckSent = async (
+    order: Order,
+    channel: "whatsapp" | "email" | "manual",
+    messageText?: string
+  ) => {
+    setIsSavingOrder(true);
+    soundManager.playSuccess(0.12);
+    try {
+      const draftToStore =
+        (messageText ?? (selectedOrder?.id === order.id ? qaDraftMessage : undefined)) ||
+        buildQualityCheckMessage(order, {
+          format: channel === "email" ? "plain" : "whatsapp",
+        });
+
+      const nextQa: QualityCheckReminderInfo = {
+        ...(order.qualityCheckReminder || { status: "sent" }),
+        status: order.qualityCheckReminder?.status === "responded" ? "responded" : "sent",
+        sentAt: Date.now(),
+        sentBy: user?.email || "owner",
+        channel,
+        messageDraft: draftToStore,
+      };
+
+      await updateOrderRecord(order.id, {
+        qualityCheckReminder: nextQa,
+        updatedBy: user?.email || "owner",
+      });
+      applyLocalOrderPatch(order.id, { qualityCheckReminder: nextQa });
+      if (selectedOrder?.id === order.id) {
+        setQaDraftMessage(draftToStore);
+      }
+      onNotify(
+        "success",
+        `Logged 2-month Quality Assurance check-in (${channel.toUpperCase()}) for #${getOrderReferenceCode(order)}.`
+      );
+    } catch (err: any) {
+      onNotify("error", err?.message || "Failed to update quality assurance check-in.");
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleSaveQualityCheckFeedback = async (order: Order) => {
+    setIsSavingOrder(true);
+    soundManager.playSuccess(0.12);
+    try {
+      const feedback = qaFeedbackInput.trim();
+      const nextQa: QualityCheckReminderInfo = {
+        ...(order.qualityCheckReminder || { status: "responded" }),
+        status: feedback ? "responded" : order.qualityCheckReminder?.status || "sent",
+        customerFeedback: feedback || undefined,
+        respondedAt: feedback ? Date.now() : order.qualityCheckReminder?.respondedAt,
+        messageDraft: qaDraftMessage || order.qualityCheckReminder?.messageDraft,
+      };
+      await updateOrderRecord(order.id, {
+        qualityCheckReminder: nextQa,
+        updatedBy: user?.email || "owner",
+      });
+      applyLocalOrderPatch(order.id, { qualityCheckReminder: nextQa });
+      onNotify(
+        "success",
+        `Saved fabric & printing quality feedback for #${getOrderReferenceCode(order)}.`
+      );
+    } catch (err: any) {
+      onNotify("error", err?.message || "Failed to save quality check feedback.");
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleDismissQualityCheck = async (order: Order, resetToPending: boolean = false) => {
+    setIsSavingOrder(true);
+    soundManager.playClick(0.08);
+    try {
+      const nextQa: QualityCheckReminderInfo = resetToPending
+        ? {
+            status: "pending",
+            messageDraft:
+              order.qualityCheckReminder?.messageDraft ||
+              buildQualityCheckMessage(order, { format: "whatsapp" }),
+          }
+        : {
+            ...(order.qualityCheckReminder || { status: "dismissed" }),
+            status: "dismissed",
+            dismissedAt: Date.now(),
+            dismissedBy: user?.email || "owner",
+          };
+      await updateOrderRecord(order.id, {
+        qualityCheckReminder: nextQa,
+        updatedBy: user?.email || "owner",
+      });
+      applyLocalOrderPatch(order.id, { qualityCheckReminder: nextQa });
+      onNotify(
+        "success",
+        resetToPending
+          ? `Reopened 2-month QA reminder for #${getOrderReferenceCode(order)}.`
+          : `Dismissed 2-month QA reminder for #${getOrderReferenceCode(order)}.`
+      );
+    } catch (err: any) {
+      onNotify("error", err?.message || "Failed to update QA reminder status.");
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
   const handleToggleArchive = async (order: Order) => {
     setIsSavingOrder(true);
     soundManager.playClick(0.08);
@@ -843,6 +992,9 @@ export default function OwnerOrdersManager({
       "Tracking Number",
       "Customer Notes",
       "Studio Notes",
+      "QA Check Status",
+      "QA Sent At",
+      "QA Feedback",
     ];
 
     const escapeCsv = (val: unknown) => {
@@ -854,6 +1006,11 @@ export default function OwnerOrdersManager({
       const itemsSummary = (o.items || [])
         .map((it) => `${it.name} x${it.quantity}`)
         .join(" | ");
+      const qaStatusLabel = o.qualityCheckReminder?.status
+        ? o.qualityCheckReminder.status.toUpperCase()
+        : isOrderDueForQualityCheck(o)
+        ? "DUE (2MO+)"
+        : "UNDER 2MO";
       return [
         getOrderReferenceCode(o),
         o.id,
@@ -884,6 +1041,9 @@ export default function OwnerOrdersManager({
         o.trackingNumber || "",
         o.customerNotes || "",
         o.studioNotes || "",
+        qaStatusLabel,
+        o.qualityCheckReminder?.sentAt ? formatDateTime(o.qualityCheckReminder.sentAt) : "",
+        o.qualityCheckReminder?.customerFeedback || "",
       ]
         .map(escapeCsv)
         .join(",");
@@ -1192,7 +1352,7 @@ export default function OwnerOrdersManager({
       </div>
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
         <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 block">
             TOTAL ORDERS
@@ -1239,7 +1399,38 @@ export default function OwnerOrdersManager({
           </span>
         </div>
 
-        <div className="col-span-2 md:col-span-1 p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playClick(0.06);
+            setSubView("qa_check");
+          }}
+          className={`p-4 text-left border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-colors cursor-pointer ${
+            stats.dueQualityCheckCount > 0
+              ? "bg-amber-400/20 hover:bg-amber-400/30"
+              : "bg-brand-surface hover:bg-brand-bg"
+          }`}
+          title="Filter orders aged 2 months+ for Fabric & Printing Quality Assurance check-ins"
+        >
+          <span className="text-[9px] font-bold uppercase tracking-wider text-brand-text/80 flex items-center gap-1">
+            <ShieldCheck size={11} className="text-brand-accent shrink-0" />
+            2MO QUALITY CHECK
+          </span>
+          <div
+            className={`text-2xl font-black mt-1 ${
+              stats.dueQualityCheckCount > 0 ? "text-brand-accent" : "text-brand-text"
+            }`}
+          >
+            {stats.dueQualityCheckCount}
+          </div>
+          <span className="text-[9px] font-bold mt-0.5 block uppercase text-brand-text/75">
+            {stats.dueQualityCheckCount > 0
+              ? `DUE NOW (${stats.twoMonthTotalCount} 2MO+ TOTAL)`
+              : `ALL CAUGHT UP (${stats.twoMonthTotalCount} 2MO+)`}
+          </span>
+        </button>
+
+        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
           <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 block">
             ORDER VOLUME
           </span>
@@ -1252,6 +1443,159 @@ export default function OwnerOrdersManager({
         </div>
       </div>
 
+      {/* 2-Month Quality Assurance Reminder Alert Queue */}
+      {dueQaOrders.length > 0 && (
+        <div className="bg-amber-500/15 border-2 border-brand-text shadow-[4px_4px_0px_#050505]">
+          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-brand-text/25">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <div className="w-8 h-8 bg-brand-accent text-white border-2 border-brand-text flex items-center justify-center shrink-0">
+                <ShieldCheck size={16} />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-brand-text">
+                    2-MONTH QUALITY ASSURANCE REMINDER CHECK ({dueQaOrders.length} ORDER
+                    {dueQaOrders.length === 1 ? "" : "S"} DUE)
+                  </h3>
+                  <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-brand-accent text-white border border-brand-text">
+                    60+ DAYS OLD
+                  </span>
+                </div>
+                <p className="text-[11px] text-brand-text/80 normal-case font-sans">
+                  These customers placed orders 2+ months ago. Send their personalized check-in asking how the <strong>fabric</strong> and <strong>printing</strong> are holding up.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {subView !== "qa_check" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick(0.06);
+                    setSubView("qa_check");
+                  }}
+                  className="px-3 py-1.5 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-brand-accent cursor-pointer"
+                >
+                  VIEW ALL IN LEDGER
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowQaQueueBanner((prev) => !prev)}
+                className="px-2.5 py-1.5 bg-white text-brand-text text-[9.5px] font-black uppercase border border-brand-text hover:bg-brand-surface flex items-center gap-1 cursor-pointer"
+              >
+                <span>{showQaQueueBanner ? "HIDE QUEUE" : "SHOW QUEUE"}</span>
+                {showQaQueueBanner ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+            </div>
+          </div>
+
+          {showQaQueueBanner && (
+            <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {dueQaOrders.slice(0, 6).map((qaOrder) => {
+                const qaRef = getOrderReferenceCode(qaOrder);
+                const qaName =
+                  `${qaOrder.customerInfo?.firstName || ""} ${qaOrder.customerInfo?.lastName || ""}`.trim() ||
+                  "Custodian";
+                const qaPhone = normalizeCustomerWhatsAppPhone(qaOrder.customerInfo?.phone);
+                const qaEmail = (qaOrder.customerInfo?.email || "").trim();
+                const qaWaText = buildQualityCheckMessage(qaOrder, { format: "whatsapp" });
+                const qaPlainText = buildQualityCheckMessage(qaOrder, { format: "plain" });
+                const qaItemsShort = (qaOrder.items || [])
+                  .map((it) => `${it.name}${it.medium ? ` (${it.medium})` : ""} ×${it.quantity || 1}`)
+                  .join(", ");
+
+                return (
+                  <div
+                    key={`qa-banner-${qaOrder.id}`}
+                    className="bg-brand-bg border-2 border-brand-text p-3 space-y-2.5 shadow-[2px_2px_0px_#050505]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-black text-brand-accent">
+                            #{qaRef}
+                          </span>
+                          <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-amber-400 text-black border border-brand-text">
+                            {formatOrderQualityAgeLabel(qaOrder)}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black uppercase text-brand-text truncate mt-0.5">
+                          {qaName}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.05);
+                          setSelectedOrderId(qaOrder.id);
+                        }}
+                        className="px-2 py-1 text-[8.5px] font-black uppercase bg-brand-surface border border-brand-text hover:bg-brand-text hover:text-brand-bg shrink-0 cursor-pointer"
+                      >
+                        INSPECT
+                      </button>
+                    </div>
+
+                    <p className="text-[10px] text-brand-text/75 line-clamp-2 normal-case font-sans">
+                      {qaItemsShort || "Order specimens"}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-brand-text/15">
+                      {qaPhone && (
+                        <a
+                          href={getWhatsAppUrl(qaWaText, qaPhone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => handleMarkQualityCheckSent(qaOrder, "whatsapp", qaWaText)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-black text-[8.5px] font-black uppercase border border-brand-text hover:brightness-95 cursor-pointer"
+                        >
+                          <MessageCircle size={10} />
+                          <span>WHATSAPP QA</span>
+                        </a>
+                      )}
+                      {qaEmail && (
+                        <a
+                          href={getMailtoUrl(
+                            qaEmail,
+                            buildQualityCheckEmailSubject(qaOrder),
+                            qaPlainText
+                          )}
+                          onClick={() => handleMarkQualityCheckSent(qaOrder, "email", qaPlainText)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-brand-text text-[8.5px] font-black uppercase border border-brand-text hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                        >
+                          <Mail size={10} />
+                          <span>EMAIL QA</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          copyText(`qa-${qaOrder.id}`, qaWaText, "quality check message");
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-brand-surface text-brand-text text-[8.5px] font-black uppercase border border-brand-text hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                      >
+                        {copiedField === `qa-${qaOrder.id}` ? <Check size={10} /> : <Copy size={10} />}
+                        <span>{copiedField === `qa-${qaOrder.id}` ? "COPIED" : "COPY"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSavingOrder}
+                        onClick={() => handleDismissQualityCheck(qaOrder, false)}
+                        className="ml-auto px-2 py-1 text-[8.5px] font-black uppercase text-brand-text/60 hover:text-red-700 cursor-pointer"
+                        title="Dismiss 2-month quality check reminder"
+                      >
+                        DISMISS
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Sub-Views & Search / Filter Toolbar */}
       <div className="bg-brand-surface border-2 border-brand-text p-3 sm:p-4 shadow-[4px_4px_0px_#050505] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1262,6 +1606,13 @@ export default function OwnerOrdersManager({
                 { id: "all", label: `ALL (${orders.length})` },
                 { id: "new", label: `NEW & ACTIVE (${stats.newCount})` },
                 { id: "pending_review", label: `PENDING REVIEW (${stats.pendingReviewCount})` },
+                {
+                  id: "qa_check",
+                  label:
+                    stats.dueQualityCheckCount > 0
+                      ? `2MO QA CHECK (${stats.dueQualityCheckCount} DUE)`
+                      : `2MO QA CHECK (${stats.twoMonthTotalCount})`,
+                },
                 { id: "old", label: `OLD / ARCHIVED (${stats.oldCount})` },
                 { id: "wa_queue", label: `WHATSAPP OPT (${stats.waOrdersCount})` },
               ] as Array<{ id: OrderSubView; label: string }>
@@ -1275,9 +1626,11 @@ export default function OwnerOrdersManager({
                 }}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-2 transition-all cursor-pointer ${
                   subView === tab.id
-                    ? tab.id === "pending_review"
+                    ? tab.id === "pending_review" || (tab.id === "qa_check" && stats.dueQualityCheckCount > 0)
                       ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#050505]"
                       : "bg-brand-text text-brand-bg border-brand-text shadow-[2px_2px_0px_#050505]"
+                    : tab.id === "qa_check" && stats.dueQualityCheckCount > 0
+                    ? "bg-amber-400/25 text-brand-text border-brand-text hover:bg-amber-400/40"
                     : tab.id === "wa_queue"
                     ? "bg-brand-bg text-brand-text/60 border-brand-text/40 hover:border-brand-text hover:text-brand-text"
                     : "bg-brand-bg text-brand-text/75 border-brand-text hover:text-brand-text"
@@ -1490,6 +1843,19 @@ export default function OwnerOrdersManager({
                           {waMeta.label}
                         </span>
                       )}
+                      {isOrderDueForQualityCheck(order) ? (
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-brand-text bg-amber-400 text-black">
+                          2MO QA DUE
+                        </span>
+                      ) : order.qualityCheckReminder?.status === "responded" ? (
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-emerald-700 bg-emerald-100 text-emerald-900">
+                          QA FEEDBACK
+                        </span>
+                      ) : order.qualityCheckReminder?.status === "sent" ? (
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-sky-700 bg-sky-100 text-sky-900">
+                          QA SENT
+                        </span>
+                      ) : null}
                     </div>
 
                     {isPendingConfirmation && (
@@ -2054,6 +2420,212 @@ export default function OwnerOrdersManager({
                   </div>
                 </div>
 
+                {/* 5B. 2-Month Quality Assurance Check-In (Fabric & Printing) */}
+                {selectedOrder.status !== "cancelled" && (() => {
+                  const ageDays = getOrderAgeDays(selectedOrder);
+                  const isTwoMonths = isOrderTwoMonthsOld(selectedOrder);
+                  const isDueQa = isOrderDueForQualityCheck(selectedOrder);
+                  const qaStatus = selectedOrder.qualityCheckReminder?.status || "pending";
+                  const customerPhoneDigits = normalizeCustomerWhatsAppPhone(
+                    selectedOrder.customerInfo?.phone
+                  );
+                  const customerEmail = (selectedOrder.customerInfo?.email || "").trim();
+                  const plainDraftForEmail = qaDraftMessage.replace(/\*/g, "");
+
+                  return (
+                    <div
+                      className={`border-2 border-brand-text p-4 space-y-3.5 ${
+                        isDueQa
+                          ? "bg-amber-500/10 shadow-[4px_4px_0px_#ff4500]"
+                          : "bg-brand-bg"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`w-7 h-7 border border-brand-text flex items-center justify-center shrink-0 ${
+                              isDueQa
+                                ? "bg-brand-accent text-white"
+                                : "bg-brand-text text-brand-bg"
+                            }`}
+                          >
+                            <ShieldCheck size={15} />
+                          </div>
+                          <div>
+                            <h3 className="text-[10.5px] font-black uppercase tracking-wider text-brand-text">
+                              2-MONTH QUALITY ASSURANCE CHECK-IN (FABRIC &amp; PRINTING)
+                            </h3>
+                            <p className="text-[9.5px] text-brand-text/65 uppercase">
+                              ORDER AGE: <strong className="text-brand-text">{ageDays} DAY{ageDays === 1 ? "" : "S"}</strong>
+                              {isTwoMonths
+                                ? " • ELIGIBLE FOR 2-MONTH CHECK"
+                                : ` • ${Math.max(0, 60 - ageDays)} DAY${60 - ageDays === 1 ? "" : "S"} UNTIL 2-MONTH MARK`}
+                              {selectedOrder.qualityCheckReminder?.sentAt && (
+                                <span className="ml-2 text-emerald-700 font-bold">
+                                  &bull; SENT {formatDateTime(selectedOrder.qualityCheckReminder.sentAt)}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-2.5 py-1 text-[9px] font-black uppercase border ${
+                            qaStatus === "responded"
+                              ? "bg-emerald-100 text-emerald-900 border-emerald-700"
+                              : qaStatus === "sent"
+                              ? "bg-sky-100 text-sky-900 border-sky-700"
+                              : qaStatus === "dismissed"
+                              ? "bg-zinc-200 text-zinc-700 border-zinc-500"
+                              : isDueQa
+                              ? "bg-amber-400 text-black border-brand-text"
+                              : "bg-brand-surface text-brand-text/70 border-brand-text/40"
+                          }`}
+                        >
+                          {qaStatus === "responded"
+                            ? "FEEDBACK LOGGED"
+                            : qaStatus === "sent"
+                            ? "REMINDER SENT"
+                            : qaStatus === "dismissed"
+                            ? "DISMISSED"
+                            : isDueQa
+                            ? "2MO QA DUE"
+                            : "SCHEDULED AT 60D"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-[9px] font-black uppercase text-brand-text/70">
+                            PERSONALIZED QUALITY CHECK MESSAGE (NAME + ORDER DETAILS + FABRIC &amp; PRINT)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick(0.05);
+                              setQaDraftMessage(
+                                buildQualityCheckMessage(selectedOrder, { format: "whatsapp" })
+                              );
+                            }}
+                            className="text-[9px] font-black uppercase text-brand-accent hover:underline cursor-pointer"
+                          >
+                            RESET DEFAULT TEMPLATE
+                          </button>
+                        </div>
+                        <textarea
+                          rows={7}
+                          value={qaDraftMessage}
+                          onChange={(e) => setQaDraftMessage(e.target.value)}
+                          className="w-full bg-white border-2 border-brand-text p-2.5 text-[11px] leading-relaxed focus:outline-none focus:border-brand-accent font-mono"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {customerPhoneDigits && (
+                          <a
+                            href={getWhatsAppUrl(qaDraftMessage, customerPhoneDigits)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              handleMarkQualityCheckSent(selectedOrder, "whatsapp", qaDraftMessage)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] text-black text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-95 cursor-pointer"
+                          >
+                            <Send size={11} />
+                            <span>WHATSAPP &amp; MARK SENT</span>
+                            <ExternalLink size={10} />
+                          </a>
+                        )}
+
+                        {customerEmail && (
+                          <a
+                            href={getMailtoUrl(
+                              customerEmail,
+                              buildQualityCheckEmailSubject(selectedOrder),
+                              plainDraftForEmail
+                            )}
+                            onClick={() =>
+                              handleMarkQualityCheckSent(selectedOrder, "email", plainDraftForEmail)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-brand-text text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                          >
+                            <Mail size={11} />
+                            <span>EMAIL &amp; MARK SENT</span>
+                          </a>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => copyText("qa_msg", qaDraftMessage, "quality check message")}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-surface text-brand-text text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                        >
+                          {copiedField === "qa_msg" ? <Check size={11} /> : <Copy size={11} />}
+                          <span>{copiedField === "qa_msg" ? "COPIED!" : "COPY MESSAGE"}</span>
+                        </button>
+
+                        {qaStatus !== "sent" && qaStatus !== "responded" && (
+                          <button
+                            type="button"
+                            disabled={isSavingOrder}
+                            onClick={() =>
+                              handleMarkQualityCheckSent(selectedOrder, "manual", qaDraftMessage)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text hover:bg-brand-accent cursor-pointer disabled:opacity-50"
+                          >
+                            <ClipboardCheck size={11} />
+                            <span>MARK SENT</span>
+                          </button>
+                        )}
+
+                        {qaStatus !== "dismissed" ? (
+                          <button
+                            type="button"
+                            disabled={isSavingOrder}
+                            onClick={() => handleDismissQualityCheck(selectedOrder, false)}
+                            className="ml-auto px-2.5 py-2 text-[9px] font-black uppercase text-brand-text/65 hover:text-red-700 cursor-pointer"
+                          >
+                            DISMISS
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isSavingOrder}
+                            onClick={() => handleDismissQualityCheck(selectedOrder, true)}
+                            className="ml-auto px-2.5 py-2 text-[9px] font-black uppercase text-brand-accent hover:underline cursor-pointer"
+                          >
+                            REOPEN QA CHECK
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Customer Fabric & Printing Feedback Log */}
+                      <div className="pt-2.5 border-t border-brand-text/15 space-y-1.5">
+                        <label className="text-[9px] font-black uppercase text-brand-text/70 block">
+                          CUSTOMER FABRIC &amp; PRINTING FEEDBACK LOG
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={qaFeedbackInput}
+                            onChange={(e) => setQaFeedbackInput(e.target.value)}
+                            placeholder="Record customer response (e.g. Fabric soft after 6 washes, puff print intact)..."
+                            className="flex-1 bg-white border-2 border-brand-text px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-accent"
+                          />
+                          <button
+                            type="button"
+                            disabled={isSavingOrder}
+                            onClick={() => handleSaveQualityCheckFeedback(selectedOrder)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text hover:bg-brand-accent cursor-pointer shrink-0 disabled:opacity-50"
+                          >
+                            <Save size={11} />
+                            <span>SAVE FEEDBACK</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* 6. Collapsible Optional WhatsApp Outreach & Verification */}
                 <div className="border-2 border-brand-text/40 bg-brand-bg/70">
                   <button
@@ -2157,6 +2729,7 @@ export default function OwnerOrdersManager({
                               { id: "payment_confirmed", label: "3. Payment Received" },
                               { id: "dispatched", label: "4. Dispatch Notice" },
                               { id: "follow_up", label: "5. Follow Up" },
+                              { id: "quality_check", label: "6. 2Mo Quality Check" },
                             ] as Array<{ id: StudioWhatsAppTemplateType; label: string }>
                           ).map((tpl) => (
                             <button

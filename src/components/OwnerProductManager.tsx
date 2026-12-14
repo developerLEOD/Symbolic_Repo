@@ -45,7 +45,7 @@ import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
 import OwnerOrdersManager from "./OwnerOrdersManager";
 import OwnerPrivilegePassManager from "./OwnerPrivilegePassManager";
-import { fetchAllOrders } from "../lib/orderService";
+import { fetchAllOrders, isOrderDueForQualityCheck } from "../lib/orderService";
 import { fetchAllPrivilegePasses, getPassLifecycleState } from "../lib/privilegePassService";
 import ArtifactTaxonomySelector from "./ArtifactTaxonomySelector";
 import OwnerArtifactSpecimenStudio from "./OwnerArtifactSpecimenStudio";
@@ -111,6 +111,7 @@ export default function OwnerProductManager({
 
   const [activeTab, setActiveTabState] = useState<"artifacts" | "specimens" | "upload" | "catalog" | "orders" | "passes" | "referrals" | "taxonomy" | "hero">(initialTab || "artifacts");
   const [pendingOrdersWaCount, setPendingOrdersWaCount] = useState<number>(0);
+  const [dueQualityCheckCount, setDueQualityCheckCount] = useState<number>(0);
   const [activePassesCount, setActivePassesCount] = useState<number>(0);
 
   useEffect(() => {
@@ -133,6 +134,7 @@ export default function OwnerProductManager({
               o.whatsappVerification?.status === "flagged")
         ).length;
         setPendingOrdersWaCount(pending);
+        setDueQualityCheckCount(list.filter((o) => isOrderDueForQualityCheck(o)).length);
       })
       .catch(() => {});
 
@@ -1061,6 +1063,14 @@ export default function OwnerProductManager({
                 {pendingOrdersWaCount}
               </span>
             )}
+            {dueQualityCheckCount > 0 && (
+              <span
+                className="px-1.5 py-0.2 text-[9px] font-black bg-amber-400 text-black border border-brand-text leading-tight"
+                title={`${dueQualityCheckCount} order${dueQualityCheckCount === 1 ? "" : "s"} due for 2-month Quality Assurance check`}
+              >
+                {dueQualityCheckCount} QA
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -1277,9 +1287,12 @@ export default function OwnerProductManager({
               setNotification({ type, message });
               setTimeout(() => setNotification(null), 4000);
             }}
-            onOrdersCountChange={({ pendingReview, pendingWa }) =>
-              setPendingOrdersWaCount(pendingReview ?? pendingWa)
-            }
+            onOrdersCountChange={({ pendingReview, pendingWa, dueQualityCheck }) => {
+              setPendingOrdersWaCount(pendingReview ?? pendingWa);
+              if (typeof dueQualityCheck === "number") {
+                setDueQualityCheckCount(dueQualityCheck);
+              }
+            }}
           />
         ) : activeTab === "passes" ? (
           <OwnerPrivilegePassManager

@@ -767,7 +767,7 @@ function StorefrontApp() {
         <Header 
           onCartClick={() => setIsCartOpen(true)} 
           cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
-          onOwnerClick={() => navigate("/studio/artifacts")}
+          onOwnerClick={isOwner ? () => navigate("/studio/artifacts") : undefined}
           onAuthClick={() => {
             if (user) {
               setProfileInitialTab("orders");
@@ -1092,7 +1092,6 @@ function StorefrontApp() {
         <UserProfileModal
           isOpen={isProfileOpen}
           onClose={() => setIsProfileOpen(false)}
-          onOpenOwnerManager={isOwner ? () => navigate("/studio/artifacts") : undefined}
           initialTab={profileInitialTab}
         />
       </ErrorBoundary>
