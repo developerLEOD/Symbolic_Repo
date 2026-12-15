@@ -269,25 +269,29 @@ function LayerGraphicItem({
       <motion.div
         animate={{
           ...(
-            !item.disableIdleAnimation && item.hoverEffect === "float"
+            !isAvatarLayer && !item.disableIdleAnimation && item.hoverEffect === "float"
               ? { y: [0, -10, 0] }
-              : !item.disableIdleAnimation && item.hoverEffect === "pulse"
+              : !isAvatarLayer && !item.disableIdleAnimation && item.hoverEffect === "pulse"
               ? { scale: [1, 1.025, 1] }
               : {}
           ),
           ...(isMobileAvatarCentered && finalRotation ? { rotate: finalRotation } : {}),
         }}
-        transition={{
-          repeat: !item.disableIdleAnimation ? Infinity : 0,
-          duration: item.hoverEffect === "float" ? 3.5 : 2.5,
-          ease: "easeInOut",
-        }}
-        whileHover={
-          item.hoverEffect === "tilt"
-            ? { scale: 1.04, rotate: finalRotation + 5 }
-            : { scale: 1.02 }
+        transition={
+          isAvatarLayer || item.disableIdleAnimation || !item.hoverEffect || item.hoverEffect === "none" || item.hoverEffect === "tilt"
+            ? { duration: 0.2 }
+            : {
+                repeat: Infinity,
+                duration: item.hoverEffect === "float" ? 3.5 : 2.5,
+                ease: "easeInOut",
+              }
         }
-        onMouseEnter={() => soundManager.playHover(0.04)}
+        whileHover={
+          !isAvatarLayer && item.hoverEffect === "tilt"
+            ? { scale: 1.04, rotate: finalRotation + 5 }
+            : undefined
+        }
+        onMouseEnter={isAvatarLayer ? undefined : () => soundManager.playHover(0.04)}
         className="flex flex-col items-center"
         style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
       >

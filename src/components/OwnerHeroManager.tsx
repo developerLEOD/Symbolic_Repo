@@ -671,19 +671,23 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
               <motion.div
                 animate={{
                   ...(
-                    !item.disableIdleAnimation && item.hoverEffect === "float"
+                    layer.id !== "mid" && !item.disableIdleAnimation && item.hoverEffect === "float"
                       ? { y: [0, -8, 0] }
-                      : !item.disableIdleAnimation && item.hoverEffect === "pulse"
+                      : layer.id !== "mid" && !item.disableIdleAnimation && item.hoverEffect === "pulse"
                       ? { scale: [1, 1.025, 1] }
                       : {}
                   ),
                   ...(isMobileAvatarCentered && effectiveRotation ? { rotate: effectiveRotation } : {}),
                 }}
-                transition={{
-                  repeat: Infinity,
-                  duration: item.hoverEffect === "float" ? 3.2 : 2.4,
-                  ease: "easeInOut",
-                }}
+                transition={
+                  layer.id === "mid" || item.disableIdleAnimation || !item.hoverEffect || item.hoverEffect === "none" || item.hoverEffect === "tilt"
+                    ? { duration: 0.2 }
+                    : {
+                        repeat: Infinity,
+                        duration: item.hoverEffect === "float" ? 3.2 : 2.4,
+                        ease: "easeInOut",
+                      }
+                }
                 className="flex flex-col items-center relative group"
                 style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
               >

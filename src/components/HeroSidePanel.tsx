@@ -1949,32 +1949,34 @@ export default function HeroSidePanel({
                       />
                     </div>
                 
-                    {/* Idle Ambient */}
-                    <div className="space-y-1.5 pt-1.5 border-t border-brand-text/10">
-                      <div className="flex items-center justify-between text-[9px] font-black uppercase">
-                        <span>IDLE AMBIENT EFFECT:</span>
-                        <button
-                          onClick={() => updateActiveObjectProps({ disableIdleAnimation: !getActiveObjectValue("disableIdleAnimation", false) })}
-                          className={`px-1.5 py-0.5 border border-brand-text text-[7.5px] font-black ${getActiveObjectValue("disableIdleAnimation", false) ? "bg-brand-accent text-white" : "bg-brand-surface opacity-50"}`}
-                        >
-                          PAUSE
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-4 gap-1">
-                        {HOVER_OPTIONS.map((hov) => (
+                    {/* Idle Ambient (hidden for Avatars so no hover/scale effects apply) */}
+                    {!(activeLayerId === "mid" && isGraphicSelected) && (
+                      <div className="space-y-1.5 pt-1.5 border-t border-brand-text/10">
+                        <div className="flex items-center justify-between text-[9px] font-black uppercase">
+                          <span>IDLE AMBIENT EFFECT:</span>
                           <button
-                            key={hov.id}
-                            type="button"
-                            onClick={() => updateActiveObjectProps({ hoverEffect: hov.id })}
-                            className={`py-1.5 border border-brand-text text-[7px] font-black uppercase cursor-pointer transition-all ${
-                              getActiveObjectValue("hoverEffect", "none") === hov.id ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#ff4500]" : "bg-brand-bg hover:bg-brand-surface"
-                            }`}
+                            onClick={() => updateActiveObjectProps({ disableIdleAnimation: !getActiveObjectValue("disableIdleAnimation", false) })}
+                            className={`px-1.5 py-0.5 border border-brand-text text-[7.5px] font-black ${getActiveObjectValue("disableIdleAnimation", false) ? "bg-brand-accent text-white" : "bg-brand-surface opacity-50"}`}
                           >
-                            {hov.label.split(" ")[0]}
+                            PAUSE
                           </button>
-                        ))}
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {HOVER_OPTIONS.map((hov) => (
+                            <button
+                              key={hov.id}
+                              type="button"
+                              onClick={() => updateActiveObjectProps({ hoverEffect: hov.id })}
+                              className={`py-1.5 border border-brand-text text-[7px] font-black uppercase cursor-pointer transition-all ${
+                                getActiveObjectValue("hoverEffect", "none") === hov.id ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#ff4500]" : "bg-brand-bg hover:bg-brand-surface"
+                              }`}
+                            >
+                              {hov.label.split(" ")[0]}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Transitions */}
                     <div className="space-y-1.5 pt-1.5 border-t border-brand-text/10">
