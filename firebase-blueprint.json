@@ -326,6 +326,18 @@
         "lastClaimedAt": { "type": "number" }
       },
       "required": ["specimenId", "claimedCount", "updatedAt"]
+    },
+    "paymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Store checkout settlement toggles including Cash on Delivery (COD) pause state and notice",
+      "type": "object",
+      "properties": {
+        "codPaused": { "type": "boolean" },
+        "codPauseReason": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["codPaused"]
     }
   },
   "firestore": {
@@ -367,7 +379,7 @@
     },
     "/settings/{settingId}": {
       "schema": "referralSettings",
-      "description": "Global store settings including referral discount configurations and live hero canvas layout"
+      "description": "Global store settings including referral discount configurations, payment/COD availability toggles (settings/payment), and live hero canvas layout"
     },
     "/hero_revisions/{revisionId}": {
       "schema": "heroSettings",

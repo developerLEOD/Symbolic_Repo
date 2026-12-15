@@ -23,13 +23,18 @@ import {
   KeyRound
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { CartItem, OrderPaymentChannel, ReferralSettings } from "../types";
+import { CartItem, OrderPaymentChannel, PaymentSettings, ReferralSettings } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { useAuth } from "../lib/AuthContext";
 import {
   createOrderRecord,
   formatPaymentMethodLabel,
 } from "../lib/orderService";
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  getCachedPaymentSettings,
+  subscribePaymentSettings,
+} from "../lib/paymentSettingsService";
 import { isFirestoreQuotaExceeded, isQuotaError } from "../lib/firestoreCircuitBreaker";
 import { 
   subscribeReferralSettings,
@@ -102,6 +107,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     }
   };
 
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(() => getCachedPaymentSettings());
+  const isCodPaused = paymentSettings.codPaused !== false;
+
   const [formData, setFormData] = useState<{
     email: string;
     firstName: string;
@@ -117,7 +125,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     paymentMethod: CheckoutPaymentMethod;
     paymentChannel: OrderPaymentChannel;
     paymentReference: string;
-  }>({
+  }>(() => ({
     email: "",
     firstName: "",
     lastName: "",
@@ -129,10 +137,27 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     country: "Pakistan",
     phone: "",
     customerNotes: "",
-    paymentMethod: "cod",
+    paymentMethod: getCachedPaymentSettings().codPaused !== false ? "bank_transfer" : "cod",
     paymentChannel: "IBFT",
     paymentReference: ""
-  });
+  }));
+
+  useEffect(() => {
+    const unsubscribe = subscribePaymentSettings((settings) => {
+      setPaymentSettings(settings);
+    });
+    return unsubscribe;
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isCodPaused && formData.paymentMethod === "cod") {
+      setFormData((prev) => ({
+        ...prev,
+        paymentMethod: "bank_transfer",
+        paymentChannel: prev.paymentChannel === "COD" ? "IBFT" : prev.paymentChannel,
+      }));
+    }
+  }, [isCodPaused, formData.paymentMethod]);
 
   const lastAutofilledUidRef = useRef<string | null>(null);
 
@@ -492,6 +517,20 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
     if (items.length === 0) {
       setSubmitError("Your custody ledger is empty. Add a specimen before submitting an order.");
+      return;
+    }
+
+    if (isCodPaused && formData.paymentMethod === "cod") {
+      setFormData((prev) => ({
+        ...prev,
+        paymentMethod: "bank_transfer",
+        paymentChannel: prev.paymentChannel === "COD" ? "IBFT" : prev.paymentChannel,
+      }));
+      setSubmitError(
+        paymentSettings.codPauseReason ||
+          DEFAULT_PAYMENT_SETTINGS.codPauseReason ||
+          "Cash on Delivery is temporarily paused. Please complete your order via Direct Bank Transfer or WhatsApp coordination."
+      );
       return;
     }
 
@@ -1330,46 +1369,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
                     {/* Website Settlement Method Selector */}
                     <div className="space-y-3">
-                      {/* Primary Option 1: Cash on Delivery (Website) */}
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, paymentMethod: "cod", paymentChannel: "COD" }))}
-                        className={`w-full text-left p-4 border-2 transition-all cursor-pointer space-y-2 ${
-                          formData.paymentMethod === "cod"
-                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505]"
-                            : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <div className={`w-6 h-6 flex items-center justify-center shrink-0 border border-brand-text ${
-                              formData.paymentMethod === "cod" ? "bg-brand-accent text-white" : "bg-brand-bg text-brand-text"
-                            }`}>
-                              <Banknote size={14} />
-                            </div>
-                            <div>
-                              <p className="text-xs font-mono font-black uppercase tracking-tight text-brand-text">
-                                Cash on Delivery (COD)
-                              </p>
-                              <p className="text-[9px] font-mono text-brand-text/65 uppercase">
-                                PAY UPON VERIFIED COURIER ARRIVAL // NO EXTERNAL APP REQUIRED
-                              </p>
-                            </div>
-                          </div>
-                          <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
-                            formData.paymentMethod === "cod"
-                              ? "bg-brand-accent text-white border-brand-text"
-                              : "bg-brand-bg text-brand-text/60 border-brand-text/30"
-                          }`}>
-                            {formData.paymentMethod === "cod" ? "SELECTED" : "PRIMARY"}
-                          </span>
-                        </div>
-                        <p className="text-[10px] font-mono text-brand-text/75 pl-8">
-                          Order is submitted directly on the website. Our studio confirms allocation and posts your courier tracking number inside your account.
-                        </p>
-                      </button>
-
-                      {/* Primary Option 2: Direct Bank Transfer (Website) */}
+                      {/* Primary Option 1: Direct Bank Transfer (Website) */}
                       <div
                         className={`border-2 transition-all ${
                           formData.paymentMethod === "bank_transfer"
@@ -1409,7 +1409,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                                 ? "bg-brand-accent text-white border-brand-text"
                                 : "bg-brand-bg text-brand-text/60 border-brand-text/30"
                             }`}>
-                              {formData.paymentMethod === "bank_transfer" ? "SELECTED" : "WEBSITE"}
+                              {formData.paymentMethod === "bank_transfer" ? "SELECTED" : isCodPaused ? "PRIMARY" : "WEBSITE"}
                             </span>
                           </div>
                           <p className="text-[10px] font-mono text-brand-text/75 pl-8">
@@ -1451,6 +1451,63 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           </div>
                         )}
                       </div>
+
+                      {/* Cash on Delivery (Website) — Paused or Active */}
+                      <button
+                        type="button"
+                        disabled={isCodPaused}
+                        aria-disabled={isCodPaused}
+                        onClick={() => {
+                          if (isCodPaused) return;
+                          setFormData(prev => ({ ...prev, paymentMethod: "cod", paymentChannel: "COD" }));
+                        }}
+                        className={`w-full text-left p-4 border-2 transition-all space-y-2 ${
+                          isCodPaused
+                            ? "border-dashed border-brand-text/25 bg-brand-bg/60 opacity-65 cursor-not-allowed"
+                            : formData.paymentMethod === "cod"
+                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505] cursor-pointer"
+                            : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text cursor-pointer"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`w-6 h-6 flex items-center justify-center shrink-0 border border-brand-text ${
+                              isCodPaused
+                                ? "bg-amber-500/20 text-amber-900 border-amber-600/50"
+                                : formData.paymentMethod === "cod"
+                                ? "bg-brand-accent text-white"
+                                : "bg-brand-bg text-brand-text"
+                            }`}>
+                              <Banknote size={14} />
+                            </div>
+                            <div>
+                              <p className={`text-xs font-mono font-black uppercase tracking-tight text-brand-text ${isCodPaused ? "line-through opacity-75" : ""}`}>
+                                Cash on Delivery (COD)
+                              </p>
+                              <p className="text-[9px] font-mono text-brand-text/65 uppercase">
+                                {isCodPaused
+                                  ? "TEMPORARILY SUSPENDED // BANK TRANSFER OR WHATSAPP ACTIVE"
+                                  : "PAY UPON VERIFIED COURIER ARRIVAL // NO EXTERNAL APP REQUIRED"}
+                              </p>
+                            </div>
+                          </div>
+                          <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
+                            isCodPaused
+                              ? "bg-amber-400 text-black border-brand-text"
+                              : formData.paymentMethod === "cod"
+                              ? "bg-brand-accent text-white border-brand-text"
+                              : "bg-brand-bg text-brand-text/60 border-brand-text/30"
+                          }`}>
+                            {isCodPaused ? "PAUSED" : formData.paymentMethod === "cod" ? "SELECTED" : "PRIMARY"}
+                          </span>
+                        </div>
+                        <p className="text-[10px] font-mono text-brand-text/75 pl-8">
+                          {isCodPaused
+                            ? (paymentSettings.codPauseReason ||
+                              DEFAULT_PAYMENT_SETTINGS.codPauseReason)
+                            : "Order is submitted directly on the website. Our studio confirms allocation and posts your courier tracking number inside your account."}
+                        </p>
+                      </button>
 
                       {/* Subtle Secondary Option: Optional WhatsApp Coordination */}
                       <button

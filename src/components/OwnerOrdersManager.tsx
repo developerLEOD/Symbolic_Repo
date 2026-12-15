@@ -45,6 +45,7 @@ import {
   OrderPaymentChannel,
   OrderPaymentStatus,
   OrderStatus,
+  PaymentSettings,
   QualityCheckReminderInfo,
   WhatsAppVerificationStatus,
   WhatsAppVerificationInfo,
@@ -65,6 +66,11 @@ import {
   isOrderPendingAction,
   isWhatsAppOrder,
 } from "../lib/orderService";
+import {
+  getCachedPaymentSettings,
+  getPaymentSettings,
+  updatePaymentSettings,
+} from "../lib/paymentSettingsService";
 import {
   normalizeCustomerWhatsAppPhone,
   buildWhatsAppOrderVerificationMessage,
@@ -279,12 +285,18 @@ export default function OwnerOrdersManager({
     itemQty: 1,
     shipping: 500,
     discount: 0,
-    paymentChannel: "COD" as OrderPaymentChannel,
+    paymentChannel: (getCachedPaymentSettings().codPaused !== false ? "IBFT" : "COD") as OrderPaymentChannel,
     paymentStatus: "unpaid" as OrderPaymentStatus,
     paymentReference: "",
     markVerified: true,
     studioNotes: "",
   });
+
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(() =>
+    getCachedPaymentSettings()
+  );
+  const [togglingCod, setTogglingCod] = useState(false);
+  const isCodPaused = paymentSettings.codPaused !== false;
 
   const [hasLoadedOrders, setHasLoadedOrders] = useState(false);
   const onOrdersCountChangeRef = useRef(onOrdersCountChange);
@@ -341,7 +353,50 @@ export default function OwnerOrdersManager({
 
   useEffect(() => {
     loadOrders(false);
+    getPaymentSettings(false)
+      .then((settings) => {
+        setPaymentSettings(settings);
+        if (settings.codPaused !== false) {
+          setManualForm((prev) =>
+            prev.paymentChannel === "COD" ? { ...prev, paymentChannel: "IBFT" } : prev
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleToggleCodPause = async () => {
+    setTogglingCod(true);
+    soundManager.playClick(0.08);
+    try {
+      const nextPaused = !isCodPaused;
+      const updated = await updatePaymentSettings(
+        { codPaused: nextPaused },
+        user?.email || "owner"
+      );
+      setPaymentSettings(updated);
+      setManualForm((prev) => ({
+        ...prev,
+        paymentChannel: nextPaused
+          ? prev.paymentChannel === "COD"
+            ? "IBFT"
+            : prev.paymentChannel
+          : prev.paymentChannel,
+      }));
+      soundManager.playSuccess(0.12);
+      onNotify(
+        "success",
+        nextPaused
+          ? "Cash on Delivery (COD) is now PAUSED at checkout."
+          : "Cash on Delivery (COD) is now ACTIVE at checkout."
+      );
+    } catch (err: any) {
+      console.error("Failed to update COD status:", err);
+      onNotify("error", err?.message || "Failed to update COD checkout status.");
+    } finally {
+      setTogglingCod(false);
+    }
+  };
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) || null,
@@ -1230,7 +1285,7 @@ export default function OwnerOrdersManager({
         itemQty: 1,
         shipping: 500,
         discount: 0,
-        paymentChannel: "COD",
+        paymentChannel: isCodPaused ? "IBFT" : "COD",
         paymentStatus: "unpaid",
         paymentReference: "",
         markVerified: true,
@@ -1293,6 +1348,31 @@ export default function OwnerOrdersManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleToggleCodPause}
+            disabled={togglingCod}
+            className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-50 ${
+              isCodPaused
+                ? "bg-amber-400 text-black hover:bg-amber-300"
+                : "bg-emerald-100 text-emerald-950 hover:bg-emerald-200"
+            }`}
+            title={
+              isCodPaused
+                ? "Cash on Delivery is currently paused at checkout. Click to resume COD."
+                : "Cash on Delivery is active at checkout. Click to pause COD."
+            }
+          >
+            <Banknote size={12} />
+            <span>
+              {togglingCod
+                ? "UPDATING COD..."
+                : isCodPaused
+                ? "COD: PAUSED (RESUME)"
+                : "COD: ACTIVE (PAUSE)"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => loadOrders(true)}

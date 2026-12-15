@@ -720,4 +720,12 @@ export interface ComingSoonCampaignConfig {
   updatedAt: number;
 }
 
+export interface PaymentSettings {
+  id?: string;
+  codPaused: boolean;
+  codPauseReason?: string;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
 
