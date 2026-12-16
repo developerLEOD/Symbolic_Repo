@@ -302,8 +302,8 @@ function LayerGraphicItem({
             item.shadow ? "shadow-[8px_8px_0px_#050505] hover:shadow-[12px_12px_0px_#050505]" : "shadow-none"
           }`}
           style={{
-            width: item.border || item.shadow ? `clamp(30px, ${finalSize}px, 92vw)` : "auto",
-            height: item.border || item.shadow ? `clamp(30px, ${finalSize}px, 92vw)` : "auto",
+            width: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
+            height: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
             maxWidth: isMobileAvatarCentered ? "100%" : undefined,
             overflow: "visible",
           }}
@@ -316,7 +316,7 @@ function LayerGraphicItem({
             fetchPriority="high"
             decoding="async"
             style={{
-              width: `clamp(30px, ${finalSize}px, 92vw)`,
+              width: isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`,
               maxWidth: isMobileAvatarCentered ? "100%" : undefined,
               height: "auto",
             }}

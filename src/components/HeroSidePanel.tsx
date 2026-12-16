@@ -1894,7 +1894,7 @@ export default function HeroSidePanel({
                       <input 
                         type="range" 
                         min={isGraphicSelected ? (isMobileMode ? 30 : 40) : (isMobileMode ? 8 : 10)} 
-                        max={isGraphicSelected ? (isMobileMode ? 600 : 1000) : (isMobileMode ? 140 : 400)} 
+                        max={isGraphicSelected ? 2000 : (isMobileMode ? 140 : 400)} 
                         step={isGraphicSelected ? 5 : 2}
                         value={isGraphicSelected ? curSize : curFontSize}
                         onChange={(e) => {
