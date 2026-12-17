@@ -53,7 +53,10 @@ export default function SpecimenCard({
     };
   }, [isHovered, images.length]);
 
-  const isSoldOut = !specimen.availability || specimen.status === "sold_out" || specimen.inventory <= 0;
+  const isSoldOut =
+    specimen.availability === false ||
+    specimen.status === "sold_out" ||
+    specimen.status === "discontinued";
   const artifactName = parentArtifact?.name || specimen.artifactName || "CANONICAL";
 
   const handlePrevImage = (e: React.MouseEvent) => {

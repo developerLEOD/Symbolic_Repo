@@ -46,7 +46,6 @@ import {
 } from "../lib/specimenTrackingService";
 import {
   getSpecimenDisplayTitle,
-  getVariantAvailabilityState,
   resolveVariantRule,
 } from "../lib/variantAvailability";
 
@@ -1145,7 +1144,7 @@ export default function OwnerSpecimenEditorTab({
                         {spec.status === "draft"
                           ? "Draft"
                           : isAvailable
-                          ? getVariantAvailabilityState(spec, trackingMap).badgeText
+                          ? "Available"
                           : "Sold Out"}
                       </div>
                     </div>

@@ -77,7 +77,7 @@ export default function FeaturedObject({ product, onViewProduct, onAddToCart }: 
           </h2>
         </div>
         <div className="font-mono text-xs uppercase font-bold text-brand-text/70 bg-brand-surface/90 px-3 py-1.5 rounded-none border border-brand-text/25">
-          EDITION RUN // {product.edition?.replace(/ARTIFACTS/gi, "SPECIMENS") || "050 SPECIMENS"}
+          EDITION RUN // {product.edition?.replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() || "FIRST RUN"}
         </div>
       </div>
 
@@ -213,16 +213,12 @@ export default function FeaturedObject({ product, onViewProduct, onAddToCart }: 
                   {collectionTag} // SERIES 01
                 </span>
               </div>
-              <span className="font-mono text-xs font-bold text-brand-text/50">|</span>
-              <span className="font-mono text-xs font-bold text-brand-text/70 uppercase">
-                AVAILABLE: {product.inventory} SPECIMENS
-              </span>
             </div>
             <h3 className="text-4xl sm:text-5xl font-mono font-black uppercase tracking-tight text-brand-text">
               {product.name}
             </h3>
             <div className="font-mono text-xs font-black uppercase tracking-widest text-brand-accent bg-brand-accent/10 px-3.5 py-1.5 rounded-none border border-brand-accent/30 inline-block">
-              EDITION: {product.edition?.replace(/ARTIFACTS/gi, "SPECIMENS") || "050 SPECIMENS // FIRST RUN"}
+              EDITION: {product.edition?.replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() || "FIRST RUN"}
             </div>
           </div>
 
@@ -262,7 +258,7 @@ export default function FeaturedObject({ product, onViewProduct, onAddToCart }: 
             </div>
             <div className="flex justify-between">
               <span className="opacity-60">BATCH SPECIFICATION:</span>
-              <span className="font-black text-brand-text">{product.edition?.replace(/ARTIFACTS/gi, "SPECIMENS") || "050 SPECIMENS"}</span>
+              <span className="font-black text-brand-text">{product.edition?.replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() || "ARCHIVAL SERIES"}</span>
             </div>
           </div>
 

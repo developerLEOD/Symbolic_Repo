@@ -107,7 +107,10 @@ export default function ProductDetail({
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifySubmitted, setNotifySubmitted] = useState(false);
 
-  const isSoldOut = product.inventory !== undefined && product.inventory <= 0;
+  const isSoldOut =
+    product.availability === false ||
+    product.status === "sold_out" ||
+    product.status === "discontinued";
 
   const handleNotifySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,7 +142,9 @@ export default function ProductDetail({
     .replace(/\s+(HEAVYWEIGHT|FIELD|VESSEL|CAP|TOTE|TEE|HOODIE|STONEWARE)/gi, "")
     .trim() || rawName;
 
-  const editionLabel = product.edition?.replace(/ARTIFACTS/gi, "SPECIMENS") || "050 SPECIMENS // FIRST EDITION";
+  const editionLabel =
+    product.edition?.replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() ||
+    "FIRST EDITION";
 
   // Conceptual tagline / thesis
   const conceptualStatement = product.symbolicTagline || 
@@ -486,9 +491,9 @@ export default function ProductDetail({
             </div>
 
             <div className="flex items-center gap-3 font-mono text-[10px] sm:text-xs uppercase font-bold text-brand-text/75">
-              <span>ALLOTMENT STATUS:</span>
+              <span>STATUS:</span>
               <span className={`font-black px-2 py-0.5 border border-brand-text ${isSoldOut ? "bg-red-600 text-white" : "text-brand-text bg-brand-surface"}`}>
-                {isSoldOut ? "ALL SPECIMENS IN CUSTODY // SOLD OUT" : `${product.inventory} SPECIMENS AVAILABLE`}
+                {isSoldOut ? "SOLD OUT" : "AVAILABLE"}
               </span>
             </div>
           </div>
@@ -1103,7 +1108,7 @@ export default function ProductDetail({
                   BATCH ALLOTMENT STATUS
                 </span>
                 <div className="text-sm sm:text-base font-black uppercase text-brand-accent">
-                  {product.inventory > 0 ? "SPECIMENS AVAILABLE" : "ALLOTTED // WAITLIST ONLY"}
+                  {!isSoldOut ? "AVAILABLE" : "ALLOTTED // WAITLIST ONLY"}
                 </div>
                 <div className="text-[10px] text-brand-text/70 uppercase">
                   BATCH: {editionLabel}

@@ -10,7 +10,7 @@ import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import ArtifactVariantThumbnailStack, { VariantAvailabilityBanner } from "./ArtifactVariantThumbnailStack";
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
-import { getGrantedSpecimensForVariant } from "../lib/variantAvailability";
+import { getArtifactVariantAvailabilityState, getGrantedSpecimensForVariant } from "../lib/variantAvailability";
 import { useAuth } from "../lib/AuthContext";
 import { getGridCardFrameStyle, getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
 
@@ -151,7 +151,6 @@ export default function ArtifactCard({
         ? effectiveSpecimens.find((s) => s.id === currentAngleItem.specimenId) || null
         : null;
 
-  const specimenCount = childSpecimens.length;
   const setCalculation = calculateArtifactSetPrice(artifact, childSpecimens);
 
   const displayImage = currentAngleItem
@@ -285,8 +284,10 @@ export default function ArtifactCard({
             : isComingSoon
               ? "COMING SOON"
               : activeVariant
-                ? `${grantedEntries.length} GRANTED`
-                : `${specimenCount} SPECIMENS`}
+                ? getArtifactVariantAvailabilityState(activeVariant, trackingMap).badgeText
+                : variants.length > 0
+                  ? `${variants.length} ${variants.length === 1 ? "VARIANT" : "VARIANTS"}`
+                  : "MAIN EDITION"}
         </span>
       </div>
 
@@ -426,7 +427,7 @@ export default function ArtifactCard({
                 ? activeSpecimen.medium
                 : activeVariant
                   ? activeVariant.name
-                  : `${specimenCount} SPECIMENS`}
+                  : "ARCHIVE"}
             </span>
           </div>
 
@@ -542,7 +543,7 @@ export default function ArtifactCard({
           <div className="hidden sm:flex bg-brand-accent/5 border border-brand-accent/30 p-1.5 items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent" />
-              <span>COMPLETE SET ({setCalculation.specimenCount} SPECIMENS):</span>
+              <span>COMPLETE SET BUNDLE:</span>
             </div>
             <span className="font-black text-brand-accent uppercase tracking-wider">BUNDLE AVAILABLE</span>
           </div>

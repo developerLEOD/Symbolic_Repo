@@ -615,9 +615,7 @@ export function VariantAvailabilityBanner({
         <div className="flex items-center justify-between text-[7px] font-bold uppercase text-brand-text/60 tabular-nums">
           <span className="truncate">{avail.sublineText}</span>
           <span className="shrink-0">
-            {grantedSpecimenCount > 0
-              ? `${grantedSpecimenCount} ${grantedSpecimenCount === 1 ? "SPECIMEN" : "SPECIMENS"} GRANTED`
-              : "ARTWORK PREVIEW ONLY"}
+            {grantedSpecimenCount > 0 ? "VARIANT EDITION" : "ARTWORK PREVIEW ONLY"}
           </span>
         </div>
       </div>

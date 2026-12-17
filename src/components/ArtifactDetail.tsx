@@ -32,13 +32,10 @@ import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import SizeGuideModal from "./SizeGuideModal";
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
 import {
-  formatDeadlineDate,
   getArtifactVariantAvailabilityState,
   getArtifactVariantDifferentiators,
   getGrantedSpecimensForVariant,
   getSpecimenDisplayTitle,
-  getVariantAvailabilityState,
-  resolveVariantRule,
   useRealtimeNow,
 } from "../lib/variantAvailability";
 import { getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
@@ -172,9 +169,8 @@ export default function ArtifactDetail({
 
   const hasAnyReleaseWindow = useMemo(
     () =>
-      rawChildSpecimens.some((s) => resolveVariantRule(s) === "release_window") ||
       artifactVariants.some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd)),
-    [rawChildSpecimens, artifactVariants]
+    [artifactVariants]
   );
   const nowMs = useRealtimeNow(!maskAsComingSoon && hasAnyReleaseWindow);
 
@@ -304,18 +300,17 @@ export default function ArtifactDetail({
     [activeVariant, artifact]
   );
 
-  const activeAvailability = useMemo(
+  const isManualSpecimenSoldOut = useMemo(
     () =>
-      activeSpecimen
-        ? getVariantAvailabilityState(activeSpecimen, trackingMap, nowMs)
-        : null,
-    [activeSpecimen, trackingMap, nowMs]
+      !activeSpecimen ||
+      activeSpecimen.availability === false ||
+      activeSpecimen.status === "sold_out" ||
+      activeSpecimen.status === "discontinued",
+    [activeSpecimen]
   );
 
   const isSpecimenSoldOut =
-    !activeSpecimen ||
-    !activeAvailability ||
-    !activeAvailability.isPurchasable ||
+    isManualSpecimenSoldOut ||
     Boolean(activeVariant && activeVariantAvailability && !activeVariantAvailability.isPurchasable);
 
   const syncInspectionUrl = (specId?: string | null, varId?: string | null) => {
@@ -347,7 +342,7 @@ export default function ArtifactDetail({
   };
 
   const setBlockedSpecimen = setCalculation.availableSpecimens.find(
-    (s) => !getVariantAvailabilityState(s, trackingMap, nowMs).isPurchasable
+    (s) => s.availability === false || s.status === "sold_out" || s.status === "discontinued"
   );
   const isSetPurchasable = setCalculation.availableSpecimens.length > 0 && !setBlockedSpecimen;
 
@@ -471,7 +466,11 @@ export default function ArtifactDetail({
     pushIf("finish", "Finish", activeSpecimen.finish);
     pushIf("dimensions", "Dimensions", activeSpecimen.dimensions);
     pushIf("capacity", "Capacity", activeSpecimen.capacity);
-    pushIf("edition", "Edition", activeSpecimen.edition);
+    pushIf(
+      "edition",
+      "Edition",
+      cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim()
+    );
     pushIf("editionDetails", "Edition Details", activeSpecimen.editionDetails);
     pushIf("careInstructions", "Care Instructions", activeSpecimen.careInstructions);
     pushIf("sku", "SKU", activeSpecimen.sku);
@@ -481,38 +480,10 @@ export default function ArtifactDetail({
     if (colorStr) {
       pushIf("color", "Primary Finish / Color", hexStr ? `${colorStr} (${hexStr})` : colorStr);
     }
-    if (activeAvailability) {
-      pushIf(
-        "availabilityRule",
-        "Availability Rule",
-        activeAvailability.hasReleaseWindow
-          ? "Timed Release Window"
-          : "Strictly Limited Quantity"
-      );
-      if (activeAvailability.hasReleaseWindow) {
-        if (activeAvailability.releaseStartMs) {
-          pushIf("releaseWindowStart", "Window Opens", formatDeadlineDate(activeAvailability.releaseStartMs));
-        }
-        if (activeAvailability.releaseEndMs) {
-          pushIf("releaseWindowEnd", "Window Closes", formatDeadlineDate(activeAvailability.releaseEndMs));
-        }
-      }
-      if (activeAvailability.totalLimit > 0) {
-        pushIf(
-          "inventory",
-          "Tracked Remaining",
-          `${activeAvailability.remainingQuantity} of ${activeAvailability.totalLimit} remaining`
-        );
-      } else {
-        pushIf("inventory", "Inventory", `${activeSpecimen.inventory} in stock`);
-      }
-    } else {
-      pushIf("inventory", "Inventory", `${activeSpecimen.inventory} in stock`);
-    }
     pushIf("status", "Status", formatStatusLabel(activeSpecimen.status));
 
     return rows;
-  }, [activeSpecimen, activeAvailability]);
+  }, [activeSpecimen]);
 
   const narrativeEntries = useMemo(() => {
     const entries: Array<{ label: string; text: string }> = [];
@@ -966,14 +937,17 @@ export default function ArtifactDetail({
                         <div className="flex items-baseline justify-between">
                           <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] text-brand-text">
                             {activeVariant
-                              ? `Granted Variant Specimens (${childSpecimens.length})`
-                              : `Select Specimen to Acquire (${childSpecimens.length})`}
+                              ? "Granted Variant Specimens"
+                              : "Select Specimen to Acquire"}
                           </h3>
                           <span className="text-[10.5px] text-brand-text/55">Tap to configure</span>
                         </div>
                         <div className="divide-y divide-brand-text/15 border-y-2 border-brand-text">
                           {childSpecimens.map((spec, idx) => {
-                            const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
+                            const isManualSold =
+                              spec.availability === false ||
+                              spec.status === "sold_out" ||
+                              spec.status === "discontinued";
                             return (
                               <button
                                 key={spec.id}
@@ -993,7 +967,7 @@ export default function ArtifactDetail({
                                       {[
                                         cleanText(spec.type),
                                         cleanText(spec.sku),
-                                        specState.badgeText,
+                                        isManualSold ? "Sold Out" : "",
                                       ]
                                         .filter(Boolean)
                                         .join(" · ")}
@@ -1101,38 +1075,51 @@ export default function ArtifactDetail({
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <span
-                          className={`font-bold uppercase tracking-wider tabular-nums ${
-                            isSpecimenSoldOut
-                              ? "text-brand-warning"
-                              : activeAvailability?.isUrgent
-                              ? "text-brand-accent"
-                              : "text-emerald-700"
-                          }`}
-                        >
-                          {activeAvailability?.headlineText ||
-                            (isSpecimenSoldOut ? "Sold Out" : `${activeSpecimen.inventory} in stock`)}
-                        </span>
-                        {cleanText(activeSpecimen.edition) && (
-                          <span className="text-brand-text/55 font-semibold truncate">
-                            {activeSpecimen.edition}
-                          </span>
-                        )}
-                      </div>
-
-                      {activeAvailability && (
-                        <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
-                          <div
-                            className={`h-full transition-all duration-500 ${
-                              !activeAvailability.isPurchasable
-                                ? "bg-brand-text/30"
-                                : activeAvailability.isUrgent
-                                ? "bg-brand-accent"
-                                : "bg-brand-text"
+                      {activeVariant && activeVariantAvailability ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                            <span
+                              className={`font-bold uppercase tracking-wider tabular-nums ${
+                                !activeVariantAvailability.isPurchasable
+                                  ? "text-brand-warning"
+                                  : activeVariantAvailability.isUrgent
+                                  ? "text-brand-accent"
+                                  : "text-emerald-700"
+                              }`}
+                            >
+                              {activeVariantAvailability.headlineText}
+                            </span>
+                            <span className="text-brand-text/55 font-semibold truncate tabular-nums">
+                              {activeVariantAvailability.sublineText}
+                            </span>
+                          </div>
+                          <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-500 ${
+                                !activeVariantAvailability.isPurchasable
+                                  ? "bg-brand-text/30"
+                                  : activeVariantAvailability.isUrgent
+                                  ? "bg-brand-accent"
+                                  : "bg-brand-text"
+                              }`}
+                              style={{ width: `${Math.round(activeVariantAvailability.progressRatio * 100)}%` }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                          <span
+                            className={`font-bold uppercase tracking-wider ${
+                              isManualSpecimenSoldOut ? "text-brand-warning" : "text-emerald-700"
                             }`}
-                            style={{ width: `${Math.round(activeAvailability.progressRatio * 100)}%` }}
-                          />
+                          >
+                            {isManualSpecimenSoldOut ? "Sold Out" : "Available"}
+                          </span>
+                          {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() && (
+                            <span className="text-brand-text/55 font-semibold truncate">
+                              {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim()}
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1239,12 +1226,14 @@ export default function ArtifactDetail({
                               <Check size={17} />
                               <span>Secured to Possession</span>
                             </>
-                          ) : maskAsComingSoon || activeAvailability?.isUpcoming ? (
+                          ) : maskAsComingSoon || activeVariantAvailability?.isUpcoming ? (
                             <span>Release Upcoming</span>
-                          ) : activeAvailability?.isExpired ? (
+                          ) : activeVariantAvailability?.isExpired ? (
                             <span>Window Concluded</span>
+                          ) : activeVariant && activeVariantAvailability?.isSoldOut ? (
+                            <span>Variant Allotted</span>
                           ) : isSpecimenSoldOut ? (
-                            <span>Specimen Allotted</span>
+                            <span>Sold Out</span>
                           ) : (
                             <>
                               <ShoppingBag size={17} />
@@ -1277,11 +1266,11 @@ export default function ArtifactDetail({
                           <span className="truncate">
                             {addedSet
                               ? "Complete Set Secured"
-                              : `Complete Set (${setCalculation.specimenCount} Pieces${
+                              : `Complete Set${
                                   setCalculation.hasDiscount
                                     ? ` · Save ${setCalculation.discountPercent}%`
                                     : ""
-                                })`}
+                                }`}
                           </span>
                           <span className="tabular-nums font-bold shrink-0">
                             PKR {setCalculation.setPrice.toLocaleString()}
@@ -1395,12 +1384,6 @@ export default function ArtifactDetail({
                         <h2 className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-brand-text">
                           Showroom Catalogue
                         </h2>
-                        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-brand-accent tabular-nums">
-                          {String(
-                            childSpecimens.length + (activeVariant?.thumbnail || artifact.graphic ? 1 : 0)
-                          ).padStart(2, "0")}{" "}
-                          Exhibits
-                        </span>
                       </div>
                     </div>
 
@@ -1566,8 +1549,10 @@ export default function ArtifactDetail({
 
                       {childSpecimens.map((spec, idx) => {
                         const isSelected = !isViewingArtwork && spec.id === activeSpecimen?.id;
-                        const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
-                        const isSold = !specState.isPurchasable;
+                        const isSold =
+                          spec.availability === false ||
+                          spec.status === "sold_out" ||
+                          spec.status === "discontinued";
                         const specImg =
                           spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.webp";
 
@@ -1617,13 +1602,7 @@ export default function ArtifactDetail({
                                     : "text-brand-text/65"
                                 }`}
                               >
-                                {specState.isExpired
-                                  ? "Closed"
-                                  : specState.isUpcoming
-                                  ? "Upcoming"
-                                  : specState.isSoldOut
-                                  ? "Sold Out"
-                                  : `PKR ${spec.price.toLocaleString()}`}
+                                {isSold ? "Sold Out" : `PKR ${spec.price.toLocaleString()}`}
                               </span>
                             </div>
                           </button>
@@ -1799,7 +1778,7 @@ export default function ArtifactDetail({
                             !activeVariant ? "text-brand-bg/70" : "text-brand-text/60"
                           }`}
                         >
-                          {rawChildSpecimens.length} Specimens
+                          Standard Edition
                         </div>
                       </div>
                     </button>
@@ -1807,9 +1786,6 @@ export default function ArtifactDetail({
                     {artifactVariants.map((variant, vIdx) => {
                       const isSelectedVar = activeVariant?.id === variant.id;
                       const vAvail = getArtifactVariantAvailabilityState(variant, trackingMap, nowMs);
-                      const grantedCount = rawChildSpecimens.filter(
-                        (s) => (variant.specimenImages?.[s.id] || []).length > 0
-                      ).length;
 
                       return (
                         <button
@@ -1863,11 +1839,11 @@ export default function ArtifactDetail({
                               {variant.name}
                             </div>
                             <div
-                              className={`text-[11px] tabular-nums ${
+                              className={`text-[11px] truncate ${
                                 isSelectedVar ? "text-brand-bg/70" : "text-brand-text/60"
                               }`}
                             >
-                              {grantedCount} {grantedCount === 1 ? "Specimen" : "Specimens"}
+                              {variant.colorway || variant.focalLanguage || "Limited Variant"}
                             </div>
                           </div>
                         </button>
@@ -1900,7 +1876,7 @@ export default function ArtifactDetail({
                 </div>
 
                 <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight leading-none">
-                  {artifact.name} — All {setCalculation.specimenCount} Specimens
+                  {artifact.name} — Complete Set
                 </h2>
 
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-brand-bg/75">
@@ -2075,7 +2051,7 @@ export default function ArtifactDetail({
                   Archival Matrix
                 </span>
                 <h2 className="text-sm sm:text-base font-bold uppercase tracking-tight text-brand-text group-hover:text-brand-accent transition-colors">
-                  Compare All Specimens ({childSpecimens.length})
+                  Compare All Specimens
                 </h2>
               </div>
               <ChevronDown
@@ -2097,15 +2073,17 @@ export default function ArtifactDetail({
                     {matrixHasMaterial && <th className="py-3 px-4">Material &amp; Weight</th>}
                     {matrixHasFitOrDim && <th className="py-3 px-4">Fit / Format</th>}
                     {matrixHasPrint && <th className="py-3 px-4">Print &amp; Finish</th>}
-                    <th className="py-3 px-4">Allocation</th>
+                    <th className="py-3 px-4">Status</th>
                     <th className="py-3 pl-4 text-right">Valuation</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-brand-text/15">
                   {childSpecimens.map((spec) => {
                     const isCurrent = !isViewingArtwork && spec.id === activeSpecimen?.id;
-                    const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
-                    const sold = !specState.isPurchasable;
+                    const sold =
+                      spec.availability === false ||
+                      spec.status === "sold_out" ||
+                      spec.status === "discontinued";
                     const matWeight = [cleanText(spec.material), cleanText(spec.weight)]
                       .filter(Boolean)
                       .join(" · ");
@@ -2146,15 +2124,9 @@ export default function ArtifactDetail({
                         )}
                         <td className="py-3 px-4 tabular-nums whitespace-nowrap">
                           <span
-                            className={
-                              sold
-                                ? "text-brand-warning"
-                                : specState.isUrgent
-                                ? "text-brand-accent font-semibold"
-                                : "text-emerald-700"
-                            }
+                            className={sold ? "text-brand-warning" : "text-emerald-700"}
                           >
-                            {specState.badgeText || `${specState.remainingQuantity} in stock`}
+                            {sold ? "Sold Out" : "Available"}
                           </span>
                         </td>
                         <td className="py-3 pl-4 text-right font-bold tabular-nums whitespace-nowrap">

@@ -168,7 +168,11 @@ export function resolveLegacyProductCartItem({
   if (isArtifactComingSoon(product) && !isOwner) {
     return { cartItem: null, blockedReason: "coming_soon" };
   }
-  if (product.inventory !== undefined && product.inventory <= 0) {
+  if (
+    product.availability === false ||
+    product.status === "sold_out" ||
+    product.status === "discontinued"
+  ) {
     return { cartItem: null, blockedReason: "sold_out" };
   }
 

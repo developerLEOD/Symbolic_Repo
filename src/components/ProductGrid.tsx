@@ -28,7 +28,6 @@ import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
 import {
   getArtifactVariantAvailabilityState,
-  getVariantAvailabilityState,
   useRealtimeNow,
 } from "../lib/variantAvailability";
 import { soundManager } from "../lib/soundEffects";
@@ -268,16 +267,6 @@ export default function ProductGrid({
 
   // Total counts
   const totalArtifactsCount = filteredArtifacts.length;
-  const totalSpecimensCount = useMemo(() => {
-    let count = 0;
-    filteredArtifacts.forEach((art) => {
-      const childSpecs = specimens.filter(
-        (s) => s.parentArtifactId === art.id || art.specimenIds?.includes(s.id)
-      );
-      count += childSpecs.length;
-    });
-    return count;
-  }, [filteredArtifacts, specimens]);
 
   const toggleLedgerExpand = (artId: string) => {
     soundManager.playToggle(0.06);
@@ -336,7 +325,7 @@ export default function ProductGrid({
                 </span>
                 <span aria-hidden="true" className="text-brand-text/30">·</span>
                 <span className="text-brand-text/65 tabular-nums">
-                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS · {totalSpecimensCount} SPECIMENS
+                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS
                 </span>
               </div>
               <div className="flex items-baseline justify-between sm:justify-start gap-2.5 flex-wrap">
@@ -344,7 +333,7 @@ export default function ProductGrid({
                   THE COLLECTION
                 </h2>
                 <span className="sm:hidden font-mono text-[10px] font-bold text-brand-text/65 uppercase tracking-wider tabular-nums whitespace-nowrap">
-                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS · {totalSpecimensCount} SPECIMENS
+                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS
                 </span>
               </div>
             </div>
@@ -639,7 +628,7 @@ export default function ProductGrid({
                 <th className="p-3.5">MASTER ARTIFACT // CENTRAL GRAPHIC</th>
                 <th className="p-3.5">INSCRIPTION</th>
                 <th className="p-3.5">COLLECTION</th>
-                <th className="p-3.5">SEPARATE SPECIMENS</th>
+                <th className="p-3.5">MEDIUMS</th>
                 <th className="p-3.5 text-right">ACTION</th>
               </tr>
             </thead>
@@ -745,9 +734,13 @@ export default function ProductGrid({
                         </span>
                       </td>
                       <td className="p-3.5">
-                        <div className="flex items-center gap-1 font-bold">
-                          <Layers size={11} className="text-brand-accent" />
-                          <span>{childSpecs.length} SPECIMENS</span>
+                        <div className="flex items-center gap-1 font-bold uppercase text-[10px]">
+                          <Layers size={11} className="text-brand-accent shrink-0" />
+                          <span>
+                            {childSpecs.length > 0
+                              ? childSpecs.map((s) => s.medium).join(" · ")
+                              : "ARCHIVE"}
+                          </span>
                         </div>
                       </td>
                       <td className="p-3.5 text-right">
@@ -781,7 +774,10 @@ export default function ProductGrid({
 
                     {/* Nested Separate Specimens Records */}
                     {isExpanded && childSpecs.map((spec) => {
-                      const avail = getVariantAvailabilityState(spec, trackingMap, nowMs);
+                      const isManualSoldOut =
+                        spec.availability === false ||
+                        spec.status === "sold_out" ||
+                        spec.status === "discontinued";
                       const variantDetails = [
                         spec.variantName,
                         spec.focalLanguage,
@@ -832,20 +828,16 @@ export default function ProductGrid({
                           </td>
                           <td className="py-2.5 px-3.5">
                             <span className="text-[9px] font-bold text-brand-text/70 uppercase">
-                              {spec.editionDetails || spec.edition || "ARCHIVAL SPECIMEN"}
+                              {spec.editionDetails || "ARCHIVAL SPECIMEN"}
                             </span>
                           </td>
                           <td className="py-2.5 px-3.5">
                             <span
                               className={`text-[9px] font-black uppercase tabular-nums ${
-                                avail.isSoldOut || avail.isExpired
-                                  ? "text-red-600"
-                                  : avail.isUrgent
-                                    ? "text-brand-accent"
-                                    : "text-emerald-700"
+                                isManualSoldOut ? "text-red-600" : "text-emerald-700"
                               }`}
                             >
-                              {avail.badgeText}
+                              {isManualSoldOut ? "SOLD OUT" : "AVAILABLE"}
                             </span>
                           </td>
                           <td className="py-2.5 px-3.5 text-right">
@@ -902,7 +894,7 @@ export default function ProductGrid({
                           </td>
                           <td className="py-2.5 px-3.5">
                             <span className="text-[9px] font-bold text-brand-accent uppercase">
-                              {Object.keys(variant.specimenImages || {}).filter((k) => (variant.specimenImages[k] || []).length > 0).length} SPECIMENS GRANTED
+                              {variant.colorway || variant.focalLanguage || "LIMITED VARIANT"}
                             </span>
                           </td>
                           <td className="py-2.5 px-3.5">

@@ -107,141 +107,38 @@ export function formatDeadlineDate(timestampMs: number | null): string {
 
 export function getVariantAvailabilityState(
   specimen: Specimen,
-  trackingMap: SpecimenTrackingMap = {},
-  nowMs: number = Date.now()
+  _trackingMap: SpecimenTrackingMap = {},
+  _nowMs: number = Date.now()
 ): VariantAvailabilityState {
-  const rule = resolveVariantRule(specimen);
-  const docId = normalizeTrackingDocId(specimen.id);
-  const tracking = trackingMap[specimen.id] || trackingMap[docId];
-  const claimedCount = Math.max(0, Number(tracking?.claimedCount || 0));
-
-  const rawInventory =
-    typeof specimen.inventory === "number" && Number.isFinite(specimen.inventory)
-      ? Math.max(0, specimen.inventory)
-      : 0;
-  const rawCap =
-    typeof specimen.limitedQuantity === "number" &&
-    Number.isFinite(specimen.limitedQuantity) &&
-    specimen.limitedQuantity > 0
-      ? Math.max(specimen.limitedQuantity, rawInventory)
-      : rawInventory;
-
-  const remainingQuantity = Math.max(0, rawInventory - claimedCount);
-  const totalLimit = Math.max(rawCap, remainingQuantity + claimedCount, 0);
-
-  const parsedStart = cleanStr(specimen.releaseWindowStart)
-    ? Date.parse(cleanStr(specimen.releaseWindowStart))
-    : NaN;
-  const parsedEnd = cleanStr(specimen.releaseWindowEnd)
-    ? Date.parse(cleanStr(specimen.releaseWindowEnd))
-    : NaN;
-
-  const releaseStartMs = Number.isFinite(parsedStart) ? parsedStart : null;
-  const releaseEndMs = Number.isFinite(parsedEnd) ? parsedEnd : null;
-  const hasReleaseWindow = rule === "release_window" && releaseEndMs !== null;
-
-  const isUpcoming = Boolean(releaseStartMs !== null && nowMs < releaseStartMs);
-  const isExpired = Boolean(hasReleaseWindow && releaseEndMs !== null && nowMs >= releaseEndMs);
-
   const baseDisabled =
     specimen.availability === false ||
     specimen.status === "sold_out" ||
     specimen.status === "discontinued";
 
-  const isSoldOut = baseDisabled || (rule === "limited_quantity" && remainingQuantity <= 0);
-  const isPurchasable = !isSoldOut && !isUpcoming && !isExpired;
-
-  let countdown: VariantAvailabilityState["countdown"] = null;
-  if (hasReleaseWindow) {
-    if (isUpcoming && releaseStartMs !== null) {
-      countdown = formatCountdown(releaseStartMs - nowMs);
-    } else if (!isExpired && releaseEndMs !== null) {
-      countdown = formatCountdown(releaseEndMs - nowMs);
-    } else {
-      countdown = formatCountdown(0);
-    }
-  }
-
-  const msToEnd = releaseEndMs !== null ? Math.max(0, releaseEndMs - nowMs) : 0;
-  const lowStockThreshold = totalLimit > 0 ? Math.max(3, Math.ceil(totalLimit * 0.25)) : 3;
-
-  const isUrgent =
-    isPurchasable &&
-    ((hasReleaseWindow && msToEnd > 0 && msToEnd <= 48 * 3600 * 1000) ||
-      (rule === "limited_quantity" && remainingQuantity > 0 && remainingQuantity <= lowStockThreshold));
-
-  const progressRatio =
-    hasReleaseWindow && releaseEndMs !== null
-      ? (() => {
-          if (isExpired) return 0;
-          const spanStart = releaseStartMs ?? (releaseEndMs - 14 * 24 * 3600 * 1000);
-          const span = Math.max(1, releaseEndMs - spanStart);
-          return Math.max(0, Math.min(1, (releaseEndMs - nowMs) / span));
-        })()
-      : totalLimit > 0
-        ? Math.max(0, Math.min(1, remainingQuantity / totalLimit))
-        : 0;
-
-  let badgeText = "";
-  let headlineText = "";
-  let sublineText = "";
-
-  if (hasReleaseWindow) {
-    if (isSoldOut) {
-      badgeText = "ALLOTTED";
-      headlineText = "ALL SPECIMENS ALLOTTED";
-      sublineText = "Release allocation claimed";
-    } else if (isUpcoming && countdown) {
-      badgeText = `OPENS ${countdown.compact}`;
-      headlineText = `OPENS IN ${countdown.compact}`;
-      sublineText = releaseStartMs ? `Window opens ${formatDeadlineDate(releaseStartMs)}` : "Upcoming release";
-    } else if (isExpired) {
-      badgeText = "WINDOW CLOSED";
-      headlineText = "RELEASE WINDOW CLOSED";
-      sublineText = releaseEndMs ? `Closed ${formatDeadlineDate(releaseEndMs)}` : "Release concluded";
-    } else if (countdown) {
-      badgeText = `${countdown.compact} LEFT`;
-      headlineText = `CLOSES IN ${countdown.compact}`;
-      sublineText = releaseEndMs
-        ? `Ends ${formatDeadlineDate(releaseEndMs)}${remainingQuantity > 0 ? ` · ${remainingQuantity} left` : ""}`
-        : `${remainingQuantity} remaining`;
-    }
-  } else {
-    if (isSoldOut) {
-      badgeText = "ALLOTTED";
-      headlineText = "EDITION ALLOTTED // SOLD OUT";
-      sublineText = totalLimit > 0 ? `0 of ${totalLimit} specimens remaining` : "Sold out";
-    } else if (totalLimit > remainingQuantity || (typeof specimen.limitedQuantity === "number" && specimen.limitedQuantity > 0)) {
-      badgeText = `${remainingQuantity}/${totalLimit} LEFT`;
-      headlineText = `${String(remainingQuantity).padStart(2, "0")} OF ${String(totalLimit).padStart(2, "0")} REMAINING`;
-      sublineText = claimedCount > 0 ? `${claimedCount} claimed by custodians` : `Strict edition of ${totalLimit}`;
-    } else {
-      badgeText = `${remainingQuantity} LEFT`;
-      headlineText = `${String(remainingQuantity).padStart(2, "0")} SPECIMENS REMAINING`;
-      sublineText = isUrgent ? "Low archival reserve remaining" : "Individually tracked stock";
-    }
-  }
+  const isDraft = specimen.status === "draft";
+  const isSoldOut = baseDisabled;
+  const isPurchasable = !isSoldOut && !isDraft;
 
   return {
-    rule,
-    claimedCount,
-    baseInventory: rawInventory,
-    totalLimit,
-    remainingQuantity,
-    isLimitedRun: rule === "limited_quantity",
-    hasReleaseWindow,
-    releaseStartMs,
-    releaseEndMs,
-    isUpcoming,
-    isExpired,
+    rule: "limited_quantity",
+    claimedCount: 0,
+    baseInventory: 0,
+    totalLimit: 0,
+    remainingQuantity: 0,
+    isLimitedRun: false,
+    hasReleaseWindow: false,
+    releaseStartMs: null,
+    releaseEndMs: null,
+    isUpcoming: false,
+    isExpired: false,
     isSoldOut,
     isPurchasable,
-    isUrgent,
-    progressRatio,
-    countdown,
-    badgeText,
-    headlineText,
-    sublineText,
+    isUrgent: false,
+    progressRatio: isSoldOut ? 0 : 1,
+    countdown: null,
+    badgeText: isSoldOut ? "SOLD OUT" : isDraft ? "DRAFT" : "AVAILABLE",
+    headlineText: isSoldOut ? "Sold Out" : isDraft ? "Draft" : "Available",
+    sublineText: "",
   };
 }
 

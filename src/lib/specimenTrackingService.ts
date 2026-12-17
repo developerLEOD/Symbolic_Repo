@@ -131,7 +131,7 @@ export function extractSpecimenDemandFromItems(
   for (const item of items || []) {
     const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
 
-    // Individually track ArtifactVariant stock claims if an ArtifactVariant was selected
+    // Track ONLY ArtifactVariant stock claims as a whole (never individual regular specimens)
     if (item.variantId) {
       const varDocId = getVariantTrackingKey(item.variantId);
       const prevVar = counts.get(varDocId);
@@ -140,29 +140,6 @@ export function extractSpecimenDemandFromItems(
         parentArtifactId: item.artifactId,
         variantId: item.variantId,
         quantity: (prevVar?.quantity || 0) + qty,
-      });
-    }
-
-    if (item.isSetBundle && Array.isArray(item.includedSpecimens) && item.includedSpecimens.length > 0) {
-      for (const inc of item.includedSpecimens) {
-        if (!inc?.specimenId) continue;
-        const docId = normalizeTrackingDocId(inc.specimenId);
-        const prev = counts.get(docId);
-        counts.set(docId, {
-          specimenId: docId,
-          parentArtifactId: item.artifactId,
-          quantity: (prev?.quantity || 0) + qty,
-        });
-      }
-    } else {
-      const rawId = item.specimenId || item.productId;
-      if (!rawId || String(rawId).startsWith("manual-") || String(rawId).startsWith("set_")) continue;
-      const docId = normalizeTrackingDocId(rawId);
-      const prev = counts.get(docId);
-      counts.set(docId, {
-        specimenId: docId,
-        parentArtifactId: item.artifactId,
-        quantity: (prev?.quantity || 0) + qty,
       });
     }
   }
@@ -180,83 +157,73 @@ export async function validateCartItemsAvailability(
   specimens: Specimen[],
   artifacts: Artifact[] = []
 ): Promise<CartAvailabilityCheckResult> {
+  // Check manual availability on any regular specimens / bundles in the cart
+  for (const item of items || []) {
+    if (item.isSetBundle && Array.isArray(item.includedSpecimens)) {
+      for (const inc of item.includedSpecimens) {
+        if (!inc?.specimenId) continue;
+        const spec = specimens.find((s) => s.id === inc.specimenId);
+        if (spec && !getVariantAvailabilityState(spec).isPurchasable) {
+          return {
+            ok: false,
+            reason: `${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""} is currently marked Sold Out.`,
+          };
+        }
+      }
+    } else if (item.specimenId) {
+      const spec = specimens.find((s) => s.id === item.specimenId);
+      if (spec && !getVariantAvailabilityState(spec).isPurchasable) {
+        return {
+          ok: false,
+          reason: `${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""} is currently marked Sold Out.`,
+        };
+      }
+    }
+  }
+
   const demandMap = extractSpecimenDemandFromItems(items);
-  if (demandMap.size === 0 || (specimens.length === 0 && artifacts.length === 0)) {
+  if (demandMap.size === 0 || artifacts.length === 0) {
     return { ok: true };
   }
 
   const trackingMap = await fetchSpecimenTrackingMap(true);
   const now = Date.now();
 
-  for (const [docId, entry] of demandMap.entries()) {
-    // 1. Validate ArtifactVariant demand if this entry is a variant tracking doc
-    if (entry.variantId) {
-      const parentArt = artifacts.find(
-        (a) =>
-          (entry.parentArtifactId && (a.id === entry.parentArtifactId || a.artifactId === entry.parentArtifactId)) ||
-          a.variants?.some((v) => v.id === entry.variantId)
-      );
-      const variant = parentArt?.variants?.find((v) => v.id === entry.variantId);
-      if (variant) {
-        const vState = getArtifactVariantAvailabilityState(variant, trackingMap, now);
-        if (vState.isUpcoming) {
-          return {
-            ok: false,
-            reason: `Variant "${variant.name}" has not opened yet (${vState.headlineText}).`,
-          };
-        }
-        if (vState.isExpired) {
-          return {
-            ok: false,
-            reason: `The release window for variant "${variant.name}" has closed.`,
-          };
-        }
-        if (vState.isSoldOut) {
-          return {
-            ok: false,
-            reason: `Variant "${variant.name}" is completely allotted (0 pieces remaining).`,
-          };
-        }
-        if (vState.totalLimit > 0 && entry.quantity > vState.remainingQuantity) {
-          return {
-            ok: false,
-            reason: `Only ${vState.remainingQuantity} piece${vState.remainingQuantity === 1 ? "" : "s"} remaining for variant "${variant.name}".`,
-          };
-        }
-      }
-      continue;
-    }
+  for (const [, entry] of demandMap.entries()) {
+    if (!entry.variantId) continue;
 
-    // 2. Validate Specimen demand
-    const spec = specimens.find(
-      (s) => normalizeTrackingDocId(s.id) === docId || s.id === entry.specimenId
+    const parentArt = artifacts.find(
+      (a) =>
+        (entry.parentArtifactId && (a.id === entry.parentArtifactId || a.artifactId === entry.parentArtifactId)) ||
+        a.variants?.some((v) => v.id === entry.variantId)
     );
-    if (!spec) continue;
-
-    const state = getVariantAvailabilityState(spec, trackingMap, now);
-    if (state.isUpcoming) {
-      return {
-        ok: false,
-        reason: `${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""} has not opened yet (${state.headlineText}).`,
-      };
-    }
-    if (state.isExpired) {
-      return {
-        ok: false,
-        reason: `The release window for ${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""} has closed.`,
-      };
-    }
-    if (state.isSoldOut) {
-      return {
-        ok: false,
-        reason: `${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""} is completely allotted (0 pieces remaining).`,
-      };
-    }
-    if (state.remainingQuantity > 0 && entry.quantity > state.remainingQuantity) {
-      return {
-        ok: false,
-        reason: `Only ${state.remainingQuantity} piece${state.remainingQuantity === 1 ? "" : "s"} remaining for ${spec.medium}${spec.variantName ? ` (${spec.variantName})` : ""}.`,
-      };
+    const variant = parentArt?.variants?.find((v) => v.id === entry.variantId);
+    if (variant) {
+      const vState = getArtifactVariantAvailabilityState(variant, trackingMap, now);
+      if (vState.isUpcoming) {
+        return {
+          ok: false,
+          reason: `Variant "${variant.name}" has not opened yet (${vState.headlineText}).`,
+        };
+      }
+      if (vState.isExpired) {
+        return {
+          ok: false,
+          reason: `The release window for variant "${variant.name}" has closed.`,
+        };
+      }
+      if (vState.isSoldOut) {
+        return {
+          ok: false,
+          reason: `Variant "${variant.name}" is completely allotted (0 pieces remaining).`,
+        };
+      }
+      if (vState.totalLimit > 0 && entry.quantity > vState.remainingQuantity) {
+        return {
+          ok: false,
+          reason: `Only ${vState.remainingQuantity} piece${vState.remainingQuantity === 1 ? "" : "s"} remaining for variant "${variant.name}".`,
+        };
+      }
     }
   }
 

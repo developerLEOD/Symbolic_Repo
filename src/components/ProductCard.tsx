@@ -35,7 +35,9 @@ export default function ProductCard({
   }, []);
 
   const displayId = product.productId || product.sku || `SYM-0${(index ?? 0) + 1}`;
-  const editionLabel = product.edition?.replace(/ARTIFACTS/gi, "SPECIMENS") || "050 SPECIMENS";
+  const editionLabel =
+    product.edition?.replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() ||
+    "ARCHIVAL SERIES";
   const medium = (categoryLabel || normalizeProductCategory(product)).toUpperCase();
   const collectionName = normalizeProductCollection(product);
   const collectionTag = collectionName.toUpperCase();
@@ -69,7 +71,11 @@ export default function ProductCard({
   }, [isHovered, images]);
 
   const isComingSoon = Boolean(product.isComingSoon || product.comingSoon || product.status === "coming-soon");
-  const isSoldOut = !isComingSoon && product.inventory !== undefined && product.inventory <= 0;
+  const isSoldOut =
+    !isComingSoon &&
+    (product.availability === false ||
+      product.status === "sold_out" ||
+      product.status === "discontinued");
   const artifactNum = typeof index === 'number' ? String(index + 1).padStart(3, '0') : null;
 
   const handlePrevImage = (e: React.MouseEvent) => {

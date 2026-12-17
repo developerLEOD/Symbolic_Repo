@@ -1038,7 +1038,7 @@ export default function ArtifactOverlappingCollection({
                   ? activeMobileSpecimen.medium
                   : activeMobileVariant
                     ? activeMobileVariant.name
-                    : `${mobileEffectiveSpecs.length} SPECIMENS`}
+                    : "MAIN EDITION"}
               </span>
             </div>
 
@@ -1186,7 +1186,7 @@ export default function ArtifactOverlappingCollection({
                 {/* Horizontally Stacked Specimen Previews (Frameless + Organic Rotations) */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-brand-text/60">
-                    <span>SPECIMENS ({mobileGrantedEntries.length})</span>
+                    <span>SPECIMENS</span>
                     {activeMobileSpecimen && (
                       <button
                         type="button"
@@ -1916,12 +1916,6 @@ export default function ArtifactOverlappingCollection({
                           </button>
                         )}
 
-                        {/* Uncentered Bottom Specimen Count */}
-                        {!isCentered && (
-                          <div className="absolute bottom-2.5 right-2.5 z-20 font-mono text-[8.5px] font-black uppercase bg-brand-surface text-brand-text px-2 py-0.5 border border-brand-text shadow-[1.5px_1.5px_0px_#050505]">
-                            {item.specimens.length} SPECIMENS
-                          </div>
-                        )}
                       </>
                     }
                   />
@@ -2125,7 +2119,11 @@ export default function ArtifactOverlappingCollection({
                         # {tipItem.name}
                       </span>
                       <span className="text-[7px] font-black text-brand-accent uppercase tracking-wider shrink-0 leading-none">
-                        {tipSpec ? tipSpec.medium : `${tipSpecs.length} SPEC`}
+                        {tipSpec
+                          ? tipSpec.medium
+                          : tipVariant
+                            ? getArtifactVariantAvailabilityState(tipVariant, trackingMap, nowMs).badgeText
+                            : "ARTIFACT"}
                       </span>
                     </div>
 
