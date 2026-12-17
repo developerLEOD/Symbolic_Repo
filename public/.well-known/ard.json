@@ -1,0 +1,71 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "SYMBOLIC",
+    "identifier": "symbolicmuslims.com",
+    "url": "https://www.symbolicmuslims.com"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:symbolicmuslims.com:docs:llms-txt",
+      "displayName": "SYMBOLIC Site Summary (llms.txt)",
+      "type": "text/markdown",
+      "url": "https://www.symbolicmuslims.com/llms.txt",
+      "description": "Concise Markdown overview of SYMBOLIC MUSLIMS collections, garment mediums, philosophy, manifesto, and primary storefront routes.",
+      "representativeQueries": [
+        "what is SYMBOLIC MUSLIMS and what products does it offer",
+        "summarize the collections and brand philosophy of symbolicmuslims.com",
+        "find links to SYMBOLIC wear, headwear, and Be Palestine artifacts"
+      ],
+      "trustManifest": {
+        "identity": "https://www.symbolicmuslims.com",
+        "identityType": "https"
+      }
+    },
+    {
+      "identifier": "urn:air:symbolicmuslims.com:catalog:assets-manifest",
+      "displayName": "Hero & Studio Graphics Manifest",
+      "type": "application/json",
+      "url": "https://www.symbolicmuslims.com/assets-manifest.json",
+      "description": "Structured JSON registry of SYMBOLIC hero visual layer assets including avatars, foreground badges, and architectural backdrops.",
+      "representativeQueries": [
+        "list hero graphics and visual assets on symbolicmuslims.com",
+        "inspect serial numbers and asset paths for SYMBOLIC hero layers"
+      ],
+      "trustManifest": {
+        "identity": "https://www.symbolicmuslims.com",
+        "identityType": "https"
+      }
+    },
+    {
+      "identifier": "urn:air:symbolicmuslims.com:config:hero-layout",
+      "displayName": "Storefront Hero Composition Configuration",
+      "type": "application/json",
+      "url": "https://www.symbolicmuslims.com/hero-config.json",
+      "description": "Live JSON configuration detailing active hero showcase slides, typography overlays, and spatial layer parameters.",
+      "representativeQueries": [
+        "read the active hero showcase configuration for SYMBOLIC",
+        "check hero slideshow titles and slide count on symbolicmuslims.com"
+      ],
+      "trustManifest": {
+        "identity": "https://www.symbolicmuslims.com",
+        "identityType": "https"
+      }
+    },
+    {
+      "identifier": "urn:air:symbolicmuslims.com:config:coming-soon",
+      "displayName": "Release & Drop Campaign Status",
+      "type": "application/json",
+      "url": "https://www.symbolicmuslims.com/coming-soon-config.json",
+      "description": "JSON status configuration for upcoming artifact drops, featured release campaigns, and ribbon announcement copy.",
+      "representativeQueries": [
+        "check if SYMBOLIC has an active coming soon drop or release announcement",
+        "get upcoming release campaign banner details from symbolicmuslims.com"
+      ],
+      "trustManifest": {
+        "identity": "https://www.symbolicmuslims.com",
+        "identityType": "https"
+      }
+    }
+  ]
+}

@@ -1358,6 +1358,36 @@ export function createApiApp(options: CreateApiAppOptions): Express {
     }
   });
 
+  // Agent Discoverability endpoints (never fall back to SPA HTML)
+  app.get("/llms.txt", (_req, res, next) => {
+    const publicPath = path.resolve(workspaceRoot, "public", "llms.txt");
+    const distPath = path.resolve(workspaceRoot, "dist", "llms.txt");
+    const targetPath = fs.existsSync(publicPath)
+      ? publicPath
+      : fs.existsSync(distPath)
+      ? distPath
+      : null;
+    if (!targetPath) return next();
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(fs.readFileSync(targetPath, "utf-8"));
+  });
+
+  app.get("/.well-known/ard.json", (_req, res, next) => {
+    const publicPath = path.resolve(workspaceRoot, "public", ".well-known", "ard.json");
+    const distPath = path.resolve(workspaceRoot, "dist", ".well-known", "ard.json");
+    const targetPath = fs.existsSync(publicPath)
+      ? publicPath
+      : fs.existsSync(distPath)
+      ? distPath
+      : null;
+    if (!targetPath) return next();
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(fs.readFileSync(targetPath, "utf-8"));
+  });
+
   // Ensure unknown /api/* paths always return JSON instead of HTML
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "API route not found." });

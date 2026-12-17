@@ -1,0 +1,32 @@
+# SYMBOLIC
+
+> SYMBOLIC / Muslims — Possession & Identity Studio. Self-representation through heavyweight garments, headwear, and stoneware vessels built for personal conviction, not corporate promotion.
+
+SYMBOLIC (SYMBOLIC MUSLIMS) is an identity and possession studio originating in Islamabad, Pakistan, operating under the parent directive LEOD (Let's Establish Our Deen). Rather than turning individuals into commercial billboards, every artifact applies verified cultural, historical, and symbolic inscriptions onto heavy-gauge natural materials—400 GSM combed cotton fleece, 280 GSM dry jersey, 18 oz duck canvas, unstructured brushed twill headwear, and kiln-fired stoneware vessels—while confining the maker's mark to interior tags.
+
+## Core Pages
+
+- [Home](https://www.symbolicmuslims.com/): Main storefront featuring the interactive hero canvas, statement philosophy, and artifact archive preview.
+- [Artifacts Archive](https://www.symbolicmuslims.com/artifacts): Complete directory of physical artifacts and specimens across all mediums.
+- [Wear](https://www.symbolicmuslims.com/artifacts/wear): Heavyweight 400 GSM hoodies, sweatshirts, and 280 GSM t-shirts.
+- [Headwear](https://www.symbolicmuslims.com/artifacts/headwear): Low-crown 6-panel unstructured twill caps.
+- [Carry](https://www.symbolicmuslims.com/artifacts/carry): Heavyweight 18 oz canvas bags and transit instruments.
+- [Vessels](https://www.symbolicmuslims.com/artifacts/vessels): High-fire matte stoneware ceramic mugs and vessels.
+
+## Collections & Flagship Artifacts
+
+- [Be Palestine Collection](https://www.symbolicmuslims.com/collection/be-palestine): Series 01 artifacts expressing enduring Palestinian solidarity, dignity, and resistance.
+- [Be Symbolic Collection](https://www.symbolicmuslims.com/collection/be-symbolic): Core permanent foundation artifacts of conscious Muslim identity.
+- [STATUS: RESISTING (SYM-01)](https://www.symbolicmuslims.com/artifact/art_resisting_01): Declaration against occupation, oppression, and the normalization of injustice.
+- [Muqawamah (SYM-02)](https://www.symbolicmuslims.com/artifact/art_1796388842079): Articulating generational Palestinian resistance and refusal to surrender dignity.
+
+## Brand & Philosophy
+
+- [About SYMBOLIC](https://www.symbolicmuslims.com/about): Studio origins in Islamabad, hierarchy of presence, and craftsmanship standards.
+- [Manifesto & Doctrine](https://www.symbolicmuslims.com/manifesto): Foundational axioms rejecting billboard culture in favor of deliberate possession.
+
+## Machine-Readable Discovery
+
+- [ARD Manifest](https://www.symbolicmuslims.com/.well-known/ard.json): Agentic Resource Discovery catalog of machine-readable studio endpoints and configs.
+- [Hero Configuration](https://www.symbolicmuslims.com/hero-config.json): Current hero composition layers and slide metadata.
+- [Assets Manifest](https://www.symbolicmuslims.com/assets-manifest.json): Index of studio hero graphics and visual layer assets.
