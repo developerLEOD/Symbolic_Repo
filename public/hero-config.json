@@ -3,7 +3,7 @@
   "activeEditingLayer": "mid",
   "avatarUrl": "/assets/hero/avatar/8.webp",
   "avatarAlt": "8",
-  "posX": 37,
+  "posX": 1,
   "posY": 10,
   "size": 435,
   "rotation": 0,
@@ -213,7 +213,7 @@
     "isEnabled": true,
     "avatarUrl": "/assets/hero/avatar/8.webp",
     "avatarAlt": "8",
-    "posX": 37,
+    "posX": 1,
     "posY": 10,
     "size": 435,
     "rotation": 0,
@@ -377,7 +377,7 @@
   },
   "gridOpacity": 0.12,
   "version": "1.0",
-  "updatedAt": 1797526862332,
+  "updatedAt": 1797528040736,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -479,6 +479,6 @@
   "serialNumber": "SYM-AV-00",
   "stickToBottom": true,
   "slideshowTransition": "slide-vertical",
-  "updatedBy": "araizhasan00@gmail.com",
+  "updatedBy": "owner",
   "sourceApp": "google_ai_studio"
 }
