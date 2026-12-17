@@ -1,7 +1,7 @@
 {
   "isEnabled": true,
   "activeEditingLayer": "mid",
-  "avatarUrl": "/assets/hero/avatar/8.png",
+  "avatarUrl": "/assets/hero/avatar/8.webp",
   "avatarAlt": "8",
   "posX": 37,
   "posY": 52,
@@ -211,7 +211,7 @@
     "id": "mid",
     "name": "AVATAR LAYER",
     "isEnabled": true,
-    "avatarUrl": "/assets/hero/avatar/8.png",
+    "avatarUrl": "/assets/hero/avatar/8.webp",
     "avatarAlt": "8",
     "posX": 37,
     "posY": 52,
@@ -234,8 +234,8 @@
       {
         "id": "gfx_av_2_9",
         "serialNumber": "SYM-AV-01",
-        "assetPath": "/assets/hero/avatar/9.png",
-        "avatarUrl": "/assets/hero/avatar/9.png",
+        "assetPath": "/assets/hero/avatar/9.webp",
+        "avatarUrl": "/assets/hero/avatar/9.webp",
         "avatarAlt": "9",
         "posX": 38,
         "posY": 5,
@@ -255,8 +255,8 @@
       {
         "id": "gfx_av_3_10",
         "serialNumber": "SYM-AV-02",
-        "assetPath": "/assets/hero/avatar/10.png",
-        "avatarUrl": "/assets/hero/avatar/10.png",
+        "assetPath": "/assets/hero/avatar/10.webp",
+        "avatarUrl": "/assets/hero/avatar/10.webp",
         "avatarAlt": "10",
         "posX": 32,
         "posY": 5,
@@ -276,8 +276,8 @@
       {
         "id": "gfx_av_6_avatar0",
         "serialNumber": "SYM-AV-05",
-        "assetPath": "/assets/hero/avatar/Avatar0.png",
-        "avatarUrl": "/assets/hero/avatar/Avatar0.png",
+        "assetPath": "/assets/hero/avatar/Avatar0.webp",
+        "avatarUrl": "/assets/hero/avatar/Avatar0.webp",
         "avatarAlt": "Avatar0",
         "posX": 33,
         "posY": 5,
@@ -297,8 +297,8 @@
       {
         "id": "gfx_av_7_avatar1",
         "serialNumber": "SYM-AV-06",
-        "assetPath": "/assets/hero/avatar/Avatar1.png",
-        "avatarUrl": "/assets/hero/avatar/Avatar1.png",
+        "assetPath": "/assets/hero/avatar/Avatar1.webp",
+        "avatarUrl": "/assets/hero/avatar/Avatar1.webp",
         "avatarAlt": "Avatar1",
         "posX": 35,
         "posY": 5,
@@ -377,7 +377,7 @@
   },
   "gridOpacity": 0.12,
   "version": "1.0",
-  "updatedAt": 1797524590694,
+  "updatedAt": 1797526307758,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
