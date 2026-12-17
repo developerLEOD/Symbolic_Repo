@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
-import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
+import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -124,6 +124,7 @@ function renderBackdrop(backdrop?: CustomHeroConfig["backdrop"]) {
         loading="eager"
         fetchPriority="high"
         decoding="async"
+        onError={handleHeroAssetImageError}
       />
     </div>
   );
@@ -311,6 +312,7 @@ function LayerGraphicItem({
             loading="eager"
             fetchPriority="high"
             decoding="async"
+            onError={handleHeroAssetImageError}
             style={{
               width: isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`,
               maxWidth: isMobileAvatarCentered ? "100%" : undefined,

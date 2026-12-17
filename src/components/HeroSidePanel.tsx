@@ -64,7 +64,8 @@ import {
   summonSingleLayerGraphics,
   summonRepoGraphicsStepByStep,
   scanCodeHeroGraphics,
-  ScannedHeroGraphic
+  ScannedHeroGraphic,
+  handleHeroAssetImageError
 } from "../lib/heroService";
 import { soundManager } from "../lib/soundEffects";
 
@@ -790,7 +791,7 @@ export default function HeroSidePanel({
                   <div className="flex items-center gap-3">
                     <div className="w-16 h-12 bg-brand-bg border border-brand-text overflow-hidden flex items-center justify-center">
                       {config.backdrop?.imageUrl ? (
-                        <img src={config.backdrop.imageUrl} className="w-full h-full object-cover" alt="" />
+                        <img src={config.backdrop.imageUrl} onError={handleHeroAssetImageError} className="w-full h-full object-cover" alt="" />
                       ) : (
                         <span className="text-[7px] opacity-30">EMPTY</span>
                       )}
@@ -1025,7 +1026,6 @@ export default function HeroSidePanel({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (!window.confirm("Remove this graphic?")) return;
                           const newGraphics = (currentLayer.graphicObjects || []).filter((item: GraphicObject) => item.id !== g.id);
                           updateLayerProps({ graphicObjects: newGraphics });
                           if (activeObjectId === g.id) onActiveObjectChange("graphic");
@@ -1054,7 +1054,6 @@ export default function HeroSidePanel({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (!window.confirm("Remove this text?")) return;
                           const newTexts = (currentLayer.textObjects || []).filter((item: TextObject) => item.id !== t.id);
                           updateLayerProps({ textObjects: newTexts });
                           if (activeObjectId === t.id) onActiveObjectChange("graphic");
@@ -1095,7 +1094,6 @@ export default function HeroSidePanel({
                       <button
                         type="button"
                         onClick={() => {
-                          if (!window.confirm("Remove this secondary graphic?")) return;
                           const newGraphics = (currentLayer.graphicObjects || []).filter((item: GraphicObject) => item.id !== activeObjectId);
                           updateLayerProps({ graphicObjects: newGraphics });
                           onActiveObjectChange("graphic");
@@ -1115,6 +1113,7 @@ export default function HeroSidePanel({
                         <img 
                           src={currentGraphicEntity.avatarUrl} 
                           alt="Current Graphic" 
+                          onError={handleHeroAssetImageError}
                           style={{ opacity: currentGraphicEntity?.opacity ?? 1 }}
                           className="w-full h-full object-contain"
                         />
@@ -1203,6 +1202,7 @@ export default function HeroSidePanel({
                                 <img
                                   src={targetUrl}
                                   alt={item.name}
+                                  onError={handleHeroAssetImageError}
                                   className="w-8 h-8 object-contain border border-current bg-black/10 shrink-0 p-0.5"
                                 />
                                 <div className="overflow-hidden flex-1">
@@ -1436,7 +1436,6 @@ export default function HeroSidePanel({
                     <button
                       type="button"
                       onClick={() => {
-                        if (!window.confirm("Remove this text object permanently?")) return;
                         const newTexts = (currentLayer.textObjects || []).filter(item => item.id !== selectedTextObject.id);
                         updateLayerProps({ textObjects: newTexts });
                         onActiveObjectChange("graphic");

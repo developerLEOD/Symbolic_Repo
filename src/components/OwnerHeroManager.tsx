@@ -58,7 +58,8 @@ import {
   saveHeroConfig, 
   resetHeroConfig,
   downloadHeroConfigJson,
-  summonRepoGraphics
+  summonRepoGraphics,
+  handleHeroAssetImageError
 } from "../lib/heroService";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import { soundManager } from "../lib/soundEffects";
@@ -469,6 +470,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
         <img 
           src={backdrop.imageUrl} 
           alt="Studio Backdrop" 
+          onError={handleHeroAssetImageError}
           className={`w-full h-full object-cover select-none ${isActive ? "brightness-100" : "opacity-40 grayscale"}`}
           referrerPolicy="no-referrer"
         />
@@ -814,6 +816,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                     src={item.avatarUrl} 
                     alt={item.avatarAlt || "Layer Graphic"} 
                     referrerPolicy="no-referrer"
+                    onError={handleHeroAssetImageError}
                     style={{
                       width: `${Math.round(effectiveSize)}px`,
                       maxWidth: isMobileAvatarCentered ? "100%" : undefined,

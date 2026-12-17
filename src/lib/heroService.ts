@@ -17,6 +17,7 @@
  *    and text object according to the JSON specifications without any Firestore reads.
  */
 
+import type { SyntheticEvent } from "react";
 import { CustomHeroConfig, HeroLayerConfig, BackdropConfig, HeroButtonsConfig, GraphicObject } from "../types";
 import bundledDefaultConfig from "../data/heroConfig.json";
 import { fetchWithOwnerAuth, recordGitHubSyncResult } from "./githubSyncClient";
@@ -249,11 +250,41 @@ export function normalizeHeroConfig(input?: Partial<CustomHeroConfig>): CustomHe
 
 function upgradeLegacyHeroAssetExtension(url?: string): string | undefined {
   if (!url || typeof url !== "string") return url;
-  if (url.startsWith("/assets/hero/") && /\.(png|jpe?g)$/i.test(url)) {
-    return url.replace(/\.(png|jpe?g)$/i, ".webp");
-  }
   if (url === "/Logo_NoName.jpg") return "/Logo_NoName.webp";
   return url;
+}
+
+/**
+ * Runtime image fallback: if a /assets/hero/ asset fails to load with its configured extension,
+ * try an alternate extension (.png <-> .webp / .jpg) once before giving up.
+ */
+export function handleHeroAssetImageError(e: SyntheticEvent<HTMLImageElement>): void {
+  const img = e.currentTarget;
+  const src = img.getAttribute("src") || "";
+  if (!src || !src.includes("/assets/hero/")) return;
+
+  const attempt = Number(img.dataset.heroExtAttempt || "0");
+  const cleanSrc = src.split("?")[0];
+  const query = src.includes("?") ? src.slice(src.indexOf("?")) : "";
+
+  if (attempt === 0) {
+    if (/\.(png|jpe?g)$/i.test(cleanSrc)) {
+      img.dataset.heroExtAttempt = "1";
+      img.src = cleanSrc.replace(/\.(png|jpe?g)$/i, ".webp") + query;
+      return;
+    }
+    if (/\.webp$/i.test(cleanSrc)) {
+      img.dataset.heroExtAttempt = "1";
+      img.src = cleanSrc.replace(/\.webp$/i, ".png") + query;
+      return;
+    }
+  } else if (attempt === 1) {
+    if (/\.png$/i.test(cleanSrc)) {
+      img.dataset.heroExtAttempt = "2";
+      img.src = cleanSrc.replace(/\.png$/i, ".jpg") + query;
+      return;
+    }
+  }
 }
 
 function normalizeHeroConfigUrls(cfg: CustomHeroConfig): CustomHeroConfig {
