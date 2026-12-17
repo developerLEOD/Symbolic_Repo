@@ -494,20 +494,31 @@ function SingleLayerRenderer({
     return () => clearInterval(timer);
   }, [isSlideshowActive, intervalSeconds]);
 
-  // Pre-fetch all layer graphics for zero-latency, instant slideshow transitions
-  useEffect(() => {
-    if (visibleGraphics.length > 0) {
-      visibleGraphics.forEach((g) => {
-        if (g.avatarUrl) {
-          const img = new Image();
-          img.src = g.avatarUrl;
-        }
-      });
-    }
-  }, [visibleGraphics]);
-
   // Keep slideIndex within bounds
   const safeSlideIndex = slideIndex % (visibleGraphics.length || 1);
+
+  // Lazy-prefetch only the next upcoming slideshow graphic after initial visible hero renders
+  useEffect(() => {
+    if (!isSlideshowActive || visibleGraphics.length <= 1) return;
+    const nextIdx = (safeSlideIndex + 1) % visibleGraphics.length;
+    const nextUrl = visibleGraphics[nextIdx]?.avatarUrl;
+    if (!nextUrl) return;
+
+    let cancelled = false;
+    const prefetchNext = () => {
+      if (cancelled) return;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = nextUrl;
+    };
+
+    const delayMs = safeSlideIndex === 0 ? 1800 : 350;
+    const timer = window.setTimeout(prefetchNext, delayMs);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isSlideshowActive, safeSlideIndex, visibleGraphics]);
 
   // Filter text objects by screen visibility
   const visibleTextObjects = (layer?.textObjects || []).filter(textObj => {

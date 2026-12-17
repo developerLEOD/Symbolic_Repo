@@ -1209,7 +1209,7 @@ export default function OwnerOrdersManager({
             name: manualForm.itemName.trim(),
             price: Number(manualForm.itemPrice),
             quantity: Number(manualForm.itemQty || 1),
-            image: "/Logo_NoName.jpg",
+            image: "/Logo_NoName.webp",
             categoryLabel: manualForm.itemMedium.toUpperCase(),
             medium: manualForm.itemMedium,
             options: {

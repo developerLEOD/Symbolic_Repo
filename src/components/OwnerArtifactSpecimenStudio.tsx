@@ -291,8 +291,8 @@ export default function OwnerArtifactSpecimenStudio({
       name: "",
       shortDescription: "",
       description: "",
-      graphic: "/Logo_NoName.jpg",
-      images: ["/Logo_NoName.jpg"],
+      graphic: "/Logo_NoName.webp",
+      images: ["/Logo_NoName.webp"],
       inscription: "",
       pillar1Represents: "",
       pillar2WhyChosen: "",
@@ -459,7 +459,7 @@ export default function OwnerArtifactSpecimenStudio({
       id: `var_${Date.now()}`,
       name: `Edition ${nextNum}`,
       code: `VAR-${nextNum}`,
-      thumbnail: editingArtifact.graphic || "/Logo_NoName.jpg",
+      thumbnail: editingArtifact.graphic || "/Logo_NoName.webp",
       focalLanguage: "",
       typography: "",
       colorway: "",
@@ -695,7 +695,7 @@ export default function OwnerArtifactSpecimenStudio({
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 bg-brand-bg border-2 border-brand-text p-1 shrink-0 flex items-center justify-center">
                     <img 
-                      src={art.graphic || "/Logo_NoName.jpg"} 
+                      src={art.graphic || "/Logo_NoName.webp"} 
                       alt={art.name || art.artifactId} 
                       className="w-full h-full object-contain"
                     />
@@ -825,7 +825,7 @@ export default function OwnerArtifactSpecimenStudio({
                       return (
                         <div key={v.id} className="bg-brand-bg border-2 border-brand-text p-2.5 flex items-center gap-3">
                           <img
-                            src={v.thumbnail || art.graphic || "/Logo_NoName.jpg"}
+                            src={v.thumbnail || art.graphic || "/Logo_NoName.webp"}
                             alt={v.name}
                             className="w-11 h-11 object-cover border border-brand-text shrink-0"
                           />
@@ -1178,7 +1178,7 @@ export default function OwnerArtifactSpecimenStudio({
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <img
-                                src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.jpg"}
+                                src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.webp"}
                                 alt={variant.name}
                                 className="w-9 h-9 object-cover border border-brand-text shrink-0"
                               />
@@ -1268,7 +1268,7 @@ export default function OwnerArtifactSpecimenStudio({
                                 </label>
                                 <div className="flex items-center gap-2">
                                   <img
-                                    src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.jpg"}
+                                    src={variant.thumbnail || editingArtifact.graphic || "/Logo_NoName.webp"}
                                     alt="Variant thumb"
                                     className="w-10 h-10 object-cover border border-brand-text shrink-0"
                                   />

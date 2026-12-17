@@ -247,6 +247,44 @@ export function normalizeHeroConfig(input?: Partial<CustomHeroConfig>): CustomHe
 };
 }
 
+function upgradeLegacyHeroAssetExtension(url?: string): string | undefined {
+  if (!url || typeof url !== "string") return url;
+  if (url.startsWith("/assets/hero/") && /\.(png|jpe?g)$/i.test(url)) {
+    return url.replace(/\.(png|jpe?g)$/i, ".webp");
+  }
+  if (url === "/Logo_NoName.jpg") return "/Logo_NoName.webp";
+  return url;
+}
+
+function normalizeHeroConfigUrls(cfg: CustomHeroConfig): CustomHeroConfig {
+  const upgradeLayer = (layer?: HeroLayerConfig): HeroLayerConfig | undefined => {
+    if (!layer) return layer;
+    return {
+      ...layer,
+      avatarUrl: upgradeLegacyHeroAssetExtension(layer.avatarUrl) ?? layer.avatarUrl,
+      graphicObjects: (layer.graphicObjects || []).map((g) => ({
+        ...g,
+        avatarUrl: upgradeLegacyHeroAssetExtension(g.avatarUrl) ?? g.avatarUrl,
+        assetPath: upgradeLegacyHeroAssetExtension(g.assetPath) ?? g.assetPath,
+      })),
+    };
+  };
+
+  return {
+    ...cfg,
+    avatarUrl: upgradeLegacyHeroAssetExtension(cfg.avatarUrl) ?? cfg.avatarUrl,
+    bgLayer: upgradeLayer(cfg.bgLayer),
+    midLayer: upgradeLayer(cfg.midLayer),
+    fgLayer: upgradeLayer(cfg.fgLayer),
+    backdrop: cfg.backdrop
+      ? {
+          ...cfg.backdrop,
+          imageUrl: upgradeLegacyHeroAssetExtension(cfg.backdrop.imageUrl) ?? cfg.backdrop.imageUrl,
+        }
+      : cfg.backdrop,
+  };
+}
+
 /**
  * Calculates adaptive vertical stage height so the stage lower edge neatly frames the lowest graphic
  */
@@ -362,62 +400,91 @@ export function getSourceAppIdentifier(): "google_ai_studio" | "vercel_webapp" |
   return "web";
 }
 
+const HERO_CONFIG_TTL_MS = 5 * 60 * 1000;
+let memoryHeroCache: CustomHeroConfig | null = null;
+let lastHeroFetchTime = 0;
+let inFlightHeroPromise: Promise<CustomHeroConfig> | null = null;
+
 /**
- * Retrieves bundled default hero configuration synchronously
+ * Retrieves cached or bundled default hero configuration synchronously
  */
 export function getCachedHeroConfig(): CustomHeroConfig {
-  return normalizeHeroConfig(bundledDefaultConfig as unknown as Partial<CustomHeroConfig>);
+  if (memoryHeroCache) return memoryHeroCache;
+  return normalizeHeroConfigUrls(normalizeHeroConfig(bundledDefaultConfig as unknown as Partial<CustomHeroConfig>));
 }
 
 /**
- * No-op cache setter (localStorage removed per architectural mandate)
+ * Updates in-memory hero configuration cache
  */
-export function setCachedHeroConfig(_config: CustomHeroConfig): void {
-  // Local storage completely disabled for hero configuration
+export function setCachedHeroConfig(config: CustomHeroConfig): void {
+  memoryHeroCache = normalizeHeroConfigUrls(config);
+  lastHeroFetchTime = Date.now();
 }
 
 /**
  * Asynchronously loads hero configuration from the canonical JSON metadata file (/api/hero-config or /hero-config.json)
- * and falls back to persistent Firestore setting (/settings/hero) on cold start.
- * 
- * ZERO CONTINUOUS LISTENERS: Only reads once on initial boot; no streaming listeners.
+ * with single-flight coalescing so concurrent callers share one HTTP fetch.
  */
-export async function getHeroConfig(): Promise<CustomHeroConfig> {
+export async function getHeroConfig(forceServer: boolean = false): Promise<CustomHeroConfig> {
   if (typeof window === "undefined") {
     return getCachedHeroConfig();
   }
 
-  // 1. Load strictly from canonical JSON file on disk (/api/hero-config or /hero-config.json)
-  try {
-    const response = await fetch("/api/hero-config", {
-      headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
-      cache: "no-store",
-    });
-    if (response.ok) {
-      const data = await response.json();
-      if (data && (data.midLayer || data.bgLayer || data.canvasHeight)) {
-        const normalized = normalizeHeroConfig(data);
-        return normalized;
-      }
-    }
-  } catch {}
+  const now = Date.now();
+  if (!forceServer && memoryHeroCache && now - lastHeroFetchTime < HERO_CONFIG_TTL_MS) {
+    return memoryHeroCache;
+  }
 
-  // 2. Fallback to static public /hero-config.json
-  try {
-    const staticResp = await fetch("/hero-config.json", {
-      headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
-      cache: "no-store",
-    });
-    if (staticResp.ok) {
-      const data = await staticResp.json();
-      if (data && (data.midLayer || data.bgLayer)) {
-        const normalized = normalizeHeroConfig(data);
-        return normalized;
-      }
-    }
-  } catch {}
+  if (!forceServer && inFlightHeroPromise) {
+    return inFlightHeroPromise;
+  }
 
-  return getCachedHeroConfig();
+  const run = async (): Promise<CustomHeroConfig> => {
+    // 1. Load strictly from canonical JSON file on disk (/api/hero-config)
+    try {
+      const response = await fetch("/api/hero-config", {
+        headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
+        cache: "no-store",
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (response.ok && contentType.includes("application/json")) {
+        const data = await response.json();
+        if (data && (data.midLayer || data.bgLayer || data.canvasHeight)) {
+          const normalized = normalizeHeroConfigUrls(normalizeHeroConfig(data));
+          setCachedHeroConfig(normalized);
+          return normalized;
+        }
+      }
+    } catch {}
+
+    // 2. Fallback to static public /hero-config.json only if /api/hero-config did not serve JSON
+    try {
+      const staticResp = await fetch("/hero-config.json", {
+        headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
+        cache: "no-store",
+      });
+      const contentType = staticResp.headers.get("content-type") || "";
+      if (staticResp.ok && contentType.includes("application/json")) {
+        const data = await staticResp.json();
+        if (data && (data.midLayer || data.bgLayer)) {
+          const normalized = normalizeHeroConfigUrls(normalizeHeroConfig(data));
+          setCachedHeroConfig(normalized);
+          return normalized;
+        }
+      }
+    } catch {}
+
+    return getCachedHeroConfig();
+  };
+
+  if (forceServer) {
+    return run();
+  }
+
+  inFlightHeroPromise = run().finally(() => {
+    inFlightHeroPromise = null;
+  });
+  return inFlightHeroPromise;
 }
 
 /**
@@ -433,13 +500,17 @@ export async function saveHeroConfig(
   const current = getCachedHeroConfig();
   const sourceApp = getSourceAppIdentifier();
 
-  const payload: CustomHeroConfig = normalizeHeroConfig({
-    ...current,
-    ...updates,
-    updatedAt: Date.now(),
-    updatedBy: updatedByEmail || "owner",
-    sourceApp,
-  });
+  const payload: CustomHeroConfig = normalizeHeroConfigUrls(
+    normalizeHeroConfig({
+      ...current,
+      ...updates,
+      updatedAt: Date.now(),
+      updatedBy: updatedByEmail || "owner",
+      sourceApp,
+    })
+  );
+
+  setCachedHeroConfig(payload);
 
   if (typeof window !== "undefined") {
     // 1. Dispatch window event for instant in-memory update across Main Hero & Studio

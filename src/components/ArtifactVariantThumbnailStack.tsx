@@ -48,6 +48,8 @@ interface ArtifactVariantThumbnailStackProps {
   isFocused?: boolean;
   /** When true (Collection section), stacked variant cards stay hidden behind the main thumbnail until hovered or active */
   revealOnlyOnHover?: boolean;
+  /** Controlled by collection scroll IntersectionObserver so main + variant thumbnails load together on scroll */
+  eagerLoad?: boolean;
   onFrontClick?: (e: React.MouseEvent) => void;
   onFrontMouseEnter?: (e: React.MouseEvent) => void;
   onFrontMouseMove?: (e: React.MouseEvent) => void;
@@ -80,6 +82,7 @@ export default function ArtifactVariantThumbnailStack({
   density = "exhibition",
   isFocused = false,
   revealOnlyOnHover = false,
+  eagerLoad = false,
   onFrontClick,
   onFrontMouseEnter,
   onFrontMouseMove,
@@ -105,7 +108,7 @@ export default function ArtifactVariantThumbnailStack({
       id: "__main__",
       code: "00",
       label: "MAIN EDITION",
-      thumbnail: artifact.graphic || "/Logo_NoName.jpg",
+      thumbnail: artifact.graphic || "/Logo_NoName.webp",
     };
 
     const variantEntries: StackEntry[] = (variants || []).map((v, i) => ({
@@ -113,7 +116,7 @@ export default function ArtifactVariantThumbnailStack({
       id: v.id,
       code: v.code || `V${i + 1}`,
       label: v.name || `VARIANT ${i + 1}`,
-      thumbnail: v.thumbnail || artifact.graphic || "/Logo_NoName.jpg",
+      thumbnail: v.thumbnail || artifact.graphic || "/Logo_NoName.webp",
       swatchHex: v.colorHex || undefined,
       variant: v,
     }));
@@ -318,7 +321,8 @@ export default function ArtifactVariantThumbnailStack({
                   alt={entry.label}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-center opacity-95 group-hover/peek:opacity-100 transition-opacity select-none pointer-events-none"
-                  loading="lazy"
+                  loading={eagerLoad ? "eager" : "lazy"}
+                  decoding="async"
                 />
 
                 {/* Accent edge hairline on the outer right border so layered variant cards pop cleanly */}
@@ -442,7 +446,8 @@ export default function ArtifactVariantThumbnailStack({
             mass: 0.4,
           }}
           className="w-full h-full object-cover object-center block select-none pointer-events-none"
-          loading="lazy"
+          loading={eagerLoad ? "eager" : "lazy"}
+          decoding="async"
         />
 
         {frontOverlay}

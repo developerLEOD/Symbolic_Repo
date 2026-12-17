@@ -249,13 +249,83 @@ export default function ArtifactOverlappingCollection({
   );
   const nowMs = useRealtimeNow(hasTimedVariants);
 
-  // Desktop state
+  // Desktop & Mobile scroll-activation state for joint main + satellite preview loading
   const sectionRef = useRef<HTMLDivElement>(null);
+  const mobileRootRef = useRef<HTMLDivElement>(null);
+  const [hasScrolledToCollection, setHasScrolledToCollection] = useState(false);
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
   const containerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const hasUserInteractedRef = useRef(false);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (hasScrolledToCollection || typeof window === "undefined") return;
+    const targetEl =
+      document.getElementById("catalog-section") ||
+      sectionRef.current ||
+      mobileRootRef.current;
+
+    if (!targetEl || typeof IntersectionObserver === "undefined") {
+      setHasScrolledToCollection(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasScrolledToCollection(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "350px 0px", threshold: 0.01 }
+    );
+    observer.observe(targetEl);
+    return () => observer.disconnect();
+  }, [hasScrolledToCollection, isMobile]);
+
+  // Jointly load main artifact/variant previews along with orbiting satellite specimen images on scroll
+  useEffect(() => {
+    if (!hasScrolledToCollection || displayItems.length === 0) return;
+
+    const urlsToWarm: string[] = [];
+    const queueUrl = (u?: string) => {
+      if (u && !preloadedUrlsRef.current.has(u) && !urlsToWarm.includes(u)) {
+        urlsToWarm.push(u);
+      }
+    };
+
+    displayItems.forEach((item) => {
+      if (item.isComingSoon && !isOwner) return;
+      queueUrl(item.graphic);
+      item.variants.forEach((v) => queueUrl(v.thumbnail));
+      const { grantedEntries } = getGrantedSpecimensForVariant
+        ? { grantedEntries: getGrantedSpecimensForVariant(null, item.specimens) }
+        : { grantedEntries: [] };
+      grantedEntries.forEach(({ specimen, images }) => {
+        queueUrl(images?.[0] || specimen.thumbnailImage);
+      });
+    });
+
+    if (urlsToWarm.length === 0) return;
+
+    const timers: number[] = [];
+    urlsToWarm.forEach((url, idx) => {
+      const id = window.setTimeout(() => {
+        if (preloadedUrlsRef.current.has(url)) return;
+        preloadedUrlsRef.current.add(url);
+        const img = new Image();
+        img.decoding = "async";
+        img.src = url;
+      }, idx * 25);
+      timers.push(id);
+    });
+
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [hasScrolledToCollection, displayItems, isOwner]);
 
   // Minimized cursor-following pointer tooltip state
   const [tooltipIdx, setTooltipIdx] = useState<number | null>(null);
@@ -829,7 +899,7 @@ export default function ArtifactOverlappingCollection({
       mobileEffectiveSpecs.find((s) => s.id === mobileSelectedSpecId) || null;
 
     return (
-      <div className="w-full select-none py-1 space-y-2.5">
+      <div ref={mobileRootRef} className="w-full select-none py-1 space-y-2.5">
         {/* Compact Mobile Header Bar */}
         <div className="px-3 flex items-center justify-between text-[9.5px] font-mono font-bold uppercase tracking-wider text-brand-text/75">
           <div className="flex items-center gap-2 tabular-nums">
@@ -915,6 +985,7 @@ export default function ArtifactOverlappingCollection({
                     density="mobile"
                     isFocused={isCurrent}
                     revealOnlyOnHover
+                    eagerLoad={hasScrolledToCollection}
                     frontOverlay={
                       <>
                         {(!itemActiveSpec || cardImg === cardBaseThumb) && (
@@ -1030,6 +1101,8 @@ export default function ArtifactOverlappingCollection({
                               src={mainImgUrl}
                               alt="Main"
                               referrerPolicy="no-referrer"
+                              loading={hasScrolledToCollection ? "eager" : "lazy"}
+                              decoding="async"
                               onLoad={handleImageLoad(mainImgUrl)}
                               style={{
                                 width: `${mainFrame.width}px`,
@@ -1080,6 +1153,8 @@ export default function ArtifactOverlappingCollection({
                               src={varImgUrl}
                               alt={variant.name}
                               referrerPolicy="no-referrer"
+                              loading={hasScrolledToCollection ? "eager" : "lazy"}
+                              decoding="async"
                               onLoad={handleImageLoad(varImgUrl)}
                               style={{
                                 width: `${varFrame.width}px`,
@@ -1149,6 +1224,8 @@ export default function ArtifactOverlappingCollection({
                               src={specImgUrl}
                               alt={spec.medium}
                               referrerPolicy="no-referrer"
+                              loading={hasScrolledToCollection ? "eager" : "lazy"}
+                              decoding="async"
                               onLoad={handleImageLoad(specImgUrl)}
                               style={{
                                 width: `${specFrame.width}px`,
@@ -1562,7 +1639,8 @@ export default function ArtifactOverlappingCollection({
                                 alt={spec.medium}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain select-none pointer-events-none"
-                                loading="lazy"
+                                loading={hasScrolledToCollection ? "eager" : "lazy"}
+                                decoding="async"
                               />
                               {activeVariant && (
                                 <span className="absolute top-1 left-1 bg-brand-accent text-white font-mono text-[6.5px] font-black uppercase px-1 py-0.2 border border-brand-text">
@@ -1645,7 +1723,8 @@ export default function ArtifactOverlappingCollection({
                                 alt={spec.medium}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain select-none pointer-events-none"
-                                loading="lazy"
+                                loading={hasScrolledToCollection ? "eager" : "lazy"}
+                                decoding="async"
                               />
                               {activeVariant && (
                                 <span className="absolute top-1 left-1 bg-brand-accent text-white font-mono text-[6.5px] font-black uppercase px-1 py-0.2 border border-brand-text">
@@ -1710,6 +1789,7 @@ export default function ArtifactOverlappingCollection({
                     density="exhibition"
                     isFocused={isCentered}
                     revealOnlyOnHover
+                    eagerLoad={hasScrolledToCollection}
                     onFrontMouseEnter={(e) => {
                       if (isDragging || isScrollingRef.current) return;
                       updatePointerTooltip(e.clientX, e.clientY, true);

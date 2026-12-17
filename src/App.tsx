@@ -3,28 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Routes, Route, useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { Product, CartItem, Category } from "./types";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
-import FeaturedObject from "./components/FeaturedObject";
-import SystemSpec from "./components/SystemSpec";
-import Philosophy from "./components/Philosophy";
 import ProductGrid from "./components/ProductGrid";
-import ProductDetail from "./components/ProductDetail";
-import ProductRouteHandler from "./components/ProductRouteHandler";
-import Manifesto from "./components/Manifesto";
-import WhyMerchandise from "./components/WhyMerchandise";
-import About from "./components/About";
-import Cart from "./components/Cart";
-import Footer from "./components/Footer";
-import OwnerProductManager from "./components/OwnerProductManager";
-import CheckoutModal from "./components/CheckoutModal";
-import AuthModal from "./components/AuthModal";
-import UserProfileModal from "./components/UserProfileModal";
 import ErrorBoundary from "./components/ErrorBoundary";
 import LoadingScreen from "./components/LoadingScreen";
 import ScrollToTop from "./components/ScrollToTop";
@@ -34,17 +20,30 @@ import CustomCursor from "./components/CustomCursor";
 import { TileOverlay, formatRouteName } from "./components/TileTransition";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { fetchCategories, deleteProductAndVariants, isProductLive, fetchProducts, getCachedProducts } from "./lib/productService";
-import { fetchArtifacts, fetchSpecimens, getCachedSpecimens } from "./lib/artifactService";
+import { fetchSpecimens, getCachedSpecimens } from "./lib/artifactService";
 import { useSpecimenTrackingMap } from "./lib/specimenTrackingService";
 import { resolveDirectSpecimenCartItem, resolveLegacyProductCartItem } from "./lib/possessionHelper";
 import { trackReferralVisit, subscribeReferralSettings } from "./lib/referralService";
 import { soundManager } from "./lib/soundEffects";
-import ReferralNotification from "./components/ReferralNotification";
-import ArtifactDatabaseDiagnosticPanel from "./components/ArtifactDatabaseDiagnosticPanel";
-import { preloadCodeArtifactMedia } from "./lib/codeArtifactLoader";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
-import ComingSoonIntroOverlay from "./components/ComingSoonIntroOverlay";
+
+const FeaturedObject = lazy(() => import("./components/FeaturedObject"));
+const SystemSpec = lazy(() => import("./components/SystemSpec"));
+const Philosophy = lazy(() => import("./components/Philosophy"));
+const Footer = lazy(() => import("./components/Footer"));
+const ProductDetail = lazy(() => import("./components/ProductDetail"));
+const ProductRouteHandler = lazy(() => import("./components/ProductRouteHandler"));
+const Manifesto = lazy(() => import("./components/Manifesto"));
+const About = lazy(() => import("./components/About"));
+const Cart = lazy(() => import("./components/Cart"));
+const OwnerProductManager = lazy(() => import("./components/OwnerProductManager"));
+const CheckoutModal = lazy(() => import("./components/CheckoutModal"));
+const AuthModal = lazy(() => import("./components/AuthModal"));
+const UserProfileModal = lazy(() => import("./components/UserProfileModal"));
+const ReferralNotification = lazy(() => import("./components/ReferralNotification"));
+const ArtifactDatabaseDiagnosticPanel = lazy(() => import("./components/ArtifactDatabaseDiagnosticPanel"));
+const ComingSoonIntroOverlay = lazy(() => import("./components/ComingSoonIntroOverlay"));
 import {
   initSmoothScroll,
   destroySmoothScroll,
@@ -117,20 +116,22 @@ function ArtifactsDirectoryView({
         onCategoriesLoaded={onCategoriesLoaded}
       />
 
-      {flagshipProduct && isProductLive(flagshipProduct) && (
-        <FeaturedObject 
-          product={flagshipProduct}
-          onViewProduct={onProductClick}
-          onAddToCart={onAddToCart}
+      <Suspense fallback={null}>
+        {flagshipProduct && isProductLive(flagshipProduct) && (
+          <FeaturedObject 
+            product={flagshipProduct}
+            onViewProduct={onProductClick}
+            onAddToCart={onAddToCart}
+          />
+        )}
+
+        <SystemSpec />
+
+        <Philosophy 
+          onReadManifesto={onNavigateManifesto}
+          onReadAbout={onNavigateAbout}
         />
-      )}
-
-      <SystemSpec />
-
-      <Philosophy 
-        onReadManifesto={onNavigateManifesto}
-        onReadAbout={onNavigateAbout}
-      />
+      </Suspense>
     </div>
   );
 }
@@ -199,20 +200,22 @@ function CollectionDirectoryView({
         onCategoriesLoaded={onCategoriesLoaded}
       />
 
-      {flagshipProduct && isProductLive(flagshipProduct) && (
-        <FeaturedObject 
-          product={flagshipProduct}
-          onViewProduct={onProductClick}
-          onAddToCart={onAddToCart}
+      <Suspense fallback={null}>
+        {flagshipProduct && isProductLive(flagshipProduct) && (
+          <FeaturedObject 
+            product={flagshipProduct}
+            onViewProduct={onProductClick}
+            onAddToCart={onAddToCart}
+          />
+        )}
+
+        <SystemSpec />
+
+        <Philosophy 
+          onReadManifesto={onNavigateManifesto}
+          onReadAbout={onNavigateAbout}
         />
-      )}
-
-      <SystemSpec />
-
-      <Philosophy 
-        onReadManifesto={onNavigateManifesto}
-        onReadAbout={onNavigateAbout}
-      />
+      </Suspense>
     </div>
   );
 }
@@ -265,20 +268,22 @@ function HomeView({
         onCategoriesLoaded={onCategoriesLoaded}
       />
 
-      {flagshipProduct && isProductLive(flagshipProduct) && (
-        <FeaturedObject 
-          product={flagshipProduct}
-          onViewProduct={onProductClick}
-          onAddToCart={onAddToCart}
+      <Suspense fallback={null}>
+        {flagshipProduct && isProductLive(flagshipProduct) && (
+          <FeaturedObject 
+            product={flagshipProduct}
+            onViewProduct={onProductClick}
+            onAddToCart={onAddToCart}
+          />
+        )}
+
+        <SystemSpec />
+
+        <Philosophy 
+          onReadManifesto={onNavigateManifesto}
+          onReadAbout={onNavigateAbout}
         />
-      )}
-
-      <SystemSpec />
-
-      <Philosophy 
-        onReadManifesto={onNavigateManifesto}
-        onReadAbout={onNavigateAbout}
-      />
+      </Suspense>
     </>
   );
 }
@@ -327,23 +332,25 @@ function StudioSubUrlRouteView({
   const editProductId = searchParams.get("edit");
 
   return (
-    <OwnerProductManager
-      onClose={() => navigate("/")}
-      onProductPublished={onProductPublished}
-      categories={categories}
-      initialTab={activeTab}
-      initialEditProductId={editProductId}
-      layoutMode="page"
-      onTabChange={(newTab) => {
-        const targetPath = `/studio/${newTab}`;
-        if (location.pathname === targetPath) return;
-        navigate(targetPath);
-      }}
-      onViewProductInStore={(catId) => {
-        if (catId) navigate(`/artifacts/${catId}`);
-        else navigate("/artifacts");
-      }}
-    />
+    <Suspense fallback={<LoadingScreen />}>
+      <OwnerProductManager
+        onClose={() => navigate("/")}
+        onProductPublished={onProductPublished}
+        categories={categories}
+        initialTab={activeTab}
+        initialEditProductId={editProductId}
+        layoutMode="page"
+        onTabChange={(newTab) => {
+          const targetPath = `/studio/${newTab}`;
+          if (location.pathname === targetPath) return;
+          navigate(targetPath);
+        }}
+        onViewProductInStore={(catId) => {
+          if (catId) navigate(`/artifacts/${catId}`);
+          else navigate("/artifacts");
+        }}
+      />
+    </Suspense>
   );
 }
 
@@ -377,11 +384,28 @@ function StorefrontApp() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [hasMountedCart, setHasMountedCart] = useState(false);
+  const [hasMountedCheckout, setHasMountedCheckout] = useState(false);
+  const [hasMountedAuth, setHasMountedAuth] = useState(false);
+  const [hasMountedProfile, setHasMountedProfile] = useState(false);
   const [profileInitialTab, setProfileInitialTab] = useState<"profile" | "orders" | "referral">("orders");
   const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signin");
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [pendingOpenCheckoutAfterAuth, setPendingOpenCheckoutAfterAuth] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (isCartOpen) setHasMountedCart(true);
+  }, [isCartOpen]);
+  useEffect(() => {
+    if (isCheckoutOpen) setHasMountedCheckout(true);
+  }, [isCheckoutOpen]);
+  useEffect(() => {
+    if (isAuthOpen) setHasMountedAuth(true);
+  }, [isAuthOpen]);
+  useEffect(() => {
+    if (isProfileOpen) setHasMountedProfile(true);
+  }, [isProfileOpen]);
 
   const [flagshipProduct, setFlagshipProduct] = useState<Product | null>(() => {
     const cached = getCachedProducts();
@@ -416,8 +440,6 @@ function StorefrontApp() {
         console.error("Initialization failed:", err);
       } finally {
         setIsLoading(false);
-        // Non-blocking prefetch of artifact & specimen preview graphics
-        preloadCodeArtifactMedia();
       }
     };
     init();
@@ -445,62 +467,44 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_products_cache_synced", handleSyncEvent);
   }, []);
 
-  // Diagnostic verification step in App.tsx that outputs contents of fetchArtifacts() upon initialization
+  // Track inbound visits via referral link (?ref=CODE or ?referral=CODE) and defer referral settings sync
   useEffect(() => {
-    const verifyArtifactsOnStartup = async () => {
-      console.group("🏛️ [SYMBOLIC APPLET INIT] Diagnostic Verification: fetchArtifacts()");
-      console.log("Loading Artifacts directly from per-folder /src/Artifacts/<artifact>/artifact.json (zero overrides, zero Firestore)");
-      const startTime = performance.now();
-      try {
-        const liveArtifacts = await fetchArtifacts(false);
-        const duration = Math.round(performance.now() - startTime);
-        console.log(`✅ [fetchArtifacts() VERIFIED] Successfully retrieved ${liveArtifacts.length} artifacts in ${duration}ms:`);
-        console.table(
-          liveArtifacts.map(a => ({
-            id: a.id,
-            code: a.artifactId,
-            name: a.name,
-            inscription: a.inscription || "—",
-            collection: a.collectionName,
-            specimens: a.specimenIds?.length || 0,
-            status: a.status
-          }))
-        );
-        console.log("Raw artifacts payload:", liveArtifacts);
-      } catch (err) {
-        console.error("❌ [fetchArtifacts() ERROR] Failed to retrieve artifacts from code repository:", err);
+    let unsubscribe: (() => void) | null = null;
+    let active = true;
+
+    const initReferral = () => {
+      if (!active) return;
+      unsubscribe = subscribeReferralSettings((settings) => {
+        if (!active) return;
+        setReferralSettings(settings);
+        if (!settings.isEnabled) {
+          setReferralWelcomeBanner(null);
+        }
+      });
+
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const refParam = params.get("ref") || params.get("referral");
+        if (refParam) {
+          trackReferralVisit(refParam, user?.uid, user?.email).then(res => {
+            if (res.success && active) {
+              setReferralWelcomeBanner({
+                code: refParam.toUpperCase(),
+                referrerName: res.referrerName
+              });
+            }
+          });
+        }
       }
-      console.groupEnd();
     };
 
-    verifyArtifactsOnStartup();
-  }, []);
+    const timerId = window.setTimeout(initReferral, user ? 0 : 1200);
 
-  // Track inbound visits via referral link (?ref=CODE or ?referral=CODE) and monitor referral status
-  useEffect(() => {
-    const unsubscribe = subscribeReferralSettings((settings) => {
-      setReferralSettings(settings);
-      if (!settings.isEnabled) {
-        setReferralWelcomeBanner(null);
-      }
-    });
-
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const refParam = params.get("ref") || params.get("referral");
-      if (refParam) {
-        trackReferralVisit(refParam, user?.uid, user?.email).then(res => {
-          if (res.success) {
-            setReferralWelcomeBanner({
-              code: refParam.toUpperCase(),
-              referrerName: res.referrerName
-            });
-          }
-        });
-      }
-    }
-
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+      if (unsubscribe) unsubscribe();
+    };
   }, [user?.uid, user?.email]);
 
   // Sync global grid opacity with hero configuration
@@ -694,20 +698,22 @@ function StorefrontApp() {
 
   return (
     <>
-      <ComingSoonIntroOverlay
-        isAppReady={!isLoading}
-        isStudioRoute={isStudioRoute}
-        onExploreDrop={() => {
-          if (location.pathname !== "/") {
-            navigate("/");
-            window.setTimeout(() => {
+      <Suspense fallback={null}>
+        <ComingSoonIntroOverlay
+          isAppReady={!isLoading}
+          isStudioRoute={isStudioRoute}
+          onExploreDrop={() => {
+            if (location.pathname !== "/") {
+              navigate("/");
+              window.setTimeout(() => {
+                smoothScrollToElement("catalog-section");
+              }, 220);
+            } else {
               smoothScrollToElement("catalog-section");
-            }, 220);
-          } else {
-            smoothScrollToElement("catalog-section");
-          }
-        }}
-      />
+            }
+          }}
+        />
+      </Suspense>
       {isLoading ? (
         <LoadingScreen />
       ) : (
@@ -924,195 +930,230 @@ function StorefrontApp() {
             }
           />
 
-          {/* Direct Artifact Inspection Dossier */}
-          <Route
-            path="/artifact/:id"
-            element={
-              <ProductRouteHandler
-                onAddToCart={handleAddToCart}
-                onOpenLedger={() => setIsCartOpen(true)}
-                onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
-                onProductDeleted={handleProductPublished}
-              />
-            }
-          />
-          <Route
-            path="/artifact/:id/inspect"
-            element={
-              <ProductRouteHandler
-                onAddToCart={handleAddToCart}
-                onOpenLedger={() => setIsCartOpen(true)}
-                onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
-                onProductDeleted={handleProductPublished}
-              />
-            }
-          />
+            <Route
+              path="/artifact/:id"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <ProductRouteHandler
+                    onAddToCart={handleAddToCart}
+                    onOpenLedger={() => setIsCartOpen(true)}
+                    onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
+                    onProductDeleted={handleProductPublished}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/artifact/:id/inspect"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <ProductRouteHandler
+                    onAddToCart={handleAddToCart}
+                    onOpenLedger={() => setIsCartOpen(true)}
+                    onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
+                    onProductDeleted={handleProductPublished}
+                  />
+                </Suspense>
+              }
+            />
 
-          {/* About SYMBOLIC Dossier */}
-          <Route 
-            path="/about" 
-            element={
-              <About 
-                onBack={() => navigate("/")} 
-                onWhyWeWear={() => navigate("/manifesto")} 
-              />
-            } 
-          />
+            {/* About SYMBOLIC Dossier */}
+            <Route 
+              path="/about" 
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <About 
+                    onBack={() => navigate("/")} 
+                    onWhyWeWear={() => navigate("/manifesto")} 
+                  />
+                </Suspense>
+              } 
+            />
 
-          {/* Foundational Manifesto & Doctrine */}
-          <Route 
-            path="/manifesto" 
-            element={
-              <Manifesto 
-                onBack={() => navigate("/")} 
-                onAbout={() => navigate("/about")} 
-              />
-            } 
-          />
+            {/* Foundational Manifesto & Doctrine */}
+            <Route 
+              path="/manifesto" 
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <Manifesto 
+                    onBack={() => navigate("/")} 
+                    onAbout={() => navigate("/about")} 
+                  />
+                </Suspense>
+              } 
+            />
 
-          {/* Backward compatibility route for /why-merchandise */}
-          <Route 
-            path="/why-merchandise" 
-            element={
-              <Manifesto 
-                onBack={() => navigate("/")} 
-                onAbout={() => navigate("/about")} 
-              />
-            } 
-          />
+            {/* Backward compatibility route for /why-merchandise */}
+            <Route 
+              path="/why-merchandise" 
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <Manifesto 
+                    onBack={() => navigate("/")} 
+                    onAbout={() => navigate("/about")} 
+                  />
+                </Suspense>
+              } 
+            />
 
-          {/* Fallback route back to home */}
-          <Route
-            path="*"
-            element={
-              <HomeView
-                onProductClick={handleProductSelect}
-                onAcquireClick={handleAcquireSelect}
-                refreshKey={refreshKey}
-                onCategoriesLoaded={cats => { if (cats.length > 0) setCategories(cats); }}
-                flagshipProduct={flagshipProduct}
-                onAddToCart={handleAddToCart}
-                onNavigateManifesto={() => navigate("/manifesto")}
-                onNavigateAbout={() => navigate("/about")}
-                onOpenOwnerManager={isOwner ? () => navigate("/studio/hero") : undefined}
-              />
-            }
-          />
-        </Routes>
-      </main>
+            {/* Fallback route back to home */}
+            <Route
+              path="*"
+              element={
+                <HomeView
+                  onProductClick={handleProductSelect}
+                  onAcquireClick={handleAcquireSelect}
+                  refreshKey={refreshKey}
+                  onCategoriesLoaded={cats => { if (cats.length > 0) setCategories(cats); }}
+                  flagshipProduct={flagshipProduct}
+                  onAddToCart={handleAddToCart}
+                  onNavigateManifesto={() => navigate("/manifesto")}
+                  onNavigateAbout={() => navigate("/about")}
+                  onOpenOwnerManager={isOwner ? () => navigate("/studio/hero") : undefined}
+                />
+              }
+            />
+          </Routes>
+        </main>
 
-      {!isStudioRoute && (
-        <Footer 
-          categories={categories}
-          onCategoryClick={(catId) => {
-            if (!catId) navigate("/artifacts");
-            else if (catId === "about") navigate("/about");
-            else if (catId === "manifesto" || catId === "why-merchandise") navigate("/manifesto");
-            else if (catId === "be-symbolic") navigate("/collection/be-symbolic");
-            else if (catId === "be-palestine" || catId === "palestine") navigate("/collection/be-palestine");
-            else navigate(`/artifacts/${catId}`);
-          }}
-          onOwnerClick={isOwner ? () => navigate("/studio/artifacts") : undefined} 
-          onCartClick={() => setIsCartOpen(true)}
-        />
-      )}
-      </div>
-
-      {/* Legacy/in-page modal fallback if selectedProduct is ever set directly */}
-      <AnimatePresence>
-        {selectedProduct && (
-          <ProductDetail 
-            product={selectedProduct}
-            categoryLabel={selectedProduct.category ? selectedProduct.category.toUpperCase() : 'ARTIFACT'}
-            onClose={() => setSelectedProduct(null)}
-            onAddToCart={handleAddToCart}
-            onOpenLedger={() => setIsCartOpen(true)}
-            onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
-            onDeleteProduct={isOwner ? handleDeleteProductFromDetail : undefined}
-          />
+        {!isStudioRoute && (
+          <Suspense fallback={null}>
+            <Footer 
+              categories={categories}
+              onCategoryClick={(catId) => {
+                if (!catId) navigate("/artifacts");
+                else if (catId === "about") navigate("/about");
+                else if (catId === "manifesto" || catId === "why-merchandise") navigate("/manifesto");
+                else if (catId === "be-symbolic") navigate("/collection/be-symbolic");
+                else if (catId === "be-palestine" || catId === "palestine") navigate("/collection/be-palestine");
+                else navigate(`/artifacts/${catId}`);
+              }}
+              onOwnerClick={isOwner ? () => navigate("/studio/artifacts") : undefined} 
+              onCartClick={() => setIsCartOpen(true)}
+            />
+          </Suspense>
         )}
-      </AnimatePresence>
-
-      <Cart 
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        items={cart}
-        onUpdateQuantity={handleUpdateCartQuantity}
-        onUpdateItem={handleUpdateCartItem}
-        onRemove={handleRemoveFromCart}
-        onCheckout={() => {
-          setIsCartOpen(false);
-          if (!user) {
-            setAuthDefaultTab("signup");
-            setAuthNotice("REGISTRATION MANDATORY // In accordance with Symbolic studio protocol, all custodians must be registered to acquire physical artifacts.");
-            setPendingOpenCheckoutAfterAuth(true);
-            setIsAuthOpen(true);
-          } else {
-            setIsCheckoutOpen(true);
-          }
-        }}
-      />
-
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        items={cart}
-        onClearCart={() => setCart([])}
-        onViewOrders={() => {
-          setIsCheckoutOpen(false);
-          setProfileInitialTab("orders");
-          setIsProfileOpen(true);
-        }}
-        onOpenAuth={(mode = "signup", customNotice) => {
-          setAuthDefaultTab(mode);
-          setAuthNotice(customNotice || "REGISTRATION MANDATORY // You must maintain a registered studio identity to finalize artifact custody.");
-          setIsAuthOpen(true);
-        }}
-      />
-
-      {/* Auth Modal (Sign In / Register / Reset) */}
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => {
-          setIsAuthOpen(false);
-          setAuthNotice(null);
-        }}
-        defaultTab={authDefaultTab}
-        notice={authNotice}
-        onSuccess={() => {
-          if (pendingOpenCheckoutAfterAuth) {
-            setIsCheckoutOpen(true);
-            setPendingOpenCheckoutAfterAuth(false);
-          }
-        }}
-      />
-
-      {/* User Profile & Past Orders Modal */}
-      <ErrorBoundary onReset={() => setIsProfileOpen(false)}>
-        <UserProfileModal
-          isOpen={isProfileOpen}
-          onClose={() => setIsProfileOpen(false)}
-          initialTab={profileInitialTab}
-        />
-      </ErrorBoundary>
-
-      {/* Floating Refer A Friend Notification (Shown when homepage is opened in a new tab) */}
-      <ReferralNotification
-        settings={referralSettings}
-        onOpenReferral={handleOpenReferral}
-        isHomepage={location.pathname === "/"}
-      />
-
-      {/* Code Repository & GitHub JSON Artifacts Diagnostic Panel (Owner Only) */}
-      {isOwner && (
-        <ArtifactDatabaseDiagnosticPanel 
-          onOpenStudio={() => navigate("/studio/artifacts")}
-        />
-      )}
         </div>
-      )}
-    </>
-  );
+
+        {/* Legacy/in-page modal fallback if selectedProduct is ever set directly */}
+        <AnimatePresence>
+          {selectedProduct && (
+            <Suspense fallback={null}>
+              <ProductDetail 
+                product={selectedProduct}
+                categoryLabel={selectedProduct.category ? selectedProduct.category.toUpperCase() : 'ARTIFACT'}
+                onClose={() => setSelectedProduct(null)}
+                onAddToCart={handleAddToCart}
+                onOpenLedger={() => setIsCartOpen(true)}
+                onEditProduct={isOwner ? handleEditProductFromDetail : undefined}
+                onDeleteProduct={isOwner ? handleDeleteProductFromDetail : undefined}
+              />
+            </Suspense>
+          )}
+        </AnimatePresence>
+
+        {hasMountedCart && (
+          <Suspense fallback={null}>
+            <Cart 
+              isOpen={isCartOpen}
+              onClose={() => setIsCartOpen(false)}
+              items={cart}
+              onUpdateQuantity={handleUpdateCartQuantity}
+              onUpdateItem={handleUpdateCartItem}
+              onRemove={handleRemoveFromCart}
+              onCheckout={() => {
+                setIsCartOpen(false);
+                if (!user) {
+                  setAuthDefaultTab("signup");
+                  setAuthNotice("REGISTRATION MANDATORY // In accordance with Symbolic studio protocol, all custodians must be registered to acquire physical artifacts.");
+                  setPendingOpenCheckoutAfterAuth(true);
+                  setIsAuthOpen(true);
+                } else {
+                  setIsCheckoutOpen(true);
+                }
+              }}
+            />
+          </Suspense>
+        )}
+
+        {hasMountedCheckout && (
+          <Suspense fallback={null}>
+            <CheckoutModal
+              isOpen={isCheckoutOpen}
+              onClose={() => setIsCheckoutOpen(false)}
+              items={cart}
+              onClearCart={() => setCart([])}
+              onViewOrders={() => {
+                setIsCheckoutOpen(false);
+                setProfileInitialTab("orders");
+                setIsProfileOpen(true);
+              }}
+              onOpenAuth={(mode = "signup", customNotice) => {
+                setAuthDefaultTab(mode);
+                setAuthNotice(customNotice || "REGISTRATION MANDATORY // You must maintain a registered studio identity to finalize artifact custody.");
+                setIsAuthOpen(true);
+              }}
+            />
+          </Suspense>
+        )}
+
+        {/* Auth Modal (Sign In / Register / Reset) */}
+        {hasMountedAuth && (
+          <Suspense fallback={null}>
+            <AuthModal
+              isOpen={isAuthOpen}
+              onClose={() => {
+                setIsAuthOpen(false);
+                setAuthNotice(null);
+              }}
+              defaultTab={authDefaultTab}
+              notice={authNotice}
+              onSuccess={() => {
+                if (pendingOpenCheckoutAfterAuth) {
+                  setIsCheckoutOpen(true);
+                  setPendingOpenCheckoutAfterAuth(false);
+                }
+              }}
+            />
+          </Suspense>
+        )}
+
+        {/* User Profile & Past Orders Modal */}
+        {hasMountedProfile && (
+          <ErrorBoundary onReset={() => setIsProfileOpen(false)}>
+            <Suspense fallback={null}>
+              <UserProfileModal
+                isOpen={isProfileOpen}
+                onClose={() => setIsProfileOpen(false)}
+                initialTab={profileInitialTab}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+
+        {/* Floating Refer A Friend Notification (Shown when homepage is opened in a new tab) */}
+        {referralSettings && (
+          <Suspense fallback={null}>
+            <ReferralNotification
+              settings={referralSettings}
+              onOpenReferral={handleOpenReferral}
+              isHomepage={location.pathname === "/"}
+            />
+          </Suspense>
+        )}
+
+        {/* Code Repository & GitHub JSON Artifacts Diagnostic Panel (Owner Only) */}
+        {isOwner && (
+          <Suspense fallback={null}>
+            <ArtifactDatabaseDiagnosticPanel 
+              onOpenStudio={() => navigate("/studio/artifacts")}
+            />
+          </Suspense>
+        )}
+          </div>
+        )}
+      </>
+    );
 }
 
 export default function App() {

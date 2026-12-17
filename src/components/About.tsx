@@ -98,7 +98,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                   {/* Official logo */}
                   <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_#050505] overflow-hidden bg-brand-surface">
                     <img
-                      src="/Logo_NoName.jpg"
+                      src="/Logo_NoName.webp"
                       alt="SYMBOLIC Logo: A small white circle in an orange square"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-contain p-2"
@@ -210,7 +210,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 {/* Counter-rotated image container so the owner picture remains upright and balanced */}
                 <div className="-rotate-45 w-[145%] h-[145%] flex items-center justify-center overflow-hidden">
                   <img
-                    src="/Owner_Pic.png"
+                    src="/Owner_Pic.webp"
                     alt="Owner of Symbolic // LEOD Mission"
                     className="w-full h-full object-cover object-[50%_18%] filter contrast-105 drop-shadow-sm select-none transition-transform duration-300 group-hover:scale-105"
                     draggable={false}

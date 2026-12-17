@@ -91,6 +91,7 @@ export async function fetchComingSoonCampaign(forceServer: boolean = false): Pro
     let best = getCodeCampaignConfig();
 
     // 1. Check live server JSON endpoint (/api/coming-soon-config -> public/coming-soon-config.json)
+    let loadedFromApi = false;
     try {
       const resp = await fetch("/api/coming-soon-config", {
         headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
@@ -103,24 +104,27 @@ export async function fetchComingSoonCampaign(forceServer: boolean = false): Pro
         if (parsed.updatedAt >= best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
           best = parsed;
         }
+        loadedFromApi = true;
       }
     } catch {}
 
-    // 2. Fallback to static /coming-soon-config.json
-    try {
-      const staticResp = await fetch("/coming-soon-config.json", {
-        headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
-        cache: "no-store",
-      });
-      const contentType = staticResp.headers.get("content-type") || "";
-      if (staticResp.ok && contentType.includes("application/json")) {
-        const data = await staticResp.json();
-        const parsed = normalizeCampaign(data);
-        if (parsed.updatedAt > best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
-          best = parsed;
+    // 2. Fallback to static /coming-soon-config.json only when /api/coming-soon-config did not return JSON
+    if (!loadedFromApi) {
+      try {
+        const staticResp = await fetch("/coming-soon-config.json", {
+          headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+          cache: "no-store",
+        });
+        const contentType = staticResp.headers.get("content-type") || "";
+        if (staticResp.ok && contentType.includes("application/json")) {
+          const data = await staticResp.json();
+          const parsed = normalizeCampaign(data);
+          if (parsed.updatedAt > best.updatedAt || !localStorage.getItem(COMING_SOON_CACHE_KEY)) {
+            best = parsed;
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     lastCampaignFetchTime = Date.now();
     hasLoadedRemoteCampaign = true;

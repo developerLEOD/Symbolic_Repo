@@ -437,13 +437,34 @@ export function useSpecimenTrackingMap(): SpecimenTrackingMap {
 
   useEffect(() => {
     let active = true;
+    let timerId: number | null = null;
+    let idleId: number | null = null;
+
     const sync = (forceServer: boolean = false) => {
+      if (!active) return;
       fetchSpecimenTrackingMap(forceServer).then((map) => {
         if (active) setTrackingMap(map);
       });
     };
 
-    sync(false);
+    const scheduleDeferredSync = () => {
+      if (!active) return;
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        idleId = win.requestIdleCallback(() => sync(false), { timeout: 2500 });
+      } else {
+        timerId = window.setTimeout(() => sync(false), 1800);
+      }
+    };
+
+    if (document.readyState === "complete") {
+      timerId = window.setTimeout(scheduleDeferredSync, 600);
+    } else {
+      window.addEventListener("load", scheduleDeferredSync, { once: true });
+    }
 
     const onUpdated = () => {
       if (active) {
@@ -454,7 +475,13 @@ export function useSpecimenTrackingMap(): SpecimenTrackingMap {
     window.addEventListener(SPECIMEN_TRACKING_UPDATED_EVENT, onUpdated);
     return () => {
       active = false;
+      window.removeEventListener("load", scheduleDeferredSync);
       window.removeEventListener(SPECIMEN_TRACKING_UPDATED_EVENT, onUpdated);
+      if (timerId !== null) window.clearTimeout(timerId);
+      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
     };
   }, []);
 

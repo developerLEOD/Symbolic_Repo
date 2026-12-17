@@ -24,15 +24,12 @@ function createFirestoreInstance(): Firestore {
     return getFirestore(app, databaseId);
   }
   try {
-    // Use long-polling in browser environments so buffering proxies, VPNs, firewalls,
-    // and embedded preview iframes never stall WebChannel streaming past the 10s timeout.
+    // Auto-detect long-polling only when proxies/firewalls block WebChannel streaming,
+    // avoiding 20s hanging Listen/channel requests on healthy browsers.
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
-        experimentalLongPollingOptions: {
-          timeoutSeconds: 20,
-        },
+        experimentalAutoDetectLongPolling: true,
         localCache: memoryLocalCache(),
       },
       databaseId
@@ -154,7 +151,26 @@ export async function testConnection(): Promise<void> {
 }
 
 if (typeof window !== "undefined") {
-  void testConnection();
+  const scheduleConnectionCheck = () => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      win.requestIdleCallback(() => {
+        void testConnection();
+      }, { timeout: 3000 });
+    } else {
+      window.setTimeout(() => {
+        void testConnection();
+      }, 2200);
+    }
+  };
+
+  if (document.readyState === "complete") {
+    window.setTimeout(scheduleConnectionCheck, 500);
+  } else {
+    window.addEventListener("load", scheduleConnectionCheck, { once: true });
+  }
 }
 
 

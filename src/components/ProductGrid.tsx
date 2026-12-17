@@ -232,8 +232,8 @@ export default function ProductGrid({
         name: "COMING SOON",
         shortDescription: "",
         description: "",
-        graphic: "/Logo_NoName.jpg",
-        images: ["/Logo_NoName.jpg"],
+        graphic: "/Logo_NoName.webp",
+        images: ["/Logo_NoName.webp"],
         collectionName: "Be Symbolic",
         tags: [],
         status: "coming_soon",
@@ -701,7 +701,7 @@ export default function ProductGrid({
                           </button>
                           <div className="w-10 h-10 bg-brand-bg p-1 border border-brand-text flex items-center justify-center shrink-0">
                             <img
-                              src={art.graphic || "/Logo_NoName.jpg"}
+                              src={art.graphic || "/Logo_NoName.webp"}
                               alt={art.name}
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-contain"
@@ -805,7 +805,7 @@ export default function ProductGrid({
                             <div className="flex items-center gap-3">
                               <div className="w-7 h-7 bg-brand-surface border border-brand-text/40 p-0.5 flex items-center justify-center shrink-0">
                                 <img
-                                  src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.jpg"}
+                                  src={spec.images?.[0] || spec.thumbnailImage || art.graphic || "/Logo_NoName.webp"}
                                   alt={spec.medium}
                                   referrerPolicy="no-referrer"
                                   className="w-full h-full object-contain"
@@ -879,7 +879,7 @@ export default function ProductGrid({
                             <div className="flex items-center gap-3">
                               <div className="w-7 h-7 bg-brand-surface border border-brand-accent p-0.5 flex items-center justify-center shrink-0">
                                 <img
-                                  src={variant.thumbnail || art.graphic || "/Logo_NoName.jpg"}
+                                  src={variant.thumbnail || art.graphic || "/Logo_NoName.webp"}
                                   alt={variant.name}
                                   referrerPolicy="no-referrer"
                                   className="w-full h-full object-contain"

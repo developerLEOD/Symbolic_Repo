@@ -113,7 +113,7 @@ export function resolveDirectSpecimenCartItem({
     activeVariant?.thumbnail ||
     artifact.images?.[0] ||
     artifact.graphic ||
-    "/Logo_NoName.jpg";
+    "/Logo_NoName.webp";
 
   const options: { [key: string]: string } = {};
   if (activeVariant) options["Variant"] = activeVariant.name;
@@ -189,7 +189,7 @@ export function resolveLegacyProductCartItem({
     name: product.name,
     price: product.price,
     quantity: Math.max(1, quantity),
-    image: image || product.graphic || product.images?.[0] || "/Logo_NoName.jpg",
+    image: image || product.graphic || product.images?.[0] || "/Logo_NoName.webp",
     categoryLabel:
       product.medium?.toUpperCase() ||
       product.categoryId?.toUpperCase() ||

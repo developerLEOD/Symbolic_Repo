@@ -135,9 +135,11 @@ export default function LoadingScreen() {
           className="relative w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 mb-6 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#050505]"
         >
           <img 
-            src="/Logo_NoName.jpg" 
+            src="/Logo_NoName.webp" 
             alt="SYMBOLIC" 
             referrerPolicy="no-referrer"
+            loading="eager"
+            fetchPriority="high"
             className="w-full h-full object-contain p-3.5 sm:p-4"
           />
         </motion.div>

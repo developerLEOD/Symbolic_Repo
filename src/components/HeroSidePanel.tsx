@@ -942,7 +942,7 @@ export default function HeroSidePanel({
                       onClick={() => {
                         const newGraphic: GraphicObject = {
                           id: `graphic_${Date.now()}`,
-                          avatarUrl: "/Logo_NoName.jpg",
+                          avatarUrl: "/Logo_NoName.webp",
                           avatarAlt: "Secondary Graphic",
                           posX: 50,
                           posY: 50,

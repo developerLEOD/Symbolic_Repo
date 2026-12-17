@@ -250,7 +250,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
                     className="w-44 h-44 sm:w-52 sm:h-52 md:w-56 md:h-56 lg:w-60 lg:h-60 rounded-none border-2 border-black overflow-hidden bg-brand-surface select-none shadow-[4px_4px_0px_#050505] relative"
                   >
                     <img 
-                      src="/Logo_NoName.jpg" 
+                      src="/Logo_NoName.webp" 
                       alt="SYMBOLIC Official Emblem" 
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover select-none pointer-events-none"

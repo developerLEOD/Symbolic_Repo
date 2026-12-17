@@ -251,7 +251,7 @@ export default function ArtifactDetail({
             ...(Array.isArray(artifact.images) ? artifact.images : []),
           ].filter(Boolean);
       const unique = Array.from(new Set(list));
-      return unique.length > 0 ? unique : ["/Logo_NoName.jpg"];
+      return unique.length > 0 ? unique : ["/Logo_NoName.webp"];
     }
     if (activeSpecimen?.images && activeSpecimen.images.length > 0) {
       return activeSpecimen.images;
@@ -265,7 +265,7 @@ export default function ArtifactDetail({
     if (artifact.images && artifact.images.length > 0) {
       return artifact.images;
     }
-    return [artifact.graphic || "/Logo_NoName.jpg"];
+    return [artifact.graphic || "/Logo_NoName.webp"];
   }, [isViewingArtwork, activeSpecimen, activeVariant, artifact.graphic, artifact.images]);
 
   const observedStackUrls = useMemo(
@@ -402,7 +402,7 @@ export default function ArtifactDetail({
         image:
           artifact.graphic ||
           setCalculation.availableSpecimens[0]?.images?.[0] ||
-          "/Logo_NoName.jpg",
+          "/Logo_NoName.webp",
         categoryLabel: "COMPLETE SET",
         isSetBundle: true,
         includedSpecimens,
@@ -576,7 +576,7 @@ export default function ArtifactDetail({
   );
   const matrixHasPrint = childSpecimens.some((s) => cleanText(s.printMethod) || cleanText(s.finish));
 
-  const currentImageUrl = displayImages[activeImageIndex] || artifact.graphic || "/Logo_NoName.jpg";
+  const currentImageUrl = displayImages[activeImageIndex] || artifact.graphic || "/Logo_NoName.webp";
   const showCentralWatermark =
     !maskAsComingSoon && (isViewingArtwork || currentImageUrl === artifact.graphic);
   const primaryInscription = cleanText(activeVariant?.inscription || artifact.inscription);
@@ -1417,7 +1417,7 @@ export default function ArtifactDetail({
                           { y: 3, rotate: 2.4 },
                         ];
                         const hasArtThumb = Boolean(activeVariant?.thumbnail || artifact.graphic);
-                        const artThumbUrl = activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.jpg";
+                        const artThumbUrl = activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.webp";
                         const artFrame = getMiniStackFrameSize(getStackDimensions(artThumbUrl), "mobile");
                         return (
                           <>
@@ -1464,7 +1464,7 @@ export default function ArtifactDetail({
                             {childSpecimens.map((spec, idx) => {
                               const isSelected = !isViewingArtwork && spec.id === activeSpecimen?.id;
                               const specImg =
-                                spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg";
+                                spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.webp";
                               const specFrame = getMiniStackFrameSize(getStackDimensions(specImg), "mobile");
                               const offIdx = hasArtThumb ? idx + 1 : idx;
                               const off = stackOffsets[offIdx % stackOffsets.length];
@@ -1569,7 +1569,7 @@ export default function ArtifactDetail({
                         const specState = getVariantAvailabilityState(spec, trackingMap, nowMs);
                         const isSold = !specState.isPurchasable;
                         const specImg =
-                          spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.jpg";
+                          spec.images?.[0] || spec.thumbnailImage || artifact.graphic || "/Logo_NoName.webp";
 
                         return (
                           <button
@@ -1654,7 +1654,7 @@ export default function ArtifactDetail({
                         { y: -4, rotate: -3.5 },
                       ];
                       const isMainActive = !activeVariant;
-                      const mainImgUrl = artifact.graphic || "/Logo_NoName.jpg";
+                      const mainImgUrl = artifact.graphic || "/Logo_NoName.webp";
                       const mainFrame = getMiniStackFrameSize(getStackDimensions(mainImgUrl), "mobile");
                       return (
                         <>
@@ -1703,7 +1703,7 @@ export default function ArtifactDetail({
                           {artifactVariants.map((variant, vIdx) => {
                             const isSelectedVar = activeVariant?.id === variant.id;
                             const offset = stackOffsets[(vIdx + 1) % stackOffsets.length];
-                            const varImgUrl = variant.thumbnail || artifact.graphic || "/Logo_NoName.jpg";
+                            const varImgUrl = variant.thumbnail || artifact.graphic || "/Logo_NoName.webp";
                             const varFrame = getMiniStackFrameSize(getStackDimensions(varImgUrl), "mobile");
                             return (
                               <button
@@ -1776,7 +1776,7 @@ export default function ArtifactDetail({
                     >
                       <div className="relative w-14 h-16 shrink-0 bg-brand-bg border border-brand-text/40 overflow-hidden flex items-center justify-center">
                         <img
-                          src={artifact.graphic || "/Logo_NoName.jpg"}
+                          src={artifact.graphic || "/Logo_NoName.webp"}
                           alt={`${artifact.name} Main Edition`}
                           className="w-full h-full object-contain p-1"
                         />
@@ -1830,7 +1830,7 @@ export default function ArtifactDetail({
                         >
                           <div className="relative w-14 h-16 shrink-0 bg-brand-bg border border-brand-text/40 overflow-hidden flex items-center justify-center">
                             <img
-                              src={variant.thumbnail || artifact.graphic || "/Logo_NoName.jpg"}
+                              src={variant.thumbnail || artifact.graphic || "/Logo_NoName.webp"}
                               alt={variant.name}
                               className="w-full h-full object-contain p-1"
                             />

@@ -79,7 +79,7 @@ function broadcastDiagnostic(diag: ArtifactFetchDiagnostic) {
 }
 
 // Fallback assets
-const heroImage = "/Logo_NoName.jpg";
+const heroImage = "/Logo_NoName.webp";
 
 export const ARTIFACTS_CACHE_KEY = "symbolic_artifacts_repo_v2";
 export const SPECIMENS_CACHE_KEY = "symbolic_specimens_repo_v2";
@@ -135,7 +135,7 @@ export function getSpecimenJsonFilePath(
 }
 
 function resolveImageRefForJson(img: string | undefined, fallbackFilename: string): string {
-  if (!img || img === "/Logo_NoName.jpg") return fallbackFilename;
+  if (!img || img === "/Logo_NoName.webp") return fallbackFilename;
   if (img.startsWith("data:image/")) return fallbackFilename;
 
   // Prefer exact original filename mapped from /src/Artifacts/
@@ -243,7 +243,7 @@ export function buildGitHubArtifactJson(
   const isComing = statusVal === "coming_soon";
 
   const existingGraphicName =
-    art.graphic && art.graphic !== "/Logo_NoName.jpg"
+    art.graphic && art.graphic !== "/Logo_NoName.webp"
       ? getOriginalImageFilename(art.graphic) ||
         (!art.graphic.startsWith("data:image/") && !art.graphic.startsWith("/assets/")
           ? art.graphic.split("?")[0]
@@ -291,8 +291,8 @@ export function buildGitHubArtifactJson(
 
 export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string, any> {
   const rawImages = Array.isArray(spec.images)
-    ? spec.images.filter((i) => Boolean(i) && i !== "/Logo_NoName.jpg")
-    : spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.jpg"
+    ? spec.images.filter((i) => Boolean(i) && i !== "/Logo_NoName.webp")
+    : spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.webp"
     ? [spec.thumbnailImage]
     : [];
 
@@ -304,7 +304,7 @@ export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string,
       : ["preview.png"];
 
   const previewRef =
-    spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.jpg"
+    spec.thumbnailImage && spec.thumbnailImage !== "/Logo_NoName.webp"
       ? resolveImageRefForJson(spec.thumbnailImage, cleanImages[0] || "preview.png")
       : cleanImages[0] || "preview.png";
 
@@ -668,9 +668,9 @@ export const SEED_ARTIFACTS: Artifact[] = [
     shortDescription: "Steadfastness, rooted endurance, and unyielding ideological posture under pressure.",
     description: "SUMUD represents unshakeable perseverance. Crafted with pure high-density typography and rooted geometric symmetry, this artifact serves as an emblem of enduring dignity and public witness.",
     concept: "Steadfastness, rooted endurance, and unyielding posture",
-    graphic: "/Logo_NoName.jpg",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    graphic: "/Logo_NoName.webp",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     inscription: "صُمُود",
     pillar1Represents: "Rooted perseverance, patience (Sabr), and unyielding dignity under hardship.",
     pillar2WhyChosen: "Chosen to embody the spirit of Palestinian steadfastness and timeless Islamic resistance.",
@@ -694,9 +694,9 @@ export const SEED_ARTIFACTS: Artifact[] = [
     shortDescription: "Ideological resistance, moral sovereignty, and refusal of submission to injustice.",
     description: "STATUS: RESISTING is an archival witness object representing continuous spiritual and physical resistance against oppression and cultural erasure.",
     concept: "Spiritual and physical resistance against oppression",
-    graphic: "/Logo_NoName.jpg",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    graphic: "/Logo_NoName.webp",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     inscription: "مُقَاوِمَة",
     pillar1Represents: "Moral sovereignty, divine justice (Adl), and active resistance against falsehood.",
     pillar2WhyChosen: "Chosen to affirm that true dignity requires active stance and moral refusal.",
@@ -720,9 +720,9 @@ export const SEED_ARTIFACTS: Artifact[] = [
     shortDescription: "Primordial oneness (Tawheed), upright truth, and unbending alignment.",
     description: "ALIF is the foundational vertical axis. Representing absolute oneness (Tawheed) and divine alignment, ALIF stands erect as the first letter and ultimate pillar.",
     concept: "Tawheed (Divine Oneness) and unbending alignment",
-    graphic: "/Logo_NoName.jpg",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    graphic: "/Logo_NoName.webp",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     inscription: "أَلِف",
     pillar1Represents: "Tawheed (Absolute Oneness of God) and vertical moral alignment.",
     pillar2WhyChosen: "Chosen as the origin letter from which all sacred discourse ascends.",
@@ -747,7 +747,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_sumud_tshirt",
     parentArtifactId: "art_sumud_01",
     artifactName: "SUMUD",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "صُمُود",
     medium: "T-Shirt",
     mediumCategory: "wear",
@@ -758,8 +758,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 50,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Charcoal Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "charcoal", name: "Charcoal Black", hex: "#1C1C1C" }],
@@ -777,7 +777,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_sumud_hoodie",
     parentArtifactId: "art_sumud_01",
     artifactName: "SUMUD",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "صُمُود",
     medium: "Hoodie",
     mediumCategory: "wear",
@@ -788,8 +788,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 35,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Washed Carbon Black",
     colorHex: "#151515",
     availableColors: [{ id: "carbon", name: "Washed Carbon Black", hex: "#151515" }],
@@ -807,7 +807,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_sumud_pcap",
     parentArtifactId: "art_sumud_01",
     artifactName: "SUMUD",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "صُمُود",
     medium: "P-Cap",
     mediumCategory: "headwear",
@@ -818,8 +818,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 40,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Matte Black",
     colorHex: "#111111",
     availableColors: [{ id: "black", name: "Matte Black", hex: "#111111" }],
@@ -837,7 +837,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_sumud_mug",
     parentArtifactId: "art_sumud_01",
     artifactName: "SUMUD",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "صُمُود",
     medium: "Mug",
     mediumCategory: "vessels",
@@ -848,8 +848,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 30,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Matte Basalt Black",
     colorHex: "#1C1C1C",
     availableColors: [{ id: "basalt", name: "Matte Basalt Black", hex: "#1C1C1C" }],
@@ -866,7 +866,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_sumud_tote",
     parentArtifactId: "art_sumud_01",
     artifactName: "SUMUD",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "صُمُود",
     medium: "Tote Bag",
     mediumCategory: "carry",
@@ -877,8 +877,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 25,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Natural Canvas / Black Handles",
     colorHex: "#E5E0D8",
     availableColors: [{ id: "natural", name: "Natural Canvas", hex: "#E5E0D8" }],
@@ -896,7 +896,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_resisting_tshirt",
     parentArtifactId: "art_resisting_02",
     artifactName: "STATUS: RESISTING",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "مُقَاوِمَة",
     medium: "T-Shirt",
     mediumCategory: "wear",
@@ -907,8 +907,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 45,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Raw Black",
     colorHex: "#1A1A1A",
     availableColors: [{ id: "rawblack", name: "Raw Black", hex: "#1A1A1A" }],
@@ -924,7 +924,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_resisting_hoodie",
     parentArtifactId: "art_resisting_02",
     artifactName: "STATUS: RESISTING",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "مُقَاوِمَة",
     medium: "Hoodie",
     mediumCategory: "wear",
@@ -935,8 +935,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 30,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Carbon Gray",
     colorHex: "#2C2C2C",
     availableColors: [{ id: "gray", name: "Carbon Gray", hex: "#2C2C2C" }],
@@ -951,7 +951,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_resisting_tote",
     parentArtifactId: "art_resisting_02",
     artifactName: "STATUS: RESISTING",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "مُقَاوِمَة",
     medium: "Tote Bag",
     mediumCategory: "carry",
@@ -962,8 +962,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 20,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Industrial Black",
     colorHex: "#111111",
     availableColors: [{ id: "indblack", name: "Industrial Black", hex: "#111111" }],
@@ -979,7 +979,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_alif_tshirt",
     parentArtifactId: "art_alif_03",
     artifactName: "ALIF // THE MONOLITH",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "أَلِف",
     medium: "T-Shirt",
     mediumCategory: "wear",
@@ -990,8 +990,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 40,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Off-White Ecru",
     colorHex: "#F2EFE9",
     availableColors: [{ id: "ecru", name: "Off-White Ecru", hex: "#F2EFE9" }],
@@ -1005,7 +1005,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_alif_pcap",
     parentArtifactId: "art_alif_03",
     artifactName: "ALIF // THE MONOLITH",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "أَلِف",
     medium: "P-Cap",
     mediumCategory: "headwear",
@@ -1016,8 +1016,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 30,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Sand Khaki",
     colorHex: "#C2B280",
     availableColors: [{ id: "sand", name: "Sand Khaki", hex: "#C2B280" }],
@@ -1031,7 +1031,7 @@ export const SEED_SPECIMENS: Specimen[] = [
     id: "spec_alif_mug",
     parentArtifactId: "art_alif_03",
     artifactName: "ALIF // THE MONOLITH",
-    artifactGraphic: "/Logo_NoName.jpg",
+    artifactGraphic: "/Logo_NoName.webp",
     artifactInscription: "أَلِف",
     medium: "Mug",
     mediumCategory: "vessels",
@@ -1042,8 +1042,8 @@ export const SEED_SPECIMENS: Specimen[] = [
     inventory: 25,
     availability: true,
     status: "available",
-    images: ["/Logo_NoName.jpg"],
-    thumbnailImage: "/Logo_NoName.jpg",
+    images: ["/Logo_NoName.webp"],
+    thumbnailImage: "/Logo_NoName.webp",
     color: "Natural Mineral Off-White",
     colorHex: "#EAE7DF",
     availableColors: [{ id: "mineral", name: "Natural Mineral Off-White", hex: "#EAE7DF" }],
@@ -1728,7 +1728,7 @@ export async function saveSpecimen(specimen: Specimen): Promise<Specimen> {
   const specimenJson = buildGitHubSpecimenJson(normalized);
 
   const imagesPayload = (normalized.images || [])
-    .filter((img) => Boolean(img) && img !== "/Logo_NoName.jpg")
+    .filter((img) => Boolean(img) && img !== "/Logo_NoName.webp")
     .map((img, idx) => {
       if (img.startsWith("data:image/")) {
         return { ref: img, filename: idx === 0 ? "preview" : `angle-${idx + 1}` };
@@ -2137,9 +2137,9 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
   
   const images = (Array.isArray(specimen.images) && specimen.images.length > 0)
     ? specimen.images
-    : [specimen.thumbnailImage || parentArtifact?.graphic || "/Logo_NoName.jpg"];
+    : [specimen.thumbnailImage || parentArtifact?.graphic || "/Logo_NoName.webp"];
 
-  const thumbnailImage = specimen.thumbnailImage || images[0] || parentArtifact?.graphic || "/Logo_NoName.jpg";
+  const thumbnailImage = specimen.thumbnailImage || images[0] || parentArtifact?.graphic || "/Logo_NoName.webp";
 
   return {
     id: specimen.id,
@@ -2152,7 +2152,7 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
     images,
     thumbnailImage,
     parentArtifactId: specimen.parentArtifactId || parentArtifact?.id,
-    graphic: parentArtifact?.graphic || specimen.artifactGraphic || "/Logo_NoName.jpg",
+    graphic: parentArtifact?.graphic || specimen.artifactGraphic || "/Logo_NoName.webp",
     
     material: specimen.material || medConfig.defaultMaterial || "ARCHIVAL COTTON",
     weight: specimen.weight || "",
@@ -2199,7 +2199,7 @@ export function specimenToProduct(specimen: Specimen, parentArtifact?: Artifact)
 export function artifactToProduct(artifact: Artifact): Product {
   const images = (Array.isArray(artifact.images) && artifact.images.length > 0)
     ? artifact.images
-    : [artifact.graphic || "/Logo_NoName.jpg"];
+    : [artifact.graphic || "/Logo_NoName.webp"];
   const comingSoon = isArtifactComingSoon(artifact);
 
   return {

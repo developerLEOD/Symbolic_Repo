@@ -132,7 +132,7 @@ function normalizeCategoryKey(raw?: string): MediumCategoryKey {
 function buildNewSpecimenDraft(artifact: Artifact): Partial<Specimen> {
   const defaultMedium = CANONICAL_SPECIMEN_MEDIUMS[0];
   const defaultSizes = defaultMedium.defaultSizes || ["S", "M", "L", "XL"];
-  const fallbackImg = artifact.graphic || "/Logo_NoName.jpg";
+  const fallbackImg = artifact.graphic || "/Logo_NoName.webp";
   return {
     id: `spec_${Date.now()}`,
     parentArtifactId: artifact.id,
@@ -271,7 +271,7 @@ export default function OwnerSpecimenEditorTab({
     const normalizedImages =
       Array.isArray(spec.images) && spec.images.length > 0
         ? spec.images.filter(Boolean)
-        : [spec.thumbnailImage || "/Logo_NoName.jpg"].filter(Boolean);
+        : [spec.thumbnailImage || "/Logo_NoName.webp"].filter(Boolean);
     const resolvedCategory = normalizeCategoryKey(
       spec.mediumCategory || getMediumConfig(spec.medium).category
     );
@@ -279,7 +279,7 @@ export default function OwnerSpecimenEditorTab({
       ...spec,
       mediumCategory: resolvedCategory,
       images: normalizedImages,
-      thumbnailImage: spec.thumbnailImage || normalizedImages[0] || "/Logo_NoName.jpg",
+      thumbnailImage: spec.thumbnailImage || normalizedImages[0] || "/Logo_NoName.webp",
       availableSizes: Array.isArray(spec.availableSizes) ? [...spec.availableSizes] : [],
     };
     const parentArt = getArtifactForSpecimen(spec, artsList);
@@ -542,7 +542,7 @@ export default function OwnerSpecimenEditorTab({
         (draft.availability === false ? "sold_out" : "available");
 
       const cleanedImages = (draft.images || []).filter(Boolean);
-      const fallbackImage = parentArt.graphic || "/Logo_NoName.jpg";
+      const fallbackImage = parentArt.graphic || "/Logo_NoName.webp";
       const finalImages = cleanedImages.length > 0 ? cleanedImages : [fallbackImage];
       const finalThumbnail =
         draft.thumbnailImage && finalImages.includes(draft.thumbnailImage)
@@ -695,10 +695,10 @@ export default function OwnerSpecimenEditorTab({
         if (!prev) return null;
         const existing = (prev.images || []).filter(Boolean);
         const base =
-          existing.length === 1 && existing[0] === "/Logo_NoName.jpg" ? [] : existing;
+          existing.length === 1 && existing[0] === "/Logo_NoName.webp" ? [] : existing;
         const merged = Array.from(new Set([...base, ...compressedUrls]));
         const nextThumb =
-          !prev.thumbnailImage || prev.thumbnailImage === "/Logo_NoName.jpg"
+          !prev.thumbnailImage || prev.thumbnailImage === "/Logo_NoName.webp"
             ? merged[0]
             : prev.thumbnailImage;
         return {
@@ -736,13 +736,13 @@ export default function OwnerSpecimenEditorTab({
       if (!prev) return null;
       const existing = (prev.images || []).filter(Boolean);
       const base =
-        existing.length === 1 && existing[0] === "/Logo_NoName.jpg" ? [] : existing;
+        existing.length === 1 && existing[0] === "/Logo_NoName.webp" ? [] : existing;
       const merged = Array.from(new Set([...base, ...urls]));
       return {
         ...prev,
         images: merged,
         thumbnailImage:
-          !prev.thumbnailImage || prev.thumbnailImage === "/Logo_NoName.jpg"
+          !prev.thumbnailImage || prev.thumbnailImage === "/Logo_NoName.webp"
             ? merged[0]
             : prev.thumbnailImage,
       };
@@ -1052,7 +1052,7 @@ export default function OwnerSpecimenEditorTab({
                   >
                     <div className="w-10 h-10 bg-white border border-brand-text/40 p-0.5 shrink-0 flex items-center justify-center">
                       <img
-                        src={art.graphic || "/Logo_NoName.jpg"}
+                        src={art.graphic || "/Logo_NoName.webp"}
                         alt={art.name}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-contain"
@@ -1104,7 +1104,7 @@ export default function OwnerSpecimenEditorTab({
                   spec.thumbnailImage ||
                   spec.images?.[0] ||
                   selectedArtifact.graphic ||
-                  "/Logo_NoName.jpg";
+                  "/Logo_NoName.webp";
                 const imgCount = spec.images?.filter(Boolean).length || 1;
 
                 return (
@@ -1239,7 +1239,7 @@ export default function OwnerSpecimenEditorTab({
                       currentImages[0] ||
                       draft.thumbnailImage ||
                       activeParentArtifact?.graphic ||
-                      "/Logo_NoName.jpg"
+                      "/Logo_NoName.webp"
                     }
                     alt={draft.medium || "Specimen"}
                     referrerPolicy="no-referrer"

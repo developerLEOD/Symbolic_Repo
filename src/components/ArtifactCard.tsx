@@ -87,7 +87,7 @@ export default function ArtifactCard({
     [grantedEntries]
   );
 
-  const baseGraphic = activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.jpg";
+  const baseGraphic = activeVariant?.thumbnail || artifact.graphic || "/Logo_NoName.webp";
 
   const handleSelectVariant = (variantId: string | null) => {
     setSelectedVariantId(variantId);
@@ -507,6 +507,8 @@ export default function ArtifactCard({
                       src={specImgUrl}
                       alt={spec.medium}
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       onLoad={handleImageLoad(specImgUrl)}
                       style={{
                         width: `${specFrame.width}px`,

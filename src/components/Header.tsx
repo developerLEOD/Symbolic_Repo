@@ -285,9 +285,10 @@ export default function Header({
             scrolled ? "sm:w-7 sm:h-7 sm:border sm:shadow-[1.5px_1.5px_0px_#050505]" : "sm:w-14 sm:h-14 sm:border-2 sm:shadow-[2px_2px_0px_#050505]"
           }`}>
             <img 
-              src="/Logo_NoName.jpg" 
+              src="/Logo_NoName.webp" 
               alt="SYMBOLIC" 
               referrerPolicy="no-referrer"
+              decoding="async"
               className="w-full h-full object-contain p-0.5 sm:p-1"
             />
           </div>

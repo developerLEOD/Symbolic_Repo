@@ -163,7 +163,7 @@ export default function ProductRouteHandler({
         <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center my-auto">
           <div className="relative w-32 h-32 sm:w-40 sm:h-40 mb-5 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#050505]">
             <img 
-              src="/Logo_NoName.jpg" 
+              src="/Logo_NoName.webp" 
               alt="SYMBOLIC" 
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain p-3.5"

@@ -44,9 +44,11 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center rounded-none border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
                 <img 
-                  src="/Logo_NoName.jpg" 
+                  src="/Logo_NoName.webp" 
                   alt="SYMBOLIC" 
                   referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

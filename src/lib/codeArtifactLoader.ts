@@ -28,7 +28,7 @@ const imageModules = import.meta.glob("../Artifacts/**/*.{png,jpg,jpeg,webp,svg,
   import: "default",
 }) as Record<string, string>;
 
-const FALLBACK_IMAGE = "/Logo_NoName.jpg";
+const FALLBACK_IMAGE = "/Logo_NoName.webp";
 
 // Folder & original filename registries (so Copy JSON and per-folder saves preserve exact repo paths & filenames)
 const artifactFolderById = new Map<string, string>();

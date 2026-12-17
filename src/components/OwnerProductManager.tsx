@@ -89,10 +89,10 @@ interface OwnerProductManagerProps {
 
 // Pre-curated SYMBOLIC editorial asset images for quick photo selection
 const PRESET_IMAGES = [
-  { name: "Be Symbolic Mug", url: "/assets/hero/avatar/Avatar4.png", category: "mugs" },
-  { name: "Seek Wisdom Mug", url: "/assets/hero/avatar/Avatar9.png", category: "mugs" },
-  { name: "Find Clarity Mug", url: "/assets/hero/avatar/Avatar6.png", category: "mugs" },
-  { name: "Editorial Apparel & Cap", url: "/Logo_NoName.jpg", category: "t-shirts" },
+  { name: "Be Symbolic Mug", url: "/assets/hero/avatar/Avatar4.webp", category: "mugs" },
+  { name: "Seek Wisdom Mug", url: "/assets/hero/avatar/Avatar9.webp", category: "mugs" },
+  { name: "Find Clarity Mug", url: "/assets/hero/avatar/Avatar6.webp", category: "mugs" },
+  { name: "Editorial Apparel & Cap", url: "/Logo_NoName.webp", category: "t-shirts" },
 ];
 
 export default function OwnerProductManager({ 
@@ -963,7 +963,7 @@ export default function OwnerProductManager({
           >
             <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 overflow-hidden bg-brand-bg flex items-center justify-center border border-brand-text group-hover:border-brand-bg transition-colors">
               <img 
-                src="/Logo_NoName.jpg" 
+                src="/Logo_NoName.webp" 
                 alt="SYMBOLIC" 
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain p-0.5"

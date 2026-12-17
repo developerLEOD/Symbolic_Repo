@@ -20,7 +20,7 @@ import {
   ARTIFACTS_REPO_PATH,
 } from "./artifactService";
 
-export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.jpg";
+export const STUDIO_FALLBACK_IMAGE = "/Logo_NoName.webp";
 
 export const CANONICAL_CATEGORIES: Category[] = [
   { id: "wear", name: "Wear", label: "WEAR", order: 1, description: "Dense 400+ GSM Boxy drop-shoulder armor & heavyweight pullovers." },
