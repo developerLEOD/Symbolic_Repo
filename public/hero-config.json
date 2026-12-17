@@ -253,27 +253,6 @@
         "deviceTarget": "both"
       },
       {
-        "id": "gfx_av_3_10",
-        "serialNumber": "SYM-AV-02",
-        "assetPath": "/assets/hero/avatar/10.png",
-        "avatarUrl": "/assets/hero/avatar/10.png",
-        "avatarAlt": "10",
-        "posX": 32,
-        "posY": 5,
-        "size": 540,
-        "rotation": 0,
-        "opacity": 1,
-        "transitionDirection": "bottom",
-        "transitionSpeed": "spring",
-        "transitionDelay": 0.15,
-        "hoverEffect": "none",
-        "disableIdleAnimation": false,
-        "shadow": false,
-        "border": false,
-        "stickToBottom": true,
-        "deviceTarget": "both"
-      },
-      {
         "id": "gfx_av_6_avatar0",
         "serialNumber": "SYM-AV-05",
         "assetPath": "/assets/hero/avatar/Avatar0.png",
@@ -292,7 +271,7 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "deviceTarget": "both"
+        "deviceTarget": "desktop"
       },
       {
         "id": "gfx_av_7_avatar1",
@@ -399,7 +378,7 @@
   },
   "gridOpacity": 0.18,
   "version": "1.0",
-  "updatedAt": 1797528622239,
+  "updatedAt": 1797537861228,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -411,27 +390,6 @@
       "posX": 38,
       "posY": 5,
       "size": 390,
-      "rotation": 0,
-      "opacity": 1,
-      "transitionDirection": "bottom",
-      "transitionSpeed": "spring",
-      "transitionDelay": 0.15,
-      "hoverEffect": "none",
-      "disableIdleAnimation": false,
-      "shadow": false,
-      "border": false,
-      "stickToBottom": true,
-      "deviceTarget": "both"
-    },
-    {
-      "id": "gfx_av_3_10",
-      "serialNumber": "SYM-AV-02",
-      "assetPath": "/assets/hero/avatar/10.png",
-      "avatarUrl": "/assets/hero/avatar/10.png",
-      "avatarAlt": "10",
-      "posX": 32,
-      "posY": 5,
-      "size": 540,
       "rotation": 0,
       "opacity": 1,
       "transitionDirection": "bottom",
@@ -463,7 +421,7 @@
       "shadow": false,
       "border": false,
       "stickToBottom": true,
-      "deviceTarget": "both"
+      "deviceTarget": "desktop"
     },
     {
       "id": "gfx_av_7_avatar1",
