@@ -227,7 +227,7 @@
     "captionTitle": "",
     "captionSubtitle": "",
     "slideshowEnabled": true,
-    "slideshowInterval": 10,
+    "slideshowInterval": 1,
     "slideshowTransition": "fade",
     "stickToBottom": true,
     "graphicObjects": [
@@ -573,8 +573,8 @@
   },
   "gridOpacity": 0.12,
   "version": "1.0",
-  "updatedAt": 1797521708208,
-  "slideshowInterval": 10,
+  "updatedAt": 1797521727988,
+  "slideshowInterval": 1,
   "graphicObjects": [
     {
       "id": "graphic_1796350981270",
