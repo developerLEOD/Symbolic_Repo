@@ -317,20 +317,20 @@ export function getMiniStackFrameSize(
   const config =
     density === "card"
       ? {
-          verticalArea: 2800,
-          squareArea: 2600,
-          horizontalArea: 2350,
-          maxW: 72,
-          maxH: 64,
-          minSide: 32,
+          verticalArea: 3600,
+          squareArea: 3350,
+          horizontalArea: 3000,
+          maxW: 82,
+          maxH: 74,
+          minSide: 38,
         }
       : {
-          verticalArea: 4700,
-          squareArea: 4350,
-          horizontalArea: 3950,
-          maxW: 90,
-          maxH: 82,
-          minSide: 38,
+          verticalArea: 10200,
+          squareArea: 9400,
+          horizontalArea: 8600,
+          maxW: 132,
+          maxH: 120,
+          minSide: 56,
         };
 
   const targetArea =

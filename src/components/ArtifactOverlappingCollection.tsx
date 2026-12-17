@@ -1075,7 +1075,7 @@ export default function ArtifactOverlappingCollection({
                       <span>VARIANTS ({activeMobileItem.variants.length + 1})</span>
                     </div>
 
-                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-4 px-2.5 snap-x">
                       <div className="mx-auto inline-flex items-center shrink-0">
                       {(() => {
                         const isMainActive = !activeMobileVariant;
@@ -1115,7 +1115,7 @@ export default function ArtifactOverlappingCollection({
                               }`}
                             />
                             <span
-                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[82px] ${
+                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[116px] ${
                                 isMainActive
                                   ? "bg-brand-accent text-white"
                                   : "bg-brand-text text-brand-bg"
@@ -1141,7 +1141,7 @@ export default function ArtifactOverlappingCollection({
                               handleSelectVariant(activeMobileItem, variant.id);
                             }}
                             style={{
-                              marginLeft: "-14px",
+                              marginLeft: "-12px",
                               transform: isSelectedVar
                                 ? "translateY(-5px) rotate(0deg) scale(1.06)"
                                 : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
@@ -1167,7 +1167,7 @@ export default function ArtifactOverlappingCollection({
                               }`}
                             />
                             <span
-                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[86px] ${
+                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[116px] ${
                                 isSelectedVar
                                   ? "bg-brand-accent text-white"
                                   : "bg-brand-text text-brand-bg"
@@ -1199,7 +1199,7 @@ export default function ArtifactOverlappingCollection({
                   </div>
 
                   {mobileGrantedEntries.length > 0 ? (
-                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-4 px-2.5 snap-x">
                       <div className="mx-auto inline-flex items-center shrink-0">
                       {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
                         const isPinned = mobileSelectedSpecId === spec.id;
@@ -1212,7 +1212,7 @@ export default function ArtifactOverlappingCollection({
                             type="button"
                             onClick={() => handleSelectSpecimen(activeMobileItem.id, spec.id)}
                             style={{
-                              marginLeft: sIdx === 0 ? "0px" : "-15px",
+                              marginLeft: sIdx === 0 ? "0px" : "-12px",
                               transform: isPinned
                                 ? "translateY(-5px) rotate(0deg) scale(1.06)"
                                 : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
@@ -1238,7 +1238,7 @@ export default function ArtifactOverlappingCollection({
                               }`}
                             />
                             <span
-                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[84px] ${
+                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#050505] truncate max-w-[116px] ${
                                 isPinned
                                   ? "bg-brand-accent text-white"
                                   : "bg-brand-text text-brand-bg"
