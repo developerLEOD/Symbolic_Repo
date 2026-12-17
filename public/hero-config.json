@@ -403,7 +403,7 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "deviceTarget": "both"
+        "deviceTarget": "desktop"
       },
       {
         "id": "gfx_av_2_2",
@@ -445,7 +445,13 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "deviceTarget": "both"
+        "deviceTarget": "both",
+        "mobileEnabled": true,
+        "mobilePosX": 38,
+        "mobilePosY": 58,
+        "mobileRotation": 0,
+        "mobileSize": 720,
+        "mobileStickToBottom": true
       },
       {
         "id": "gfx_av_4_9",
@@ -529,7 +535,7 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "deviceTarget": "both"
+        "deviceTarget": "desktop"
       },
       {
         "id": "gfx_av_14_h1",
@@ -550,7 +556,7 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "deviceTarget": "both"
+        "deviceTarget": "desktop"
       },
       {
         "id": "gfx_av_15_h2",
@@ -810,7 +816,7 @@
       "shadow": false,
       "border": false,
       "stickToBottom": true,
-      "deviceTarget": "both"
+      "deviceTarget": "desktop"
     },
     {
       "id": "gfx_av_2_2",
@@ -852,7 +858,13 @@
       "shadow": false,
       "border": false,
       "stickToBottom": true,
-      "deviceTarget": "both"
+      "deviceTarget": "both",
+      "mobileEnabled": true,
+      "mobilePosX": 38,
+      "mobilePosY": 58,
+      "mobileRotation": 0,
+      "mobileSize": 720,
+      "mobileStickToBottom": true
     },
     {
       "id": "gfx_av_4_9",
@@ -936,7 +948,7 @@
       "shadow": false,
       "border": false,
       "stickToBottom": true,
-      "deviceTarget": "both"
+      "deviceTarget": "desktop"
     },
     {
       "id": "gfx_av_14_h1",
@@ -957,7 +969,7 @@
       "shadow": false,
       "border": false,
       "stickToBottom": true,
-      "deviceTarget": "both"
+      "deviceTarget": "desktop"
     },
     {
       "id": "gfx_av_15_h2",
