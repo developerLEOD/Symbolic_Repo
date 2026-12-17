@@ -409,8 +409,8 @@
         "stickToBottom": true,
         "deviceTarget": "both",
         "mobileEnabled": true,
-        "mobilePosX": 38,
-        "mobilePosY": 58,
+        "mobilePosX": 57,
+        "mobilePosY": 60,
         "mobileRotation": 0,
         "mobileSize": 720,
         "mobileStickToBottom": true
@@ -573,7 +573,7 @@
   },
   "gridOpacity": 0.12,
   "version": "1.0",
-  "updatedAt": 1797521365239,
+  "updatedAt": 1797521708208,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -871,6 +871,6 @@
   "serialNumber": "SYM-AV-02",
   "stickToBottom": true,
   "slideshowTransition": "slide-vertical",
-  "updatedBy": "araizhasan00@gmail.com",
+  "updatedBy": "owner",
   "sourceApp": "google_ai_studio"
 }
