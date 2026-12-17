@@ -1,25 +1,28 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { 
-  User,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
-  signOut,
-  sendPasswordResetEmail,
-  updateProfile,
-  onAuthStateChanged
-} from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
+import type { User } from "firebase/auth";
 import { UserProfile } from "../types";
-import { generateUserReferralCode } from "./referralService";
 import firebaseConfig from "../../firebase-applet-config.json";
-import { 
-  isFirestoreQuotaExceeded, 
-  markFirestoreQuotaExceeded, 
-  isQuotaError 
+import {
+  isFirestoreQuotaExceeded,
+  markFirestoreQuotaExceeded,
+  isQuotaError
 } from "./firestoreCircuitBreaker";
+
+const AUTH_SESSION_HINT_KEY = "sym_auth_hint";
+
+async function loadFirebaseRuntime() {
+  const [fb, fbAuth, fbStore] = await Promise.all([
+    import("./firebase"),
+    import("firebase/auth"),
+    import("firebase/firestore"),
+  ]);
+  return {
+    auth: fb.auth,
+    db: fb.db,
+    ...fbAuth,
+    ...fbStore,
+  };
+}
 
 const OWNER_EMAILS = [
   "araizhasan60@gmail.com",
@@ -135,6 +138,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (isFirestoreQuotaExceeded() || quotaExceededRef.current) {
           throw new Error("Quota limit exceeded");
         }
+        const [{ db, doc, getDoc, setDoc, updateDoc }, { generateUserReferralCode }] = await Promise.all([
+          loadFirebaseRuntime(),
+          import("./referralService"),
+        ]);
         const userDocRef = doc(db, "users", firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
         const userRole = isOwnerEmail(firebaseUser.email) ? "admin" : "customer";
@@ -199,6 +206,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (shouldWriteRemote && !isFirestoreQuotaExceeded()) {
           try {
+            const { db, doc, updateDoc } = await loadFirebaseRuntime();
+            const userDocRef = doc(db, "users", firebaseUser.uid);
             await updateDoc(userDocRef, {
               role: userRole,
               referralCode: userReferralCode,
@@ -246,11 +255,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Fallback profile from auth object
-      const fallbackCode = generateUserReferralCode({
-        uid: firebaseUser.uid,
-        displayName: firebaseUser.displayName,
-        email: firebaseUser.email
-      });
+      const fallbackPrefix = (firebaseUser.displayName || firebaseUser.email || "SYM")
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 4)
+        .toUpperCase() || "SYM";
+      const fallbackCode = `SYM-${fallbackPrefix}-${firebaseUser.uid.slice(0, 4).toUpperCase()}`;
       const fallbackProfile: UserProfile = {
         uid: firebaseUser.uid,
         email: firebaseUser.email || "",
@@ -285,31 +294,108 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    let timerId: number | null = null;
+    let idleId: number | null = null;
 
-      if (currentUser) {
-        await syncUserProfile(currentUser);
-      } else {
-        lastSyncedUidRef.current = null;
-        lastSyncedAtRef.current = 0;
-        setUserProfile(null);
+    const startAuthObserver = async () => {
+      try {
+        const { auth, onAuthStateChanged } = await loadFirebaseRuntime();
+        if (!active) return;
+        unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+          if (!active) return;
+          setUser(currentUser);
+
+          if (currentUser) {
+            try {
+              localStorage.setItem(AUTH_SESSION_HINT_KEY, "1");
+            } catch {}
+            await syncUserProfile(currentUser);
+          } else {
+            try {
+              localStorage.removeItem(AUTH_SESSION_HINT_KEY);
+            } catch {}
+            lastSyncedUidRef.current = null;
+            lastSyncedAtRef.current = 0;
+            setUserProfile(null);
+          }
+          if (active) setLoading(false);
+        });
+      } catch {
+        if (active) setLoading(false);
       }
+    };
+
+    const hasSessionHint =
+      typeof window !== "undefined" &&
+      (localStorage.getItem(AUTH_SESSION_HINT_KEY) === "1" ||
+        window.location.pathname.startsWith("/studio") ||
+        window.location.pathname.startsWith("/owner") ||
+        window.location.pathname.startsWith("/avatar_graphics"));
+
+    if (hasSessionHint) {
+      void startAuthObserver();
+    } else {
+      // No active session hint: treat visitor as signed-out on frame 1 and initialize Auth after page idle
       setLoading(false);
-    });
+      const scheduleAuth = () => {
+        if (!active) return;
+        const win = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (typeof win.requestIdleCallback === "function") {
+          idleId = win.requestIdleCallback(() => {
+            void startAuthObserver();
+          }, { timeout: 3000 });
+        } else {
+          timerId = window.setTimeout(() => {
+            void startAuthObserver();
+          }, 2200);
+        }
+      };
+
+      if (document.readyState === "complete") {
+        timerId = window.setTimeout(scheduleAuth, 600);
+      } else {
+        window.addEventListener("load", scheduleAuth, { once: true });
+      }
+
+      const handleWakeAuth = () => {
+        void startAuthObserver();
+      };
+      window.addEventListener("sym_wake_auth", handleWakeAuth, { once: true });
+
+      return () => {
+        active = false;
+        window.removeEventListener("load", scheduleAuth);
+        window.removeEventListener("sym_wake_auth", handleWakeAuth);
+        if (timerId !== null) window.clearTimeout(timerId);
+        const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+        if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+          win.cancelIdleCallback(idleId);
+        }
+        if (unsubscribe) unsubscribe();
+      };
+    }
 
     return () => {
-      unsubscribe();
+      active = false;
+      if (unsubscribe) unsubscribe();
     };
   }, []);
 
   const signInWithEmail = async (email: string, pass: string) => {
+    const { auth, signInWithEmailAndPassword } = await loadFirebaseRuntime();
     const credential = await signInWithEmailAndPassword(auth, email.trim(), pass);
+    try { localStorage.setItem(AUTH_SESSION_HINT_KEY, "1"); } catch {}
     await syncUserProfile(credential.user);
   };
 
   const signUpWithEmail = async (email: string, pass: string, name?: string) => {
+    const { auth, createUserWithEmailAndPassword, updateProfile } = await loadFirebaseRuntime();
     const credential = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+    try { localStorage.setItem(AUTH_SESSION_HINT_KEY, "1"); } catch {}
     if (name?.trim()) {
       await updateProfile(credential.user, { displayName: name.trim() });
     }
@@ -317,14 +403,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
+    const { auth, GoogleAuthProvider, signInWithPopup } = await loadFirebaseRuntime();
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const result = await signInWithPopup(auth, provider);
+    try { localStorage.setItem(AUTH_SESSION_HINT_KEY, "1"); } catch {}
     await syncUserProfile(result.user);
   };
 
   const signOutUser = async () => {
+    const { auth, signOut } = await loadFirebaseRuntime();
     await signOut(auth);
+    try { localStorage.removeItem(AUTH_SESSION_HINT_KEY); } catch {}
     lastSyncedUidRef.current = null;
     lastSyncedAtRef.current = 0;
     setUser(null);
@@ -332,6 +422,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const sendPasswordReset = async (email: string) => {
+    const { auth, sendPasswordResetEmail } = await loadFirebaseRuntime();
     await sendPasswordResetEmail(auth, email.trim());
   };
 
@@ -341,6 +432,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.warn("Firestore write quota exceeded; updating local profile state.");
     } else {
       try {
+        const { db, doc, updateDoc } = await loadFirebaseRuntime();
         const userDocRef = doc(db, "users", user.uid);
         await updateDoc(userDocRef, data);
       } catch (err) {

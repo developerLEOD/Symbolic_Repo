@@ -1,4 +1,9 @@
-import { auth } from "./firebase";
+async function getFirebaseAuthInstance() {
+  const existing = (globalThis as { __sym_firebase_auth__?: { currentUser?: any } })?.__sym_firebase_auth__;
+  if (existing) return existing;
+  const { auth } = await import("./firebase");
+  return auth;
+}
 
 export interface GitHubWorkspaceDiffSummary {
   totalLocal: number;
@@ -104,7 +109,8 @@ export async function getOwnerAuthHeaders(
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = { ...extra };
   try {
-    const user = auth.currentUser;
+    const auth = await getFirebaseAuthInstance();
+    const user = auth?.currentUser;
     if (user) {
       const token = await user.getIdToken(forceRefresh);
       if (token) {
@@ -126,9 +132,12 @@ export async function fetchWithOwnerAuth(
 ): Promise<Response> {
   const headers = await getOwnerAuthHeaders(extraHeaders, false);
   const first = await fetch(url, { ...init, headers });
-  if (first.status === 401 && auth.currentUser) {
-    const refreshedHeaders = await getOwnerAuthHeaders(extraHeaders, true);
-    return fetch(url, { ...init, headers: refreshedHeaders });
+  if (first.status === 401) {
+    const auth = await getFirebaseAuthInstance();
+    if (auth?.currentUser) {
+      const refreshedHeaders = await getOwnerAuthHeaders(extraHeaders, true);
+      return fetch(url, { ...init, headers: refreshedHeaders });
+    }
   }
   return first;
 }

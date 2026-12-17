@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import { Artifact, ComingSoonCampaignConfig } from "../types";
-import { smoothScrollToElement } from "../lib/smoothScroll";
 import {
   ARTIFACTS_CACHE_KEY,
   fetchArtifacts,
@@ -216,26 +214,27 @@ export default function ComingSoonRibbon({
       onActionClick();
       return;
     }
-    smoothScrollToElement("catalog-section");
+    import("../lib/smoothScroll")
+      .then((m) => m.smoothScrollToElement("catalog-section"))
+      .catch(() => {
+        document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
   };
 
   return (
-    <motion.button
+    <button
       type="button"
-      initial={{ opacity: 0, y: variant === "footer-banner" || variant === "hero-bottom" ? 0 : -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       onClick={handlePress}
       aria-label="Upcoming artifact launch announcement ribbon"
       className={`${positionClass} w-full h-6 pointer-events-auto flex items-center overflow-hidden cursor-pointer transition-colors group ${surfaceClass} ${className}`}
     >
       <div className="animate-marquee flex items-center whitespace-nowrap">
-        {Array.from({ length: 10 }).map((_, copyIdx) => (
+        {Array.from({ length: 6 }).map((_, copyIdx) => (
           <div key={copyIdx} className="flex items-center shrink-0">
             {marqueeChunk}
           </div>
         ))}
       </div>
-    </motion.button>
+    </button>
   );
 }

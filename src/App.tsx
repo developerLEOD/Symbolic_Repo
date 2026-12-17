@@ -10,7 +10,6 @@ import { ArrowLeft } from "lucide-react";
 import { Product, CartItem, Category } from "./types";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
-import ProductGrid from "./components/ProductGrid";
 import ErrorBoundary from "./components/ErrorBoundary";
 import LoadingScreen from "./components/LoadingScreen";
 import ScrollToTop from "./components/ScrollToTop";
@@ -23,11 +22,11 @@ import { fetchCategories, deleteProductAndVariants, isProductLive, fetchProducts
 import { fetchSpecimens, getCachedSpecimens } from "./lib/artifactService";
 import { useSpecimenTrackingMap } from "./lib/specimenTrackingService";
 import { resolveDirectSpecimenCartItem, resolveLegacyProductCartItem } from "./lib/possessionHelper";
-import { trackReferralVisit, subscribeReferralSettings } from "./lib/referralService";
 import { soundManager } from "./lib/soundEffects";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 
+const ProductGrid = lazy(() => import("./components/ProductGrid"));
 const FeaturedObject = lazy(() => import("./components/FeaturedObject"));
 const SystemSpec = lazy(() => import("./components/SystemSpec"));
 const Philosophy = lazy(() => import("./components/Philosophy"));
@@ -44,13 +43,21 @@ const UserProfileModal = lazy(() => import("./components/UserProfileModal"));
 const ReferralNotification = lazy(() => import("./components/ReferralNotification"));
 const ArtifactDatabaseDiagnosticPanel = lazy(() => import("./components/ArtifactDatabaseDiagnosticPanel"));
 const ComingSoonIntroOverlay = lazy(() => import("./components/ComingSoonIntroOverlay"));
-import {
-  initSmoothScroll,
-  destroySmoothScroll,
-  setSmoothScrollPaused,
-  smoothScrollToElement,
-  smoothScrollToTop,
-} from "./lib/smoothScroll";
+
+function scrollToCatalogSection(id: string = "catalog-section") {
+  import("./lib/smoothScroll")
+    .then((m) => m.smoothScrollToElement(id))
+    .catch(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+}
+
+function scrollPageTopImmediate() {
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  import("./lib/smoothScroll")
+    .then((m) => m.smoothScrollToTop(true))
+    .catch(() => {});
+}
 
 // Wrapper for /artifacts and /artifacts/:category views
 function ArtifactsDirectoryView({
@@ -104,17 +111,19 @@ function ArtifactsDirectoryView({
         </div>
       </div>
 
-      <ProductGrid 
-        activeCategoryId={categoryId || null} 
-        onCategoryChange={(catId) => {
-          if (!catId) navigate("/artifacts");
-          else navigate(`/artifacts/${catId}`);
-        }}
-        onProductClick={onProductClick} 
-        onAcquireClick={onAcquireClick}
-        refreshKey={refreshKey}
-        onCategoriesLoaded={onCategoriesLoaded}
-      />
+      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+        <ProductGrid
+          activeCategoryId={categoryId || null}
+          onCategoryChange={(catId) => {
+            if (!catId) navigate("/artifacts");
+            else navigate(`/artifacts/${catId}`);
+          }}
+          onProductClick={onProductClick}
+          onAcquireClick={onAcquireClick}
+          refreshKey={refreshKey}
+          onCategoriesLoaded={onCategoriesLoaded}
+        />
+      </Suspense>
 
       <Suspense fallback={null}>
         {flagshipProduct && isProductLive(flagshipProduct) && (
@@ -188,17 +197,19 @@ function CollectionDirectoryView({
         </div>
       </div>
 
-      <ProductGrid 
-        activeCategoryId={collectionId || null} 
-        onCategoryChange={(catId) => {
-          if (!catId) navigate("/artifacts");
-          else navigate(`/artifacts/${catId}`);
-        }}
-        onProductClick={onProductClick} 
-        onAcquireClick={onAcquireClick}
-        refreshKey={refreshKey}
-        onCategoriesLoaded={onCategoriesLoaded}
-      />
+      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+        <ProductGrid
+          activeCategoryId={collectionId || null}
+          onCategoryChange={(catId) => {
+            if (!catId) navigate("/artifacts");
+            else navigate(`/artifacts/${catId}`);
+          }}
+          onProductClick={onProductClick}
+          onAcquireClick={onAcquireClick}
+          refreshKey={refreshKey}
+          onCategoriesLoaded={onCategoriesLoaded}
+        />
+      </Suspense>
 
       <Suspense fallback={null}>
         {flagshipProduct && isProductLive(flagshipProduct) && (
@@ -246,27 +257,29 @@ function HomeView({
 
   return (
     <>
-      <Hero 
+      <Hero
         onExplore={() => {
-          smoothScrollToElement("catalog-section");
-        }} 
+          scrollToCatalogSection("catalog-section");
+        }}
         onAbout={() => navigate("/about")}
-        onWhy={() => navigate("/manifesto")} 
+        onWhy={() => navigate("/manifesto")}
         onProductClick={onProductClick}
         onOpenOwnerManager={onOpenOwnerManager}
       />
-      
-      <ProductGrid 
-        activeCategoryId={null} 
-        onCategoryChange={(catId) => {
-          if (catId) navigate(`/artifacts/${catId}`);
-          else navigate("/artifacts");
-        }}
-        onProductClick={onProductClick} 
-        onAcquireClick={onAcquireClick}
-        refreshKey={refreshKey}
-        onCategoriesLoaded={onCategoriesLoaded}
-      />
+
+      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+        <ProductGrid
+          activeCategoryId={null}
+          onCategoryChange={(catId) => {
+            if (catId) navigate(`/artifacts/${catId}`);
+            else navigate("/artifacts");
+          }}
+          onProductClick={onProductClick}
+          onAcquireClick={onAcquireClick}
+          refreshKey={refreshKey}
+          onCategoriesLoaded={onCategoriesLoaded}
+        />
+      </Suspense>
 
       <Suspense fallback={null}>
         {flagshipProduct && isProductLive(flagshipProduct) && (
@@ -398,13 +411,22 @@ function StorefrontApp() {
     if (isCartOpen) setHasMountedCart(true);
   }, [isCartOpen]);
   useEffect(() => {
-    if (isCheckoutOpen) setHasMountedCheckout(true);
+    if (isCheckoutOpen) {
+      setHasMountedCheckout(true);
+      window.dispatchEvent(new Event("sym_wake_auth"));
+    }
   }, [isCheckoutOpen]);
   useEffect(() => {
-    if (isAuthOpen) setHasMountedAuth(true);
+    if (isAuthOpen) {
+      setHasMountedAuth(true);
+      window.dispatchEvent(new Event("sym_wake_auth"));
+    }
   }, [isAuthOpen]);
   useEffect(() => {
-    if (isProfileOpen) setHasMountedProfile(true);
+    if (isProfileOpen) {
+      setHasMountedProfile(true);
+      window.dispatchEvent(new Event("sym_wake_auth"));
+    }
   }, [isProfileOpen]);
 
   const [flagshipProduct, setFlagshipProduct] = useState<Product | null>(() => {
@@ -472,33 +494,40 @@ function StorefrontApp() {
     let unsubscribe: (() => void) | null = null;
     let active = true;
 
-    const initReferral = () => {
+    const initReferral = async () => {
       if (!active) return;
-      unsubscribe = subscribeReferralSettings((settings) => {
+      try {
+        const { subscribeReferralSettings, trackReferralVisit } = await import("./lib/referralService");
         if (!active) return;
-        setReferralSettings(settings);
-        if (!settings.isEnabled) {
-          setReferralWelcomeBanner(null);
-        }
-      });
+        unsubscribe = subscribeReferralSettings((settings) => {
+          if (!active) return;
+          setReferralSettings(settings);
+          if (!settings.isEnabled) {
+            setReferralWelcomeBanner(null);
+          }
+        });
 
-      if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        const refParam = params.get("ref") || params.get("referral");
-        if (refParam) {
-          trackReferralVisit(refParam, user?.uid, user?.email).then(res => {
-            if (res.success && active) {
-              setReferralWelcomeBanner({
-                code: refParam.toUpperCase(),
-                referrerName: res.referrerName
-              });
-            }
-          });
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          const refParam = params.get("ref") || params.get("referral");
+          if (refParam) {
+            trackReferralVisit(refParam, user?.uid, user?.email).then(res => {
+              if (res.success && active) {
+                setReferralWelcomeBanner({
+                  code: refParam.toUpperCase(),
+                  referrerName: res.referrerName
+                });
+              }
+            });
+          }
         }
-      }
+      } catch {}
     };
 
-    const timerId = window.setTimeout(initReferral, user ? 0 : 1200);
+    const hasReferralParam =
+      typeof window !== "undefined" &&
+      (window.location.search.includes("ref=") || window.location.search.includes("referral="));
+    const timerId = window.setTimeout(() => void initReferral(), user || hasReferralParam ? 0 : 1800);
 
     return () => {
       active = false;
@@ -529,16 +558,40 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_hero_config_updated", handleConfigUpdate);
   }, []);
 
-  // Initialize Lenis smooth wheel scrolling across the storefront
+  // Lazily initialize Lenis smooth scrolling after storefront becomes interactive / on first wheel or idle
+  const lenisLoadedRef = useRef(false);
   useEffect(() => {
-    initSmoothScroll();
-    return () => {
-      destroySmoothScroll();
+    if (isLoading) return;
+    let cancelled = false;
+    let timerId: number | null = null;
+
+    const bootSmoothScroll = () => {
+      if (cancelled || lenisLoadedRef.current) return;
+      lenisLoadedRef.current = true;
+      import("./lib/smoothScroll")
+        .then((m) => {
+          if (!cancelled) m.initSmoothScroll();
+        })
+        .catch(() => {});
     };
-  }, []);
+
+    const onFirstWheel = () => bootSmoothScroll();
+    window.addEventListener("wheel", onFirstWheel, { passive: true, once: true });
+    timerId = window.setTimeout(bootSmoothScroll, 1500);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("wheel", onFirstWheel);
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (lenisLoadedRef.current) {
+        import("./lib/smoothScroll").then((m) => m.destroySmoothScroll()).catch(() => {});
+      }
+    };
+  }, [isLoading]);
 
   // Pause document smooth scrolling while fullscreen modals/overlays are active
   useEffect(() => {
+    if (!lenisLoadedRef.current) return;
     const hasBlockingOverlay =
       isLoading ||
       isTransitioning ||
@@ -547,7 +600,9 @@ function StorefrontApp() {
       isAuthOpen ||
       isProfileOpen ||
       Boolean(selectedProduct);
-    setSmoothScrollPaused(hasBlockingOverlay);
+    import("./lib/smoothScroll")
+      .then((m) => m.setSmoothScrollPaused(hasBlockingOverlay))
+      .catch(() => {});
   }, [
     isLoading,
     isTransitioning,
@@ -706,10 +761,10 @@ function StorefrontApp() {
             if (location.pathname !== "/") {
               navigate("/");
               window.setTimeout(() => {
-                smoothScrollToElement("catalog-section");
+                scrollToCatalogSection("catalog-section");
               }, 220);
             } else {
-              smoothScrollToElement("catalog-section");
+              scrollToCatalogSection("catalog-section");
             }
           }}
         />
@@ -729,20 +784,20 @@ function StorefrontApp() {
             if (location.pathname !== "/") {
               navigate("/");
               setTimeout(() => {
-                smoothScrollToElement("catalog-section");
+                scrollToCatalogSection("catalog-section");
               }, 200);
             } else {
-              smoothScrollToElement("catalog-section");
+              scrollToCatalogSection("catalog-section");
             }
           }}
         />
       )}
 
-      <TileOverlay 
+      <TileOverlay
         isActive={isTransitioning}
         destinationName={destinationName}
         onCover={() => {
-          smoothScrollToTop(true);
+          scrollPageTopImmediate();
         }}
         onComplete={() => {
           setIsTransitioning(false);

@@ -206,4 +206,88 @@ body.custom-cursor-active * {
   background-image: radial-gradient(rgba(5, 5, 5, var(--grid-opacity, 0.05)) 1px, transparent 1px);
 }
 
+/* ── GPU-only LoadingScreen keyframes (zero main-thread JS animation ticks) ── */
+@keyframes symCirclePulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  45% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.9; }
+  80% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.6; }
+}
+
+@keyframes symLogoPulse {
+  0%, 100% { transform: scale(0.97); opacity: 0.93; }
+  50% { transform: scale(1.02); opacity: 1; }
+}
+
+@keyframes symProgressSlide {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
+}
+
+@keyframes symStatusFade {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.sym-circle-pulse {
+  animation: symCirclePulse var(--dur, 6s) ease-in-out var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sym-logo-pulse {
+  animation: symLogoPulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sym-progress-slide {
+  animation: symProgressSlide 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sym-status-fade {
+  animation: symStatusFade 0.25s ease-out both;
+}
+
+/* ── GPU-only StudioBackground drift tracks ── */
+@keyframes symBgScrollLeft {
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes symBgScrollRight {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0%, 0, 0); }
+}
+
+@keyframes symBgTrackEnter {
+  0% { opacity: 0; transform: translate3d(-24vw, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.sym-bg-track-enter {
+  animation: symBgTrackEnter 1.2s cubic-bezier(0.16, 1, 0.3, 1) var(--enter-delay, 0s) both;
+}
+
+.sym-bg-scroll-left {
+  width: max-content;
+  animation: symBgScrollLeft var(--bg-dur, 240s) linear infinite;
+  will-change: transform;
+}
+
+.sym-bg-scroll-right {
+  width: max-content;
+  animation: symBgScrollRight var(--bg-dur, 260s) linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sym-circle-pulse,
+  .sym-logo-pulse,
+  .sym-progress-slide,
+  .sym-bg-scroll-left,
+  .sym-bg-scroll-right,
+  .sym-bg-track-enter {
+    animation: none !important;
+  }
+}
+
 

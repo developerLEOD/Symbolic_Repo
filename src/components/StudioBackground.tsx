@@ -4,7 +4,6 @@
  */
 
 import React, { useMemo, useState, useEffect } from "react";
-import { motion } from "motion/react";
 import { useLocation } from "react-router-dom";
 
 export interface PageBackgroundTheme {
@@ -39,9 +38,6 @@ export default function StudioBackground({
   selectedProductTitle?: string;
 }) {
   const location = useLocation();
-
-  // Custom high-velocity cubic-bezier curve
-  const BEZIER_CURVE = [0.16, 1, 0.3, 1] as const;
 
   // Explicit Space Grotesk inline style
   const spaceGroteskStyle: React.CSSProperties = {
@@ -220,42 +216,65 @@ export default function StudioBackground({
     return () => mq.removeEventListener?.("change", update);
   }, []);
 
-  // Repetition array to guarantee seamless horizontal coverage across displays
-  const repeatLong = Array.from({ length: 8 });
+  // Defer heavy desktop typographic marquee rows until browser idle after initial paint
+  const [showDesktopTracks, setShowDesktopTracks] = useState(false);
+  useEffect(() => {
+    if (isMobile) return;
+    let timerId: number | null = null;
+    let idleId: number | null = null;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(() => setShowDesktopTracks(true), { timeout: 500 });
+    } else {
+      timerId = window.setTimeout(() => setShowDesktopTracks(true), 250);
+    }
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+    };
+  }, [isMobile]);
+
+  // 4 copies (2 symmetric pairs) loop seamlessly at -50% while cutting DOM node count by 50%
+  const repeatLong = useMemo(() => Array.from({ length: 4 }), []);
 
   return (
     <div
       aria-hidden="true"
       style={{ ...spaceGroteskStyle, contain: "strict" }}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu will-change-transform"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu"
     >
       {/* ─── Architectural Registration Crosshairs in Space Grotesk ─── */}
-      <div 
+      <div
         style={spaceGroteskStyle}
         className="absolute top-6 left-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
       >
         {theme.cornerTopLeft}
       </div>
-      <div 
+      <div
         style={spaceGroteskStyle}
         className="absolute top-6 right-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
       >
         {theme.cornerTopRight}
       </div>
-      <div 
+      <div
         style={spaceGroteskStyle}
         className="absolute bottom-6 left-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
       >
         {theme.cornerBottomLeft}
       </div>
-      <div 
+      <div
         style={spaceGroteskStyle}
         className="absolute bottom-6 right-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
       >
         {theme.cornerBottomRight}
       </div>
 
-      {/* ─── Mobile Lightweight Static Backdrop vs Desktop Animated Ribbons ─── */}
+      {/* ─── Mobile Lightweight Static Backdrop vs Desktop GPU CSS Ribbons ─── */}
       {isMobile ? (
         <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none select-none">
           <div className="text-center font-mono space-y-2">
@@ -267,337 +286,305 @@ export default function StudioBackground({
             </div>
           </div>
         </div>
-      ) : (
+      ) : showDesktopTracks ? (
         <div className="hidden md:flex absolute inset-0 items-center justify-center opacity-70 pointer-events-none">
-          <div 
+          <div
             style={{ ...spaceGroteskStyle, contain: "layout style paint" }}
-            className="relative w-[340vw] h-[340vh] -rotate-[18deg] flex flex-col justify-center gap-4 sm:gap-6 lg:gap-8 font-space-grotesk transform-gpu will-change-transform"
+            className="relative w-[340vw] h-[340vh] -rotate-[18deg] flex flex-col justify-center gap-4 sm:gap-6 lg:gap-8 font-space-grotesk transform-gpu"
           >
-
-          {/* ROW 1: Spaced Micro-Spec Track */}
-          <motion.div
-            key={`row-1-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-90vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.6, delay: 0.02, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-b border-brand-text/[0.05] pb-1.5"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 240, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18"
+            {/* ROW 1 */}
+            <div
+              key={`row-1-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.02s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] pb-1.5"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="tracking-[0.45em] lowercase text-brand-accent/35 font-bold">{theme.highlightWord}</span>
-                  <span>•</span>
-                  <span className="text-brand-text/20">{theme.tagline}</span>
-                  <span>•</span>
-                  <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.15)] font-bold lowercase tracking-widest">{theme.primaryWord}</span>
-                  <span>•</span>
-                  <span className="text-brand-text/20">{theme.specimenDescriptor}</span>
-                  <span>•</span>
-                  <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
-                  <span>•</span>
-                  <span className="text-brand-text/20">EST. 2024</span>
-                  <span>•</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "240s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="tracking-[0.45em] lowercase text-brand-accent/35 font-bold">{theme.highlightWord}</span>
+                    <span>•</span>
+                    <span className="text-brand-text/20">{theme.tagline}</span>
+                    <span>•</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.15)] font-bold lowercase tracking-widest">{theme.primaryWord}</span>
+                    <span>•</span>
+                    <span className="text-brand-text/20">{theme.specimenDescriptor}</span>
+                    <span>•</span>
+                    <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
+                    <span>•</span>
+                    <span className="text-brand-text/20">EST. 2024</span>
+                    <span>•</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 2: Monumental Hollow Wireframe */}
-          <motion.div
-            key={`row-2-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-95vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.8, delay: 0.04, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
-              transition={{ duration: 260, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl select-none"
+            {/* ROW 2 */}
+            <div
+              key={`row-2-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.04s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
-                    {theme.primaryWord}
-                  </span>
-                  <span className="text-2xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
-                  <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
-                    {theme.secondaryWord}
-                  </span>
-                  <span className="text-xl sm:text-2xl text-brand-text/18 font-light">+</span>
-                  <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.15)] text-3xl sm:text-5xl">
-                    {theme.highlightWord}
-                  </span>
-                  <span className="text-xl sm:text-2xl text-brand-text/18 font-light">—</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "260s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl select-none`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
+                      {theme.primaryWord}
+                    </span>
+                    <span className="text-2xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
+                      {theme.secondaryWord}
+                    </span>
+                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">+</span>
+                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.15)] text-3xl sm:text-5xl">
+                      {theme.highlightWord}
+                    </span>
+                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">—</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 3: Medium Architectural Narrative */}
-          <motion.div
-            key={`row-3-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-85vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.7, delay: 0.06, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 250, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-8 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18"
+            {/* ROW 3 */}
+            <div
+              key={`row-3-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.06s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span>{theme.statementLine1}</span>
-                  <span className="text-brand-accent/35 font-bold lowercase tracking-widest text-sm sm:text-base">{theme.highlightWord}</span>
-                  <span>{theme.statementLine2}</span>
-                  <span className="text-brand-text/22 font-bold">[ {theme.secondaryWord} ]</span>
-                  <span>{theme.specimenDescriptor}</span>
-                  <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold text-sm sm:text-base">{theme.primaryWord}</span>
-                  <span>—</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "250s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span>{theme.statementLine1}</span>
+                    <span className="text-brand-accent/35 font-bold lowercase tracking-widest text-sm sm:text-base">{theme.highlightWord}</span>
+                    <span>{theme.statementLine2}</span>
+                    <span className="text-brand-text/22 font-bold">[ {theme.secondaryWord} ]</span>
+                    <span>{theme.specimenDescriptor}</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold text-sm sm:text-base">{theme.primaryWord}</span>
+                    <span>—</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 4: Large Solid Lowercase */}
-          <motion.div
-            key={`row-4-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-100vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.9, delay: 0.08, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden py-1 border-y border-brand-text/[0.05]"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 230, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black select-none text-brand-text/10 text-5xl sm:text-7xl md:text-8xl lg:text-[8vw]"
+            {/* ROW 4 */}
+            <div
+              key={`row-4-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.08s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-y border-brand-text/[0.05]"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="lowercase tracking-tighter leading-none hover:text-brand-accent/30 transition-colors">
-                    {theme.primaryWord}
-                  </span>
-                  <span className="text-3xl sm:text-5xl text-brand-accent/28 font-bold">///</span>
-                  <span className="uppercase tracking-tight leading-none text-brand-text/14">
-                    {theme.secondaryWord}
-                  </span>
-                  <span className="text-2xl sm:text-4xl text-brand-text/18 font-light">+</span>
-                  <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
-                    {theme.highlightWord}
-                  </span>
-                  <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold tracking-widest">[ 01 ]</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "230s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black select-none text-brand-text/10 text-5xl sm:text-7xl md:text-8xl lg:text-[8vw]`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="lowercase tracking-tighter leading-none">
+                      {theme.primaryWord}
+                    </span>
+                    <span className="text-3xl sm:text-5xl text-brand-accent/28 font-bold">///</span>
+                    <span className="uppercase tracking-tight leading-none text-brand-text/14">
+                      {theme.secondaryWord}
+                    </span>
+                    <span className="text-2xl sm:text-4xl text-brand-text/18 font-light">+</span>
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
+                      {theme.highlightWord}
+                    </span>
+                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold tracking-widest">[ 01 ]</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 5: Spaced Letterform Ribbon */}
-          <motion.div
-            key={`row-5-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-90vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.8, delay: 0.1, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
-              transition={{ duration: 270, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 whitespace-nowrap font-bold text-2xl sm:text-4xl lg:text-5xl lowercase select-none text-brand-text/12"
+            {/* ROW 5 */}
+            <div
+              key={`row-5-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.1s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="tracking-[0.35em] text-brand-text/16">{theme.highlightWord}</span>
-                  <span className="text-xl sm:text-2xl text-brand-accent/28">—</span>
-                  <span className="tracking-[0.35em] text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)]">{theme.primaryWord}</span>
-                  <span className="text-xl sm:text-2xl text-brand-text/18 font-light">•</span>
-                  <span className="tracking-[0.2em] uppercase text-xl sm:text-3xl text-brand-text/18">[ {theme.systemTag} ]</span>
-                  <span className="text-xl sm:text-2xl text-brand-accent/28 font-bold">///</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "270s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-2xl sm:text-4xl lg:text-5xl lowercase select-none text-brand-text/12`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="tracking-[0.35em] text-brand-text/16">{theme.highlightWord}</span>
+                    <span className="text-xl sm:text-2xl text-brand-accent/28">—</span>
+                    <span className="tracking-[0.35em] text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)]">{theme.primaryWord}</span>
+                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">•</span>
+                    <span className="tracking-[0.2em] uppercase text-xl sm:text-3xl text-brand-text/18">[ {theme.systemTag} ]</span>
+                    <span className="text-xl sm:text-2xl text-brand-accent/28 font-bold">///</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 6: Monumental Focal Centerpiece Ribbon */}
-          <motion.div
-            key={`row-6-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-110vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 2.0, delay: 0.12, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden py-2 sm:py-3 border-y border-brand-text/[0.07]"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 220, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 sm:gap-16 whitespace-nowrap font-black select-none text-brand-text/14 text-6xl sm:text-8xl md:text-9xl lg:text-[10vw] xl:text-[11.5vw]"
+            {/* ROW 6: Monumental Focal Centerpiece Ribbon */}
+            <div
+              key={`row-6-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.12s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-2 sm:py-3 border-y border-brand-text/[0.07]"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="lowercase tracking-tighter leading-none hover:text-brand-accent/35 transition-colors">
-                    {theme.primaryWord}
-                  </span>
-                  <span className="text-3xl sm:text-5xl lg:text-6xl text-brand-accent/28 font-bold">///</span>
-                  <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.18)]">
-                    {theme.highlightWord}
-                  </span>
-                  <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-light">+</span>
-                  <span className="uppercase tracking-tight leading-none text-brand-text/18">
-                    {theme.secondaryWord}
-                  </span>
-                  <span className="text-xl sm:text-3xl text-brand-accent/30 font-bold tracking-widest">[ 01 ]</span>
-                  <span className="lowercase tracking-[0.3em] leading-none text-brand-text/10 text-5xl sm:text-7xl lg:text-[8.5vw]">
-                    {theme.highlightWord}
-                  </span>
-                  <span className="text-3xl sm:text-5xl text-brand-text/22 font-bold">—</span>
-                  <span className="lowercase tracking-tighter leading-none text-brand-accent/28">
-                    {theme.primaryWord}
-                  </span>
-                  <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-bold">///</span>
-                  <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.16)]">
-                    {theme.secondaryWord}
-                  </span>
-                  <span className="text-2xl sm:text-4xl text-brand-text/22 font-bold">+</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "220s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 sm:gap-16 whitespace-nowrap font-black select-none text-brand-text/14 text-6xl sm:text-8xl md:text-9xl lg:text-[10vw] xl:text-[11.5vw]`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="lowercase tracking-tighter leading-none">
+                      {theme.primaryWord}
+                    </span>
+                    <span className="text-3xl sm:text-5xl lg:text-6xl text-brand-accent/28 font-bold">///</span>
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.18)]">
+                      {theme.highlightWord}
+                    </span>
+                    <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-light">+</span>
+                    <span className="uppercase tracking-tight leading-none text-brand-text/18">
+                      {theme.secondaryWord}
+                    </span>
+                    <span className="text-xl sm:text-3xl text-brand-accent/30 font-bold tracking-widest">[ 01 ]</span>
+                    <span className="lowercase tracking-[0.3em] leading-none text-brand-text/10 text-5xl sm:text-7xl lg:text-[8.5vw]">
+                      {theme.highlightWord}
+                    </span>
+                    <span className="text-3xl sm:text-5xl text-brand-text/22 font-bold">—</span>
+                    <span className="lowercase tracking-tighter leading-none text-brand-accent/28">
+                      {theme.primaryWord}
+                    </span>
+                    <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-bold">///</span>
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.16)]">
+                      {theme.secondaryWord}
+                    </span>
+                    <span className="text-2xl sm:text-4xl text-brand-text/22 font-bold">+</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 7: Accent-Tinted Lowercase Ribbon */}
-          <motion.div
-            key={`row-7-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-95vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.8, delay: 0.14, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
-              transition={{ duration: 280, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 whitespace-nowrap font-bold text-3xl sm:text-5xl lg:text-6xl select-none"
+            {/* ROW 7 */}
+            <div
+              key={`row-7-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.14s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="lowercase tracking-tight text-brand-accent/25">{theme.primaryWord}</span>
-                  <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
-                  <span className="lowercase tracking-tight text-brand-text/14">{theme.highlightWord}</span>
-                  <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
-                  <span className="uppercase tracking-tight text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)]">{theme.secondaryWord}</span>
-                  <span className="text-xl sm:text-3xl text-brand-text/18 font-light">—</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "280s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-3xl sm:text-5xl lg:text-6xl select-none`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="lowercase tracking-tight text-brand-accent/25">{theme.primaryWord}</span>
+                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
+                    <span className="lowercase tracking-tight text-brand-text/14">{theme.highlightWord}</span>
+                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
+                    <span className="uppercase tracking-tight text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)]">{theme.secondaryWord}</span>
+                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">—</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 8: Large Hollow Uppercase Ribbon */}
-          <motion.div
-            key={`row-8-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-100vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.9, delay: 0.16, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 260, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-8 sm:gap-14 whitespace-nowrap font-bold select-none text-4xl sm:text-6xl md:text-7xl lg:text-8xl"
+            {/* ROW 8 */}
+            <div
+              key={`row-8-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.16s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
-                    {theme.secondaryWord}
-                  </span>
-                  <span className="text-2xl sm:text-4xl text-brand-accent/28 font-bold">///</span>
-                  <span className="lowercase tracking-tighter leading-none text-brand-text/14">
-                    {theme.primaryWord}
-                  </span>
-                  <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
-                  <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)] text-3xl sm:text-5xl">
-                    {theme.highlightWord}
-                  </span>
-                  <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">—</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "260s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-bold select-none text-4xl sm:text-6xl md:text-7xl lg:text-8xl`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
+                      {theme.secondaryWord}
+                    </span>
+                    <span className="text-2xl sm:text-4xl text-brand-accent/28 font-bold">///</span>
+                    <span className="lowercase tracking-tighter leading-none text-brand-text/14">
+                      {theme.primaryWord}
+                    </span>
+                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
+                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)] text-3xl sm:text-5xl">
+                      {theme.highlightWord}
+                    </span>
+                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">—</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 9: Lower Architecture Narrative */}
-          <motion.div
-            key={`row-9-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-85vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.7, delay: 0.18, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["-30%", "0%"] }}
-              transition={{ duration: 290, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18"
+            {/* ROW 9 */}
+            <div
+              key={`row-9-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.18s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span>{theme.statementLine1}</span>
-                  <span>—</span>
-                  <span className="text-brand-accent/32 font-bold lowercase tracking-widest text-sm sm:text-base">
-                    {theme.highlightWord}
-                  </span>
-                  <span>—</span>
-                  <span>{theme.statementLine2}</span>
-                  <span>—</span>
-                  <span className="text-brand-text/25 font-bold">
-                    [ {theme.secondaryWord} ]
-                  </span>
-                  <span>—</span>
-                  <span>{theme.tagline}</span>
-                  <span>—</span>
-                  <span className="text-transparent [-webkit-text-stroke:1.3px_rgba(5,5,5,0.15)] lowercase font-bold text-sm sm:text-base">
-                    {theme.primaryWord}
-                  </span>
-                  <span>—</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
+              <div
+                style={{ ["--bg-dur" as string]: "290s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span>{theme.statementLine1}</span>
+                    <span>—</span>
+                    <span className="text-brand-accent/32 font-bold lowercase tracking-widest text-sm sm:text-base">
+                      {theme.highlightWord}
+                    </span>
+                    <span>—</span>
+                    <span>{theme.statementLine2}</span>
+                    <span>—</span>
+                    <span className="text-brand-text/25 font-bold">
+                      [ {theme.secondaryWord} ]
+                    </span>
+                    <span>—</span>
+                    <span>{theme.tagline}</span>
+                    <span>—</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.3px_rgba(5,5,5,0.15)] lowercase font-bold text-sm sm:text-base">
+                      {theme.primaryWord}
+                    </span>
+                    <span>—</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
 
-          {/* ROW 10: Spaced Lower Micro-Spec Track */}
-          <motion.div
-            key={`row-10-${location.pathname}-${theme.primaryWord}`}
-            initial={{ x: "-90vw", opacity: 0 }}
-            animate={{ x: "0vw", opacity: 1 }}
-            transition={{ duration: 1.7, delay: 0.2, ease: BEZIER_CURVE }}
-            className="w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
-          >
-            <motion.div
-              animate={prefersReducedMotion ? undefined : { x: ["0%", "-30%"] }}
-              transition={{ duration: 300, ease: "linear", repeat: Infinity }}
-              className="flex items-center gap-10 whitespace-nowrap text-[10px] sm:text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18"
+            {/* ROW 10 */}
+            <div
+              key={`row-10-${location.pathname}-${theme.primaryWord}`}
+              style={{ ["--enter-delay" as string]: "0.2s" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
             >
-              {repeatLong.map((_, i) => (
-                <React.Fragment key={i}>
-                  <span className="tracking-[0.4em] lowercase text-brand-accent/30 font-bold">{theme.highlightWord}</span>
-                  <span>•</span>
-                  <span>{theme.systemTag}</span>
-                  <span>•</span>
-                  <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold">{theme.primaryWord}</span>
-                  <span>•</span>
-                  <span>EST. 2024</span>
-                  <span>•</span>
-                  <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
-                  <span>•</span>
-                  <span>{theme.specimenDescriptor}</span>
-                  <span>•</span>
-                </React.Fragment>
-              ))}
-            </motion.div>
-          </motion.div>
-
+              <div
+                style={{ ["--bg-dur" as string]: "300s" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-[10px] sm:text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18`}
+              >
+                {repeatLong.map((_, i) => (
+                  <React.Fragment key={i}>
+                    <span className="tracking-[0.4em] lowercase text-brand-accent/30 font-bold">{theme.highlightWord}</span>
+                    <span>•</span>
+                    <span>{theme.systemTag}</span>
+                    <span>•</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold">{theme.primaryWord}</span>
+                    <span>•</span>
+                    <span>EST. 2024</span>
+                    <span>•</span>
+                    <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
+                    <span>•</span>
+                    <span>{theme.specimenDescriptor}</span>
+                    <span>•</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-      )}
+      ) : null}
     </div>
   );
 }

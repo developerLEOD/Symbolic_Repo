@@ -1,5 +1,3 @@
-import { auth } from "./firebase";
-
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -27,7 +25,7 @@ export interface FirestoreErrorInfo {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const currentAuthUser = auth?.currentUser;
+  const currentAuthUser = (globalThis as { __sym_firebase_auth__?: { currentUser?: any } })?.__sym_firebase_auth__?.currentUser;
   const message = error instanceof Error ? error.message : String(error);
   const isQuotaError = message.includes("resource-exhausted") || message.includes("Quota limit exceeded") || message.includes("quota");
 

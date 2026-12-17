@@ -6,17 +6,6 @@
  */
 
 import { useEffect, useState } from "react";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  runTransaction,
-  setDoc,
-} from "firebase/firestore";
-import { db } from "./firebase";
 import { Artifact, CartItem, Specimen, SpecimenTrackingRecord } from "../types";
 import { handleFirestoreError, OperationType } from "./firestoreErrors";
 import {
@@ -24,6 +13,14 @@ import {
   isQuotaError,
   markFirestoreQuotaExceeded,
 } from "./firestoreCircuitBreaker";
+
+async function loadTrackingDb() {
+  const [fb, fs] = await Promise.all([
+    import("./firebase"),
+    import("firebase/firestore"),
+  ]);
+  return { db: fb.db, ...fs };
+}
 import {
   getArtifactVariantAvailabilityState,
   getVariantAvailabilityState,
@@ -90,6 +87,7 @@ export async function fetchSpecimenTrackingMap(
 
   const run = async (): Promise<SpecimenTrackingMap> => {
     try {
+      const { db, collection, getDocs, limit, query } = await loadTrackingDb();
       const q = query(collection(db, SPECIMEN_TRACKING_COLLECTION), limit(MAX_TRACKING_DOCS));
       const snap = await getDocs(q);
       const nextMap: SpecimenTrackingMap = {};
@@ -277,6 +275,7 @@ export async function claimSpecimensForOrder(
   if (isFirestoreQuotaExceeded()) return;
 
   const now = Date.now();
+  const { db, doc, runTransaction } = await loadTrackingDb();
 
   for (const [docId, entry] of demandMap.entries()) {
     const matchingSpec = specimens.find(
@@ -340,6 +339,7 @@ export async function releaseSpecimensForOrder(items: CartItem[]): Promise<boole
 
   const now = Date.now();
   let releasedAny = false;
+  const { db, doc, runTransaction } = await loadTrackingDb();
 
   for (const [docId, entry] of demandMap.entries()) {
     const qtyToRelease = Math.max(1, entry.quantity);
@@ -405,6 +405,7 @@ export async function resetSpecimenTrackingCount(
   };
 
   try {
+    const { db, doc, getDoc, setDoc } = await loadTrackingDb();
     const ref = doc(db, SPECIMEN_TRACKING_COLLECTION, docId);
     const snap = await getDoc(ref);
     if (snap.exists() && typeof snap.data()?.lastClaimedAt === "number") {

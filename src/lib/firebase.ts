@@ -42,6 +42,9 @@ function createFirestoreInstance(): Firestore {
 
 export const db = createFirestoreInstance();
 export const auth = getAuth(app);
+if (typeof globalThis !== "undefined") {
+  (globalThis as { __sym_firebase_auth__?: typeof auth }).__sym_firebase_auth__ = auth;
+}
 
 let connectionTestInFlight: Promise<void> | null = null;
 let onlineRetryRegistered = false;

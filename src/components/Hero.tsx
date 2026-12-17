@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
-import HeroArchived, { HeroProps as ArchivedHeroProps, CountUpNumber } from "./HeroArchived";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
@@ -11,9 +10,6 @@ import { soundManager } from "../lib/soundEffects";
 
 // Tracks whether hero action tooltips have already run on this page load/reload
 let heroActionTooltipsShownThisReload = false;
-
-// Re-export all archived items and components for backend preservation
-export { HeroArchived, CountUpNumber };
 
 export interface HeroProps {
   onExplore?: () => void;

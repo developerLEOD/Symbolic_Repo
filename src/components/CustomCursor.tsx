@@ -34,7 +34,29 @@ export default function CustomCursor() {
   const activeElementRef = useRef<HTMLElement | null>(null);
   const lastBoundaryRef = useRef<BoundaryTarget | null>(null);
 
+  const [hasMovedPointer, setHasMovedPointer] = useState(false);
+
   useEffect(() => {
+    const isStrictMobilePhone =
+      typeof window !== "undefined" &&
+      /Android|iPhone|iPod/i.test(navigator.userAgent) &&
+      window.matchMedia("(pointer: coarse) and (hover: none)").matches;
+
+    if (isStrictMobilePhone || hasMovedPointer) return;
+
+    const wakeCursor = (e: MouseEvent) => {
+      dotX.set(e.clientX);
+      dotY.set(e.clientY);
+      lastPointRef.current = { x: e.clientX, y: e.clientY };
+      setHasMovedPointer(true);
+    };
+
+    window.addEventListener("mousemove", wakeCursor, { passive: true, once: true });
+    return () => window.removeEventListener("mousemove", wakeCursor);
+  }, [hasMovedPointer, dotX, dotY]);
+
+  useEffect(() => {
+    if (!hasMovedPointer) return;
     // Only bypass if strictly a mobile phone with touch-only interface (no mouse/pointer)
     const isStrictMobilePhone =
       typeof window !== "undefined" &&
@@ -297,7 +319,7 @@ export default function CustomCursor() {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       if (scrollDebounceTimerRef.current) clearTimeout(scrollDebounceTimerRef.current);
     };
-  }, [dotX, dotY]);
+  }, [hasMovedPointer, dotX, dotY]);
 
   useEffect(() => {
     if (bursts.length === 0) return;

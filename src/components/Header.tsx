@@ -5,13 +5,10 @@ import { motion, AnimatePresence } from "motion/react";
 import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { fetchCategories } from "../lib/productService";
-import {
-  fetchAllOrders,
-  countPendingOrders,
-  STUDIO_ORDERS_UPDATED_EVENT,
-} from "../lib/orderService";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
+
+const STUDIO_ORDERS_UPDATED_EVENT = "sym_studio_orders_updated";
 
 interface HeaderProps {
   onCartClick: () => void;
@@ -49,65 +46,61 @@ export default function Header({
     location.pathname.startsWith("/avatar_graphics");
   const showTopOffset = isComingSoonActive && !isStudioRoute;
 
-  // Detect when the screen is in THE COLLECTION SECTION & header compact threshold using RAF-throttled reads
+  // Detect when the screen is in THE COLLECTION SECTION & header compact threshold using passive IO + RAF
   useEffect(() => {
     let scrollRafId: number | null = null;
 
-    const evaluateScrollState = () => {
+    const evaluateScrollOnly = () => {
       scrollRafId = null;
       const nextScrolled = window.scrollY > 20;
       setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
-
-      const collectionSection =
-        document.getElementById("catalog-section") ||
-        document.querySelector("[data-collection-section='true']");
-
-      if (!collectionSection) {
-        setIsInCollectionSection((prev) => (prev ? false : prev));
-        return;
-      }
-
-      const rect = collectionSection.getBoundingClientRect();
-      const windowHeight = window.innerHeight || document.documentElement.clientHeight;
-      const inView = rect.top < windowHeight * 0.85 && rect.bottom > 70;
-      setIsInCollectionSection((prev) => (prev === inView ? prev : inView));
     };
 
     const scheduleCheck = () => {
       if (scrollRafId === null) {
-        scrollRafId = requestAnimationFrame(evaluateScrollState);
+        scrollRafId = requestAnimationFrame(evaluateScrollOnly);
       }
     };
-
-    evaluateScrollState();
 
     window.addEventListener("scroll", scheduleCheck, { passive: true });
     window.addEventListener("resize", scheduleCheck, { passive: true });
 
     let observer: IntersectionObserver | null = null;
-    const target =
-      document.getElementById("catalog-section") ||
-      document.querySelector("[data-collection-section='true']");
+    const attachObserver = () => {
+      const target =
+        document.getElementById("catalog-section") ||
+        document.querySelector("[data-collection-section='true']");
 
-    if (target && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(scheduleCheck, {
-        root: null,
-        rootMargin: "-70px 0px -70px 0px",
-        threshold: [0, 0.1, 0.5, 1],
-      });
-      observer.observe(target);
-    }
+      if (target && typeof IntersectionObserver !== "undefined") {
+        observer = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            const windowHeight = window.innerHeight || document.documentElement.clientHeight;
+            const inView =
+              entry.isIntersecting &&
+              entry.boundingClientRect.top < windowHeight * 0.85 &&
+              entry.boundingClientRect.bottom > 70;
+            setIsInCollectionSection((prev) => (prev === inView ? prev : inView));
+          },
+          {
+            root: null,
+            rootMargin: "-70px 0px -70px 0px",
+            threshold: [0, 0.1, 0.5],
+          }
+        );
+        observer.observe(target);
+      }
+    };
 
-    const timer = window.setTimeout(evaluateScrollState, 120);
-    const timer2 = window.setTimeout(evaluateScrollState, 400);
+    const idleAttach = requestAnimationFrame(attachObserver);
 
     return () => {
       window.removeEventListener("scroll", scheduleCheck);
       window.removeEventListener("resize", scheduleCheck);
       if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
+      cancelAnimationFrame(idleAttach);
       if (observer) observer.disconnect();
-      window.clearTimeout(timer);
-      window.clearTimeout(timer2);
     };
   }, [location.pathname]);
 
@@ -187,6 +180,7 @@ export default function Header({
     let cancelled = false;
     const syncPendingOrders = async () => {
       try {
+        const { fetchAllOrders, countPendingOrders } = await import("../lib/orderService");
         const list = await fetchAllOrders(false);
         if (!cancelled) {
           setPendingOrdersCount(countPendingOrders(list));
