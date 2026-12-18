@@ -203,7 +203,7 @@
       {
         "id": "1797595609118",
         "text": "A MUSLIM\nIDENTITY STUDIO",
-        "posX": 66,
+        "posX": 69,
         "posY": 71,
         "fontSize": 62,
         "color": "#050505",
@@ -423,7 +423,7 @@
   },
   "gridOpacity": 0.18,
   "version": "1.0",
-  "updatedAt": 1797587090203,
+  "updatedAt": 1797596925815,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -551,7 +551,7 @@
   "serialNumber": "SYM-AV-00",
   "stickToBottom": true,
   "slideshowTransition": "slide-vertical",
-  "updatedBy": "owner",
-  "sourceApp": "google_ai_studio",
+  "updatedBy": "developertwl@gmail.com",
+  "sourceApp": "web",
   "stickToBottomOffset": 0
 }
