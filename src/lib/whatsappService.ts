@@ -260,7 +260,9 @@ export type StudioWhatsAppTemplateType =
   | "verify_order"
   | "payment_details"
   | "payment_confirmed"
+  | "processing"
   | "dispatched"
+  | "delivered"
   | "follow_up"
   | "quality_check";
 
@@ -444,6 +446,18 @@ export function buildWhatsAppOrderVerificationMessage(
     );
   }
 
+  if (templateType === "processing") {
+    return (
+      `*SYMBOLIC // ORDER IN PROCESSING*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `Your Order *#${refNo}* (${totalText}) is now actively *IN PROCESSING* at the SYMBOLIC studio.\n\n` +
+      `*ARTIFACTS IN PREPARATION:*\n` +
+      `${itemsSummary || "• Reserved Specimens"}\n\n` +
+      `Our atelier team is inspecting, finishing, and packing your pieces under archival standards. We will share your courier tracking details right as your parcel is dispatched to ${addressParts || order.customerInfo?.city || "your address"}.${customSuffix}`
+    );
+  }
+
   if (templateType === "dispatched") {
     const courier = context?.courierName || order.courierName || "Express Courier";
     const tracking = context?.trackingNumber || order.trackingNumber || "Pending Tracking Code";
@@ -451,11 +465,26 @@ export function buildWhatsAppOrderVerificationMessage(
       `*SYMBOLIC // ARTIFACT DISPATCH NOTIFICATION*\n` +
       `----------------------------------------\n` +
       `Assalamu Alaikum *${fullName}*,\n` +
-      `Your Order *#${refNo}* has been dispatched!\n\n` +
+      `Your Order *#${refNo}* has been *DISPATCHED*!\n\n` +
+      `*ITEMS DISPATCHED:*\n` +
+      `${itemsSummary || "• SYMBOLIC Physical Artifact"}\n\n` +
       `*COURIER:* ${courier}\n` +
       `*TRACKING NUMBER:* ${tracking}\n` +
       `*DESTINATION:* ${addressParts || order.customerInfo?.city || "Your address"}\n\n` +
-      `Thank you for carrying SYMBOLIC.${customSuffix}`
+      `Thank you for carrying SYMBOLIC. We will confirm once delivered.${customSuffix}`
+    );
+  }
+
+  if (templateType === "delivered") {
+    return (
+      `*SYMBOLIC // ORDER DELIVERED — THANK YOU*\n` +
+      `----------------------------------------\n` +
+      `Assalamu Alaikum *${fullName}*,\n` +
+      `Your Order *#${refNo}* (${totalText}) has been *DELIVERED*!\n\n` +
+      `*DELIVERED ARTIFACTS:*\n` +
+      `${itemsSummary || "• SYMBOLIC Physical Artifact"}\n\n` +
+      `Thank you sincerely for choosing SYMBOLIC and carrying our work. Every specimen is crafted to endure with meaning — if you ever need sizing assistance, garment care tips, or support, simply reply to us here.\n\n` +
+      `JazakAllahu Khayran for being part of the archive.${customSuffix}`
     );
   }
 

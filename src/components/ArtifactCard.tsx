@@ -292,7 +292,7 @@ export default function ArtifactCard({
       </div>
 
       {/* Central Visual Graphic + Stacked Variant Thumbnail Corners */}
-      <div className="w-full flex items-center justify-center mb-2 sm:mb-3 h-[230px] sm:h-[282px]">
+      <div className="w-full flex items-center justify-center mb-2 sm:mb-3 h-[268px] sm:h-[328px]">
         <div style={canvasFrameStyle} className="relative h-full max-h-full">
           <ArtifactVariantThumbnailStack
             artifact={artifact}

@@ -1307,7 +1307,7 @@ export default function ArtifactOverlappingCollection({
   // Clean centered artifacts + orbiting Specimen Satellites on hover +
   // stacked Variant Artifact Thumbnail corners ONLY when variants exist.
   // =========================================================================
-  const overlapPx = viewportWidth >= 1280 ? 96 : viewportWidth >= 1024 ? 84 : 72;
+  const overlapPx = viewportWidth >= 1280 ? 110 : viewportWidth >= 1024 ? 96 : 80;
   const satelliteCardWidthPx = viewportWidth >= 1280 ? 156 : viewportWidth >= 1024 ? 144 : 132;
   const satelliteCardHeightPx = viewportWidth >= 1280 ? 184 : viewportWidth >= 1024 ? 172 : 158;
   const satelliteRowStepPx = viewportWidth >= 1280 ? 196 : viewportWidth >= 1024 ? 182 : 168;
@@ -1407,7 +1407,7 @@ export default function ArtifactOverlappingCollection({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className={`w-full overflow-x-auto overflow-y-visible hide-scrollbar pt-12 sm:pt-14 pb-44 sm:pb-52 px-0 cursor-grab active:cursor-grabbing transition-all ${
+        className={`w-full overflow-x-auto overflow-y-visible hide-scrollbar pt-12 sm:pt-16 pb-48 sm:pb-56 px-0 cursor-grab active:cursor-grabbing transition-all ${
           isDragging ? "select-none" : ""
         }`}
       >
@@ -1415,7 +1415,7 @@ export default function ArtifactOverlappingCollection({
           ref={trackRef}
           className="flex items-center min-w-max w-max"
           style={{
-            minHeight: viewportWidth >= 1280 ? "470px" : viewportWidth >= 1024 ? "440px" : "410px",
+            minHeight: viewportWidth >= 1280 ? "580px" : viewportWidth >= 1024 ? "520px" : "456px",
             paddingLeft: `calc(50vw - ${Math.round(firstSlotSize.width / 2)}px)`,
             paddingRight: `calc(50vw - ${Math.round(lastSlotSize.width / 2)}px)`,
           }}

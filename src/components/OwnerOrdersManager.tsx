@@ -429,11 +429,18 @@ export default function OwnerOrdersManager({
     setShowOptionalWaTools(isWhatsAppOrder(selectedOrder));
 
     const defaultTemplate: StudioWhatsAppTemplateType =
-      selectedOrder.status === "shipped"
+      selectedOrder.status === "delivered"
+        ? isOrderDueForQualityCheck(selectedOrder)
+          ? "quality_check"
+          : "delivered"
+        : selectedOrder.status === "shipped"
         ? "dispatched"
+        : selectedOrder.status === "processing"
+        ? "processing"
         : isOrderDueForQualityCheck(selectedOrder)
         ? "quality_check"
         : selectedOrder.status === "confirmed" ||
+          selectedOrder.status === "wa_verified" ||
           selectedOrder.whatsappVerification?.status === "verified"
         ? "payment_confirmed"
         : "verify_order";
@@ -462,6 +469,16 @@ export default function OwnerOrdersManager({
         customNote: waNote,
       })
     );
+  };
+
+  const mapOrderStatusToWaTemplate = (
+    status: OrderStatus
+  ): StudioWhatsAppTemplateType | null => {
+    if (status === "confirmed" || status === "wa_verified") return "payment_confirmed";
+    if (status === "processing") return "processing";
+    if (status === "shipped") return "dispatched";
+    if (status === "delivered") return "delivered";
+    return null;
   };
 
   // KPI Metrics
@@ -671,6 +688,19 @@ export default function OwnerOrdersManager({
 
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
+      const syncedTpl = mapOrderStatusToWaTemplate(nextStatus);
+      if (syncedTpl && selectedOrder?.id === order.id) {
+        const updatedOrderView: Order = { ...order, ...updates };
+        setWaTemplate(syncedTpl);
+        setWaDraftMessage(
+          buildWhatsAppOrderVerificationMessage(updatedOrderView, syncedTpl, {
+            paymentChannel: waChannel,
+            courierName: courierInput,
+            trackingNumber: trackingInput,
+            customNote: waNote,
+          })
+        );
+      }
       if (order.userId) {
         invalidateUserOrdersCache(order.userId);
       }
@@ -781,7 +811,7 @@ export default function OwnerOrdersManager({
     }
   };
 
-  const handleLogWhatsAppContact = async (order: Order) => {
+  const handleLogWhatsAppContact = async (order: Order, overrideMessage?: string) => {
     try {
       const currentStatus = order.whatsappVerification?.status || "unverified";
       const nextWaStatus: WhatsAppVerificationStatus =
@@ -790,7 +820,7 @@ export default function OwnerOrdersManager({
         ...(order.whatsappVerification || { status: nextWaStatus }),
         status: nextWaStatus,
         lastContactedAt: Date.now(),
-        messageLog: waDraftMessage,
+        messageLog: overrideMessage ?? waDraftMessage,
         paymentChannel: waChannel,
         paymentReference: waPaymentRef.trim() || undefined,
         note: waNote.trim() || undefined,
@@ -804,6 +834,17 @@ export default function OwnerOrdersManager({
       console.warn("Could not log WhatsApp outreach timestamp:", err);
     }
   };
+
+  const buildStatusWhatsAppMessage = (
+    order: Order,
+    tpl: StudioWhatsAppTemplateType
+  ): string =>
+    buildWhatsAppOrderVerificationMessage(order, tpl, {
+      paymentChannel: waChannel,
+      courierName: courierInput || order.courierName,
+      trackingNumber: trackingInput || order.trackingNumber,
+      customNote: waNote,
+    });
 
   const handleSaveTrackingAndNotes = async (order: Order, alsoMarkShipped: boolean = false) => {
     setIsSavingOrder(true);
@@ -820,6 +861,18 @@ export default function OwnerOrdersManager({
       }
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
+      if (alsoMarkShipped && selectedOrder?.id === order.id) {
+        const updatedOrderView: Order = { ...order, ...updates };
+        setWaTemplate("dispatched");
+        setWaDraftMessage(
+          buildWhatsAppOrderVerificationMessage(updatedOrderView, "dispatched", {
+            paymentChannel: waChannel,
+            courierName: courierInput.trim() || order.courierName,
+            trackingNumber: trackingInput.trim() || order.trackingNumber,
+            customNote: waNote,
+          })
+        );
+      }
       onNotify(
         "success",
         alsoMarkShipped
@@ -2070,6 +2123,112 @@ export default function OwnerOrdersManager({
                       );
                     })}
                   </div>
+
+                  {/* Quick One-Click Status WhatsApp Messages */}
+                  <div className="pt-2.5 border-t border-brand-text/15 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/65 flex items-center gap-1.5">
+                      <MessageCircle size={11} className="text-[#128C7E]" />
+                      WHATSAPP STATUS MESSAGE:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          {
+                            tpl: "payment_confirmed",
+                            label: "CONFIRMATION",
+                            active:
+                              selectedOrder.status === "confirmed" ||
+                              selectedOrder.status === "wa_verified",
+                          },
+                          {
+                            tpl: "processing",
+                            label: "PROCESSING",
+                            active: selectedOrder.status === "processing",
+                          },
+                          {
+                            tpl: "dispatched",
+                            label: "DISPATCHED",
+                            active: selectedOrder.status === "shipped",
+                          },
+                          {
+                            tpl: "delivered",
+                            label: "DELIVERED / THANK YOU",
+                            active: selectedOrder.status === "delivered",
+                          },
+                        ] as Array<{
+                          tpl: StudioWhatsAppTemplateType;
+                          label: string;
+                          active: boolean;
+                        }>
+                      ).map((item) => {
+                        const customerPhoneDigits = normalizeCustomerWhatsAppPhone(
+                          selectedOrder.customerInfo?.phone
+                        );
+                        const statusMsg = buildStatusWhatsAppMessage(selectedOrder, item.tpl);
+                        const btnClasses = `inline-flex items-center gap-1 px-2.5 py-1 text-[8.5px] font-black uppercase tracking-wider border border-brand-text transition-colors cursor-pointer ${
+                          item.active
+                            ? "bg-[#25D366] text-black shadow-[2px_2px_0px_#050505]"
+                            : "bg-brand-bg text-brand-text hover:bg-[#25D366] hover:text-black"
+                        }`;
+
+                        if (customerPhoneDigits) {
+                          return (
+                            <a
+                              key={item.tpl}
+                              href={getWhatsAppUrl(statusMsg, customerPhoneDigits)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => {
+                                soundManager.playClick(0.08);
+                                setWaTemplate(item.tpl);
+                                setWaDraftMessage(statusMsg);
+                                handleLogWhatsAppContact(selectedOrder, statusMsg);
+                                onNotify(
+                                  "success",
+                                  `Opened WhatsApp with ${item.label} message for #${getOrderReferenceCode(selectedOrder)}.`
+                                );
+                              }}
+                              className={btnClasses}
+                              title={`Send ${item.label} WhatsApp message`}
+                            >
+                              <Send size={9.5} />
+                              <span>{item.label}</span>
+                            </a>
+                          );
+                        }
+
+                        return (
+                          <button
+                            key={item.tpl}
+                            type="button"
+                            onClick={async () => {
+                              soundManager.playClick(0.08);
+                              setWaTemplate(item.tpl);
+                              setWaDraftMessage(statusMsg);
+                              await copyText(`wa_${item.tpl}`, statusMsg, `${item.label} WhatsApp message`);
+                              onNotify(
+                                "success",
+                                `No customer phone on file — copied ${item.label} message to clipboard.`
+                              );
+                            }}
+                            className={btnClasses}
+                            title={`Copy ${item.label} WhatsApp message`}
+                          >
+                            <Copy size={9.5} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setShowOptionalWaTools((v) => !v)}
+                        className="px-2 py-1 text-[8.5px] font-black uppercase border border-brand-text/40 text-brand-text/75 hover:border-brand-text hover:text-brand-text cursor-pointer"
+                        title="Preview or edit custom WhatsApp draft"
+                      >
+                        {showOptionalWaTools ? "HIDE DRAFT" : "EDIT DRAFT"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* 2. Studio Payment & Settlement Control Panel */}
@@ -2804,12 +2963,14 @@ export default function OwnerOrdersManager({
                         <div className="flex flex-wrap gap-1.5">
                           {(
                             [
-                              { id: "verify_order", label: "1. Confirm Order" },
+                              { id: "verify_order", label: "1. Confirm Request" },
                               { id: "payment_details", label: "2. Payment Info" },
-                              { id: "payment_confirmed", label: "3. Payment Received" },
-                              { id: "dispatched", label: "4. Dispatch Notice" },
-                              { id: "follow_up", label: "5. Follow Up" },
-                              { id: "quality_check", label: "6. 2Mo Quality Check" },
+                              { id: "payment_confirmed", label: "3. Confirmation" },
+                              { id: "processing", label: "4. Processing" },
+                              { id: "dispatched", label: "5. Dispatched" },
+                              { id: "delivered", label: "6. Delivered / Thank You" },
+                              { id: "follow_up", label: "7. Follow Up" },
+                              { id: "quality_check", label: "8. 2Mo Quality Check" },
                             ] as Array<{ id: StudioWhatsAppTemplateType; label: string }>
                           ).map((tpl) => (
                             <button

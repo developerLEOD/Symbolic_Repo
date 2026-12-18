@@ -338,8 +338,8 @@ export default function ProductGrid({
               </div>
             </div>
 
-            {/* Perspective View Switcher */}
-            <div className="grid grid-cols-3 sm:inline-flex p-0.5 sm:p-1 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] sm:shadow-[4px_4px_0px_#050505] gap-0.5 sm:gap-1 shrink-0">
+            {/* Compact Icon-Only View Switcher */}
+            <div className="inline-flex items-center self-end sm:self-auto p-0.5 border border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] gap-0.5 shrink-0">
               <button
                 id="view-mode-exhibition-btn"
                 type="button"
@@ -347,16 +347,16 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("exhibition");
                 }}
-                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "exhibition"
                     ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
                 }`}
-                title="Exhibition View: Curated interactive overlapping artifacts showcase"
-                aria-label="Switch to Exhibition View"
+                title="Exhibition Showcase"
+                aria-label="Exhibition Showcase"
+                aria-pressed={viewMode === "exhibition"}
               >
-                <LayoutGrid size={12} className="shrink-0" />
-                <span>EXHIBITION</span>
+                <LayoutGrid size={13} />
               </button>
               <button
                 id="view-mode-cards-btn"
@@ -365,16 +365,16 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("grid");
                 }}
-                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "grid"
                     ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
                 }`}
-                title="Cards View: Clean structured catalogue grid"
-                aria-label="Switch to Cards Grid View"
+                title="Grid View"
+                aria-label="Grid View"
+                aria-pressed={viewMode === "grid"}
               >
-                <Grid size={12} className="shrink-0" />
-                <span>CARDS</span>
+                <Grid size={13} />
               </button>
               <button
                 id="view-mode-ledger-btn"
@@ -383,16 +383,16 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("ledger");
                 }}
-                className={`px-2 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "ledger"
                     ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text hover:bg-brand-text/10"
+                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
                 }`}
-                title="Ledger View: Technical inventory specification table"
-                aria-label="Switch to Registry Ledger View"
+                title="Table View"
+                aria-label="Table View"
+                aria-pressed={viewMode === "ledger"}
               >
-                <List size={12} className="shrink-0" />
-                <span>LEDGER</span>
+                <List size={13} />
               </button>
             </div>
           </div>
@@ -932,7 +932,7 @@ export default function ProductGrid({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
         >
           {filteredArtifacts.map((art, idx) => (
             <ArtifactCard

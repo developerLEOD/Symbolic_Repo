@@ -161,10 +161,10 @@ export function getExhibitionFrameSize(
 
   // Mobile (< 768px)
   if (viewportWidth < 768) {
-    const safeMaxW = Math.max(200, viewportWidth - 48);
-    const targetHorizontalW = Math.min(344, Math.round(viewportWidth * 0.86), safeMaxW);
-    const targetVerticalH = Math.min(308, Math.round(viewportWidth * 0.77));
-    const targetSquareH = Math.min(264, Math.round(viewportWidth * 0.66));
+    const safeMaxW = Math.max(220, viewportWidth - 32);
+    const targetHorizontalW = Math.min(400, Math.round(viewportWidth * 0.91), safeMaxW);
+    const targetVerticalH = Math.min(388, Math.round(viewportWidth * 0.92));
+    const targetSquareH = Math.min(332, Math.round(viewportWidth * 0.8));
 
     let w: number;
     let h: number;
@@ -172,7 +172,7 @@ export function getExhibitionFrameSize(
     if (orientation === "vertical") {
       h = targetVerticalH;
       w = h * ratio;
-      const maxVertW = Math.min(268, safeMaxW);
+      const maxVertW = Math.min(324, safeMaxW);
       if (w > maxVertW) {
         w = maxVertW;
         h = w / ratio;
@@ -180,7 +180,7 @@ export function getExhibitionFrameSize(
     } else if (orientation === "horizontal") {
       w = targetHorizontalW;
       h = w / ratio;
-      const maxHorizH = 240;
+      const maxHorizH = 285;
       if (h > maxHorizH) {
         h = maxHorizH;
         w = h * ratio;
@@ -207,32 +207,32 @@ export function getExhibitionFrameSize(
   const tier =
     viewportWidth >= 1280
       ? {
-          verticalH: 472,
-          minVerticalW: 270,
-          maxVerticalW: 405,
-          horizontalW: 534,
-          minHorizontalH: 235,
-          maxHorizontalH: 365,
-          squareH: 412,
+          verticalH: 580,
+          minVerticalW: 335,
+          maxVerticalW: 495,
+          horizontalW: 660,
+          minHorizontalH: 290,
+          maxHorizontalH: 445,
+          squareH: 505,
         }
       : viewportWidth >= 1024
         ? {
-            verticalH: 432,
-            minVerticalW: 248,
-            maxVerticalW: 370,
-            horizontalW: 488,
-            minHorizontalH: 215,
-            maxHorizontalH: 332,
-            squareH: 376,
+            verticalH: 520,
+            minVerticalW: 300,
+            maxVerticalW: 445,
+            horizontalW: 590,
+            minHorizontalH: 260,
+            maxHorizontalH: 400,
+            squareH: 452,
           }
         : {
-            verticalH: 384,
-            minVerticalW: 222,
-            maxVerticalW: 330,
-            horizontalW: 434,
-            minHorizontalH: 192,
-            maxHorizontalH: 296,
-            squareH: 335,
+            verticalH: 456,
+            minVerticalW: 265,
+            maxVerticalW: 390,
+            horizontalW: 518,
+            minHorizontalH: 228,
+            maxHorizontalH: 352,
+            squareH: 396,
           };
 
   let w: number;
@@ -292,7 +292,7 @@ export function getGridCardFrameStyle(dims: ImageDimensions): {
 } {
   const { width, height, ratio, orientation } = dims;
   const targetHeightPx =
-    orientation === "vertical" ? 268 : orientation === "horizontal" ? 216 : 236;
+    orientation === "vertical" ? 316 : orientation === "horizontal" ? 256 : 280;
 
   return {
     width: `min(100%, ${Math.round(targetHeightPx * ratio)}px)`,
