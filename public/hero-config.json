@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "mid",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/9.png",
   "avatarAlt": "9",
   "posX": 39,
@@ -199,6 +199,26 @@
         "mobilePosX": 7,
         "mobilePosY": 7,
         "deviceTarget": "mobile"
+      },
+      {
+        "id": "1797562918426",
+        "text": "Muslim identity\nCentered Studio",
+        "posX": 64,
+        "posY": 63,
+        "fontSize": 62,
+        "color": "#050505",
+        "rotation": 0,
+        "opacity": 1,
+        "transitionDirection": "right",
+        "transitionSpeed": "spring",
+        "hoverEffect": "none",
+        "textAlign": "right",
+        "lineHeight": 0.8,
+        "letterSpacing": -4,
+        "fontWeight": 900,
+        "textTransform": "uppercase",
+        "italic": false,
+        "deviceTarget": "desktop"
       }
     ],
     "slideshowEnabled": false,
@@ -357,7 +377,7 @@
   },
   "gridOpacity": 0.18,
   "version": "1.0",
-  "updatedAt": 1797537861228,
+  "updatedAt": 1797562868692,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
