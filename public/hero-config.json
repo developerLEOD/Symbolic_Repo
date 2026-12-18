@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "mid",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/9.png",
   "avatarAlt": "9",
   "posX": 39,
@@ -202,8 +202,8 @@
       },
       {
         "id": "1797562918426",
-        "text": "Muslim identity\nCentered Studio",
-        "posX": 67,
+        "text": "A Muslim\nidentity studio",
+        "posX": 72,
         "posY": 72,
         "fontSize": 52,
         "color": "#050505",
