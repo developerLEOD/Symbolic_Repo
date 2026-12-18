@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "mid",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/8.png",
   "avatarAlt": "8",
   "posX": 37,
@@ -199,6 +199,25 @@
         "mobilePosX": 7,
         "mobilePosY": 7,
         "deviceTarget": "mobile"
+      },
+      {
+        "id": "1797595609118",
+        "text": "A MUSLIM\nIDENTITY STUDIO",
+        "posX": 66,
+        "posY": 71,
+        "fontSize": 62,
+        "color": "#050505",
+        "rotation": 0,
+        "opacity": 1,
+        "transitionDirection": "fade",
+        "transitionSpeed": "smooth",
+        "hoverEffect": "none",
+        "textAlign": "right",
+        "lineHeight": 0.8,
+        "letterSpacing": -4,
+        "fontWeight": 900,
+        "textTransform": "none",
+        "italic": false
       }
     ],
     "slideshowEnabled": false,
