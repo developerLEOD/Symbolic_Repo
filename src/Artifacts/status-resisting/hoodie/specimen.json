@@ -20,24 +20,24 @@
   "availableSizes": [
     "S",
     "M",
-    "L",
-    "XL"
+    "L"
   ],
   "availableFabrics": [
     "Cotton",
     "Polyester"
   ],
-  "material": "450 GSM Double-Faced Fleece",
-  "weight": "450 GSM Heavyweight Fleece",
+  "material": "320 GSM  Fleece",
+  "weight": "320 GSM Heavyweight Fleece",
   "fabricGsm": "",
-  "fit": "Boxy Drop-Shoulder Relaxed Fit",
-  "printMethod": "Tonal High-Density Puff & Screen Print",
+  "fit": "Regular Relaxed Fit",
+  "printMethod": " High-Density DTF Print",
   "edition": "050 SPECIMENS // SERIES 01",
   "editionDetails": "",
   "careInstructions": "Dry clean or gentle machine wash cold",
   "finish": "Brushed Carbon Surface",
   "dimensions": "",
   "capacity": "",
+  "availabilityRule": "limited_quantity",
   "previewImage": "IMG_3150.webp",
   "images": [
     "IMG_3150.webp",
