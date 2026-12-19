@@ -23,7 +23,11 @@ import {
   isArtifactComingSoon,
   formatArtifactSequenceLabel,
 } from "../lib/artifactService";
-import { resolveDirectSpecimenCartItem } from "../lib/possessionHelper";
+import {
+  resolveDirectSpecimenCartItem,
+  getSpecimenFabricOptions,
+  isHoodieOrSweatshirtSpecimen,
+} from "../lib/possessionHelper";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
 import { motion } from "motion/react";
@@ -214,7 +218,9 @@ export default function ArtifactDetail({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedColorId, setSelectedColorId] = useState<string>("");
   const [selectedSizePreview, setSelectedSizePreview] = useState<string>("");
+  const [selectedFabric, setSelectedFabric] = useState<string>("");
   const [setWearableSize, setSetWearableSize] = useState<string>("L");
+  const [setWearableFabric, setSetWearableFabric] = useState<string>("Cotton");
   const [addedSet, setAddedSet] = useState(false);
   const [addedSpecimen, setAddedSpecimen] = useState(false);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
@@ -232,9 +238,12 @@ export default function ArtifactDetail({
       setSelectedColorId(colors[0]?.id || "");
       const sizes = activeSpecimen.availableSizes || [];
       setSelectedSizePreview(sizes[0] || "");
+      const fabrics = getSpecimenFabricOptions(activeSpecimen);
+      setSelectedFabric(fabrics[0] || "");
     } else {
       setSelectedColorId("");
       setSelectedSizePreview("");
+      setSelectedFabric("");
     }
   }, [activeSpecimenId, activeSpecimen]);
 
@@ -355,6 +364,7 @@ export default function ArtifactDetail({
       variantId: activeVariant?.id,
       selectedSize: selectedSizePreview,
       selectedColorId,
+      selectedFabric,
       quantity: 1,
       trackingMap,
       isOwner,
@@ -372,23 +382,59 @@ export default function ArtifactDetail({
     }
   };
 
+  const setFabricOptions = useMemo(() => {
+    const set = new Set<string>();
+    setCalculation.availableSpecimens.forEach((spec) => {
+      getSpecimenFabricOptions(spec).forEach((f) => set.add(f));
+    });
+    return Array.from(set);
+  }, [setCalculation.availableSpecimens]);
+
   const handleProceedToSetAcquire = () => {
     if (!isSetPurchasable || setCalculation.availableSpecimens.length === 0) return;
     soundManager.playClick();
     if (onAddToCart) {
-      const includedSpecimens = setCalculation.availableSpecimens.map((spec) => ({
-        specimenId: spec.id,
-        medium: spec.medium,
-        price: spec.price,
-        size:
-          spec.mediumCategory === "wear" || spec.availableSizes?.includes(setWearableSize)
-            ? setWearableSize
-            : spec.availableSizes?.[0] || "Standard",
-        color: spec.color || spec.availableColors?.[0]?.name || "Standard",
-      }));
+      const activeSetFabric =
+        setFabricOptions.length > 0
+          ? setFabricOptions.includes(setWearableFabric)
+            ? setWearableFabric
+            : setFabricOptions[0]
+          : "";
+      const includedSpecimens = setCalculation.availableSpecimens.map((spec) => {
+        const specFabrics = getSpecimenFabricOptions(spec);
+        const resolvedSpecFabric =
+          specFabrics.length > 0
+            ? specFabrics.includes(activeSetFabric)
+              ? activeSetFabric
+              : specFabrics[0]
+            : undefined;
+        return {
+          specimenId: spec.id,
+          medium: spec.medium,
+          price: spec.price,
+          size:
+            spec.mediumCategory === "wear" || spec.availableSizes?.includes(setWearableSize)
+              ? setWearableSize
+              : spec.availableSizes?.[0] || "Standard",
+          color: spec.color || spec.availableColors?.[0]?.name || "Standard",
+          ...(resolvedSpecFabric ? { fabric: resolvedSpecFabric } : {}),
+        };
+      });
+
+      const setOptions: { [key: string]: string } = {
+        Edition: "Complete Physical Series",
+        "Wearable Size": setWearableSize,
+        "Total Specimens": `${setCalculation.specimenCount} Pieces`,
+      };
+      if (activeSetFabric) {
+        const hasFleece = setCalculation.availableSpecimens.some((s) =>
+          isHoodieOrSweatshirtSpecimen(s)
+        );
+        setOptions[hasFleece ? "Hoodie/Sweatshirt Fabric" : "Fabric"] = activeSetFabric;
+      }
 
       const cartItem: CartItem = {
-        id: `set_${artifact.id}_${setWearableSize}_${Date.now()}`,
+        id: `set_${artifact.id}_${setWearableSize}${activeSetFabric ? `_${activeSetFabric}` : ""}_${Date.now()}`,
         productId: `set_${artifact.id}`,
         artifactId: artifact.id,
         name: `${artifact.name} — COMPLETE ARTIFACT SET (${setCalculation.specimenCount} SPECIMENS)`,
@@ -401,11 +447,7 @@ export default function ArtifactDetail({
         categoryLabel: "COMPLETE SET",
         isSetBundle: true,
         includedSpecimens,
-        options: {
-          Edition: "Complete Physical Series",
-          "Wearable Size": setWearableSize,
-          "Total Specimens": `${setCalculation.specimenCount} Pieces`,
-        },
+        options: setOptions,
       };
 
       onAddToCart(cartItem);
@@ -1206,6 +1248,42 @@ export default function ArtifactDetail({
                         </div>
                       )}
 
+                    {/* 3B. Fabric Option (Hoodies & Sweatshirts / Custom Fabrics) */}
+                    {(() => {
+                      const fabricOptions = getSpecimenFabricOptions(activeSpecimen);
+                      if (fabricOptions.length === 0) return null;
+                      return (
+                        <div className="space-y-1">
+                          <span className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-text/60">
+                            Fabric
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {fabricOptions.map((fabric) => {
+                              const active = (selectedFabric || fabricOptions[0]) === fabric;
+                              return (
+                                <button
+                                  key={fabric}
+                                  type="button"
+                                  onClick={() => {
+                                    soundManager.playClick(0.05);
+                                    setSelectedFabric(fabric);
+                                  }}
+                                  aria-pressed={active}
+                                  className={`px-3 py-1.5 border text-xs font-bold uppercase transition-colors cursor-pointer ${
+                                    active
+                                      ? "border-brand-text bg-brand-text text-brand-bg shadow-[2px_2px_0px_#ff4500]"
+                                      : "border-brand-text/30 bg-brand-bg text-brand-text hover:border-brand-text"
+                                  }`}
+                                >
+                                  {fabric}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* 4. PRIMARY DIRECT-TO-POSSESSION CTA */}
                     <div className="pt-0.5 space-y-2">
                       <button
@@ -1913,6 +1991,38 @@ export default function ArtifactDetail({
                       </button>
                     ))}
                   </div>
+
+                  {setFabricOptions.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-brand-bg/60 mr-1">
+                        Fabric:
+                      </span>
+                      {setFabricOptions.map((fab) => {
+                        const isSelected =
+                          (setFabricOptions.includes(setWearableFabric)
+                            ? setWearableFabric
+                            : setFabricOptions[0]) === fab;
+                        return (
+                          <button
+                            key={fab}
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick(0.04);
+                              setSetWearableFabric(fab);
+                            }}
+                            aria-pressed={isSelected}
+                            className={`px-2.5 py-1 text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-brand-accent text-white border-brand-accent"
+                                : "bg-transparent text-brand-bg/80 border-brand-bg/30 hover:border-brand-bg"
+                            }`}
+                          >
+                            {fab}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <div className="text-left sm:text-right tabular-nums">
                     {setCalculation.hasDiscount && (

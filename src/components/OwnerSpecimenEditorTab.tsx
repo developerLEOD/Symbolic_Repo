@@ -14,6 +14,7 @@ import {
   getSpecimenJsonFilePath,
 } from "../lib/artifactService";
 import { fetchTaxonomyCatalog, DEFAULT_CLASSIFICATIONS } from "../lib/taxonomyService";
+import { getSpecimenFabricOptions, isHoodieOrSweatshirtSpecimen } from "../lib/possessionHelper";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import { soundManager } from "../lib/soundEffects";
 import { formatGitHubSyncFeedback } from "../lib/githubSyncClient";
@@ -82,6 +83,8 @@ const QUICK_SIZE_PRESETS = [
   "380ml / 13oz",
   "Standard Utility",
 ];
+
+const QUICK_FABRIC_PRESETS = ["Cotton", "Polyester"];
 
 const QUICK_COLOR_PRESETS = [
   { name: "Charcoal Black", hex: "#1C1C1C" },
@@ -206,6 +209,7 @@ export default function OwnerSpecimenEditorTab({
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
   const [pricePkrText, setPricePkrText] = useState<string>("4200");
   const [customSizeInput, setCustomSizeInput] = useState<string>("");
+  const [customFabricInput, setCustomFabricInput] = useState<string>("");
   const [showCustomMediumInput, setShowCustomMediumInput] = useState<boolean>(false);
   const [imageUrlInput, setImageUrlInput] = useState<string>("");
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
@@ -280,6 +284,9 @@ export default function OwnerSpecimenEditorTab({
       images: normalizedImages,
       thumbnailImage: spec.thumbnailImage || normalizedImages[0] || "/Logo_NoName.webp",
       availableSizes: Array.isArray(spec.availableSizes) ? [...spec.availableSizes] : [],
+      availableFabrics: Array.isArray(spec.availableFabrics)
+        ? [...spec.availableFabrics]
+        : getSpecimenFabricOptions(spec),
     };
     const parentArt = getArtifactForSpecimen(spec, artsList);
     if (parentArt) {
@@ -549,6 +556,7 @@ export default function OwnerSpecimenEditorTab({
           : finalImages[0];
 
       const parsedSizes = (draft.availableSizes || []).map((s) => s.trim()).filter(Boolean);
+      const parsedFabrics = (draft.availableFabrics || []).map((f) => f.trim()).filter(Boolean);
 
       const payload: Specimen = {
         ...(draft as Specimen),
@@ -560,6 +568,7 @@ export default function OwnerSpecimenEditorTab({
         images: finalImages,
         thumbnailImage: finalThumbnail,
         availableSizes: parsedSizes.length > 0 ? parsedSizes : ["One Size"],
+        availableFabrics: parsedFabrics.length > 0 ? parsedFabrics : undefined,
         availability:
           resolvedStatus !== "sold_out" &&
           resolvedStatus !== "discontinued" &&
@@ -864,6 +873,11 @@ export default function OwnerSpecimenEditorTab({
         sku: nextSku,
         price: nextPrice,
         availableSizes: nextSizes,
+        availableFabrics:
+          isHoodieOrSweatshirtSpecimen({ medium: mediumName, type: nextCut, garmentType: nextCut }) &&
+          (!draft.availableFabrics || draft.availableFabrics.length === 0)
+            ? ["Cotton", "Polyester"]
+            : draft.availableFabrics,
         material: medCfg.defaultMaterial ?? draft.material,
         weight: medCfg.defaultWeight ?? draft.weight,
         fit: medCfg.defaultFit ?? draft.fit,
@@ -905,6 +919,31 @@ export default function OwnerSpecimenEditorTab({
     const merged = Array.from(new Set([...current, ...parts]));
     setDraft({ ...draft, availableSizes: merged });
     setCustomSizeInput("");
+  };
+
+  const toggleFabricOption = (fabricLabel: string) => {
+    if (!draft) return;
+    soundManager.playClick(0.08);
+    const current = draft.availableFabrics || [];
+    const exists = current.includes(fabricLabel);
+    const next = exists
+      ? current.filter((f) => f !== fabricLabel)
+      : [...current, fabricLabel];
+    setDraft({ ...draft, availableFabrics: next });
+  };
+
+  const handleAddCustomFabric = () => {
+    if (!draft || !customFabricInput.trim()) return;
+    const parts = customFabricInput
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    soundManager.playClick(0.08);
+    const current = draft.availableFabrics || [];
+    const merged = Array.from(new Set([...current, ...parts]));
+    setDraft({ ...draft, availableFabrics: merged });
+    setCustomFabricInput("");
   };
 
   const copySpecimenJson = async (spec: Partial<Specimen>) => {
@@ -2178,6 +2217,63 @@ export default function OwnerSpecimenEditorTab({
                         >
                           Add
                         </button>
+                      </div>
+
+                      <div className="pt-3 border-t border-brand-text/15 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-brand-text/75">
+                            Fabric Options
+                          </label>
+                          <span className="text-[11px] tabular-nums text-brand-text/60">
+                            {(draft.availableFabrics || []).length} selected
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {Array.from(
+                            new Set([...QUICK_FABRIC_PRESETS, ...(draft.availableFabrics || [])])
+                          ).map((fab) => {
+                            const selected = (draft.availableFabrics || []).includes(fab);
+                            return (
+                              <button
+                                key={fab}
+                                type="button"
+                                onClick={() => toggleFabricOption(fab)}
+                                className={`px-2.5 py-1.5 border border-brand-text text-xs font-bold cursor-pointer transition-colors ${
+                                  selected
+                                    ? "bg-brand-text text-brand-bg"
+                                    : "bg-brand-bg text-brand-text/75 hover:text-brand-text"
+                                }`}
+                              >
+                                {fab}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={customFabricInput}
+                            onChange={(e) => setCustomFabricInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddCustomFabric();
+                              }
+                            }}
+                            placeholder="Add custom fabric..."
+                            className="flex-1 bg-brand-bg border border-brand-text px-3 py-1.5 text-xs text-brand-text"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddCustomFabric}
+                            disabled={!customFabricInput.trim()}
+                            className="px-3 py-1.5 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text text-xs font-bold uppercase cursor-pointer disabled:opacity-40"
+                          >
+                            Add
+                          </button>
+                        </div>
                       </div>
                     </div>
 

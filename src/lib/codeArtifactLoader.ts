@@ -472,6 +472,7 @@ function buildSpecimenModel(
         ? [{ id: "default", name: data.color, hex: data.colorHex || "#1C1C1C" }]
         : [],
     availableSizes: Array.isArray(data.availableSizes) ? data.availableSizes : [],
+    availableFabrics: Array.isArray(data.availableFabrics) ? data.availableFabrics : undefined,
     material: data.material || "",
     weight: data.weight || "",
     fabricGsm: data.fabricGsm || "",

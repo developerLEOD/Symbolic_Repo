@@ -16,6 +16,34 @@ export interface ResolveSpecimenCartResult {
   blockedReason?: "coming_soon" | "upcoming" | "expired" | "sold_out" | "no_specimen";
 }
 
+export function isHoodieOrSweatshirtSpecimen(
+  spec?: Pick<Specimen, "medium" | "type" | "garmentType"> | null
+): boolean {
+  if (!spec) return false;
+  const text = `${spec.medium || ""} ${spec.type || ""} ${spec.garmentType || ""}`.toLowerCase();
+  return (
+    text.includes("hoodie") ||
+    text.includes("sweatshirt") ||
+    text.includes("pullover") ||
+    text.includes("crewneck") ||
+    text.includes("fleece")
+  );
+}
+
+export function getSpecimenFabricOptions(
+  spec?: Pick<Specimen, "availableFabrics" | "medium" | "type" | "garmentType"> | null
+): string[] {
+  if (!spec) return [];
+  if (Array.isArray(spec.availableFabrics)) {
+    const cleaned = spec.availableFabrics.map((f) => String(f || "").trim()).filter(Boolean);
+    if (cleaned.length > 0) return cleaned;
+  }
+  if (isHoodieOrSweatshirtSpecimen(spec)) {
+    return ["Cotton", "Polyester"];
+  }
+  return [];
+}
+
 export function resolveDirectSpecimenCartItem({
   artifact,
   specimens,
@@ -23,6 +51,7 @@ export function resolveDirectSpecimenCartItem({
   variantId,
   selectedSize,
   selectedColorId,
+  selectedFabric,
   quantity = 1,
   trackingMap = {},
   isOwner = false,
@@ -33,6 +62,7 @@ export function resolveDirectSpecimenCartItem({
   variantId?: string;
   selectedSize?: string;
   selectedColorId?: string;
+  selectedFabric?: string;
   quantity?: number;
   trackingMap?: SpecimenTrackingMap;
   isOwner?: boolean;
@@ -107,6 +137,12 @@ export function resolveDirectSpecimenCartItem({
   const resolvedColor =
     colorObj?.name || targetSpecimen.color || "Standard";
 
+  const fabricOptions = getSpecimenFabricOptions(targetSpecimen);
+  const resolvedFabric =
+    (selectedFabric && selectedFabric.trim()) ||
+    fabricOptions[0] ||
+    "";
+
   const displayImage =
     targetSpecimen.images?.[0] ||
     targetSpecimen.thumbnailImage ||
@@ -122,12 +158,14 @@ export function resolveDirectSpecimenCartItem({
   }
   if (resolvedSize) options["Size"] = resolvedSize;
   if (resolvedColor) options["Color"] = resolvedColor;
+  if (resolvedFabric) options["Fabric"] = resolvedFabric;
   if (targetSpecimen.type) options["Type"] = targetSpecimen.type;
 
   const variantLabel = activeVariant ? ` (${activeVariant.name})` : "";
+  const fabricIdPart = resolvedFabric ? `_${resolvedFabric}` : "";
 
   const cartItem: CartItem = {
-    id: `${targetSpecimen.id}_${activeVariant?.id || "main"}_${resolvedSize}_${resolvedColor}`.replace(
+    id: `${targetSpecimen.id}_${activeVariant?.id || "main"}_${resolvedSize}_${resolvedColor}${fabricIdPart}`.replace(
       /\s+/g,
       "_"
     ),

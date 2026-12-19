@@ -328,6 +328,9 @@ export function buildGitHubSpecimenJson(spec: Partial<Specimen>): Record<string,
       Array.isArray(spec.availableSizes) && spec.availableSizes.length > 0
         ? spec.availableSizes
         : ["S", "M", "L", "XL"],
+    ...(Array.isArray(spec.availableFabrics) && spec.availableFabrics.length > 0
+      ? { availableFabrics: spec.availableFabrics }
+      : {}),
     material: spec.material || "",
     weight: spec.weight || "",
     fabricGsm: spec.fabricGsm || "",
@@ -1255,6 +1258,9 @@ export function normalizeSpecimen(rawSpec: any): Specimen {
     colorHex: spec.colorHex || "",
     availableColors: Array.isArray(spec.availableColors) ? spec.availableColors : [],
     availableSizes: Array.isArray(spec.availableSizes) ? spec.availableSizes : [],
+    ...(Array.isArray(spec.availableFabrics) && spec.availableFabrics.length > 0
+      ? { availableFabrics: spec.availableFabrics }
+      : {}),
     material: spec.material || "",
     weight: spec.weight || "",
     fabricGsm: spec.fabricGsm || "",

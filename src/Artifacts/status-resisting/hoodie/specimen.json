@@ -23,6 +23,10 @@
     "L",
     "XL"
   ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
   "material": "450 GSM Double-Faced Fleece",
   "weight": "450 GSM Heavyweight Fleece",
   "fabricGsm": "",

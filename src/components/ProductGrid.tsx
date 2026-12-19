@@ -312,8 +312,8 @@ export default function ProductGrid({
 
       <div className="px-3 sm:px-8 lg:px-12 xl:px-16 py-4 sm:py-10 space-y-3 sm:space-y-7">
         {/* 1. CLEAN ARCHITECTURAL HEADER */}
-        <div className="border-b sm:border-b-2 border-brand-text pb-3 sm:pb-5 space-y-2.5 sm:space-y-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2.5 sm:gap-4">
+        <div className="border-b sm:border-b-2 border-brand-text pb-2.5 sm:pb-5 space-y-2 sm:space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 sm:gap-4">
             <div className="space-y-1 sm:space-y-2">
               <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono font-black uppercase tracking-widest text-brand-accent">
                 <span>
@@ -338,62 +338,147 @@ export default function ProductGrid({
               </div>
             </div>
 
-            {/* Compact Icon-Only View Switcher */}
-            <div className="inline-flex items-center self-end sm:self-auto p-0.5 border border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] gap-0.5 shrink-0">
-              <button
-                id="view-mode-exhibition-btn"
-                type="button"
-                onClick={() => {
-                  soundManager.playToggle(0.06);
-                  setViewMode("exhibition");
-                }}
-                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
-                  viewMode === "exhibition"
-                    ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
-                }`}
-                title="Exhibition Showcase"
-                aria-label="Exhibition Showcase"
-                aria-pressed={viewMode === "exhibition"}
-              >
-                <LayoutGrid size={13} />
-              </button>
-              <button
-                id="view-mode-cards-btn"
-                type="button"
-                onClick={() => {
-                  soundManager.playToggle(0.06);
-                  setViewMode("grid");
-                }}
-                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
-                  viewMode === "grid"
-                    ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
-                }`}
-                title="Grid View"
-                aria-label="Grid View"
-                aria-pressed={viewMode === "grid"}
-              >
-                <Grid size={13} />
-              </button>
-              <button
-                id="view-mode-ledger-btn"
-                type="button"
-                onClick={() => {
-                  soundManager.playToggle(0.06);
-                  setViewMode("ledger");
-                }}
-                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
-                  viewMode === "ledger"
-                    ? "bg-brand-text text-brand-bg"
-                    : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
-                }`}
-                title="Table View"
-                aria-label="Table View"
-                aria-pressed={viewMode === "ledger"}
-              >
-                <List size={13} />
-              </button>
+            {/* Mobile: Filters beside compact icon-only switcher; Desktop: Switcher only */}
+            <div className="flex items-stretch justify-between sm:justify-end gap-1.5 w-full md:w-auto">
+              {/* Mobile (< 640px) Filters inline beside the icons */}
+              <div className="sm:hidden flex flex-1 min-w-0 items-stretch gap-1">
+                {/* Mediums Dropdown */}
+                <div className="relative flex-1 min-w-0">
+                  <select
+                    aria-label="Filter by medium"
+                    value={activeMedium ?? ""}
+                    onChange={(e) => {
+                      soundManager.playClick(0.08);
+                      const val = e.target.value;
+                      if (onCategoryChange) onCategoryChange(val ? val : null);
+                    }}
+                    className={`w-full h-full appearance-none pl-1.5 pr-4 py-1 font-mono text-[8px] font-black uppercase tracking-wide border transition-colors cursor-pointer truncate focus:outline-none ${
+                      activeMedium !== null
+                        ? "bg-brand-text text-brand-bg border-brand-text"
+                        : "bg-brand-surface text-brand-text border-brand-text/45"
+                    }`}
+                  >
+                    {mediums.map((item) => (
+                      <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-surface text-brand-text">
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={10}
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 ${
+                      activeMedium !== null ? "text-brand-bg" : "text-brand-text/70"
+                    }`}
+                  />
+                </div>
+
+                {/* Collections Dropdown */}
+                <div className="relative flex-[1.2] min-w-0">
+                  <select
+                    aria-label="Filter by collection"
+                    value={selectedCollection}
+                    onChange={(e) => {
+                      soundManager.playClick(0.08);
+                      setSelectedCollection(e.target.value as "all" | "be-symbolic" | "be-palestine");
+                    }}
+                    className={`w-full h-full appearance-none pl-1.5 pr-4 py-1 font-mono text-[8px] font-black uppercase tracking-wide border transition-colors cursor-pointer truncate focus:outline-none ${
+                      selectedCollection !== "all"
+                        ? "bg-brand-text text-brand-bg border-brand-text"
+                        : "bg-brand-surface text-brand-text border-brand-text/45"
+                    }`}
+                  >
+                    {ethosCollections.map((col) => (
+                      <option key={col.id} value={col.id} className="bg-brand-surface text-brand-text">
+                        {col.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={10}
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 ${
+                      selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/70"
+                    }`}
+                  />
+                </div>
+
+                {/* Compact In-Stock Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playToggle(0.06);
+                    setInStockOnly(!inStockOnly);
+                  }}
+                  aria-pressed={inStockOnly}
+                  aria-label="Filter artifacts in stock only"
+                  className={`px-1.5 py-1 border font-mono text-[8px] font-black uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center ${
+                    inStockOnly
+                      ? "bg-brand-accent text-white border-brand-text"
+                      : "bg-brand-surface text-brand-text border-brand-text/45"
+                  }`}
+                >
+                  IN STOCK
+                </button>
+              </div>
+
+              {/* Compact Icon-Only View Switcher */}
+              <div className="inline-flex items-center p-0.5 border border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] gap-0.5 shrink-0">
+                <button
+                  id="view-mode-exhibition-btn"
+                  type="button"
+                  onClick={() => {
+                    soundManager.playToggle(0.06);
+                    setViewMode("exhibition");
+                  }}
+                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                    viewMode === "exhibition"
+                      ? "bg-brand-text text-brand-bg"
+                      : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
+                  }`}
+                  title="Exhibition Showcase"
+                  aria-label="Exhibition Showcase"
+                  aria-pressed={viewMode === "exhibition"}
+                >
+                  <LayoutGrid size={13} />
+                </button>
+                <button
+                  id="view-mode-cards-btn"
+                  type="button"
+                  onClick={() => {
+                    soundManager.playToggle(0.06);
+                    setViewMode("grid");
+                  }}
+                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                    viewMode === "grid"
+                      ? "bg-brand-text text-brand-bg"
+                      : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
+                  }`}
+                  title="Grid View"
+                  aria-label="Grid View"
+                  aria-pressed={viewMode === "grid"}
+                >
+                  <Grid size={13} />
+                </button>
+                <button
+                  id="view-mode-ledger-btn"
+                  type="button"
+                  onClick={() => {
+                    soundManager.playToggle(0.06);
+                    setViewMode("ledger");
+                  }}
+                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                    viewMode === "ledger"
+                      ? "bg-brand-text text-brand-bg"
+                      : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
+                  }`}
+                  title="Table View"
+                  aria-label="Table View"
+                  aria-pressed={viewMode === "ledger"}
+                >
+                  <List size={13} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -402,88 +487,7 @@ export default function ProductGrid({
           </p>
         </div>
 
-        {/* 2. MEDIUMS & COLLECTION FILTERS — Side-by-Side Dropdowns on Mobile, Rails on Desktop */}
-        {/* Mobile (< 640px): Side-by-Side Dropdowns + Compact In-Stock Toggle */}
-        <div className="sm:hidden flex items-stretch gap-1.5 pb-2.5 border-b border-brand-text/20">
-          {/* Mediums Dropdown */}
-          <div className="relative flex-1 min-w-0">
-            <select
-              aria-label="Filter by medium"
-              value={activeMedium ?? ""}
-              onChange={(e) => {
-                soundManager.playClick(0.08);
-                const val = e.target.value;
-                if (onCategoryChange) onCategoryChange(val ? val : null);
-              }}
-              className={`w-full h-full appearance-none pl-2.5 pr-6 py-2 font-mono text-[9px] font-black uppercase tracking-wider border transition-colors cursor-pointer truncate focus:outline-none ${
-                activeMedium !== null
-                  ? "bg-brand-text text-brand-bg border-brand-text"
-                  : "bg-brand-surface text-brand-text border-brand-text/40"
-              }`}
-            >
-              {mediums.map((item) => (
-                <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-surface text-brand-text">
-                  {item.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={12}
-              aria-hidden="true"
-              className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${
-                activeMedium !== null ? "text-brand-bg" : "text-brand-text/70"
-              }`}
-            />
-          </div>
-
-          {/* Collections Dropdown */}
-          <div className="relative flex-1 min-w-0">
-            <select
-              aria-label="Filter by collection"
-              value={selectedCollection}
-              onChange={(e) => {
-                soundManager.playClick(0.08);
-                setSelectedCollection(e.target.value as "all" | "be-symbolic" | "be-palestine");
-              }}
-              className={`w-full h-full appearance-none pl-2.5 pr-6 py-2 font-mono text-[9px] font-black uppercase tracking-wider border transition-colors cursor-pointer truncate focus:outline-none ${
-                selectedCollection !== "all"
-                  ? "bg-brand-text text-brand-bg border-brand-text"
-                  : "bg-brand-surface text-brand-text border-brand-text/40"
-              }`}
-            >
-              {ethosCollections.map((col) => (
-                <option key={col.id} value={col.id} className="bg-brand-surface text-brand-text">
-                  {col.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={12}
-              aria-hidden="true"
-              className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${
-                selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/70"
-              }`}
-            />
-          </div>
-
-          {/* Compact In-Stock Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playToggle(0.06);
-              setInStockOnly(!inStockOnly);
-            }}
-            aria-pressed={inStockOnly}
-            aria-label="Filter artifacts in stock only"
-            className={`px-2 py-2 border font-mono text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              inStockOnly
-                ? "bg-brand-accent text-white border-brand-text"
-                : "bg-brand-surface text-brand-text border-brand-text/40"
-            }`}
-          >
-            IN STOCK
-          </button>
-        </div>
+        {/* 2. MEDIUMS & COLLECTION FILTERS — Desktop Rails (>= 640px) */}
 
         {/* Desktop (>= 640px): Mediums & Collection Rails */}
         <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-brand-text/20">

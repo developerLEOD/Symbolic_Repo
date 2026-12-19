@@ -119,6 +119,7 @@ export interface Specimen {
   colorHex?: string;
   availableColors?: ProductColorConfig[];
   availableSizes?: string[];
+  availableFabrics?: string[];
   material?: string;
   weight?: string;
   fabricGsm?: string;
@@ -321,6 +322,7 @@ export interface CartItem {
     price: number;
     size?: string;
     color?: string;
+    fabric?: string;
   }>;
   name: string;
   price: number;

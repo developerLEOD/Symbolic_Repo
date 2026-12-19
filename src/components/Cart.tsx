@@ -497,6 +497,49 @@ export default function Cart({
                                 </div>
                               </div>
                             )}
+
+                            {/* Interactive Fabric Switcher (Cotton / Polyester for hoodies & sweatshirts) */}
+                            {(() => {
+                              const currentFabric = item.options?.Fabric || item.options?.fabric || "";
+                              const nameUpper = (item.name || "").toUpperCase();
+                              const mediumUpper = (item.medium || "").toUpperCase();
+                              const isHoodieOrSweat =
+                                nameUpper.includes("HOODIE") ||
+                                nameUpper.includes("SWEATSHIRT") ||
+                                mediumUpper.includes("HOODIE") ||
+                                mediumUpper.includes("SWEATSHIRT");
+                              if (!currentFabric && !isHoodieOrSweat) return null;
+                              const fabricChoices = Array.from(
+                                new Set(["Cotton", "Polyester", ...(currentFabric ? [currentFabric] : [])])
+                              );
+                              return (
+                                <div className="pt-0.5">
+                                  <span className="text-[8px] uppercase font-bold text-brand-text/50 block mb-1">
+                                    SWITCH FABRIC:
+                                  </span>
+                                  <div className="flex flex-wrap gap-1">
+                                    {fabricChoices.map((fab) => {
+                                      const isSelected =
+                                        (currentFabric || "Cotton").toLowerCase() === fab.toLowerCase();
+                                      return (
+                                        <button
+                                          key={fab}
+                                          type="button"
+                                          onClick={() => handleSelectOption(item, "Fabric", fab)}
+                                          className={`px-1.5 py-0.5 text-[9px] font-mono font-black uppercase border transition-all cursor-pointer ${
+                                            isSelected
+                                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#050505]"
+                                              : "bg-brand-bg text-brand-text/80 border-brand-text/40 hover:border-brand-text hover:bg-brand-surface"
+                                          }`}
+                                        >
+                                          {fab}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           {/* Quantity Controls & Line Settlement */}

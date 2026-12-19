@@ -23,6 +23,10 @@
     "L",
     "XL"
   ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
   "material": "300+ GSM 100% Combed Organic Cotton",
   "weight": "300+ GSM Heavyweight",
   "fabricGsm": "",

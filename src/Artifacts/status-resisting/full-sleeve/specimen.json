@@ -23,6 +23,10 @@
     "L",
     "XL"
   ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
   "material": "320 GSM Interlock Thermal Long-Sleeve",
   "weight": "320 GSM Interlock Cotton",
   "fabricGsm": "",
