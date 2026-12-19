@@ -217,7 +217,8 @@
         "letterSpacing": -4,
         "fontWeight": 900,
         "textTransform": "none",
-        "italic": false
+        "italic": false,
+        "deviceTarget": "desktop"
       }
     ],
     "slideshowEnabled": false,
