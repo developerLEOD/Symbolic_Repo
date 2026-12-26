@@ -139,7 +139,7 @@ export default function ArtifactTaxonomySelector({
   });
 
   return (
-    <div className="space-y-5 border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505]">
+    <div className="space-y-5 border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#000000]">
       {/* Header & Subtitle */}
       <div className="border-b-2 border-brand-text pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export default function ArtifactTaxonomySelector({
         {/* Step 1: Top-Level Medium */}
         <div className="md:col-span-6 space-y-2">
           <label className="block text-[10px] font-mono font-black uppercase tracking-wider text-brand-text">
-            1. PRIMARY MEDIUM <span className="text-red-500">*</span>
+            1. PRIMARY MEDIUM <span className="text-[#ff4500]">*</span>
           </label>
           
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -183,7 +183,7 @@ export default function ArtifactTaxonomySelector({
                   onClick={() => handleClassificationSelect(c.name)}
                   className={`py-2 px-2.5 text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text transition-all text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                     isSelected 
-                      ? "bg-brand-text text-brand-bg shadow-[3px_3px_0px_#050505] -translate-y-0.5" 
+                      ? "bg-brand-text text-brand-bg shadow-[3px_3px_0px_#000000] -translate-y-0.5" 
                       : "bg-brand-bg text-brand-text hover:bg-brand-text/10"
                   }`}
                 >
@@ -200,7 +200,7 @@ export default function ArtifactTaxonomySelector({
         {/* Step 2: Specific Artifact Type */}
         <div className="md:col-span-6 space-y-2">
           <label className="block text-[10px] font-mono font-black uppercase tracking-wider text-brand-text">
-            2. ARTIFACT TYPE <span className="text-red-500">*</span>
+            2. ARTIFACT TYPE <span className="text-[#ff4500]">*</span>
           </label>
 
           {availableTypes.length > 0 ? (
@@ -214,7 +214,7 @@ export default function ArtifactTaxonomySelector({
                     onClick={() => onTypeChange(t.name)}
                     className={`px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 border-brand-text transition-all cursor-pointer flex items-center gap-1.5 ${
                       isSelected 
-                        ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505] -translate-y-0.5" 
+                        ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000] -translate-y-0.5" 
                         : "bg-brand-bg text-brand-text hover:bg-brand-text/10"
                     }`}
                   >
@@ -287,7 +287,7 @@ export default function ArtifactTaxonomySelector({
               type="button"
               onClick={handleQuickCreateTag}
               disabled={!quickTagName.trim()}
-              className="px-2.5 py-1 text-xs font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 text-xs font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-black disabled:opacity-50 cursor-pointer"
             >
               Add &amp; Assign
             </button>
@@ -324,7 +324,7 @@ export default function ArtifactTaxonomySelector({
                   <button
                     type="button"
                     onClick={() => toggleTag(tName)}
-                    className="hover:text-red-300 cursor-pointer ml-0.5"
+                    className="hover:text-[#ff4500] cursor-pointer ml-0.5"
                     title="Remove tag"
                   >
                     <X size={10} />
@@ -346,7 +346,7 @@ export default function ArtifactTaxonomySelector({
                 onClick={() => toggleTag(tag.name)}
                 className={`px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 cursor-pointer ${
                   isAssigned 
-                    ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#050505]" 
+                    ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#000000]" 
                     : "bg-brand-bg text-brand-text/80 border-brand-text/30 hover:border-brand-text hover:text-brand-text"
                 }`}
               >

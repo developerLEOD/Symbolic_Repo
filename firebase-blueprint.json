@@ -245,17 +245,47 @@
     },
     "referralVisit": {
       "title": "ReferralVisit",
-      "description": "Log of unique visitor visits through customer referral links with IP and device deduplication",
+      "description": "Privacy-minimized log of referral link visits without IP addresses or device fingerprints",
       "type": "object",
       "properties": {
         "referrerUid": { "type": "string" },
         "referrerCode": { "type": "string" },
-        "visitorIp": { "type": "string" },
-        "visitorDeviceHash": { "type": "string" },
-        "visitorKey": { "type": "string" },
+        "visitorSessionId": { "type": "string" },
         "createdAt": { "type": "number" }
       },
       "required": ["referrerCode", "createdAt"]
+    },
+    "referralCodeLookup": {
+      "title": "ReferralCodeLookup",
+      "description": "Non-PII lookup index mapping referral codes to referrerUid for checkout validation without exposing user profiles",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "referrerUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["code", "referrerUid", "updatedAt"]
+    },
+    "refundRequest": {
+      "title": "RefundRequest",
+      "description": "Customer return, exchange, or refund requests with explicit policy consent timestamp",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 64 },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 32 },
+        "itemDetails": { "type": "string", "maxLength": 240 },
+        "reason": { "type": "string", "maxLength": 120 },
+        "preferredResolution": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "consentAccepted": { "type": "boolean" },
+        "consentAcceptedAt": { "type": "number" },
+        "status": { "type": "string", "enum": ["submitted", "in_review", "approved", "resolved", "rejected"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "orderNumber", "contactEmail", "contactPhone", "itemDetails", "reason", "preferredResolution", "consentAccepted", "status", "createdAt"]
     },
     "referralRecord": {
       "title": "ReferralRecord",
@@ -400,6 +430,14 @@
     "/specimen_tracking/{specimenId}": {
       "schema": "specimenTracking",
       "description": "Real-time individual claimed count tracking for each artifact specimen variant"
+    },
+    "/referral_codes/{code}": {
+      "schema": "referralCodeLookup",
+      "description": "Non-PII referral code lookup directory"
+    },
+    "/refund_requests/{requestId}": {
+      "schema": "refundRequest",
+      "description": "Authenticated customer return, exchange, and refund requests with consent records"
     }
   }
 }

@@ -279,7 +279,7 @@ export default function ProductDetail({
   // Documentation Perspectives
   const documentationPlates = [
     {
-      title: "PRIMARY angles",
+      title: "PRIMARY ANGLE",
       subtitle: "FRONTAL FORM & SILHOUETTE",
       detail: "Overall physical presence, architectural proportions, and structural balance."
     },
@@ -300,7 +300,7 @@ export default function ProductDetail({
     },
     {
       title: "SOVEREIGNTY PROFILE",
-      subtitle: "REVERSE angles & INTERNAL MARK",
+      subtitle: "REVERSE ANGLE & INTERNAL MARK",
       detail: "Clean unadorned back. The surface belongs completely to the sovereign wearer."
     }
   ];
@@ -327,14 +327,14 @@ export default function ProductDetail({
             <button 
               type="button"
               onClick={onClose}
-              className="flex items-center gap-2 font-mono text-[10.5px] sm:text-xs font-black uppercase tracking-wider text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer border-2 border-brand-text px-3 py-1.5 bg-brand-surface shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px]"
+              className="flex items-center gap-2 font-mono text-[10.5px] sm:text-xs font-black uppercase tracking-wider text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer border-2 border-brand-text px-3 py-1.5 bg-brand-surface shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px]"
             >
               <ArrowLeft size={13} /> 
               <span>[ RETURN TO HOMEPAGE ]</span>
             </button>
 
             <div className="hidden sm:flex items-center gap-2.5 font-mono text-[10.5px] font-black uppercase tracking-wider">
-              <span className="text-brand-accent">ARTIFACT DOSSIER // {artifactNumber}</span>
+              <span className="text-brand-accent-ink">ARTIFACT DOSSIER // {artifactNumber}</span>
               <span className="opacity-30">/</span>
               <span className="text-brand-text bg-brand-surface px-2 py-0.5 border border-brand-text text-[9px] font-black">
                 {collectionTag}
@@ -344,11 +344,11 @@ export default function ProductDetail({
 
           {/* Right: Quick Section Jump Navigation & Close */}
           <div className="flex items-center gap-3">
-            <nav className="hidden xl:flex items-center gap-1 font-mono text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
+            <nav aria-label="Dossier Sections" className="hidden xl:flex items-center gap-1 font-mono text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
               <button 
                 type="button"
                 onClick={() => scrollToSection("dossier-identity")} 
-                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent cursor-pointer transition-colors"
+                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent-ink cursor-pointer transition-colors"
               >
                 #IDENTITY
               </button>
@@ -356,7 +356,7 @@ export default function ProductDetail({
               <button 
                 type="button"
                 onClick={() => scrollToSection("dossier-visuals")} 
-                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent cursor-pointer transition-colors"
+                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent-ink cursor-pointer transition-colors"
               >
                 #VISUALS
               </button>
@@ -364,7 +364,7 @@ export default function ProductDetail({
               <button 
                 type="button"
                 onClick={() => scrollToSection("dossier-symbol")} 
-                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent cursor-pointer transition-colors"
+                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent-ink cursor-pointer transition-colors"
               >
                 #THE-SYMBOL
               </button>
@@ -372,7 +372,7 @@ export default function ProductDetail({
               <button 
                 type="button"
                 onClick={() => scrollToSection("dossier-specimen")} 
-                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent cursor-pointer transition-colors"
+                className="px-2 py-1 text-brand-text/80 hover:text-brand-accent-ink cursor-pointer transition-colors"
               >
                 #THE-ARTIFACT
               </button>
@@ -380,7 +380,7 @@ export default function ProductDetail({
               <button 
                 type="button"
                 onClick={() => scrollToSection("dossier-possession")} 
-                className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border border-brand-text transition-colors cursor-pointer shadow-[1.5px_1.5px_0px_#050505]"
+                className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white border border-brand-text transition-colors cursor-pointer shadow-[1.5px_1.5px_0px_#000000]"
               >
                 #POSSESSION
               </button>
@@ -405,12 +405,13 @@ export default function ProductDetail({
                   } catch (e) {}
                 });
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] text-[10px] font-mono font-black uppercase tracking-wider"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#000000] text-[10px] font-mono font-black uppercase tracking-wider"
               title="Copy Artifact URL"
+              aria-label={copiedLink ? "Artifact URL copied" : "Copy artifact URL"}
             >
               {copiedLink ? (
                 <>
-                  <Check size={13} className="text-brand-accent" />
+                  <Check size={13} className="text-brand-accent-ink" />
                   <span className="hidden sm:inline">URL COPIED</span>
                 </>
               ) : (
@@ -425,8 +426,9 @@ export default function ProductDetail({
             <button 
               type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#050505]"
+              className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#000000]"
               title="Dismiss Dossier"
+              aria-label="Close product dossier"
             >
               <X size={18} />
             </button>
@@ -438,7 +440,7 @@ export default function ProductDetail({
       {(onEditProduct || onDeleteProduct) && (
         <div className="bg-brand-surface border-b-2 border-brand-text">
           <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase font-black tracking-widest text-brand-accent">
+            <div className="flex items-center gap-2 font-mono text-[10px] uppercase font-black tracking-widest text-brand-accent-ink">
               <Sliders size={13} />
               <span>STUDIO ARCHIVIST CONTROLS // {product.productId || product.sku}</span>
             </div>
@@ -447,7 +449,7 @@ export default function ProductDetail({
                 <button
                   type="button"
                   onClick={() => onEditProduct(product.id)}
-                  className="px-3 py-1 bg-brand-text text-brand-bg font-mono text-[9px] font-black uppercase tracking-widest hover:bg-brand-accent hover:text-white flex items-center gap-1.5 transition-colors border border-brand-text cursor-pointer"
+                  className="px-3 py-1 bg-brand-text text-brand-bg font-mono text-[9px] font-black uppercase tracking-widest hover:bg-brand-accent-ink hover:text-white flex items-center gap-1.5 transition-colors border border-brand-text cursor-pointer"
                 >
                   <Edit3 size={11} /> EDIT RECORD
                 </button>
@@ -456,7 +458,7 @@ export default function ProductDetail({
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(true)}
-                  className="px-3 py-1 bg-red-600 text-white font-mono text-[9px] font-black uppercase tracking-widest hover:bg-red-700 flex items-center gap-1.5 transition-colors border border-brand-text cursor-pointer"
+                  className="px-3 py-1 bg-[#ff4500] text-white font-mono text-[9px] font-black uppercase tracking-widest hover:bg-black flex items-center gap-1.5 transition-colors border border-black cursor-pointer"
                 >
                   <Trash2 size={11} /> EXPUNGE
                 </button>
@@ -467,7 +469,7 @@ export default function ProductDetail({
       )}
 
       {/* MAIN SPECIMEN DOSSIER BODY */}
-      <main className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-16 space-y-24">
+      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-16 space-y-24">
 
         {/* ============================================================
             SECTION 1: ARTIFACT IDENTIFICATION
@@ -477,22 +479,22 @@ export default function ProductDetail({
           {/* Identity Hierarchy Header */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-brand-text text-brand-bg px-3 py-1 border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+              <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-brand-text text-brand-bg px-3 py-1 border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                 ARTIFACT / {artifactNumber}
               </span>
               {isSoldOut && (
-                <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-red-600 text-white px-3 py-1 border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+                <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-[#ff4500] text-white px-3 py-1 border-2 border-black shadow-[2px_2px_0px_#000000]">
                   SOLD OUT
                 </span>
               )}
-              <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-widest text-brand-accent border border-brand-accent/40 bg-brand-accent/10 px-2.5 py-1">
+              <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-widest text-brand-accent-ink border border-brand-accent-ink/40 bg-brand-accent/10 px-2.5 py-1">
                 COLLECTION // {collectionTag}
               </span>
             </div>
 
             <div className="flex items-center gap-3 font-mono text-[10px] sm:text-xs uppercase font-bold text-brand-text/75">
               <span>STATUS:</span>
-              <span className={`font-black px-2 py-0.5 border border-brand-text ${isSoldOut ? "bg-red-600 text-white" : "text-brand-text bg-brand-surface"}`}>
+              <span className={`font-black px-2 py-0.5 border border-black ${isSoldOut ? "bg-[#ff4500] text-white" : "text-black bg-white"}`}>
                 {isSoldOut ? "SOLD OUT" : "AVAILABLE"}
               </span>
             </div>
@@ -505,7 +507,7 @@ export default function ProductDetail({
               <div className="flex items-baseline gap-4">
                 <span 
                   dir="rtl" 
-                  className="text-4xl sm:text-6xl lg:text-7xl font-serif font-black text-brand-accent tracking-normal leading-none select-none"
+                  className="text-4xl sm:text-6xl lg:text-7xl font-serif font-black text-brand-accent-ink tracking-normal leading-none select-none"
                 >
                   {product.inscription.startsWith('#') ? product.inscription : `# ${product.inscription}`}
                 </span>
@@ -513,14 +515,14 @@ export default function ProductDetail({
             )}
 
             {/* Artifact Title */}
-            <h1 className="text-5xl sm:text-7xl lg:text-8xl font-mono font-black uppercase tracking-tight text-brand-text leading-[0.95]">
+            <h1 className="font-display text-5xl sm:text-7xl lg:text-8xl font-extrabold uppercase tracking-[-0.035em] text-brand-text leading-[0.94]">
               {artifactTitle}
             </h1>
 
             {/* Conceptual Statement */}
             <div className="max-w-3xl pt-2">
-              <div className="bg-brand-surface/80 backdrop-blur-md border border-brand-text/30 border-l-4 border-l-brand-accent p-4 sm:p-5 shadow-[3px_3px_0px_#050505]">
-                <p className="font-mono text-base sm:text-lg lg:text-xl font-black uppercase tracking-wide text-brand-text leading-relaxed">
+              <div className="bg-brand-surface-elevated border-2 border-brand-text p-5 sm:p-6 shadow-[4px_4px_0px_var(--color-ink)]">
+                <p className="font-sans text-base sm:text-lg lg:text-xl font-semibold text-brand-text leading-relaxed">
                   {conceptualStatement}
                 </p>
               </div>
@@ -530,19 +532,19 @@ export default function ProductDetail({
           {/* Dossier Quick Spec Metadata */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 font-mono text-xs border-t border-brand-text/20">
             <div>
-              <span className="text-brand-text/60 block text-[9px] uppercase font-bold">MEDIUM</span>
+              <span className="text-brand-text/75 block text-[9px] uppercase font-bold">MEDIUM</span>
               <span className="font-black uppercase">{mediumType}</span>
             </div>
             <div>
-              <span className="text-brand-text/60 block text-[9px] uppercase font-bold">EDITION RUN</span>
-              <span className="font-black uppercase text-brand-accent">{editionLabel}</span>
+              <span className="text-brand-text/75 block text-[9px] uppercase font-bold">EDITION RUN</span>
+              <span className="font-black uppercase text-brand-accent-ink">{editionLabel}</span>
             </div>
             <div>
-              <span className="text-brand-text/60 block text-[9px] uppercase font-bold">MATERIAL / DENSITY</span>
+              <span className="text-brand-text/75 block text-[9px] uppercase font-bold">MATERIAL / DENSITY</span>
               <span className="font-black uppercase text-base truncate block">{product.material || "280 GSM COMBED COTTON"}</span>
             </div>
             <div>
-              <span className="text-brand-text/60 block text-[9px] uppercase font-bold">PRIMARY SURFACE</span>
+              <span className="text-brand-text/75 block text-[9px] uppercase font-bold">PRIMARY SURFACE</span>
               <span className="font-black uppercase">ZERO EXTERIOR MARKS</span>
             </div>
           </div>
@@ -556,29 +558,21 @@ export default function ProductDetail({
           
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-brand-text pb-4">
             <div>
-              <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent block">
-                [ SECTION 02 // ARCHIVAL PLATES ]
-              </span>
-              <h2 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight">
-                VISUAL DOCUMENTATION
+              <h2 className="font-display text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em]">
+                Visual Documentation
               </h2>
             </div>
-            <div className="font-mono text-[10px] uppercase font-bold text-brand-text/70 flex items-center gap-3">
-              <span>UNFILTERED STUDIO LIGHT</span>
-              <span>•</span>
-              <span className="text-brand-accent font-black">RATIO: 3:4 ARCHIVAL angles</span>
-              <span>•</span>
-              <span>SCALE: 1:1 PHYSICAL FIDELITY</span>
+            <div className="meta-label flex items-center gap-2.5 flex-wrap">
+              <span>Unfiltered Studio Light</span>
+              <span>&middot;</span>
+              <span className="text-brand-accent-ink font-semibold">Ratio: 3:4 Archival Plate</span>
+              <span>&middot;</span>
+              <span>1:1 Physical Fidelity</span>
             </div>
           </div>
 
-          {/* Main Hero Visual Plate (Monumental Scale) */}
-          <div className="relative border-[2.5px] border-brand-text bg-brand-surface shadow-[8px_8px_0px_#050505] p-4 sm:p-6 lg:p-8">
-            {/* Corner Registration Reticles */}
-            <span className="absolute -top-2 -left-2 font-mono text-[14px] font-black text-brand-text select-none pointer-events-none z-20">+</span>
-            <span className="absolute -top-2 -right-2 font-mono text-[14px] font-black text-brand-text select-none pointer-events-none z-20">+</span>
-            <span className="absolute -bottom-2 -left-2 font-mono text-[14px] font-black text-brand-text select-none pointer-events-none z-20">+</span>
-            <span className="absolute -bottom-2 -right-2 font-mono text-[14px] font-black text-brand-text select-none pointer-events-none z-20">+</span>
+          {/* Main Hero Visual Plate */}
+          <div className="relative border-2 border-brand-text bg-brand-surface shadow-[5px_5px_0px_var(--color-ink)] p-4 sm:p-6 lg:p-8">
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
               
@@ -589,7 +583,7 @@ export default function ProductDetail({
                   data-specimen-card="true"
                   data-specimen-preview="true"
                   data-preview-canvas="true"
-                  className="w-full max-w-[480px] aspect-[3/4] max-h-[620px] relative bg-brand-bg border-2 border-brand-text overflow-hidden group shadow-[4px_4px_0px_#050505]"
+                  className="w-full max-w-[480px] aspect-[3/4] max-h-[620px] relative bg-brand-bg border-2 border-brand-text overflow-hidden group shadow-[4px_4px_0px_#000000]"
                 >
                   <motion.img 
                     key={activeImageIndex}
@@ -618,11 +612,11 @@ export default function ProductDetail({
 
                   {/* Perspective Badge */}
                   <div className="absolute top-3 left-3 z-10 flex flex-col gap-1 items-start">
-                    <span className="font-mono text-[9.5px] font-black uppercase tracking-widest bg-brand-text text-brand-bg px-2.5 py-1 border border-brand-text shadow-[2px_2px_0px_#050505]">
-                      PLATE 0{activeImageIndex + 1} // {documentationPlates[activeImageIndex]?.title || "DOCUMENTATION"}
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] bg-brand-text text-brand-bg px-2.5 py-1">
+                      Plate 0{activeImageIndex + 1} &middot; {documentationPlates[activeImageIndex]?.title || "Documentation"}
                     </span>
-                    <span className="font-mono text-[8.5px] font-black uppercase tracking-widest bg-brand-surface/95 text-brand-text px-2 py-0.5 border border-brand-text">
-                      {documentationPlates[activeImageIndex]?.subtitle || "angles RECORD [3:4]"}
+                    <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] bg-brand-surface-elevated text-brand-text px-2 py-0.5 border border-brand-text">
+                      {documentationPlates[activeImageIndex]?.subtitle || "Archival Plate 3:4"}
                     </span>
                   </div>
 
@@ -630,8 +624,9 @@ export default function ProductDetail({
                   <button
                     type="button"
                     onClick={() => setShowFullscreenImage(true)}
-                    className="absolute top-3 right-3 z-10 p-2 bg-brand-surface/90 hover:bg-brand-text hover:text-brand-bg border border-brand-text shadow-[2px_2px_0px_#050505] transition-colors cursor-pointer"
+                    className="absolute top-3 right-3 z-10 p-2 bg-brand-surface/90 hover:bg-brand-text hover:text-brand-bg border border-brand-text shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer"
                     title="Inspect Fullscreen Artifact"
+                    aria-label="Inspect fullscreen image"
                   >
                     <Maximize2 size={16} />
                   </button>
@@ -645,8 +640,9 @@ export default function ProductDetail({
                           soundManager.playToggle(0.06);
                           setActiveImageIndex(prev => (prev === 0 ? images.length - 1 : prev - 1));
                         }}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer transition-colors"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer transition-colors"
                         title="Previous Perspective"
+                        aria-label="Previous perspective image"
                       >
                         <ChevronLeft size={20} />
                       </button>
@@ -656,8 +652,9 @@ export default function ProductDetail({
                           soundManager.playToggle(0.06);
                           setActiveImageIndex(prev => (prev === images.length - 1 ? 0 : prev + 1));
                         }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer transition-colors"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer transition-colors"
                         title="Next Perspective"
+                        aria-label="Next perspective image"
                       >
                         <ChevronRight size={20} />
                       </button>
@@ -676,15 +673,7 @@ export default function ProductDetail({
                 
                 {/* Plate Analysis Header */}
                 <div className="border-b-2 border-brand-text pb-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-brand-accent text-[9px] font-black uppercase tracking-widest">
-                      PLATE ANALYSIS // PERSPECTIVE 0{activeImageIndex + 1} OF 0{images.length}
-                    </span>
-                    <span className="font-mono text-[8px] font-black uppercase px-2 py-0.5 bg-brand-text text-brand-bg">
-                      ARTIFACT VIEW
-                    </span>
-                  </div>
-                  <h3 className="text-lg sm:text-xl font-black uppercase text-brand-text mt-1 tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-black uppercase text-brand-text tracking-tight">
                     {documentationPlates[activeImageIndex]?.title || "ARCHIVAL ANGLE"}
                   </h3>
                   <p className="text-[11px] text-brand-text/80 uppercase mt-1 leading-relaxed font-bold">
@@ -694,7 +683,7 @@ export default function ProductDetail({
 
                 {/* Perspective Selectors (Full List of Plates with 3:4 Previews) */}
                 <div className="space-y-2">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-brand-text/60 block">
+                  <span className="text-[9px] font-black uppercase tracking-widest text-brand-text/75 block">
                     REGISTERED PERSPECTIVES:
                   </span>
                   <div className="space-y-2">
@@ -709,14 +698,15 @@ export default function ProductDetail({
                             soundManager.playClick(0.07);
                             setActiveImageIndex(idx);
                           }}
+                          aria-pressed={isActive}
                           className={`w-full text-left px-3 py-2.5 sm:py-3 border-2 transition-all cursor-pointer flex items-center justify-between ${
                             isActive
-                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#050505]"
+                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[3px_3px_0px_#000000]"
                               : "bg-brand-surface text-brand-text border-brand-text/70 hover:border-brand-text hover:bg-brand-text/5"
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className={`text-[10px] font-black font-mono ${isActive ? "text-brand-accent" : "text-brand-text/50"}`}>
+                            <span className={`text-[10px] font-black font-mono ${isActive ? "text-brand-accent" : "text-brand-text/75"}`}>
                               [0{idx + 1}]
                             </span>
                             <div className="w-8 h-[40px] shrink-0 aspect-[3/4] border border-brand-text/30 bg-brand-bg overflow-hidden">
@@ -733,13 +723,13 @@ export default function ProductDetail({
                             </div>
                             <div className="min-w-0 truncate">
                               <div className="text-[11px] font-black uppercase truncate">{plate.title}</div>
-                              <div className={`text-[9px] uppercase truncate ${isActive ? "text-brand-bg/75" : "text-brand-text/60"}`}>
+                              <div className={`text-[9px] uppercase truncate ${isActive ? "text-brand-bg/85" : "text-brand-text/75"}`}>
                                 {plate.subtitle}
                               </div>
                             </div>
                           </div>
                           <span className={`text-[8.5px] font-black uppercase shrink-0 px-2 py-0.5 border ${
-                            isActive ? "border-brand-accent bg-brand-accent text-white" : "border-brand-text/20 text-brand-text/50"
+                            isActive ? "border-brand-accent-ink bg-brand-accent-ink text-white" : "border-brand-text/30 text-brand-text/75"
                           }`}>
                             {isActive ? "ACTIVE" : "VIEW"}
                           </span>
@@ -751,13 +741,13 @@ export default function ProductDetail({
 
                 {/* Tactile Material Spec Note & Actions */}
                 <div className="pt-3 border-t-2 border-brand-text/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-[9.5px] text-brand-text/75 uppercase leading-relaxed flex-1">
-                    <span className="font-bold text-brand-text">RECORD NOTE:</span> Heavy-gauge tactile material engineered to age gracefully. All natural fibers and mineral glazes retain distinct organic nuances.
+                  <div className="text-[9.5px] text-brand-text/80 uppercase leading-relaxed flex-1">
+                    <span className="font-bold text-brand-text">RECORD NOTE:</span> Batch-finished textiles and kiln-fired mineral glazes may carry subtle surface variations.
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowFullscreenImage(true)}
-                    className="shrink-0 px-3.5 py-2 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border border-brand-text text-[9px] font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                    className="shrink-0 px-3.5 py-2 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white border border-brand-text text-[9px] font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000000]"
                   >
                     <Maximize2 size={12} />
                     <span>FULLSCREEN</span>
@@ -773,14 +763,17 @@ export default function ProductDetail({
           {images.length > 1 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {images.map((img, idx) => (
-                <div 
+                <button
                   key={idx}
+                  type="button"
                   onClick={() => {
                     soundManager.playClick(0.08);
                     setActiveImageIndex(idx);
                   }}
-                  className={`border-2 border-brand-text p-2 bg-brand-surface cursor-pointer group transition-all ${
-                    activeImageIndex === idx ? "shadow-[4px_4px_0px_#050505] bg-brand-text/5 border-brand-accent" : "hover:shadow-[2px_2px_0px_#050505]"
+                  aria-pressed={activeImageIndex === idx}
+                  aria-label={`Select plate 0${idx + 1}: ${documentationPlates[idx]?.title || "Perspective"}`}
+                  className={`text-left border-2 border-brand-text p-2 bg-brand-surface cursor-pointer group transition-all ${
+                    activeImageIndex === idx ? "shadow-[4px_4px_0px_#000000] bg-brand-text/5 border-brand-accent-ink" : "hover:shadow-[2px_2px_0px_#000000]"
                   }`}
                 >
                   <div className="aspect-[3/4] overflow-hidden border border-brand-text relative bg-brand-bg">
@@ -803,7 +796,7 @@ export default function ProductDetail({
                   <div className="font-mono text-[9px] font-black uppercase text-brand-text pt-2 truncate">
                     {documentationPlates[idx]?.title || `PLATE 0${idx + 1}`}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -817,15 +810,12 @@ export default function ProductDetail({
           
           <div className="border-b-2 border-brand-text pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent block">
-                [ SECTION 03 // THEOLOGICAL &amp; MORAL THESIS ]
-              </span>
-              <div className="flex flex-wrap items-center gap-3 mt-1">
+              <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight">
                   # THE SYMBOL
                 </h2>
                 {cleanInscription && (
-                  <span className="font-mono text-xl sm:text-2xl font-black bg-brand-text text-brand-bg px-3.5 py-1 border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+                  <span className="font-mono text-xl sm:text-2xl font-black bg-brand-text text-brand-bg px-3.5 py-1 border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                     {cleanInscription}
                   </span>
                 )}
@@ -839,7 +829,7 @@ export default function ProductDetail({
               <button
                 type="button"
                 onClick={() => onEditProduct(product.id)}
-                className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
+                className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#000000] cursor-pointer"
                 title="Edit these 4 pillars in Studio Manager"
               >
                 <Edit3 size={12} />
@@ -852,15 +842,7 @@ export default function ProductDetail({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* 1. What the symbol represents */}
-            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#050505] space-y-3">
-              <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                  PILLAR 01 // DOCTRINE
-                </span>
-                <span className="font-mono text-[9px] font-bold uppercase text-brand-text/50">
-                  SCRIPTURAL ROOTS
-                </span>
-              </div>
+            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#000000] space-y-3">
               <h3 className="font-mono text-lg sm:text-xl font-black uppercase text-brand-text tracking-tight">
                 WHAT THE SYMBOL REPRESENTS
               </h3>
@@ -870,15 +852,7 @@ export default function ProductDetail({
             </div>
 
             {/* 2. Why it was chosen */}
-            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#050505] space-y-3">
-              <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                  PILLAR 02 // INTENT
-                </span>
-                <span className="font-mono text-[9px] font-bold uppercase text-brand-text/50">
-                  DELIBERATE SELECTION
-                </span>
-              </div>
+            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#000000] space-y-3">
               <h3 className="font-mono text-lg sm:text-xl font-black uppercase text-brand-text tracking-tight">
                 WHY IT WAS CHOSEN
               </h3>
@@ -888,15 +862,7 @@ export default function ProductDetail({
             </div>
 
             {/* 3. What the artifact communicates */}
-            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#050505] space-y-3">
-              <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                  PILLAR 03 // TRANSMISSION
-                </span>
-                <span className="font-mono text-[9px] font-bold uppercase text-brand-text/50">
-                  PUBLIC WITNESS
-                </span>
-              </div>
+            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#000000] space-y-3">
               <h3 className="font-mono text-lg sm:text-xl font-black uppercase text-brand-text tracking-tight">
                 WHAT THE ARTIFACT COMMUNICATES
               </h3>
@@ -906,15 +872,7 @@ export default function ProductDetail({
             </div>
 
             {/* 4. What idea the wearer is carrying */}
-            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#050505] space-y-3">
-              <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                  PILLAR 04 // COVENANT
-                </span>
-                <span className="font-mono text-[9px] font-bold uppercase text-brand-text/50">
-                  INWARD BURDEN
-                </span>
-              </div>
+            <div className="border-2 border-brand-text bg-brand-surface p-6 sm:p-8 shadow-[5px_5px_0px_#000000] space-y-3">
               <h3 className="font-mono text-lg sm:text-xl font-black uppercase text-brand-text tracking-tight">
                 WHAT IDEA THE WEARER IS CARRYING
               </h3>
@@ -926,10 +884,7 @@ export default function ProductDetail({
           </div>
 
           {/* Dedicated Studio Doctrine Callout */}
-          <div className="border-[2.5px] border-brand-text bg-brand-text text-brand-bg p-8 sm:p-10 shadow-[6px_6px_0px_#F95721] relative">
-            <span className="font-mono text-[9.5px] font-black uppercase tracking-widest text-brand-accent bg-brand-bg/10 px-2.5 py-0.5 border border-brand-bg/20 inline-block mb-3">
-              STUDIO COVENANT // ZERO EXTERIOR LOGOS
-            </span>
+          <div className="border-[2.5px] border-brand-text bg-brand-text text-brand-bg p-8 sm:p-10 shadow-[6px_6px_0px_#ff4500] relative">
             <h3 className="font-mono text-2xl sm:text-3xl font-black uppercase tracking-tight">
               "WE DO NOT TURN OUR WEARERS INTO UNPAID BILLBOARDS."
             </h3>
@@ -947,66 +902,63 @@ export default function ProductDetail({
           
           <div className="border-b-2 border-brand-text pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent block">
-                [ SECTION 04 // PHYSICAL SPECIFICATIONS ]
-              </span>
-              <h2 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight mt-1">
+              <h2 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight">
                 # THE ARTIFACT
               </h2>
             </div>
-            <div className="font-mono text-[10px] uppercase font-bold text-brand-text/70">
+            <div className="font-mono text-[10px] uppercase font-bold text-brand-text/75">
               PURE FACTUAL DOCUMENTATION • ZERO LUXURY HYPERBOLE
             </div>
           </div>
 
           {/* Factual Specification Matrix */}
-          <div className="border-2 border-brand-text bg-brand-surface shadow-[6px_6px_0px_#050505]">
+          <div className="border-2 border-brand-text bg-brand-surface shadow-[6px_6px_0px_#000000]">
             <table className="w-full text-left font-mono border-collapse">
               <tbody className="divide-y-2 divide-brand-text text-xs sm:text-sm">
                 
                 {/* Material */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     MATERIAL COMPOSITION
                   </th>
                   <td className="p-4 sm:p-5 uppercase font-bold text-brand-text">
-                    {product.material || "100% COMBED ORGANIC RING-SPUN COTTON (280-450 GSM ARCHIVAL WEIGHT)"}
+                    {product.material || "HEAVYWEIGHT COMBED RING-SPUN COTTON (280-450 GSM)"}
                   </td>
                 </tr>
 
                 {/* Construction */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     CONSTRUCTION &amp; JOINERY
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
-                    Double-needle reinforced coverstitching, 1x1 rib collar binding, twill neck tape reinforcement, and blind hem edge finishing engineered for structural longevity.
+                    Double-needle reinforced coverstitching, 1x1 rib collar binding, twill neck tape reinforcement, and blind hem edge finishing.
                   </td>
                 </tr>
 
                 {/* Print Technique */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     PRINT &amp; DEBOSS TECHNIQUE
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
-                    {product.printMethod || "High-density reactive water-based pigment deboss / Intaglio stoneware seal. Formulated to fuse with fibers and resist washing degradation."}
+                    {product.printMethod || "High-density water-based pigment print / stoneware ceramic glaze applied in studio runs."}
                   </td>
                 </tr>
 
                 {/* Fit & Silhouette */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     FIT &amp; SILHOUETTE
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
-                    {product.fit || "Boxy architectural cut with dropped shoulders, generous chest clearance, and heavy thermal drape that prevents clinging."}
+                    {product.fit || "Boxy architectural cut with dropped shoulders, generous chest clearance, and structured fabric drape."}
                   </td>
                 </tr>
 
                 {/* Dimensions */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     DIMENSIONS &amp; SPECIFICATIONS
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
@@ -1016,7 +968,7 @@ export default function ProductDetail({
 
                 {/* Care */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     MAINTENANCE &amp; CARE
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
@@ -1026,7 +978,7 @@ export default function ProductDetail({
 
                 {/* Brand Placement Mandate */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     MAKER PLACEMENT
                   </th>
                   <td className="p-4 sm:p-5 uppercase font-black text-brand-text">
@@ -1036,11 +988,11 @@ export default function ProductDetail({
 
                 {/* Studio Provenance */}
                 <tr className="hover:bg-brand-text/5">
-                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
+                  <th className="p-4 sm:p-5 uppercase font-black text-brand-accent-ink text-xs w-1/3 border-r-2 border-brand-text bg-brand-text/5">
                     STUDIO PROVENANCE
                   </th>
                   <td className="p-4 sm:p-5 uppercase text-brand-text/90">
-                    Designed, documented, and archived under strict material and ethical standards. Hand-finished in limited batch runs.
+                    Designed, documented, and finished in limited studio batch runs.
                   </td>
                 </tr>
 
@@ -1054,7 +1006,7 @@ export default function ProductDetail({
               <button
                 type="button"
                 onClick={() => setShowSizeGuide(true)}
-                className="inline-flex items-center gap-2 font-mono text-xs font-black uppercase tracking-wider text-brand-text hover:text-brand-accent border-2 border-brand-text bg-brand-surface px-4 py-2 shadow-[2px_2px_0px_#050505] cursor-pointer"
+                className="inline-flex items-center gap-2 font-mono text-xs font-black uppercase tracking-wider text-brand-text hover:text-brand-accent border-2 border-brand-text bg-brand-surface px-4 py-2 shadow-[2px_2px_0px_#000000] cursor-pointer"
               >
                 <Ruler size={14} />
                 <span>EXAMINE DETAILED SIZE CHART &amp; BODY MEASUREMENTS</span>
@@ -1074,10 +1026,7 @@ export default function ProductDetail({
           className="space-y-8 border-t-4 border-brand-text pt-16"
         >
           <div className="border-b-2 border-brand-text pb-4">
-            <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent block">
-              [ SECTION 05 // ACQUISITION PROTOCOL ]
-            </span>
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-mono font-black uppercase tracking-tight mt-1">
+            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-mono font-black uppercase tracking-tight">
               # POSSESSION
             </h2>
             <p className="font-mono text-xs sm:text-sm text-brand-text/80 uppercase mt-2 max-w-2xl leading-relaxed">
@@ -1086,31 +1035,25 @@ export default function ProductDetail({
           </div>
 
           {/* ACQUISITION INTERFACE - DEDICATED LARGE ACQUIRE BUTTON (NO PRICE ON SPECIFICATION PAGE) */}
-          <div className="border-[2.5px] border-brand-text bg-brand-surface p-6 sm:p-10 lg:p-12 shadow-[8px_8px_0px_#050505] space-y-8">
+          <div className="border-[2.5px] border-brand-text bg-brand-surface p-6 sm:p-10 lg:p-12 shadow-[8px_8px_0px_#000000] space-y-8">
             
             {/* Specimen Status Row (NO PRICE) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 border-b-2 border-brand-text pb-6">
               <div>
-                <span className="font-mono text-[9px] font-bold uppercase text-brand-text/60 tracking-wider block">
-                  PHYSICAL ARCHIVE PROTOCOL
-                </span>
-                <div className="text-xl sm:text-3xl font-mono font-black text-brand-text uppercase tracking-tight mt-1">
+                <div className="text-xl sm:text-3xl font-mono font-black text-brand-text uppercase tracking-tight">
                   {product.name}
                 </div>
-                <div className="font-mono text-[10px] text-brand-text/70 uppercase mt-1">
-                  EDITION: {editionLabel} • DIRECT ATELIER CUSTODY
+                <div className="font-mono text-[10px] text-brand-text/75 uppercase mt-1">
+                  EDITION: {editionLabel} • DIRECT STUDIO ORDER
                 </div>
               </div>
 
               {/* Allotment & Batch Status */}
-              <div className="font-mono text-left sm:text-right border-l-2 sm:border-l-0 sm:border-r-2 border-brand-accent pl-4 sm:pl-0 sm:pr-4">
-                <span className="text-[9px] font-bold uppercase text-brand-text/60 tracking-wider block">
-                  BATCH ALLOTMENT STATUS
-                </span>
-                <div className="text-sm sm:text-base font-black uppercase text-brand-accent">
+              <div className="font-mono text-left sm:text-right border-l-2 sm:border-l-0 sm:border-r-2 border-brand-accent-ink pl-4 sm:pl-0 sm:pr-4">
+                <div className="text-sm sm:text-base font-black uppercase text-brand-accent-ink">
                   {!isSoldOut ? "AVAILABLE" : "ALLOTTED // WAITLIST ONLY"}
                 </div>
-                <div className="text-[10px] text-brand-text/70 uppercase">
+                <div className="text-[10px] text-brand-text/75 uppercase">
                   BATCH: {editionLabel}
                 </div>
               </div>
@@ -1122,25 +1065,25 @@ export default function ProductDetail({
                 type="button"
                 onClick={handlePossess}
                 disabled={isSoldOut}
-                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent text-white hover:bg-brand-text border-2 border-brand-text shadow-[6px_6px_0px_#050505] hover:shadow-[8px_8px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group disabled:opacity-45 disabled:cursor-not-allowed"
+                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text border-2 border-brand-text shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <div className="flex flex-col text-left">
-                  <span className="text-[10px] sm:text-xs font-bold text-white/80 uppercase tracking-widest">
+                  <span className="text-[10px] sm:text-xs font-bold text-white/90 uppercase tracking-widest">
                     ARCHIVAL PROTOCOL //
                   </span>
                   <span className="text-base sm:text-2xl font-black text-white uppercase tracking-wider">
-                    {added ? "SECURED TO POSSESSION" : "ACQUIRE SPECIMEN"}
+                    {added ? "SECURED TO POSSESSION" : "ADD TO POSSESSION"}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 bg-brand-text/30 px-4 py-3 border border-white/20 shrink-0 group-hover:bg-brand-accent transition-colors">
+                <div className="flex items-center gap-2.5 bg-brand-text/40 px-4 py-3 border border-white/20 shrink-0 group-hover:bg-brand-accent-ink transition-colors">
                   <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">
-                    {added ? "OPENING LEDGER" : "ADD TO POSSESSION"}
+                    {added ? "OPENING CART" : "ADD TO CART"}
                   </span>
                   <ArrowRight size={22} className="group-hover:translate-x-1 transition-transform text-white" />
                 </div>
               </button>
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-[10px] font-mono uppercase text-brand-text/60">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-[10px] font-mono uppercase text-brand-text/75">
                 <span className="font-bold tracking-wider">
                   [ ORDER DIRECTLY ON WEBSITE // TRACKED IN STUDIO ARCHIVE ]
                 </span>
@@ -1154,7 +1097,7 @@ export default function ProductDetail({
                   }))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-brand-text/70 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold text-brand-text/80 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
                 >
                   <MessageCircle size={12} />
                   <span>Optional: Ask on WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
@@ -1165,31 +1108,31 @@ export default function ProductDetail({
             {/* Shipping & Custody Logistics */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t-2 border-brand-text font-mono text-xs">
               <div className="flex items-start gap-3">
-                <Truck size={18} className="text-brand-accent shrink-0 mt-0.5" />
+                <Truck size={18} className="text-brand-accent-ink shrink-0 mt-0.5" />
                 <div>
                   <div className="font-black uppercase">NATIONWIDE DISPATCH</div>
                   <p className="text-brand-text/75 uppercase text-[10.5px] mt-0.5">
-                    2–4 business days via insured express studio courier across Pakistan.
+                    2–4 business days via tracked domestic courier across Pakistan.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3">
-                <ShieldCheck size={18} className="text-brand-accent shrink-0 mt-0.5" />
+                <ShieldCheck size={18} className="text-brand-accent-ink shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-black uppercase">ARCHIVAL PACKAGING</div>
+                  <div className="font-black uppercase">STUDIO PACKAGING</div>
                   <p className="text-brand-text/75 uppercase text-[10.5px] mt-0.5">
-                    Enclosed in plastic-free unbleached kraft casing with serialized certificate.
+                    Packed in protective kraft studio packaging with order dispatch documentation.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3">
-                <Info size={18} className="text-brand-accent shrink-0 mt-0.5" />
+                <Info size={18} className="text-brand-accent-ink shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-black uppercase">EXCHANGE PRIVILEGE</div>
+                  <div className="font-black uppercase">RETURN &amp; EXCHANGE</div>
                   <p className="text-brand-text/75 uppercase text-[10.5px] mt-0.5">
-                    7-day complimentary size exchange guarantee in pristine condition.
+                    7-day return &amp; size exchange eligibility for unworn items with original tags (see Refund Policy).
                   </p>
                 </div>
               </div>
@@ -1198,7 +1141,7 @@ export default function ProductDetail({
           </div>
         </section>
 
-      </main>
+      </div>
 
       {/* STICKY BOTTOM QUICK-ACQUIRE DOCK (Appears when scrolling deep into the dossier) */}
       {showStickyAcquire && (
@@ -1207,15 +1150,15 @@ export default function ProductDetail({
         >
           <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-black uppercase text-brand-accent hidden sm:inline">
+              <span className="font-mono text-xs font-black uppercase text-brand-accent-ink hidden sm:inline">
                 ARTIFACT / {artifactNumber}
               </span>
               <div>
                 <div className="font-mono text-xs sm:text-sm font-black uppercase truncate max-w-[200px] sm:max-w-xs text-brand-text">
                   {artifactTitle}
                 </div>
-                <div className="font-mono text-[10px] font-bold text-brand-accent uppercase">
-                  {isSoldOut ? "ARCHIVAL ALLOTMENT FILLED" : "POSSESSION PROTOCOL READY"}
+                <div className="font-mono text-[10px] font-bold text-brand-accent-ink uppercase">
+                  {isSoldOut ? "SOLD OUT // ARCHIVAL EDITION" : "AVAILABLE TO ORDER"}
                 </div>
               </div>
             </div>
@@ -1225,9 +1168,9 @@ export default function ProductDetail({
                 <button
                   type="button"
                   onClick={() => scrollToSection("dossier-possession")}
-                  className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-surface text-brand-text hover:bg-brand-accent hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                  className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-surface text-brand-text hover:bg-brand-accent-ink hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                 >
-                  <Bell size={14} className="text-brand-accent" />
+                  <Bell size={14} className="text-brand-accent-ink" />
                   <span>NOTIFY ME // SOLD OUT</span>
                 </button>
               ) : (
@@ -1235,9 +1178,9 @@ export default function ProductDetail({
                   <button
                     type="button"
                     onClick={handlePossess}
-                    className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-accent text-white hover:bg-brand-text border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
+                    className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>{added ? "SECURED TO POSSESSION" : "ACQUIRE SPECIMEN"}</span>
+                    <span>{added ? "ADDED TO CART" : "ADD TO CART"}</span>
                     <ArrowRight size={14} />
                   </button>
                 </>
@@ -1249,11 +1192,17 @@ export default function ProductDetail({
 
       {/* FULLSCREEN ARTIFACT LIGHTBOX */}
       {showFullscreenImage && (
-        <div 
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen product view"
           onClick={() => setShowFullscreenImage(false)}
           className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
         >
-          <div className="relative max-w-5xl max-h-[90vh] border-2 border-white bg-black">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-5xl max-h-[90vh] border-2 border-white bg-black cursor-default"
+          >
             <img 
               src={images[activeImageIndex] || STUDIO_FALLBACK_IMAGE} 
               alt={artifactTitle} 
@@ -1272,6 +1221,7 @@ export default function ProductDetail({
             <button
               type="button"
               onClick={() => setShowFullscreenImage(false)}
+              aria-label="Close fullscreen view"
               className="absolute top-3 right-3 p-2 bg-black text-white hover:bg-white hover:text-black border border-white transition-colors cursor-pointer"
             >
               <X size={18} />
@@ -1292,13 +1242,15 @@ export default function ProductDetail({
 
       {/* DELETE CONFIRMATION MODAL */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-[120] bg-black/70 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
-          <div className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6 text-brand-text font-mono">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-delete-modal-title"
+          className="fixed inset-0 z-[120] bg-black/70 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden"
+        >
+          <div className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-4 sm:space-y-6 text-brand-text font-mono">
             <div className="space-y-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-red-600">
-                [ EXPUNGE ARTIFACT DOSSIER ]
-              </span>
-              <h3 className="text-xl font-black uppercase tracking-tight">CONFIRM EXPULSION</h3>
+              <h3 id="product-delete-modal-title" className="text-xl font-black uppercase tracking-tight">CONFIRM EXPULSION</h3>
               <p className="text-xs uppercase text-brand-text/80 leading-relaxed">
                 Permanently expunge <strong>"{product.name}"</strong> from archive records and studio ledger?
               </p>
@@ -1327,7 +1279,7 @@ export default function ProductDetail({
                     }
                   }
                 }}
-                className="px-5 py-2 text-xs font-black uppercase bg-red-600 hover:bg-red-700 text-white border-2 border-brand-text cursor-pointer transition-colors shadow-[2px_2px_0px_#050505]"
+                className="px-5 py-2 text-xs font-black uppercase bg-[#ff4500] hover:bg-black text-white border-2 border-black cursor-pointer transition-colors shadow-[2px_2px_0px_#000000]"
               >
                 {isDeleting ? "EXPUNGING..." : "CONFIRM PURGE"}
               </button>

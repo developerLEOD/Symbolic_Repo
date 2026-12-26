@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { soundManager } from "../lib/soundEffects";
 
@@ -21,43 +21,33 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
       exit={{ opacity: 0 }}
       className="w-full max-w-none min-h-screen bg-transparent pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
     >
-      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 space-y-14 sm:space-y-20">
+      <div className="editorial-container space-y-14 sm:space-y-20">
         {/* Top Utility Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <motion.button
-            whileHover={{ scale: 1.04, x: -3 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+          <button
+            type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 font-mono text-xs font-black uppercase tracking-widest text-brand-text hover:text-brand-accent transition-colors border-2 border-brand-text bg-brand-surface px-4 py-2 shadow-[2px_2px_0px_#050505] cursor-pointer"
+            className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors border border-brand-text bg-brand-surface-elevated px-4 py-2 cursor-pointer"
           >
-            <ArrowLeft size={14} /> [ RETURN TO HOMEPAGE ]
-          </motion.button>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs font-black uppercase text-brand-accent tracking-widest bg-brand-text text-brand-bg px-2.5 py-1">
-              IDENTITY ARCHIVE // 00
-            </span>
-            <span className="font-mono text-xs uppercase font-bold text-brand-text/60">
-              GENESIS, THE MARK &amp; THE MISSION
-            </span>
-          </div>
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Back to Home</span>
+          </button>
         </div>
 
         {/* Full-Width Horizontal Folio Header */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end border-b-2 border-brand-text pb-10 sm:pb-12">
           <div className="lg:col-span-7 space-y-4">
-            <h1 className="text-4xl sm:text-6xl xl:text-7xl font-mono font-black uppercase text-brand-text leading-[0.92] tracking-tighter">
-              THE MARK OF THE DISTINCT.
+            <h1 className="font-display text-4xl sm:text-6xl xl:text-7xl font-extrabold uppercase text-brand-text leading-[0.94] tracking-[-0.035em]">
+              The Mark of the Distinct.
             </h1>
           </div>
 
-          <div className="lg:col-span-5 space-y-4 border-l-4 border-brand-accent border-y border-r border-brand-text/30 bg-brand-surface/80 backdrop-blur-md p-5 sm:p-6 shadow-[4px_4px_0px_#050505]">
-            <p className="font-mono text-sm sm:text-base normal-case text-brand-text font-medium leading-relaxed">
-              SYMBOLIC is a manifestation of conviction, deliberate possession, and unapologetic identity. Rooted in the mission to establish our Deen through daily presence.
+          <div className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]">
+            <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
+              SYMBOLIC is a manifestation of conviction, deliberate possession, and unapologetic identity&mdash;rooted in the mission to establish our Deen through daily presence.
             </p>
-            <p className="font-mono text-xs sm:text-[13px] normal-case text-brand-text/80 leading-relaxed">
-              Atelier Archive // Under the Let’s Establish Our Deen (LEOD) Mission.
+            <p className="meta-label">
+              Under the Let&rsquo;s Establish Our Deen (LEOD) Mission
             </p>
           </div>
         </section>
@@ -65,38 +55,25 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
         {/* SECTION 1: THE LOGO */}
         <section className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b-2 border-brand-text pb-3">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 bg-brand-accent inline-block shrink-0" />
-              <h2 className="font-mono text-xs sm:text-sm md:text-base font-black uppercase tracking-widest text-brand-text">
-                SECTION 01 // THE LOGO
-              </h2>
-            </div>
-            <span className="self-start sm:self-auto font-mono text-[9px] sm:text-[10px] font-bold bg-brand-surface border border-brand-text px-2.5 py-1 uppercase whitespace-nowrap shadow-[2px_2px_0px_#050505]">
-              EMBLEM DECODED
-            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[-0.015em] text-brand-text">
+              01. The Logo
+            </h2>
+            <span className="meta-label">Emblem Decoded</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             {/* Visual Breakdown Artifact */}
-            <div className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_#050505] flex flex-col justify-between space-y-8">
+            <div className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8">
               <div>
-                <div className="flex items-center justify-between border-b border-brand-text/20 pb-3 mb-6">
-                  <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                    VISUAL SCHEMATIC
-                  </span>
-                  <span className="font-mono text-[10px] bg-brand-text text-brand-bg px-2 py-0.5 font-bold">
-                    RATIO 1:1
-                  </span>
-                </div>
 
                 {/* Logo Display Canvas */}
                 <motion.div
                   whileHover={{ scale: 1.02 }}
                   transition={{ type: "spring", stiffness: 350, damping: 25 }}
-                  className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#050505] hover:shadow-[8px_8px_0px_#050505] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
+                  className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
                 >
                   {/* Official logo */}
-                  <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_#050505] overflow-hidden bg-brand-surface">
+                  <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_#000000] overflow-hidden bg-brand-surface">
                     <img
                       src="/Logo_NoName.webp"
                       alt="SYMBOLIC Logo: A small white circle in an orange square"
@@ -105,7 +82,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                     />
                   </div>
                   {/* Callout tags */}
-                  <div className="mt-4 flex items-center justify-between w-full font-mono text-[9px] text-brand-text/60 uppercase">
+                  <div className="mt-4 flex items-center justify-between w-full font-mono text-[9px] text-brand-text/75 uppercase">
                     <span>[ ORANGE SQUARE ]</span>
                     <span>[ WHITE CIRCLE ]</span>
                   </div>
@@ -115,28 +92,23 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               {/* Blueprint Dimension Specs */}
               <div className="bg-brand-bg border border-brand-text/30 p-4 space-y-2 font-mono text-[10px] uppercase">
                 <div className="flex justify-between border-b border-brand-text/10 pb-1">
-                  <span className="text-brand-text/60">PRIMARY FORM:</span>
+                  <span className="text-brand-text/75">PRIMARY FORM:</span>
                   <span className="font-bold">ORANGE SQUARE (#E04006)</span>
                 </div>
                 <div className="flex justify-between border-b border-brand-text/10 pb-1">
-                  <span className="text-brand-text/60">FOCAL ELEMENT:</span>
+                  <span className="text-brand-text/75">FOCAL ELEMENT:</span>
                   <span className="font-bold">SMALL WHITE CIRCLE (#FFFFFF)</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-brand-text/60">CONSTRUCTION:</span>
-                  <span className="font-bold text-brand-accent">DISCRETE &amp; UNCOMPROMISING</span>
+                  <span className="text-brand-text/75">CONSTRUCTION:</span>
+                  <span className="font-bold text-brand-accent-ink">DISCRETE &amp; UNCOMPROMISING</span>
                 </div>
               </div>
             </div>
 
             {/* Explanatory Narrative for the Logo */}
-            <div className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_#050505] flex flex-col justify-between space-y-8">
+            <div className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8">
               <div className="space-y-6">
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-text text-brand-bg font-mono text-[10px] font-black uppercase tracking-widest border border-brand-text">
-                  <Sparkles size={12} className="text-brand-accent" />
-                  <span>THE PHILOSOPHY OF THE MARK</span>
-                </div>
-
                 <h3 className="text-2xl sm:text-3xl xl:text-4xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
                   &ldquo;THE LOGO REPRESENTS SOCIETY THROUGH ORANGE, WHICH SYMBOLIZES CONSUMERISM AND CONFORMITY, WHILE THE WHITE CIRCLE REPRESENTS THE SYMBOLIC MUSLIM WHO, DESPITE EXISTING WITHIN IT, REMAINS UNAPOLOGETICALLY DISTINCT.&rdquo;
                 </h3>
@@ -159,19 +131,19 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
               {/* Key Observations */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-brand-text/20 font-mono">
-                <div className="p-4 bg-brand-bg border border-brand-text">
-                  <span className="text-brand-accent text-[10px] font-black uppercase block mb-1">
-                    01 // VISUAL CONTRAST
+                <div className="p-4 bg-brand-bg border border-brand-text/30">
+                  <span className="text-brand-accent-ink font-mono text-[11px] font-semibold uppercase block mb-1.5">
+                    01 &middot; Visual Contrast
                   </span>
-                  <p className="text-[11px] sm:text-xs normal-case text-brand-text/80 leading-relaxed">
+                  <p className="font-sans text-xs sm:text-sm text-brand-text/80 leading-relaxed">
                     Unapologetic contrast against the surrounding plane. Recognizable from distance, enduring in presence.
                   </p>
                 </div>
-                <div className="p-4 bg-brand-bg border border-brand-text">
-                  <span className="text-brand-accent text-[10px] font-black uppercase block mb-1">
-                    02 // UNCOMPROMISED CHARACTER
+                <div className="p-4 bg-brand-bg border border-brand-text/30">
+                  <span className="text-brand-accent-ink font-mono text-[11px] font-semibold uppercase block mb-1.5">
+                    02 &middot; Uncompromised Character
                   </span>
-                  <p className="text-[11px] sm:text-xs normal-case text-brand-text/80 leading-relaxed">
+                  <p className="font-sans text-xs sm:text-sm text-brand-text/80 leading-relaxed">
                     The white dot holds its form without fading or warping, symbolizing steadfast adherence to core values.
                   </p>
                 </div>
@@ -183,19 +155,14 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
         {/* SECTION 2: THE BACKGROUND & ROOTS */}
         <section className="space-y-6 sm:space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b-2 border-brand-text pb-3">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 bg-brand-accent inline-block shrink-0" />
-              <h2 className="font-mono text-xs sm:text-sm md:text-base font-black uppercase tracking-widest text-brand-text">
-                SECTION 02 // BACKGROUND &amp; ORIGIN
-              </h2>
-            </div>
-            <span className="self-start sm:self-auto font-mono text-[9px] sm:text-[10px] font-bold bg-brand-surface border border-brand-text px-2.5 py-1 uppercase whitespace-nowrap shadow-[2px_2px_0px_#050505]">
-              ATELIER ARCHIVE // MISSION LEOD
-            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[-0.015em] text-brand-text">
+              02. Background &amp; Origin
+            </h2>
+            <span className="meta-label">Mission LEOD</span>
           </div>
 
           {/* Main Card with Diamond Specimen on Top-Right Corner */}
-          <div className="relative mt-8 sm:mt-12 md:mt-14 bg-brand-surface border-2 border-brand-text p-6 sm:p-10 lg:p-12 shadow-[6px_6px_0px_#050505] space-y-8 sm:space-y-10">
+          <div className="relative mt-8 sm:mt-12 md:mt-14 bg-brand-surface border-2 border-brand-text p-6 sm:p-10 lg:p-12 shadow-[6px_6px_0px_#000000] space-y-8 sm:space-y-10">
             {/* Overlapping Corner Specimen: 90-degree rotated square containing owner portrait */}
             <div
               className="absolute -top-8 -right-3 sm:-top-12 sm:-right-5 md:-top-14 md:-right-6 z-20 group"
@@ -205,7 +172,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               <div
                 onMouseEnter={() => soundManager.playHover()}
                 onClick={() => soundManager.playClick()}
-                className="relative w-26 h-26 sm:w-36 sm:h-36 md:w-44 md:h-44 bg-white group-hover:bg-brand-accent hover:bg-brand-accent border-2 sm:border-3 md:border-4 border-brand-text shadow-[5px_5px_0px_#050505] sm:shadow-[7px_7px_0px_#050505] rotate-45 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:shadow-[8px_8px_0px_#050505] cursor-pointer"
+                className="relative w-26 h-26 sm:w-36 sm:h-36 md:w-44 md:h-44 bg-white group-hover:bg-brand-accent hover:bg-brand-accent border-2 sm:border-3 md:border-4 border-brand-text shadow-[5px_5px_0px_#000000] sm:shadow-[7px_7px_0px_#000000] rotate-45 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:shadow-[8px_8px_0px_#000000] cursor-pointer"
               >
                 {/* Counter-rotated image container so the owner picture remains upright and balanced */}
                 <div className="-rotate-45 w-[145%] h-[145%] flex items-center justify-center overflow-hidden">
@@ -219,25 +186,13 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </div>
 
               {/* Overlapping Brutalist Identifier Tag */}
-              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 sm:-bottom-3.5 md:-bottom-4 bg-brand-text text-brand-bg px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-mono text-[8px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#050505] sm:shadow-[3px_3px_0px_#050505] border border-brand-surface whitespace-nowrap z-30">
+              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 sm:-bottom-3.5 md:-bottom-4 bg-brand-text text-brand-bg px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-mono text-[8px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000000] sm:shadow-[3px_3px_0px_#000000] border border-brand-surface whitespace-nowrap z-30">
                 [ ARCHITECT // OWNER ]
               </div>
             </div>
 
-            {/* Card Badges: Padded on the right so the enlarged corner diamond never overlaps the badges */}
-            <div className="pr-28 sm:pr-40 md:pr-56">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="px-3 py-1 bg-brand-accent text-white font-mono text-xs font-black uppercase tracking-widest border border-brand-text shadow-[2px_2px_0px_#050505]">
-                  FOUNDATIONAL ROOTS
-                </span>
-                <span className="flex items-center gap-1.5 font-mono text-xs font-bold text-brand-text uppercase bg-brand-bg px-2.5 py-1 border border-brand-text/30 shadow-[1px_1px_0px_#050505]">
-                  <ShieldCheck size={14} className="text-brand-accent shrink-0" /> ATELIER ARCHIVE
-                </span>
-              </div>
-              <div className="font-mono text-[10px] uppercase font-bold text-brand-text/60 tracking-wider mt-2">
-                SOVEREIGN INITIATIVE // EST. DEEN MISSION
-              </div>
-            </div>
+            {/* Spacing reserve so corner diamond never overlaps headline */}
+            <div className="pr-28 sm:pr-40 md:pr-56 min-h-8" />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
               <div className="lg:col-span-7 space-y-6">
@@ -246,7 +201,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 </h3>
 
                 <div className="font-mono text-xs sm:text-sm normal-case grid grid-cols-1 md:grid-cols-2 gap-4 text-brand-text/90 leading-relaxed">
-                  <p className="font-bold text-brand-accent">
+                  <p className="font-bold text-brand-accent-ink">
                     Symbolic is owned by a Muslim who initiated this brand as a sub-project under the Let’s Establish Our Deen (LEOD) mission.
                   </p>
                   <p>
@@ -263,30 +218,24 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
               <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
                 {/* LEOD Mission Spec Card */}
-                <div className="bg-brand-bg border-2 border-brand-text p-6 shadow-[4px_4px_0px_#050505] space-y-4">
-                  <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                    <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-                      MISSION SPECIFICATION
-                    </span>
-                    <ShieldCheck size={14} className="text-brand-accent" />
-                  </div>
+                <div className="bg-brand-bg border-2 border-brand-text p-6 shadow-[4px_4px_0px_#000000] space-y-4">
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-[11px] uppercase">
                     <div>
-                      <span className="text-brand-text/60 block text-[9px]">PARENT INITIATIVE</span>
+                      <span className="text-brand-text/75 block text-[9px]">PARENT INITIATIVE</span>
                       <span className="font-black text-brand-text text-xs">LET’S ESTABLISH OUR DEEN (LEOD)</span>
                     </div>
                     <div>
-                      <span className="text-brand-text/60 block text-[9px]">ORIGIN ARCHIVE</span>
+                      <span className="text-brand-text/75 block text-[9px]">ORIGIN ARCHIVE</span>
                       <span className="font-bold text-brand-text">ATELIER REGISTRY</span>
                     </div>
                     <div>
-                      <span className="text-brand-text/60 block text-[9px]">CORE DIRECTIVE</span>
+                      <span className="text-brand-text/75 block text-[9px]">CORE DIRECTIVE</span>
                       <span className="font-bold text-brand-text">DEEN-CONSCIOUS DAILY POSSESSIONS</span>
                     </div>
                     <div>
-                      <span className="text-brand-text/60 block text-[9px]">MANUFACTURING MANDATE</span>
-                      <span className="font-bold text-brand-accent">HEAVYWEIGHT // ZERO CORPORATE BILLBOARDING</span>
+                      <span className="text-brand-text/75 block text-[9px]">MANUFACTURING MANDATE</span>
+                      <span className="font-bold text-brand-accent-ink">HEAVYWEIGHT // ZERO CORPORATE BILLBOARDING</span>
                     </div>
                   </div>
                 </div>
@@ -307,11 +256,8 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               <motion.div
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
-                <span className="text-[10px] font-black text-brand-accent tracking-widest uppercase">
-                  PILLAR 01 // IDENTITY
-                </span>
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   DISTINCT APPEARANCE
                 </h4>
@@ -323,11 +269,8 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               <motion.div
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
-                <span className="text-[10px] font-black text-brand-accent tracking-widest uppercase">
-                  PILLAR 02 // INTENTIONALITY
-                </span>
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   NO BILLBOARD STATUS
                 </h4>
@@ -339,11 +282,8 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               <motion.div
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
-                <span className="text-[10px] font-black text-brand-accent tracking-widest uppercase">
-                  PILLAR 03 // MISSION
-                </span>
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   ESTABLISHING OUR DEEN
                 </h4>
@@ -356,11 +296,8 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
         </section>
 
         {/* Action Navigation Footer */}
-        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_#050505] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="space-y-1">
-            <span className="font-mono text-[10px] font-black uppercase tracking-widest text-brand-accent">
-              EXPLORE THE ARCHIVES
-            </span>
+        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div>
             <h3 className="font-mono text-2xl sm:text-3xl font-black uppercase text-brand-text">
               EXPERIENCE THE PHYSICAL ARTIFACTS
             </h3>

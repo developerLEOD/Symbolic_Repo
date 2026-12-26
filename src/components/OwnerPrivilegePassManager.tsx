@@ -136,23 +136,23 @@ const LIFECYCLE_BADGE: Record<
 > = {
   active: {
     label: "ACTIVE",
-    className: "bg-emerald-100 text-emerald-900 border-emerald-700",
+    className: "bg-white text-black border-black",
   },
   paused: {
     label: "PAUSED",
-    className: "bg-neutral-200 text-neutral-800 border-neutral-500",
+    className: "bg-white text-black border-black",
   },
   scheduled: {
     label: "SCHEDULED",
-    className: "bg-sky-100 text-sky-900 border-sky-700",
+    className: "bg-white text-black border-black",
   },
   expired: {
     label: "EXPIRED",
-    className: "bg-amber-100 text-amber-900 border-amber-700",
+    className: "bg-white text-[#ff4500] border-[#ff4500]",
   },
   exhausted: {
     label: "LIMIT MET",
-    className: "bg-red-100 text-red-900 border-red-700",
+    className: "bg-white text-[#ff4500] border-[#ff4500]",
   },
 };
 
@@ -546,12 +546,8 @@ export default function OwnerPrivilegePassManager({
   return (
     <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 space-y-6">
       {/* Header Bar */}
-      <div className="bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#000000] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[10px] font-mono font-black uppercase tracking-[0.22em] text-brand-accent">
-            <KeyRound size={13} />
-            <span>SYMBOLIC ARCHIVE // STUDIO CLEARANCE</span>
-          </div>
           <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-brand-text">
             PRIVILEGE PASS REGISTRY
           </h2>
@@ -563,7 +559,7 @@ export default function OwnerPrivilegePassManager({
           <button
             type="button"
             onClick={startNewPass}
-            className="px-3.5 py-2 bg-brand-accent text-white border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-3.5 py-2 bg-brand-accent text-white border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Plus size={13} />
             <span>ISSUE PASS</span>
@@ -572,7 +568,7 @@ export default function OwnerPrivilegePassManager({
             type="button"
             onClick={() => loadPasses(true)}
             disabled={syncing}
-            className="px-3 py-2 bg-white text-brand-text border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+            className="px-3 py-2 bg-white text-brand-text border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
           >
             <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
             <span>{syncing ? "SYNCING..." : "SYNC"}</span>
@@ -580,7 +576,7 @@ export default function OwnerPrivilegePassManager({
           <button
             type="button"
             onClick={handleCopyJson}
-            className="px-3 py-2 bg-white text-brand-text border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-3 py-2 bg-white text-brand-text border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             {copiedJson ? <Check size={12} /> : <Copy size={12} />}
             <span>{copiedJson ? "COPIED" : "COPY JSON"}</span>
@@ -590,7 +586,7 @@ export default function OwnerPrivilegePassManager({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] p-3.5 sm:p-4">
+        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4">
           <div className="text-[9px] font-mono font-black uppercase tracking-widest text-brand-text/60">
             TOTAL PASSES
           </div>
@@ -598,15 +594,15 @@ export default function OwnerPrivilegePassManager({
             {stats.total}
           </div>
         </div>
-        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] p-3.5 sm:p-4">
-          <div className="text-[9px] font-mono font-black uppercase tracking-widest text-emerald-700">
+        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4">
+          <div className="text-[9px] font-mono font-black uppercase tracking-widest text-black">
             ACTIVE LIVE
           </div>
-          <div className="text-2xl sm:text-3xl font-mono font-black text-emerald-700 mt-1">
+          <div className="text-2xl sm:text-3xl font-mono font-black text-black mt-1">
             {stats.active}
           </div>
         </div>
-        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] p-3.5 sm:p-4">
+        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4">
           <div className="text-[9px] font-mono font-black uppercase tracking-widest text-brand-accent">
             TOTAL REDEMPTIONS
           </div>
@@ -614,7 +610,7 @@ export default function OwnerPrivilegePassManager({
             {stats.totalRedemptions}
           </div>
         </div>
-        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] p-3.5 sm:p-4">
+        <div className="bg-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4">
           <div className="text-[9px] font-mono font-black uppercase tracking-widest text-brand-text/60">
             PAUSED / ENDED
           </div>
@@ -645,7 +641,7 @@ export default function OwnerPrivilegePassManager({
                   onClick={() => setFilterTab(tab.id)}
                   className={`px-2.5 py-1.5 text-[10px] font-mono font-black uppercase tracking-wider border transition-all cursor-pointer ${
                     filterTab === tab.id
-                      ? "bg-brand-text text-white border-brand-text shadow-[1px_1px_0px_#050505]"
+                      ? "bg-brand-text text-white border-brand-text shadow-[1px_1px_0px_#000000]"
                       : "bg-white text-brand-text/75 border-brand-text/25 hover:border-brand-text"
                   }`}
                 >
@@ -706,8 +702,8 @@ export default function OwnerPrivilegePassManager({
                     key={pass.code}
                     className={`bg-white border-2 transition-all p-4 space-y-3 ${
                       isEditing
-                        ? "border-brand-accent shadow-[4px_4px_0px_#ff5500]"
-                        : "border-brand-text shadow-[3px_3px_0px_#050505]"
+                        ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
+                        : "border-brand-text shadow-[3px_3px_0px_#000000]"
                     }`}
                   >
                     {/* Top Row: Code + Status + Benefit */}
@@ -781,13 +777,13 @@ export default function OwnerPrivilegePassManager({
                       <span className="inline-flex items-center gap-1">
                         <Layers size={10} />
                         {pass.stackableWithReferral ? (
-                          <strong className="text-emerald-700">STACKABLE W/ REFERRAL</strong>
+                          <strong className="text-black">STACKABLE W/ REFERRAL</strong>
                         ) : (
                           <span>NON-STACKABLE</span>
                         )}
                       </span>
                       {pass.freeShipping && (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                        <span className="inline-flex items-center gap-1 text-black font-bold">
                           <Truck size={10} />
                           FREE DISPATCH
                         </span>
@@ -814,7 +810,7 @@ export default function OwnerPrivilegePassManager({
                           <div className="w-24 h-1.5 bg-brand-text/10 border border-brand-text/20 overflow-hidden">
                             <div
                               className={`h-full ${
-                                usagePct >= 100 ? "bg-red-600" : "bg-brand-accent"
+                                usagePct >= 100 ? "bg-[#ff4500]" : "bg-brand-accent"
                               }`}
                               style={{ width: `${usagePct}%` }}
                             />
@@ -824,14 +820,14 @@ export default function OwnerPrivilegePassManager({
 
                       {isConfirmingDelete ? (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[9px] font-mono font-black uppercase text-red-700">
+                          <span className="text-[9px] font-mono font-black uppercase text-[#ff4500]">
                             DELETE PASS?
                           </span>
                           <button
                             type="button"
                             onClick={() => handleDeletePass(pass.code)}
                             disabled={isDeleting}
-                            className="px-2.5 py-1 bg-red-600 text-white border border-red-800 text-[9px] font-mono font-black uppercase cursor-pointer disabled:opacity-50"
+                            className="px-2.5 py-1 bg-[#ff4500] text-white border border-[#ff4500] text-[9px] font-mono font-black uppercase cursor-pointer disabled:opacity-50"
                           >
                             {isDeleting ? "DELETING..." : "CONFIRM"}
                           </button>
@@ -851,8 +847,8 @@ export default function OwnerPrivilegePassManager({
                             disabled={isToggling}
                             className={`px-2.5 py-1 border text-[9px] font-mono font-black uppercase tracking-wider flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors ${
                               pass.isActive
-                                ? "bg-amber-50 text-amber-900 border-amber-600 hover:bg-amber-600 hover:text-white"
-                                : "bg-emerald-50 text-emerald-900 border-emerald-700 hover:bg-emerald-700 hover:text-white"
+                                ? "bg-white text-[#ff4500] border-[#ff4500] hover:bg-[#ff4500] hover:text-white"
+                                : "bg-white text-black border-black hover:bg-black hover:text-white"
                             }`}
                           >
                             <Power size={10} />
@@ -879,7 +875,7 @@ export default function OwnerPrivilegePassManager({
                             type="button"
                             onClick={() => setConfirmDeleteCode(pass.code)}
                             title="Delete pass"
-                            className="px-2 py-1 bg-red-50 text-red-700 border border-red-300 hover:bg-red-600 hover:text-white hover:border-red-700 text-[9px] font-mono font-black uppercase flex items-center gap-1 cursor-pointer transition-colors"
+                            className="px-2 py-1 bg-white text-[#ff4500] border border-[#ff4500] hover:bg-[#ff4500] hover:text-white hover:border-[#ff4500] text-[9px] font-mono font-black uppercase flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <Trash2 size={10} />
                           </button>
@@ -897,7 +893,7 @@ export default function OwnerPrivilegePassManager({
         <div ref={editorRef} className="xl:col-span-5 xl:sticky xl:top-20">
           <form
             onSubmit={handleSavePass}
-            className="bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] p-4 sm:p-5 space-y-4"
+            className="bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#000000] p-4 sm:p-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b-2 border-brand-text pb-3">
               <div>
@@ -1023,7 +1019,7 @@ export default function OwnerPrivilegePassManager({
                   }
                   className={`py-2 px-3 border-2 text-[10px] font-mono font-black uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                     form.discountType === "percentage"
-                      ? "bg-brand-text text-white border-brand-text shadow-[2px_2px_0px_#ff5500]"
+                      ? "bg-brand-text text-white border-brand-text shadow-[2px_2px_0px_#ff4500]"
                       : "bg-white text-brand-text border-brand-text/40 hover:border-brand-text"
                   }`}
                 >
@@ -1041,7 +1037,7 @@ export default function OwnerPrivilegePassManager({
                   }
                   className={`py-2 px-3 border-2 text-[10px] font-mono font-black uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                     form.discountType === "fixed"
-                      ? "bg-brand-text text-white border-brand-text shadow-[2px_2px_0px_#ff5500]"
+                      ? "bg-brand-text text-white border-brand-text shadow-[2px_2px_0px_#ff4500]"
                       : "bg-white text-brand-text border-brand-text/40 hover:border-brand-text"
                   }`}
                 >
@@ -1225,7 +1221,7 @@ export default function OwnerPrivilegePassManager({
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, isActive: e.target.checked }))
                   }
-                  className="accent-[#ff5500] w-3.5 h-3.5"
+                  className="accent-[#ff4500] w-3.5 h-3.5"
                 />
                 <span>PASS ACTIVE (REDEEMABLE AT CHECKOUT)</span>
               </label>
@@ -1236,7 +1232,7 @@ export default function OwnerPrivilegePassManager({
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, freeShipping: e.target.checked }))
                   }
-                  className="accent-[#ff5500] w-3.5 h-3.5"
+                  className="accent-[#ff4500] w-3.5 h-3.5"
                 />
                 <span>GRANT COMPLIMENTARY DISPATCH (FREE SHIPPING)</span>
               </label>
@@ -1250,7 +1246,7 @@ export default function OwnerPrivilegePassManager({
                       stackableWithReferral: e.target.checked,
                     }))
                   }
-                  className="accent-[#ff5500] w-3.5 h-3.5"
+                  className="accent-[#ff4500] w-3.5 h-3.5"
                 />
                 <span>ALLOW STACKING WITH REFERRAL CODES</span>
               </label>
@@ -1274,9 +1270,9 @@ export default function OwnerPrivilegePassManager({
             </div>
 
             {/* Live Valuation Simulator */}
-            <div className="bg-neutral-900 text-white border-2 border-brand-text p-3 space-y-2">
+            <div className="bg-black text-white border-2 border-brand-text p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#ff7733]">
+                <span className="flex items-center gap-1.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#ff4500]">
                   <Calculator size={11} />
                   <span>LIVE ORDER PREVIEW</span>
                 </span>
@@ -1288,26 +1284,26 @@ export default function OwnerPrivilegePassManager({
                     step="500"
                     value={simSubtotal}
                     onChange={(e) => setSimSubtotal(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-20 bg-neutral-800 border border-white/25 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white text-right focus:outline-none focus:border-[#ff5500]"
+                    className="w-20 bg-black border border-white/25 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white text-right focus:outline-none focus:border-[#ff4500]"
                   />
                 </div>
               </div>
               {!simPreview.meetsMin ? (
-                <div className="text-[10px] font-mono text-amber-300">
+                <div className="text-[10px] font-mono text-[#ff4500]">
                   Below minimum order (Rs. {simPreview.min.toLocaleString()} PKR).
                 </div>
               ) : (
                 <div className="grid grid-cols-3 gap-2 text-[10px] font-mono pt-1 border-t border-white/15">
                   <div>
                     <div className="text-white/50 text-[8px]">DISCOUNT</div>
-                    <div className="font-black text-[#ff7733]">
+                    <div className="font-black text-[#ff4500]">
                       -Rs. {simPreview.discount.toLocaleString()}
                       {simPreview.wasCapped ? " (CAP)" : ""}
                     </div>
                   </div>
                   <div>
                     <div className="text-white/50 text-[8px]">DISPATCH</div>
-                    <div className="font-bold text-emerald-300">
+                    <div className="font-bold text-[#ff4500]">
                       {simPreview.freeShip ? "FREE" : `Rs. ${simPreview.shipping}`}
                     </div>
                   </div>
@@ -1322,8 +1318,8 @@ export default function OwnerPrivilegePassManager({
             </div>
 
             {formError && (
-              <div className="p-2.5 bg-red-50 border border-red-600 text-red-800 text-[10px] font-mono font-bold flex items-start gap-2">
-                <AlertCircle size={13} className="shrink-0 mt-0.5 text-red-600" />
+              <div className="p-2.5 bg-white border border-[#ff4500] text-[#ff4500] text-[10px] font-mono font-bold flex items-start gap-2">
+                <AlertCircle size={13} className="shrink-0 mt-0.5 text-[#ff4500]" />
                 <span>{formError}</span>
               </div>
             )}
@@ -1331,7 +1327,7 @@ export default function OwnerPrivilegePassManager({
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-3 bg-brand-accent hover:bg-brand-text text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] text-xs font-mono font-black uppercase tracking-[0.16em] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+              className="w-full py-3 bg-brand-accent hover:bg-brand-text text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] text-xs font-mono font-black uppercase tracking-[0.16em] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
             >
               {saving ? (
                 <>

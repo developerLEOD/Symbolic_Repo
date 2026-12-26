@@ -226,6 +226,24 @@ export default function Breadcrumbs({
       return items;
     }
 
+    // 6. Legal & Compliance routes
+    if (pathname === "/privacy-policy") {
+      items.push({ label: "PRIVACY POLICY", shortLabel: "PRIVACY", path: "/privacy-policy", isCurrent: true });
+      return items;
+    }
+    if (pathname === "/terms-and-conditions") {
+      items.push({ label: "TERMS & CONDITIONS", shortLabel: "TERMS", path: "/terms-and-conditions", isCurrent: true });
+      return items;
+    }
+    if (pathname === "/cookie-policy") {
+      items.push({ label: "COOKIE POLICY", shortLabel: "COOKIES", path: "/cookie-policy", isCurrent: true });
+      return items;
+    }
+    if (pathname === "/refund-policy") {
+      items.push({ label: "REFUND & RETURNS", shortLabel: "REFUND", path: "/refund-policy", isCurrent: true });
+      return items;
+    }
+
     // 6. Generic fallback
     const pathSegments = pathname.split("/").filter(Boolean);
     let accumulatedPath = "";
@@ -304,103 +322,100 @@ export default function Breadcrumbs({
       } ${className}`}
     >
       <div className="relative">
-        {/* Equal 1:1 Square Brutalist Block Anchored Right in the Extreme Bottom-Left Corner */}
+        {/* Compact Bottom-Left Navigation Trail Anchor */}
         <button
           type="button"
           onClick={() => {
             soundManager.playHover(0.02);
             setIsOpen((prev) => !prev);
           }}
-          className={`origin-bottom-left transition-all duration-200 ease-out flex flex-col items-center justify-between p-1.5 bg-brand-surface border-t-2 border-r-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:shadow-[5px_5px_0px_#050505] cursor-pointer group hover:bg-brand-bg active:scale-95 ${
+          className={`origin-bottom-left transition-all duration-150 flex flex-col items-center justify-between p-2 bg-brand-surface-elevated border-t-2 border-r-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] cursor-pointer group hover:bg-brand-bg ${
             isOpen
-              ? "w-14 h-14 sm:w-16 sm:h-16 bg-brand-bg shadow-[5px_5px_0px_#050505] ring-1 ring-brand-text"
-              : "w-11 h-11 sm:w-12 sm:h-12 hover:w-14 hover:h-14 sm:hover:w-16 sm:hover:h-16"
+              ? "w-14 h-14 sm:w-16 sm:h-16 bg-brand-bg"
+              : "w-12 h-12 sm:w-14 sm:h-14"
           }`}
-          title="Tactical Location Matrix [Hover/Click to Expand]"
+          title="Page Trail"
           aria-expanded={isOpen}
+          aria-label="Toggle page trail navigation"
         >
-          {/* Top Row: Mini Live Indicator Dot + Depth Level Index */}
-          <div className="w-full flex items-center justify-between pointer-events-none transition-all duration-200">
-            <span
-              className={`transition-all duration-200 border border-brand-text ${
-                isOpen || "group-hover:scale-125" ? "w-2 h-2" : "w-1.5 h-1.5"
-              } ${
-                isOpen ? "bg-[#ff4500] animate-pulse" : "bg-[#ff4500]"
-              }`}
-            />
-            <span className="text-[7.5px] group-hover:text-[8.5px] font-black tracking-tight text-brand-text/60 transition-all duration-200">
+          <div className="w-full flex items-center justify-between pointer-events-none">
+            <span className="w-2 h-2 bg-brand-accent-ink" />
+            <span className="text-[10px] font-mono font-semibold text-brand-text/80 tabular-nums">
               0{breadcrumbs.length}
             </span>
           </div>
 
-          {/* Center: Truncated Tactical Node / Code */}
-          <span className="text-[8px] sm:text-[8.5px] group-hover:text-[9.5px] sm:group-hover:text-[10px] font-black tracking-wider text-brand-text uppercase truncate max-w-full text-center leading-none transition-all duration-200">
+          <span className="text-[10px] font-sans font-bold tracking-[0.06em] text-brand-text uppercase truncate max-w-full text-center leading-none">
             {currentCrumb?.shortLabel?.slice(0, 5) || currentCrumb?.code?.slice(0, 5) || currentCrumb?.label.slice(0, 5)}
           </span>
 
-          {/* Bottom Row: Micro Grid Icon / Navigation Compass Marker */}
-          <div className="w-full flex items-center justify-between text-[6.5px] group-hover:text-[7.5px] text-brand-text/40 font-black pointer-events-none transition-all duration-200">
-            <span>LOC</span>
-            <Compass size={9} className={`transition-transform duration-300 text-brand-text/60 group-hover:text-brand-text group-hover:scale-110 ${isOpen ? "rotate-180 text-[#ff4500]" : ""}`} />
+          <div className="w-full flex items-center justify-center pointer-events-none">
+            <Compass
+              size={11}
+              aria-hidden="true"
+              className={`transition-transform duration-200 text-brand-text/75 group-hover:text-brand-text ${
+                isOpen ? "rotate-180 text-brand-accent-ink" : ""
+              }`}
+            />
           </div>
         </button>
 
-        {/* Upward + Right Diagonal Popout Hierarchy Drawer */}
+        {/* Popout Trail Drawer */}
         <AnimatePresence>
           {isOpen && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 6, x: -6 }}
-              animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 6, x: -6 }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
-              className="absolute left-0 bottom-full mb-1.5 w-[230px] sm:w-[270px] bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] p-2.5 z-50 pointer-events-auto"
+              initial={{ opacity: 0, scale: 0.96, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={{ duration: 0.15, ease: "easeOut" }}
+              className="absolute left-0 bottom-full mb-2 w-[260px] sm:w-[290px] bg-brand-surface-elevated border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] p-3 z-50 pointer-events-auto"
             >
-              {/* Header Plate */}
-              <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-brand-text text-[7.5px] font-black uppercase tracking-widest text-brand-text">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-brand-border text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-brand-text">
                 <div className="flex items-center gap-1.5">
-                  <Compass size={10} className="text-[#ff4500]" />
-                  <span>TRAIL // DEPTH 0{breadcrumbs.length}</span>
+                  <Compass size={12} aria-hidden="true" className="text-brand-accent-ink" />
+                  <span>Location Trail</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-0.5 hover:bg-brand-text hover:text-brand-bg border border-transparent hover:border-brand-text transition-colors"
+                  aria-label="Close breadcrumb trail"
+                  className="p-1 hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer"
                 >
-                  <X size={9} />
+                  <X size={12} aria-hidden="true" />
                 </button>
               </div>
 
-              {/* Vertical Stepper List */}
-              <div className="space-y-1 py-0.5 max-h-[220px] overflow-y-auto hide-scrollbar">
+              <div className="space-y-1.5 py-0.5 max-h-[240px] overflow-y-auto hide-scrollbar">
                 {breadcrumbs.map((crumb, idx) => {
                   const isCurrent = idx === breadcrumbs.length - 1;
-                  const stepNum = String(idx).padStart(2, "0");
+                  const stepNum = String(idx + 1).padStart(2, "0");
 
                   return (
-                    <div key={`${crumb.path}-${idx}`} className="relative flex items-center gap-1.5 group">
-                      <span className="text-[7px] font-mono font-bold text-brand-text/50 shrink-0 w-4">
-                        [{stepNum}]
+                    <div key={`${crumb.path}-${idx}`} className="relative flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-medium text-brand-text/70 shrink-0 w-5 tabular-nums">
+                        {stepNum}
                       </span>
 
                       {isCurrent ? (
-                        <div className="flex-1 flex items-center justify-between px-2 py-1 bg-brand-bg text-brand-text font-black border border-brand-text shadow-[1.5px_1.5px_0px_#050505]">
-                          <span className="text-[8.5px] tracking-wide truncate">{crumb.label}</span>
-                          <span className="text-[6.5px] bg-[#ff4500] text-brand-surface font-black px-1 py-0.2 shrink-0 ml-1">
-                            ACTIVE
+                        <div className="flex-1 flex items-center justify-between px-2.5 py-1.5 bg-brand-surface text-brand-text font-semibold border border-brand-text">
+                          <span className="text-[11px] font-sans tracking-wide truncate">{crumb.label.replace(/\s*\/\/\s*/g, " · ")}</span>
+                          <span className="text-[10px] font-mono bg-brand-accent-ink text-white font-semibold px-1.5 py-0.5 shrink-0 ml-2 uppercase">
+                            Now
                           </span>
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleNavigate(crumb.path)}
-                          className="flex-1 flex items-center justify-between px-2 py-1 bg-brand-surface hover:bg-brand-bg text-brand-text border border-brand-text/50 hover:border-brand-text hover:shadow-[1.5px_1.5px_0px_#050505] transition-all text-left font-bold cursor-pointer group-hover:translate-x-0.5"
+                          className="flex-1 flex items-center justify-between px-2.5 py-1.5 bg-brand-bg hover:bg-brand-surface text-brand-text border border-brand-border hover:border-brand-text transition-colors text-left font-medium cursor-pointer"
                         >
-                          <span className="text-[8.5px] tracking-wide text-brand-text/80 group-hover:text-brand-text truncate">
-                            {crumb.label}
+                          <span className="text-[11px] font-sans tracking-wide truncate">
+                            {crumb.label.replace(/\s*\/\/\s*/g, " · ")}
                           </span>
                           <ChevronRight
-                            size={10}
-                            className="stroke-[2.5] text-brand-text/40 group-hover:text-brand-text shrink-0 ml-1"
+                            size={12}
+                            aria-hidden="true"
+                            className="text-brand-text/70 shrink-0 ml-2"
                           />
                         </button>
                       )}
@@ -409,31 +424,30 @@ export default function Breadcrumbs({
                 })}
               </div>
 
-              {/* Quick Jump Action Bar */}
-              <div className="mt-2 pt-1.5 border-t border-brand-text/30 flex items-center justify-between text-[7.5px] font-bold text-brand-text/60">
+              <div className="mt-2.5 pt-2 border-t border-brand-border flex items-center justify-between text-[11px] font-sans font-semibold">
                 {previousLevel ? (
                   <button
                     type="button"
                     onClick={() => handleNavigate(previousLevel.path)}
-                    className="flex items-center gap-1 px-1.5 py-0.5 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-brand-text uppercase transition-colors"
-                    title={`Ascend to ${previousLevel.label}`}
+                    className="inline-flex items-center gap-1 px-2 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text text-brand-text uppercase transition-colors cursor-pointer"
+                    title={`Go to ${previousLevel.label}`}
                   >
-                    <ArrowUpLeft size={8} />
-                    <span>[UP // STEP]</span>
+                    <ArrowUpLeft size={12} aria-hidden="true" />
+                    <span>Up one level</span>
                   </button>
                 ) : (
-                  <span className="flex items-center gap-1">
-                    <MapPin size={8} className="text-[#ff4500]" />
-                    <span>SYSTEM ROOT</span>
+                  <span className="inline-flex items-center gap-1 text-brand-text/75">
+                    <MapPin size={12} aria-hidden="true" className="text-brand-accent-ink" />
+                    <span>Homepage</span>
                   </span>
                 )}
 
                 <button
                   type="button"
                   onClick={() => handleNavigate("/")}
-                  className="px-1.5 py-0.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black uppercase text-brand-text text-[7px] transition-colors"
+                  className="px-2 py-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text uppercase text-brand-text transition-colors cursor-pointer"
                 >
-                  ROOT [//]
+                  Home
                 </button>
               </div>
             </motion.div>

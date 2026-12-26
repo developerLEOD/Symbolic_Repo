@@ -7,6 +7,7 @@ import { fetchProductVariantsCached, STUDIO_FALLBACK_IMAGE } from "../lib/produc
 import { calculateFinancialValuation } from "../lib/financialValuation";
 import { subscribeReferralSettings, validateReferralCode } from "../lib/referralService";
 import { buildWhatsAppCartInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
+import { hasReferralConsent } from "../lib/consentService";
 import SizeGuideModal from "./SizeGuideModal";
 
 interface CartProps {
@@ -68,7 +69,7 @@ export default function Cart({
         return;
       }
 
-      const savedCode = localStorage.getItem("sym_applied_referral_code");
+      const savedCode = hasReferralConsent() ? localStorage.getItem("sym_applied_referral_code") : null;
       if (savedCode && valuation.subtotal > 0) {
         validateReferralCode(savedCode, valuation.subtotal, undefined, undefined, settings)
           .then((res) => {
@@ -206,12 +207,15 @@ export default function Cart({
               soundManager.playToggle(0.05);
               onClose();
             }}
-            className="fixed inset-0 bg-neutral-950/75 backdrop-blur-sm z-[70]"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[70]"
           />
 
           {/* Architectural Possessions Ledger Panel */}
           <motion.div 
             ref={cartContainerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-drawer-title"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -224,21 +228,21 @@ export default function Cart({
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[8.5px] font-black uppercase tracking-widest bg-brand-accent text-white px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                    <span className="font-mono text-[8.5px] font-black uppercase tracking-widest bg-brand-accent-ink text-white px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
                       CUSTODY TRANSFER
                     </span>
-                    <span className="text-[9.5px] font-mono font-bold text-brand-text/60 uppercase">
+                    <span className="text-[9.5px] font-mono font-bold text-brand-text/75 uppercase">
                       ATELIER ARCHIVE
                     </span>
                   </div>
 
                   {/* Main Header Title */}
-                  <h1 className="text-xl sm:text-2xl font-mono font-black tracking-tight uppercase text-brand-text leading-none flex items-center gap-2">
-                    <span># YOUR POSSESSIONS</span>
+                  <h1 id="cart-drawer-title" className="text-xl sm:text-2xl font-mono font-black tracking-tight uppercase text-brand-text leading-none flex items-center gap-2">
+                    <span># YOUR CART</span>
                   </h1>
 
                   <div className="flex items-center gap-2 text-[9.5px] text-brand-text/75 uppercase font-black">
-                    <span className="text-brand-accent">SELECTED SPECIMENS</span>
+                    <span className="text-brand-accent-ink">SELECTED SPECIMENS</span>
                     <span className="opacity-30">/</span>
                     <span className="bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text">
                       [ {totalQuantity < 10 ? `0${totalQuantity}` : totalQuantity} {totalQuantity === 1 ? "SPECIMEN" : "SPECIMENS"} ]
@@ -253,8 +257,9 @@ export default function Cart({
                     soundManager.playToggle(0.05);
                     onClose();
                   }} 
-                  className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
-                  title="Dismiss Ledger"
+                  className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+                  title="Close Cart Drawer"
+                  aria-label="Close shopping cart"
                 >
                   <X size={16} />
                 </button>
@@ -267,9 +272,6 @@ export default function Cart({
                 /* Empty Possessions State */
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-5 border-2 border-dashed border-brand-text/30 p-6 sm:p-10 bg-brand-surface/30 my-auto">
                   <div className="space-y-2.5 max-w-sm">
-                    <span className="font-mono text-xs font-black uppercase tracking-widest text-brand-accent bg-brand-accent/10 px-3 py-1 border border-brand-accent/30 inline-block">
-                      [ CUSTODY LEDGER: ZERO SPECIMENS ]
-                    </span>
                     <h2 className="text-lg sm:text-xl font-mono font-black uppercase tracking-tight text-brand-text">
                       NO SPECIMENS CURRENTLY SELECTED
                     </h2>
@@ -288,7 +290,7 @@ export default function Cart({
                         catalog.scrollIntoView({ behavior: "smooth" });
                       }
                     }}
-                    className="px-5 py-3 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                    className="px-5 py-3 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                   >
                     <span>EXAMINE THE COLLECTION</span>
                     <ArrowRight size={14} />
@@ -320,7 +322,7 @@ export default function Cart({
                   return (
                     <article 
                       key={item.id} 
-                      className="border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505] p-3.5 sm:p-4 space-y-3 relative group"
+                      className="border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4 space-y-3 relative group"
                     >
                       {/* Corner Registration Crosshairs */}
                       <span className="absolute -top-1.5 -left-1.5 font-mono text-[9px] font-black text-brand-text select-none pointer-events-none">+</span>
@@ -340,7 +342,7 @@ export default function Cart({
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="text-[8.5px] uppercase font-bold text-brand-text/60">
+                          <span className="text-[8.5px] uppercase font-bold text-brand-text/75">
                             {item.categoryLabel}
                           </span>
 
@@ -351,14 +353,15 @@ export default function Cart({
                               soundManager.playToggle(0.06);
                               setItemToRemove(isConfirmingRemove ? null : item.id);
                             }}
+                            aria-label={isConfirmingRemove ? `Cancel removing ${item.name}` : `Remove ${item.name} from cart`}
                             className={`px-1.5 py-0.5 text-[8.5px] font-black uppercase border transition-colors cursor-pointer ${
                               isConfirmingRemove
-                                ? "bg-red-600 text-white border-red-800"
-                                : "bg-brand-bg text-brand-text/60 hover:text-red-600 hover:border-red-600 border-brand-text/40"
+                                ? "bg-[#ff4500] text-white border-[#ff4500]"
+                                : "bg-white text-black/75 hover:text-[#ff4500] hover:border-[#ff4500] border-black/40"
                             }`}
-                            title="Release Artifact from Custody"
+                            title="Remove item from cart"
                           >
-                            {isConfirmingRemove ? "CANCEL" : "RELEASE"}
+                            {isConfirmingRemove ? "CANCEL" : "REMOVE"}
                           </button>
                         </div>
                       </div>
@@ -370,11 +373,11 @@ export default function Cart({
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: "auto" }}
                             exit={{ opacity: 0, height: 0 }}
-                            className="bg-red-50 border-2 border-red-600 p-2.5 space-y-1.5 text-red-950 font-mono"
+                            className="bg-white border-2 border-[#ff4500] p-2.5 space-y-1.5 text-black font-mono"
                           >
                             <div className="flex items-center justify-between text-[10.5px] font-black uppercase">
                               <span>CONFIRM RELEASE OF SPECIMEN?</span>
-                              <Trash2 size={12} className="text-red-600" />
+                              <Trash2 size={12} className="text-[#ff4500]" />
                             </div>
                             <p className="text-[9px] uppercase opacity-90 leading-tight">
                               This physical specimen will be de-registered from your possession ledger.
@@ -387,14 +390,14 @@ export default function Cart({
                                   onRemove(item.id);
                                   setItemToRemove(null);
                                 }}
-                                className="flex-1 py-1 bg-red-600 hover:bg-red-700 text-white font-black text-[9.5px] uppercase border border-red-800 shadow-[1px_1px_0px_#050505] cursor-pointer"
+                                className="flex-1 py-1 bg-[#ff4500] hover:bg-black text-white font-black text-[9.5px] uppercase border border-black shadow-[1px_1px_0px_#000000] cursor-pointer"
                               >
                                 [ CONFIRM RELEASE ]
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setItemToRemove(null)}
-                                className="px-2.5 py-1 bg-white text-neutral-800 font-bold text-[9.5px] uppercase border border-neutral-400 cursor-pointer"
+                                className="px-2.5 py-1 bg-white text-black font-bold text-[9.5px] uppercase border border-black cursor-pointer"
                               >
                                 CANCEL
                               </button>
@@ -434,13 +437,13 @@ export default function Cart({
                               {item.name}
                             </h3>
                             {(item.variantName || item.variantCode) && (
-                              <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 bg-brand-accent/10 border border-brand-accent/40 text-[8.5px] font-black uppercase text-brand-accent tracking-wider">
+                              <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 bg-brand-accent/10 border border-brand-accent/40 text-[8.5px] font-black uppercase text-brand-accent-ink tracking-wider">
                                 {item.variantCode && <span>{item.variantCode}</span>}
                                 {item.variantCode && item.variantName && <span className="opacity-40">·</span>}
                                 {item.variantName && <span>{item.variantName}</span>}
                               </div>
                             )}
-                            <div className="font-mono text-[9px] text-brand-text/60 uppercase font-bold mt-0.5">
+                            <div className="font-mono text-[9px] text-brand-text/75 uppercase font-bold mt-0.5">
                               VALUATION: Rs. {item.price.toLocaleString()} PKR / UNIT
                             </div>
                           </div>
@@ -448,7 +451,7 @@ export default function Cart({
                           {/* Selected Configuration & Variant Switcher */}
                           <div className="space-y-1 pt-1 border-t border-brand-text/15">
                             <div className="flex items-center justify-between text-[9px] font-bold">
-                              <span className="text-brand-text/60 uppercase">CONFIGURATION:</span>
+                              <span className="text-brand-text/75 uppercase">CONFIGURATION:</span>
                               <span className="text-brand-text font-black uppercase">
                                 {Object.entries(item.options || {}).map(([k, v]) => `${k}: ${v}`).join(" // ") || "STANDARD SPECIFICATION"}
                               </span>
@@ -458,7 +461,7 @@ export default function Cart({
                             {sizeOptions.length > 0 && (
                               <div className="pt-0.5">
                                 <div className="flex items-center justify-between gap-2 mb-1">
-                                  <span className="text-[8px] uppercase font-bold text-brand-text/50">
+                                  <span className="text-[8px] uppercase font-bold text-brand-text/75">
                                     SWITCH SIZE / FIT:
                                   </span>
                                   <button
@@ -470,7 +473,7 @@ export default function Cart({
                                         medium: item.medium || item.name,
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1 text-[8.5px] font-bold uppercase text-brand-text/70 hover:text-brand-accent underline underline-offset-2 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[8.5px] font-bold uppercase text-brand-text/80 hover:text-brand-accent-ink underline underline-offset-2 cursor-pointer"
                                   >
                                     <Ruler size={10} />
                                     <span>Size Guide</span>
@@ -486,7 +489,7 @@ export default function Cart({
                                         onClick={() => handleSelectOption(item, "Size", size)}
                                         className={`px-1.5 py-0.5 text-[9px] font-mono font-black uppercase border transition-all cursor-pointer ${
                                           isSelected
-                                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#050505]"
+                                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#000000]"
                                             : "bg-brand-bg text-brand-text/80 border-brand-text/40 hover:border-brand-text hover:bg-brand-surface"
                                         }`}
                                       >
@@ -528,7 +531,7 @@ export default function Cart({
                                           onClick={() => handleSelectOption(item, "Fabric", fab)}
                                           className={`px-1.5 py-0.5 text-[9px] font-mono font-black uppercase border transition-all cursor-pointer ${
                                             isSelected
-                                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#050505]"
+                                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#000000]"
                                               : "bg-brand-bg text-brand-text/80 border-brand-text/40 hover:border-brand-text hover:bg-brand-surface"
                                           }`}
                                         >
@@ -545,7 +548,7 @@ export default function Cart({
                           {/* Quantity Controls & Line Settlement */}
                           <div className="flex items-center justify-between gap-2 pt-2 border-t border-brand-text/20">
                             {/* Tactile Quantity Stepper with Spring Buttons */}
-                            <div className="flex items-center border-2 border-brand-text bg-brand-bg shadow-[1px_1px_0px_#050505]">
+                            <div className="flex items-center border-2 border-brand-text bg-brand-bg shadow-[1px_1px_0px_#000000]">
                               <motion.button 
                                 type="button"
                                 whileTap={{ scale: 0.8 }}
@@ -557,8 +560,9 @@ export default function Cart({
                                     onUpdateQuantity(item.id, -1);
                                   }
                                 }}
+                                aria-label={`Decrease quantity of ${item.name}`}
                                 className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-white transition-colors cursor-pointer select-none"
-                                title="Reduce Allotment"
+                                title="Decrease Quantity"
                               >
                                 <Minus size={10} />
                               </motion.button>
@@ -580,8 +584,9 @@ export default function Cart({
                                   soundManager.playToggle(0.06);
                                   onUpdateQuantity(item.id, 1);
                                 }}
+                                aria-label={`Increase quantity of ${item.name}`}
                                 className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-white transition-colors cursor-pointer select-none"
-                                title="Increase Allotment"
+                                title="Increase Quantity"
                               >
                                 <Plus size={10} />
                               </motion.button>
@@ -589,7 +594,7 @@ export default function Cart({
 
                             {/* Extended Line Total */}
                             <div className="text-right">
-                              <span className="text-[7.5px] uppercase font-bold text-brand-text/50 block">
+                              <span className="text-[7.5px] uppercase font-bold text-brand-text/75 block">
                                 LINE VALUATION
                               </span>
                               <span className="text-xs sm:text-sm font-mono font-black tracking-tight text-brand-text">
@@ -616,13 +621,13 @@ export default function Cart({
                   <div className="p-2 bg-brand-bg border border-brand-accent/30 text-[9px] font-mono space-y-1">
                     <div className="flex justify-between items-center font-bold">
                       <span className="text-brand-text/80">COMPLIMENTARY DISPATCH THRESHOLD</span>
-                      <span className="text-brand-accent font-black">
+                      <span className="text-brand-accent-ink font-black">
                         Rs. {valuation.amountNeededForComplimentaryShipping.toLocaleString()} PKR REMAINING
                       </span>
                     </div>
                     <div className="w-full h-1 bg-brand-surface border border-brand-text/20 overflow-hidden">
                       <div 
-                        className="h-full bg-brand-accent transition-all duration-300"
+                        className="h-full bg-brand-accent-ink transition-all duration-300"
                         style={{ width: `${Math.min(100, Math.round((valuation.subtotal / 15000) * 100))}%` }}
                       />
                     </div>
@@ -631,26 +636,26 @@ export default function Cart({
 
                 {/* Financial Ledger Calculation Matrix */}
                 <div className="space-y-1.5 font-mono text-[10.5px] sm:text-[11.5px] uppercase border-b border-brand-text/20 pb-2">
-                  <div className="flex justify-between items-center text-brand-text/75">
+                  <div className="flex justify-between items-center text-brand-text/80">
                     <span>SPECIMENS VALUATION ({totalQuantity} {totalQuantity === 1 ? "SPECIMEN" : "SPECIMENS"})</span>
                     <span className="font-bold text-brand-text">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
                   </div>
 
                   {valuation.discountAmount > 0 && (
-                    <div className="flex justify-between items-center text-brand-accent font-bold">
+                    <div className="flex justify-between items-center text-brand-accent-ink font-bold">
                       <span>REFERRAL PRIVILEGE ({valuation.referralDiscountPercentage}% OFF)</span>
                       <span className="font-black">-Rs. {valuation.discountAmount.toLocaleString()} PKR</span>
                     </div>
                   )}
 
-                  <div className="flex justify-between items-center text-brand-text/75">
+                  <div className="flex justify-between items-center text-brand-text/80">
                     <span className="flex items-center gap-1.5">
-                      <Truck size={11} className="text-brand-accent" />
-                      <span>SECURE ARCHIVAL TRANSIT</span>
+                      <Truck size={11} className="text-brand-accent-ink" />
+                      <span>TRACKED DOMESTIC TRANSIT</span>
                     </span>
                     <span className="font-bold text-brand-text">
                       {valuation.isComplimentaryShipping ? (
-                        <span className="text-emerald-700 font-black">COMPLIMENTARY</span>
+                        <span className="text-[#ff4500] font-black">COMPLIMENTARY</span>
                       ) : (
                         `Rs. ${valuation.shippingFee.toLocaleString()} PKR`
                       )}
@@ -658,7 +663,7 @@ export default function Cart({
                   </div>
 
                   {valuation.totalSavings > 0 && (
-                    <div className="flex justify-between items-center text-[9px] text-emerald-800 bg-emerald-50 px-2 py-0.5 border border-emerald-200">
+                    <div className="flex justify-between items-center text-[9px] text-black bg-white px-2 py-0.5 border border-[#ff4500]">
                       <span>TOTAL PRIVILEGE SAVINGS</span>
                       <span className="font-black">Rs. {valuation.totalSavings.toLocaleString()} PKR</span>
                     </div>
@@ -670,18 +675,18 @@ export default function Cart({
                       TOTAL SETTLEMENT
                     </span>
                     <div className="text-right">
-                      <div className="text-lg sm:text-xl text-brand-accent tracking-tight">
+                      <div className="text-lg sm:text-xl text-brand-accent-ink tracking-tight">
                         Rs. {valuation.total.toLocaleString()}{" "}
-                        <span className="text-[10px] font-bold text-brand-text/60">PKR</span>
+                        <span className="text-[10px] font-bold text-brand-text/75">PKR</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Direct Assurance Notes */}
-                <div className="text-[8px] sm:text-[8.5px] text-brand-text/70 uppercase leading-tight font-bold flex items-center gap-1.5">
-                  <ShieldCheck size={11} className="text-brand-accent shrink-0" />
-                  <span>INCLUSIVE OF TAXES • TRACKED ARCHIVAL COURIER (2–4 DAYS)</span>
+                <div className="text-[8px] sm:text-[8.5px] text-brand-text/75 uppercase leading-tight font-bold flex items-center gap-1.5">
+                  <ShieldCheck size={11} className="text-brand-accent-ink shrink-0" />
+                  <span>PRICES IN PKR • TRACKED DOMESTIC COURIER (2–4 BUSINESS DAYS)</span>
                 </div>
 
                 {/* Primary Actions */}
@@ -695,9 +700,9 @@ export default function Cart({
                       soundManager.playClick(0.18);
                       onCheckout();
                     }}
-                    className="w-full py-3 px-4 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-xs sm:text-sm font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#050505] active:shadow-[1px_1px_0px_#050505] transition-colors cursor-pointer flex items-center justify-center gap-2 select-none group"
+                    className="w-full py-3 px-4 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs sm:text-sm font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:shadow-[1px_1px_0px_#000000] transition-colors cursor-pointer flex items-center justify-center gap-2 select-none group"
                   >
-                    <span>PROCEED TO POSSESSION</span>
+                    <span>PROCEED TO CHECKOUT</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
                   </motion.button>
 
@@ -708,16 +713,16 @@ export default function Cart({
                         soundManager.playToggle(0.06);
                         onClose();
                       }}
-                      className="font-bold tracking-wider text-brand-text/60 hover:text-brand-text cursor-pointer transition-colors"
+                      className="font-bold tracking-wider text-brand-text/75 hover:text-brand-text cursor-pointer transition-colors"
                     >
-                      [ RETURN TO COLLECTION ]
+                      [ CONTINUE BROWSING ]
                     </button>
 
                     <a
                       href={getWhatsAppUrl(buildWhatsAppCartInquiry(items, valuation))}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-bold text-brand-text/60 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 font-bold text-brand-text/75 hover:text-brand-text underline underline-offset-2 transition-colors cursor-pointer"
                       title={`Optional WhatsApp inquiry (${STUDIO_WHATSAPP_LOCAL_DISPLAY})`}
                     >
                       <MessageCircle size={10} />

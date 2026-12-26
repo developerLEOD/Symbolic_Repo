@@ -94,16 +94,26 @@ export default function SpecimenCard({
       ref={cardRef}
       className={`group specimen-card cursor-pointer rounded-none border-[2.5px] transition-all duration-150 flex flex-col justify-between relative p-4 transform-gpu will-change-transform ${
         isHovered
-          ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#050505] -translate-x-[1px] -translate-y-[1px]"
-          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
-      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]`}
+          ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#000000] -translate-x-[1px] -translate-y-[1px]"
+          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#000000] hover:shadow-[8px_8px_0px_#000000]"
+      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000000]`}
       data-product-card="true"
       data-artifact-card="true"
       data-specimen-card="true"
       data-specimen-preview="true"
+      role="button"
+      tabIndex={0}
+      aria-label={`Acquire ${artifactName} ${specimen.medium}`}
       onClick={() => {
         soundManager.playClick();
         onClick();
+      }}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          soundManager.playClick();
+          onClick();
+        }
       }}
       onMouseEnter={() => {
         if (hoverLeaveTimerRef.current) {
@@ -152,8 +162,8 @@ export default function SpecimenCard({
 
         <div className={`font-mono text-[9px] font-black uppercase px-2.5 py-0.5 rounded-none border ${
           isSoldOut 
-            ? "bg-red-50 text-red-600 border-red-300" 
-            : "bg-emerald-50 text-emerald-700 border-emerald-300"
+            ? "bg-white text-[#ff4500] border-[#ff4500]" 
+            : "bg-black text-white border-black"
         }`}>
           {isSoldOut ? "ALLOTTED" : "AVAILABLE"}
         </div>
@@ -191,7 +201,7 @@ export default function SpecimenCard({
 
         {/* Parent Artifact Ribbon */}
         <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">
-          <span className="text-[8.5px] font-mono tracking-widest font-black bg-brand-surface text-brand-text px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_#050505]">
+          <span className="text-[8.5px] font-mono tracking-widest font-black bg-brand-surface text-brand-text px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_#000000]">
             ARTIFACT: {artifactName}
           </span>
         </div>
@@ -199,7 +209,7 @@ export default function SpecimenCard({
         {/* Top Right Angle Tag */}
         {images.length > 1 && (
           <div className="absolute top-2 right-2 z-10 font-mono">
-            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
+            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
               <Camera size={9} className="text-brand-accent" />
               <span>ANG 0{activeImageIndex + 1}/0{images.length}</span>
             </span>
@@ -209,7 +219,7 @@ export default function SpecimenCard({
         {/* Clean segment dots on hover */}
         {isHovered && images.length > 1 && (
           <div className="absolute bottom-2.5 inset-x-3 z-20 flex items-center justify-center gap-1">
-            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#050505]">
+            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
               {images.map((_, i) => (
                 <div 
                   key={i} 
@@ -229,7 +239,7 @@ export default function SpecimenCard({
               type="button"
               onClick={handlePrevImage}
               aria-label="Previous angle"
-              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#050505]"
+              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000]"
             >
               <ChevronLeft size={14} />
             </button>
@@ -237,7 +247,7 @@ export default function SpecimenCard({
               type="button"
               onClick={handleNextImage}
               aria-label="Next angle"
-              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#050505]"
+              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000]"
             >
               <ChevronRight size={14} />
             </button>
@@ -252,7 +262,7 @@ export default function SpecimenCard({
             <h3 className="text-sm sm:text-base font-mono font-black uppercase text-brand-text tracking-tight group-hover:text-brand-accent transition-colors line-clamp-1">
               {artifactName} — {specimen.medium}
             </h3>
-            <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
+            <span className="font-mono text-[9px] font-black text-brand-accent-ink uppercase tracking-wider whitespace-nowrap">
               SPECIMEN
             </span>
           </div>
@@ -265,11 +275,11 @@ export default function SpecimenCard({
         {/* Technical Ledger Strip */}
         <div className="grid grid-cols-2 gap-2 border-t border-brand-text/20 pt-2 font-mono text-[8px] uppercase">
           <div>
-            <span className="text-brand-text/50 block text-[7px] font-bold">MATERIAL / CUT:</span>
+            <span className="text-brand-text/75 block text-[7px] font-bold">MATERIAL / CUT:</span>
             <span className="font-black text-brand-text truncate block">{specimen.material || specimen.type || "HEAVY COTTON"}</span>
           </div>
           <div className="text-right">
-            <span className="text-brand-text/50 block text-[7px] font-bold">SIZES:</span>
+            <span className="text-brand-text/75 block text-[7px] font-bold">SIZES:</span>
             <span className="font-black text-brand-text truncate block">
               {specimen.availableSizes?.join(", ") || "S, M, L, XL"}
             </span>
@@ -278,7 +288,7 @@ export default function SpecimenCard({
 
         {/* Action Button */}
         <div className="border-t-2 border-brand-text pt-2.5">
-          <div className="w-full flex items-center justify-between py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505]">
+          <div className="w-full flex items-center justify-between py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#000000]">
             <span>ACQUIRE SPECIMEN</span>
             <div>
               <ArrowUpRight size={12} className="group-hover:text-brand-accent transition-colors" />

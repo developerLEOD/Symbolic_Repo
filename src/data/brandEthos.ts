@@ -42,10 +42,10 @@ export const BRAND_IDENTITY = {
   tagline: "POSSESSION & IDENTITY STUDIO",
   creed: "CRAFTED WITH INTENT • WEAR WITH PURPOSE",
   colorSystem: {
-    carbon: "#050505",
-    parchment: "#F4F1EA",
-    signalOrange: "#F95721",
-    boneMute: "#E8E4DA"
+    carbon: "#000000",
+    parchment: "#FFFFFF",
+    signalOrange: "#FF4500",
+    boneMute: "#FFFFFF"
   }
 } as const;
 
@@ -134,7 +134,7 @@ export const CORE_AIMS = [
   {
     id: "AIM-04",
     target: "REPLACE DISPOSABLE CLOTHING WITH ENDURING INSTRUMENTS",
-    detail: "Maturate an ethical domestic textile manufacturing pipeline in Pakistan utilizing heavyweight 400+ GSM natural yarns and non-toxic dyes."
+    detail: "Develop an ethical domestic textile manufacturing pipeline in Pakistan utilizing heavyweight 400+ GSM natural yarns and water-based pigment inks."
   }
 ] as const;
 
@@ -164,7 +164,7 @@ export const FOUR_AXIOMS: Axiom[] = [
     code: "04",
     title: "TACTILE PERMANENCE OVER DISPOSABILITY",
     subheading: "ENDURING ARTIFACTS FOR DELIBERATE LIVES",
-    thesis: "Fast fashion manufactures disposable identities. When garments fall apart after three washes, the psychological relationship to material possessions becomes hollow and reckless. We craft 400 GSM loopback cotton, 18 oz canvas, and kiln-fired stoneware engineered to survive decades of continuous use.",
+    thesis: "Fast fashion manufactures disposable identities. When garments fall apart after three washes, the psychological relationship to material possessions becomes hollow and reckless. We craft 400 GSM loopback cotton, 18 oz canvas, and kiln-fired stoneware designed for extended regular use.",
     imperative: "Acquire fewer artifacts; ensure every artifact you possess stands firm."
   }
 ];
@@ -205,7 +205,7 @@ export const CATEGORY_FRAMEWORK: CategoryPhilosophy[] = [
     id: "wear",
     category: "WEAR",
     role: "Daily armor of modesty and dignified public posture. Heavyweight drape ensures the garment falls cleanly without clinging, reinforcing modest silhouettes.",
-    materialStandard: "400 GSM combed organic cotton fleece; 280 GSM dry-touch compact jersey; pre-shrunk unbrushed loopback; double-needle 1/4\" topstitch.",
+    materialStandard: "400 GSM combed cotton fleece; 280 GSM dry-touch compact jersey; pre-shrunk unbrushed loopback; double-needle 1/4\" topstitch.",
     symbolicAffinity: "Major Class I (Epistemic) and Class IV (Sovereignty) symbols positioned across upper shoulder span or back canvas.",
     makerMarkRule: "Discreet high-density woven label at inner neck seam. Zero external brand logos on chest."
   },
@@ -229,7 +229,7 @@ export const CATEGORY_FRAMEWORK: CategoryPhilosophy[] = [
     id: "vessels",
     category: "VESSELS",
     role: "Rituals of sustenance and contemplation. Enhances moments of morning contemplation, hydration, and hospitality with mindful remembrance (Dhikr).",
-    materialStandard: "High-fire dense stoneware ceramic; matte raw-slip exterior; food-safe lead-free glazed interior; heat-retaining double-wall mass; unglazed footring.",
+    materialStandard: "High-fire dense stoneware ceramic; matte raw-slip exterior; glazed ceramic interior; heat-retaining double-wall mass; unglazed footring.",
     symbolicAffinity: "Class I & II scriptural inscriptions debossed into exterior wall or thumb-rest notch.",
     makerMarkRule: "Studio stamp pressed into bottom unglazed base ring."
   }
@@ -245,5 +245,5 @@ export const LONG_TERM_SCALABILITY = {
     "Core 6-Panel Low-Crown Brushed Twill Cap",
     "Core 450ml High-Fire Stoneware Studio Mug"
   ],
-  editionRules: "Permanent artifacts remain indefinitely in inventory. Thematic Series symbols are cataloged forever in the Codex even when physical production runs conclude."
+  editionRules: "Permanent artifacts remain in ongoing inventory subject to stock availability. Thematic Series symbols are documented in the catalog even when physical production runs conclude."
 } as const;

@@ -475,7 +475,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
           referrerPolicy="no-referrer"
         />
         {isActive && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-brand-accent text-white px-3 py-1 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0px_#050505] z-50">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-brand-accent text-white px-3 py-1 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0px_#000000] z-50">
             EDITING BACKDROP LAYER
           </div>
         )}
@@ -709,7 +709,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                           (window as any).sym_graphic_clipboard = { ...item };
                           alert("COPIED PARAMETERS: " + (item.isMain ? "Main Graphic" : "Secondary Graphic"));
                         }}
-                        className="px-2 py-0.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border border-brand-text text-[7px] font-black uppercase shadow-[1.5px_1.5px_0px_#050505] flex items-center gap-1"
+                        className="px-2 py-0.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border border-brand-text text-[7px] font-black uppercase shadow-[1.5px_1.5px_0px_#000000] flex items-center gap-1"
                         title="Copy parameters (size, position, animations)"
                       >
                         <Copy size={9} />
@@ -789,7 +789,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                             };
                           });
                         }}
-                        className="px-2 py-0.5 bg-brand-accent text-white hover:bg-black border border-brand-text text-[7px] font-black uppercase shadow-[1.5px_1.5px_0px_#050505] flex items-center gap-1"
+                        className="px-2 py-0.5 bg-brand-accent text-white hover:bg-black border border-brand-text text-[7px] font-black uppercase shadow-[1.5px_1.5px_0px_#000000] flex items-center gap-1"
                         title="Paste parameters to ALL graphics in this layer"
                       >
                         <Zap size={9} />
@@ -803,7 +803,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                   className={`relative select-none transition-shadow ${
                     item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : "bg-transparent border-0"
                   } ${
-                    item.shadow ? "shadow-[8px_8px_0px_#050505]" : "shadow-none"
+                    item.shadow ? "shadow-[8px_8px_0px_#000000]" : "shadow-none"
                   }`}
                   style={{
                     width: item.border || item.shadow ? `${Math.round(effectiveSize)}px` : "auto",
@@ -929,7 +929,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                   className="whitespace-pre-line font-mono pointer-events-auto relative"
                   style={{
                     fontSize: `${effectiveFontSize}px`,
-                    color: textObj.color || "#050505",
+                    color: textObj.color || "#000000",
                     textAlign: textObj.textAlign || "center",
                     lineHeight: effectiveLineHeight,
                     letterSpacing: `${effectiveLetterSpacing}px`,
@@ -968,7 +968,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
   return (
     <div className="fixed inset-0 z-[100] h-screen w-full overflow-hidden bg-brand-bg font-mono text-brand-text select-none flex flex-col">
       {/* Floating Top-Left Architectural HUD Badge */}
-      <div className="fixed top-20 left-2 right-4 sm:right-auto z-[120] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text p-1.5 sm:px-3 sm:py-1.5 shadow-[3px_3px_0px_#050505] max-w-[calc(100vw-1rem)] font-mono">
+      <div className="fixed top-20 left-2 right-4 sm:right-auto z-[120] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text p-1.5 sm:px-3 sm:py-1.5 shadow-[3px_3px_0px_#000000] max-w-[calc(100vw-1rem)] font-mono">
         {/* Back / Close button */}
         {(onClose || onTabChange) && (
           <button
@@ -997,7 +997,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
         </div>
 
         {/* Quick PC / Mobile Viewport Toggle */}
-        <div className="flex items-center border border-brand-text bg-brand-surface shadow-[1px_1px_0px_#050505] shrink-0">
+        <div className="flex items-center border border-brand-text bg-brand-surface shadow-[1px_1px_0px_#000000] shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -1064,10 +1064,10 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             type="button"
             onClick={handleSummonGraphics}
             disabled={isSaving}
-            className="p-1 bg-amber-500 hover:bg-black text-black hover:text-white border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-2 shadow-[1px_1px_0px_#050505] disabled:opacity-50"
+            className="p-1 bg-[#FF4500] hover:bg-black text-white border border-black text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-2 shadow-[1px_1px_0px_#000000] disabled:opacity-50"
             title="Summon all repo graphics (code/directory assets) into Studio Hero"
           >
-            <Sparkles size={11} className="text-black group-hover:text-white" />
+            <Sparkles size={11} className="text-white" />
             <span className="font-bold">SUMMON GRAPHICS</span>
           </button>
           <button
@@ -1082,16 +1082,16 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
           <button
             type="button"
             onClick={handleCopyJsonToClipboard}
-            className="p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-1.5 shadow-[1px_1px_0px_#050505]"
+            className="p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-1.5 shadow-[1px_1px_0px_#000000]"
             title="Copy hero configuration JSON to clipboard"
           >
-            {isCopiedJson ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+            {isCopiedJson ? <Check size={11} className="text-[#FF4500]" /> : <Copy size={11} />}
             <span className="hidden sm:inline">{isCopiedJson ? "COPIED!" : "COPY JSON"}</span>
           </button>
           <button
             type="button"
             onClick={() => jsonFileInputRef.current?.click()}
-            className="p-1 bg-brand-accent text-white hover:bg-black border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-1.5 shadow-[1px_1px_0px_#050505]"
+            className="p-1 bg-brand-accent text-white hover:bg-black border border-brand-text text-[9px] font-black uppercase transition-colors cursor-pointer flex items-center gap-1 px-1.5 shadow-[1px_1px_0px_#000000]"
             title="Upload saved hero-config.json and apply to Main Hero"
           >
             <Upload size={11} />
@@ -1167,7 +1167,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
         <div className={previewDeviceMode === "mobile" ? "h-full w-full max-w-[420px] mx-auto py-2 px-3 flex flex-col" : "h-full w-full relative"}>
           {/* Simulated Smartphone Header Notch */}
           {previewDeviceMode === "mobile" && (
-            <div className="bg-brand-surface border-x-4 border-t-4 border-brand-text rounded-t-3xl pt-2 pb-1 px-4 flex items-center justify-between shadow-[4px_4px_0px_#050505] shrink-0">
+            <div className="bg-brand-surface border-x-4 border-t-4 border-brand-text rounded-t-3xl pt-2 pb-1 px-4 flex items-center justify-between shadow-[4px_4px_0px_#000000] shrink-0">
               <span className="text-[7.5px] font-black uppercase tracking-widest text-brand-text/60">390 × 844</span>
               <div className="flex items-center gap-1.5">
                 <div className="w-14 h-1.5 bg-brand-text rounded-full" />
@@ -1184,9 +1184,9 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             onMouseUp={handleCanvasMouseUp}
             className={`relative w-full h-full flex-1 transition-all duration-300 ${
               config.showCanvasBoundingBox !== false 
-                ? "bg-brand-surface/90 border-brand-text shadow-[0_6px_0px_#050505]" 
+                ? "bg-brand-surface/90 border-brand-text shadow-[0_6px_0px_#000000]" 
                 : "bg-transparent border-0 shadow-none"
-            } ${previewDeviceMode === "mobile" ? "border-x-4 border-b-4 border-brand-text rounded-b-3xl shadow-[6px_6px_0px_#050505]" : "border-0"} ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"} select-none cursor-crosshair group`}
+            } ${previewDeviceMode === "mobile" ? "border-x-4 border-b-4 border-brand-text rounded-b-3xl shadow-[6px_6px_0px_#000000]" : "border-0"} ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"} select-none cursor-crosshair group`}
             style={{
               ...(config.showCanvasBoundingBox !== false ? {
                 backgroundImage: `radial-gradient(rgba(5, 5, 5, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
@@ -1254,10 +1254,10 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                           </span>
                         </div>
                       )}
-                      <div className="px-4 py-2 bg-[#FF4500] text-white font-mono text-[10px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505]">
+                      <div className="px-4 py-2 bg-[#FF4500] text-white font-mono text-[10px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#000000]">
                         {config.heroButtons?.button1Label || "ABOUT THE MARK"}
                       </div>
-                      <div className="px-4 py-2 bg-brand-surface text-brand-text font-mono text-[10px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#050505]">
+                      <div className="px-4 py-2 bg-brand-surface text-brand-text font-mono text-[10px] font-black uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_#000000]">
                         {config.heroButtons?.button2Label || "MANIFESTO"}
                       </div>
                     </div>
@@ -1267,7 +1267,7 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             )}
 
             {/* Bottom Floating Canvas Helper Tooltip */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-brand-bg/95 border-2 border-brand-text px-3.5 py-1 text-[9px] font-black uppercase tracking-widest shadow-[3px_3px_0px_#050505] pointer-events-none flex items-center gap-1.5 whitespace-nowrap z-40">
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-brand-bg/95 border-2 border-brand-text px-3.5 py-1 text-[9px] font-black uppercase tracking-widest shadow-[3px_3px_0px_#000000] pointer-events-none flex items-center gap-1.5 whitespace-nowrap z-40">
               <Move size={10} className="text-[#FF4500] animate-pulse" />
               <span>DRAG TO RELOCATE GRAPHICS ({previewDeviceMode === "mobile" ? "📱 MOBILE POSITION" : "💻 PC POSITION"})</span>
             </div>

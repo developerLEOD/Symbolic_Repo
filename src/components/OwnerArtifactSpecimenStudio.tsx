@@ -549,8 +549,8 @@ export default function OwnerArtifactSpecimenStudio({
       {notification && (
         <div className={`p-4 border-2 font-mono text-xs font-black uppercase flex items-center justify-between ${
           notification.type === "success" 
-            ? "bg-green-500/10 border-green-500 text-green-400" 
-            : "bg-red-500/10 border-red-500 text-red-400"
+            ? "bg-black/10 border-black text-[#ff4500]" 
+            : "bg-[#ff4500]/10 border-[#ff4500] text-[#ff4500]"
         }`}>
           <span>{notification.message}</span>
           <button type="button" onClick={() => setNotification(null)} className="cursor-pointer">
@@ -562,10 +562,7 @@ export default function OwnerArtifactSpecimenStudio({
       {/* Studio Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-brand-text pb-6">
         <div>
-          <span className="font-mono text-xs font-black uppercase text-brand-accent tracking-widest bg-brand-accent/10 px-3 py-1 border border-brand-accent/30 inline-block">
-            [ ATELIER ARCHIVE // SPECIMEN ARCHITECTURE ]
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-mono font-black uppercase tracking-tight text-brand-text mt-2">
+          <h2 className="text-2xl sm:text-4xl font-mono font-black uppercase tracking-tight text-brand-text">
             ARTIFACTS &amp; SPECIMENS STUDIO
           </h2>
           <p className="font-mono text-xs text-brand-text/70 uppercase mt-1">
@@ -578,7 +575,7 @@ export default function OwnerArtifactSpecimenStudio({
             type="button"
             onClick={() => loadData(true)}
             disabled={loading}
-            className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
+            className="px-4 py-3 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#000000] transition-all cursor-pointer flex items-center gap-2 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
             title="Reload repository catalog"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -588,7 +585,7 @@ export default function OwnerArtifactSpecimenStudio({
           <button
             type="button"
             onClick={handleCreateNewArtifact}
-            className="px-5 py-3 bg-brand-accent hover:bg-black text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[4px_4px_0px_#050505] transition-all cursor-pointer flex items-center gap-2"
+            className="px-5 py-3 bg-brand-accent hover:bg-black text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[4px_4px_0px_#000000] transition-all cursor-pointer flex items-center gap-2"
           >
             <Plus size={16} />
             <span>NEW ARTIFACT</span>
@@ -597,7 +594,7 @@ export default function OwnerArtifactSpecimenStudio({
       </div>
 
       {/* Coming Soon Site-Wide Drop Toggle (Right inside the Artifacts tab) */}
-      <div className={`border-2 border-brand-text p-5 shadow-[4px_4px_0px_#050505] transition-colors ${
+      <div className={`border-2 border-brand-text p-5 shadow-[4px_4px_0px_#000000] transition-colors ${
         campaign.enabled !== false ? "bg-brand-surface" : "bg-brand-bg"
       }`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -624,7 +621,7 @@ export default function OwnerArtifactSpecimenStudio({
             type="button"
             disabled={togglingCampaign}
             onClick={handleToggleGlobalComingSoonCampaign}
-            className={`px-5 py-3 border-2 border-brand-text shadow-[3px_3px_0px_#050505] font-mono text-xs font-black uppercase flex items-center gap-3 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 shrink-0 ${
+            className={`px-5 py-3 border-2 border-brand-text shadow-[3px_3px_0px_#000000] font-mono text-xs font-black uppercase flex items-center gap-3 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50 shrink-0 ${
               campaign.enabled !== false
                 ? "bg-[#ff4500] text-white hover:bg-black"
                 : "bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg"
@@ -687,7 +684,7 @@ export default function OwnerArtifactSpecimenStudio({
           return (
             <div 
               key={art.id} 
-              className={`border-2 border-brand-text bg-brand-surface p-6 shadow-[5px_5px_0px_#050505] space-y-6 ${
+              className={`border-2 border-brand-text bg-brand-surface p-6 shadow-[5px_5px_0px_#000000] space-y-6 ${
                 isComing ? "border-l-4 border-l-[#ff4500]" : ""
               }`}
             >
@@ -709,7 +706,7 @@ export default function OwnerArtifactSpecimenStudio({
                         {art.name || "UNTITLED ARTIFACT"}
                       </h3>
                       <span className={`px-2 py-0.5 border border-brand-text font-mono text-[9px] font-black uppercase ${
-                        isComing ? "bg-[#ff4500] text-white" : "bg-emerald-500/20 text-emerald-400 border-emerald-500"
+                        isComing ? "bg-[#ff4500] text-white" : "bg-black/20 text-[#ff4500] border-black"
                       }`}>
                         {isComing ? "COMING SOON" : "PUBLISHED"}
                       </span>
@@ -727,9 +724,9 @@ export default function OwnerArtifactSpecimenStudio({
                   <button
                     type="button"
                     onClick={() => handleToggleComingSoonLaunch(art)}
-                    className={`px-3 py-2 border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505] ${
+                    className={`px-3 py-2 border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000000] ${
                       isComing 
-                        ? "bg-emerald-600 hover:bg-black text-white" 
+                        ? "bg-black hover:bg-black text-white" 
                         : "bg-[#ff4500] hover:bg-black text-white"
                     }`}
                   >
@@ -740,7 +737,7 @@ export default function OwnerArtifactSpecimenStudio({
                   <button
                     type="button"
                     onClick={() => copyArtifactJson(art)}
-                    className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                    className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000000]"
                     title={`Copy ${getArtifactJsonFilePath(art)}`}
                   >
                     <Copy size={13} />
@@ -755,19 +752,19 @@ export default function OwnerArtifactSpecimenStudio({
                       setEditingArtifact(cleanArtifact);
                       setExpandedVariantId(cleanArtifact.variants?.[0]?.id || null);
                     }}
-                    className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                    className="px-3 py-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000000]"
                   >
                     <Edit3 size={13} />
                     <span>EDIT / VARIANTS</span>
                   </button>
 
                   {confirmDeleteArtifactId === art.id ? (
-                    <div className="flex items-center gap-1.5 bg-red-950/60 border-2 border-red-500 p-1">
+                    <div className="flex items-center gap-1.5 bg-[#ff4500]/60 border-2 border-[#ff4500] p-1">
                       <button
                         type="button"
                         disabled={deletingId === art.id}
                         onClick={() => handleDeleteArtifact(art.id)}
-                        className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white font-mono text-[10px] font-black uppercase cursor-pointer disabled:opacity-50"
+                        className="px-2.5 py-1 bg-[#ff4500] hover:bg-[#ff4500] text-white font-mono text-[10px] font-black uppercase cursor-pointer disabled:opacity-50"
                       >
                         {deletingId === art.id ? "DELETING..." : "CONFIRM DELETE"}
                       </button>
@@ -786,7 +783,7 @@ export default function OwnerArtifactSpecimenStudio({
                         soundManager.playClick(0.1);
                         setConfirmDeleteArtifactId(art.id);
                       }}
-                      className="p-2 bg-red-950/40 hover:bg-red-900 text-red-300 border-2 border-brand-text cursor-pointer shadow-[2px_2px_0px_#050505]"
+                      className="p-2 bg-[#ff4500]/40 hover:bg-[#ff4500] text-[#ff4500] border-2 border-brand-text cursor-pointer shadow-[2px_2px_0px_#000000]"
                       title="Delete Artifact"
                     >
                       <Trash2 size={14} />
@@ -870,7 +867,7 @@ export default function OwnerArtifactSpecimenStudio({
                         onOpenSpecimenEditor(art.id, undefined, true);
                       }
                     }}
-                    className="px-3 py-1.5 bg-brand-accent text-white font-mono text-xs font-black uppercase border border-brand-text cursor-pointer flex items-center gap-1.5 shadow-[2px_2px_0px_#050505]"
+                    className="px-3 py-1.5 bg-brand-accent text-white font-mono text-xs font-black uppercase border border-brand-text cursor-pointer flex items-center gap-1.5 shadow-[2px_2px_0px_#000000]"
                   >
                     <Plus size={13} />
                     <span>ADD SPECIMEN</span>
@@ -920,7 +917,7 @@ export default function OwnerArtifactSpecimenStudio({
                                 type="button"
                                 disabled={deletingId === spec.id}
                                 onClick={() => handleDeleteSpecimen(spec.id)}
-                                className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white font-mono text-[9px] font-black uppercase cursor-pointer disabled:opacity-50"
+                                className="px-2 py-1 bg-[#ff4500] hover:bg-[#ff4500] text-white font-mono text-[9px] font-black uppercase cursor-pointer disabled:opacity-50"
                               >
                                 {deletingId === spec.id ? "..." : "REMOVE"}
                               </button>
@@ -939,7 +936,7 @@ export default function OwnerArtifactSpecimenStudio({
                                 soundManager.playClick(0.1);
                                 setConfirmDeleteSpecimenId(spec.id);
                               }}
-                              className="p-1 bg-red-950/30 hover:bg-red-900 text-red-300 border border-brand-text cursor-pointer"
+                              className="p-1 bg-[#ff4500]/30 hover:bg-[#ff4500] text-[#ff4500] border border-brand-text cursor-pointer"
                               title="Remove Specimen"
                             >
                               <Trash2 size={12} />
@@ -963,7 +960,7 @@ export default function OwnerArtifactSpecimenStudio({
       {/* Edit Artifact Modal */}
       {editingArtifact && (
         <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
-          <div className="bg-brand-bg border-4 border-brand-text w-full max-w-2xl max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[10px_10px_0px_#050505] p-4 sm:p-6 space-y-4 sm:space-y-6">
+          <div className="bg-brand-bg border-4 border-brand-text w-full max-w-2xl max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#000000] sm:shadow-[10px_10px_0px_#000000] p-4 sm:p-6 space-y-4 sm:space-y-6">
             <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <h3 className="font-mono text-lg font-black uppercase text-brand-text">
                 {editingArtifact.id?.startsWith("art_") && !artifactsWithSpecs.some(a => a.id === editingArtifact.id) ? "CREATE ARTIFACT" : "EDIT ARTIFACT"}
@@ -1150,7 +1147,7 @@ export default function OwnerArtifactSpecimenStudio({
                   <button
                     type="button"
                     onClick={handleAddVariantToEditing}
-                    className="px-3 py-1.5 bg-brand-accent hover:bg-black text-white font-black uppercase text-[10px] border border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer shrink-0 flex items-center gap-1"
+                    className="px-3 py-1.5 bg-brand-accent hover:bg-black text-white font-black uppercase text-[10px] border border-brand-text shadow-[2px_2px_0px_#000000] cursor-pointer shrink-0 flex items-center gap-1"
                   >
                     <Plus size={12} />
                     <span>ADD VARIANT</span>
@@ -1218,7 +1215,7 @@ export default function OwnerArtifactSpecimenStudio({
                                   e.stopPropagation();
                                   handleDeleteVariantFromEditing(variant.id);
                                 }}
-                                className="p-1.5 text-red-500 hover:bg-red-950/30 border border-brand-text/30 cursor-pointer"
+                                className="p-1.5 text-[#ff4500] hover:bg-[#ff4500]/30 border border-brand-text/30 cursor-pointer"
                                 title="Delete Variant"
                               >
                                 <Trash2 size={12} />
@@ -1566,7 +1563,7 @@ export default function OwnerArtifactSpecimenStudio({
                                             <span
                                               className={`text-[8px] font-black uppercase px-1.5 py-0.5 border ${
                                                 grantedImgs.length > 0
-                                                  ? "bg-emerald-500/15 text-emerald-700 border-emerald-600"
+                                                  ? "bg-black/15 text-black border-black"
                                                   : "bg-brand-surface text-brand-text/55 border-brand-text/30"
                                               }`}
                                             >
@@ -1605,7 +1602,7 @@ export default function OwnerArtifactSpecimenStudio({
                                                         return { ...v, specimenImages: nextMap };
                                                       })
                                                     }
-                                                    className="absolute top-0 right-0 bg-red-600 text-white p-0.5 cursor-pointer"
+                                                    className="absolute top-0 right-0 bg-[#ff4500] text-white p-0.5 cursor-pointer"
                                                     title="Remove granted image"
                                                   >
                                                     <X size={9} />
@@ -1696,7 +1693,7 @@ export default function OwnerArtifactSpecimenStudio({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveArtifact}
-                  className="px-5 py-2 bg-brand-accent hover:bg-black text-white font-mono font-black uppercase border border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer"
+                  className="px-5 py-2 bg-brand-accent hover:bg-black text-white font-mono font-black uppercase border border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer"
                 >
                   {saving ? "SAVING..." : "SAVE ARTIFACT"}
                 </button>

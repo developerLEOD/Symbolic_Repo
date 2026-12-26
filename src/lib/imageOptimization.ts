@@ -274,7 +274,7 @@ export async function applyArchivalWatermarkToCanvas(
         // Badge Text
         const badgeFontSize = Math.max(8, Math.round(badgeHeight * 0.36));
         ctx.font = `900 ${badgeFontSize}px monospace, ui-monospace, sans-serif`;
-        ctx.fillStyle = "#050505";
+        ctx.fillStyle = "#000000";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillText(

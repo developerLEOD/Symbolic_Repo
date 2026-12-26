@@ -36,8 +36,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
 
       return (
         <div className="min-h-[40vh] flex items-center justify-center p-6 bg-brand-bg font-mono">
-          <div className="max-w-md w-full bg-brand-surface border-2 border-brand-text p-6 shadow-[6px_6px_0px_#050505] space-y-4 text-center">
-            <div className="w-12 h-12 bg-red-100 text-red-600 border-2 border-brand-text mx-auto flex items-center justify-center shadow-[2px_2px_0px_#050505]">
+          <div className="max-w-md w-full bg-brand-surface border-2 border-brand-text p-6 shadow-[6px_6px_0px_#000000] space-y-4 text-center">
+            <div className="w-12 h-12 bg-white text-[#ff4500] border-2 border-black mx-auto flex items-center justify-center shadow-[2px_2px_0px_#000000]">
               <AlertCircle size={24} />
             </div>
             <h2 className="text-sm font-black uppercase text-brand-text tracking-wider">
@@ -53,7 +53,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                   this.setState({ hasError: false });
                   if (this.props.onReset) this.props.onReset();
                 }}
-                className="px-4 py-2 bg-brand-surface text-brand-text border-2 border-brand-text text-xs font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer shadow-[2px_2px_0px_#050505]"
+                className="px-4 py-2 bg-brand-surface text-brand-text border-2 border-brand-text text-xs font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer shadow-[2px_2px_0px_#000000]"
               >
                 RECOVER VIEW
               </button>
@@ -62,7 +62,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                 onClick={() => {
                   window.location.reload();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg border-2 border-brand-text text-xs font-black uppercase tracking-wider hover:bg-brand-accent hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#050505]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg border-2 border-brand-text text-xs font-black uppercase tracking-wider hover:bg-brand-accent hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#000000]"
               >
                 <RotateCcw size={13} />
                 <span>RELOAD APP</span>

@@ -1,6 +1,4 @@
-import React from "react";
 import { motion } from "motion/react";
-import { Shield, Layers, Scale, Sparkles, CheckCircle2 } from "lucide-react";
 
 interface SpecItem {
   id: string;
@@ -15,113 +13,102 @@ interface SpecItem {
 const SYSTEM_SPECIFICATIONS: SpecItem[] = [
   {
     id: "01",
-    category: "WEAR // TEXTILE ARMOR",
-    headline: "HEAVYWEIGHT BOX-CUT COMBED COTTON",
-    standard: "400 - 450 GSM INTERLOCK DENSE GAUGE",
+    category: "Wear",
+    headline: "Heavyweight Box-Cut Combed Cotton",
+    standard: "400 – 450 GSM Interlock",
     gauge: "450 GSM",
-    details: "100% compact combed ring-spun cotton. High-density 2x2 ribbing on collar and cuffs. Double-faced French Terry pullovers and drop-shoulder structural silhouette.",
-    rationale: "Eliminates cling and flimsy drape. Builds a rigid silhouette that belongs to the wearer rather than disposable fast-fashion trends."
+    details:
+      "Compact combed ring-spun cotton with high-density 2x2 collar and cuff ribbing, plus double-faced French Terry pullovers with dropped shoulders.",
+    rationale:
+      "Holds a composed silhouette built for years of daily wear instead of disposable fast-fashion drape.",
   },
   {
     id: "02",
-    category: "VESSELS // ARTISAN STONEWARE",
-    headline: "HIGH-FIRED BASALT CERAMIC OBJECTS",
-    standard: "1,280°C STONEWARE MATRIX // 380ML CAPACITY",
-    gauge: "420G BASE",
-    details: "High-temperature kiln vitreous ceramic stoneware with matte basalt mineral glaze. Hand-cast ergonomic handle and debossed SYMBOLIC seal on base.",
-    rationale: "Thermal mass retention for contemplative solitary morning rituals. Built for decades of daily physical presence."
+    category: "Vessels",
+    headline: "High-Fired Basalt Ceramic Stoneware",
+    standard: "1,280°C Kiln Fired · 380 ml",
+    gauge: "420 g",
+    details:
+      "Vitreous ceramic stoneware finished in a matte basalt mineral glaze with an ergonomic handle and debossed base seal.",
+    rationale:
+      "Substantial thermal mass designed for quiet morning routines and daily presence.",
   },
   {
     id: "03",
-    category: "HEADWEAR // STRUCTURAL CROWN",
-    headline: "6-PANEL BRUSHED COTTON TWILL",
-    standard: "280 GSM BIO-WASHED HEAVY TWILL // BRASS CLASP",
+    category: "Headwear",
+    headline: "6-Panel Brushed Cotton Twill",
+    standard: "280 GSM Heavy Twill · Brass Clasp",
     gauge: "280 GSM",
-    details: "Uncompromising structured crown with tonal high-density precision embroidery. Matte anti-corrosive brass tension clasp with tucked strap.",
-    rationale: "Clean brutalist profile that holds shape through rain, travel, and prolonged disciplined wear."
+    details:
+      "Structured crown with tonal high-density embroidery and a matte anti-corrosive brass clasp with tucked strap.",
+    rationale:
+      "A clean profile engineered to hold its structure through travel, rain, and regular use.",
   },
   {
     id: "04",
-    category: "INSCRIPTION // WITNESS MATRIX",
-    headline: "ARCHIVAL PERMANENT EMULSION DISCHARGE",
-    standard: "WATER-BASED DISCHARGE MATRIX // INTERIOR BRANDING",
-    gauge: "ZERO-FEEL",
-    details: "Direct-to-fiber breathable pigment binding that softens with wash rather than cracking. SYMBOLIC branding is strictly relegated to interior neck tags.",
-    rationale: "You are not a corporate billboard. The exterior surface carries your inward theological conviction, not a company logo."
-  }
+    category: "Inscription",
+    headline: "Water-Based Discharge Print",
+    standard: "Breathable Pigment · Interior Tag",
+    gauge: "Zero-Feel",
+    details:
+      "Direct-to-fiber pigment that softens with washing rather than cracking. Brand marks remain strictly inside the neck label.",
+    rationale:
+      "The exterior carries your conviction and message rather than acting as a corporate logo.",
+  },
 ];
 
 export default function SystemSpec() {
   return (
-    <section 
+    <section
       id="system-specifications"
-      aria-label="Symbolic Architecture System Specifications"
-      className="w-full max-w-none py-20 bg-brand-bg border-b-2 border-brand-text px-4 sm:px-8 lg:px-12 xl:px-16 select-none"
+      aria-labelledby="system-spec-heading"
+      className="w-full max-w-none editorial-section bg-brand-surface border-b-2 border-brand-text"
     >
-      <div className="w-full max-w-none space-y-12">
-        {/* Header Block */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-brand-text pb-4 gap-4">
+      <div className="editorial-container space-y-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-brand-text pb-5 gap-4">
           <div>
-            <span className="font-mono text-xs font-black uppercase text-brand-accent tracking-widest bg-brand-accent/10 px-3 py-1 border border-brand-accent/30 inline-block">
-              [ 03 // ARCHITECTURAL SYSTEM SPECIFICATIONS ]
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-mono font-black uppercase tracking-tight mt-2 text-brand-text">
-              MATERIALITY &amp; TACTILE GAUGE
+            <h2
+              id="system-spec-heading"
+              className="font-display text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em] text-brand-text leading-[1.02]"
+            >
+              Materiality &amp; Tactile Gauge
             </h2>
           </div>
-          <div className="font-mono text-xs text-brand-text/70 uppercase max-w-sm tracking-wide">
-            // UNCOMPROMISING HARDWARE STANDARDS. BUILT TO OUTLAST THE COMMODITY CULTURE OF PLANNED OBSOLESCENCE.
-          </div>
+          <p className="font-sans text-sm text-brand-text/75 max-w-sm leading-relaxed">
+            Honest material specifications selected for durability, weight, and long-term daily use.
+          </p>
         </div>
 
-        {/* 4-Column Brutalist Spec Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {SYSTEM_SPECIFICATIONS.map((spec) => (
-            <motion.div
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6 lg:divide-x lg:divide-brand-border">
+          {SYSTEM_SPECIFICATIONS.map((spec, idx) => (
+            <motion.article
               key={spec.id}
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4 }}
-              className="bg-brand-surface border-2 border-brand-text p-6 flex flex-col justify-between hover:border-brand-accent transition-colors shadow-[4px_4px_0px_0px_#050505] relative group"
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.35, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
+              className={`flex flex-col justify-between space-y-6 ${
+                idx > 0 ? "lg:pl-6" : ""
+              } border-b border-brand-border pb-6 lg:border-b-0 lg:pb-0`}
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-brand-text/20 pb-2">
-                  <span className="font-mono text-[10px] font-black text-brand-accent tracking-wider uppercase">
-                    SPEC // {spec.id}
-                  </span>
-                  <span className="font-mono text-[10px] font-black bg-brand-text text-brand-bg px-2 py-0.5 uppercase">
-                    {spec.gauge}
-                  </span>
-                </div>
+                <h3 className="font-display text-xl font-bold text-brand-text tracking-[-0.02em] leading-snug">
+                  {spec.headline}
+                </h3>
 
-                <div>
-                  <span className="font-mono text-[9px] font-black text-brand-text/60 tracking-wider uppercase block">
-                    {spec.category}
-                  </span>
-                  <h3 className="font-mono text-base font-black text-brand-text uppercase tracking-tight mt-1 group-hover:text-brand-accent transition-colors">
-                    {spec.headline}
-                  </h3>
-                </div>
-
-                <div className="bg-brand-bg/70 p-2.5 border border-brand-text/20 font-mono text-[10px] font-bold text-brand-text uppercase leading-relaxed">
+                <p className="font-mono text-[11px] font-medium text-brand-text/70 uppercase tracking-[0.06em]">
                   {spec.standard}
-                </div>
+                </p>
 
-                <p className="font-sans text-xs text-brand-text/80 leading-relaxed">
+                <p className="font-sans text-sm text-brand-text/80 leading-relaxed">
                   {spec.details}
                 </p>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-brand-text/10">
-                <span className="font-mono text-[9px] font-black text-brand-text/50 uppercase block mb-1">
-                  // ARCHITECTURAL RATIONALE:
-                </span>
-                <p className="font-mono text-[10px] text-brand-text/70 italic leading-snug">
-                  "{spec.rationale}"
-                </p>
-              </div>
-            </motion.div>
+              <p className="pt-4 border-t border-brand-border font-sans text-xs text-brand-text/75 italic leading-relaxed">
+                &ldquo;{spec.rationale}&rdquo;
+              </p>
+            </motion.article>
           ))}
         </div>
       </div>

@@ -310,7 +310,7 @@ export default function VariantMatrixManager({
   return (
     <div className="space-y-6 font-mono text-brand-text">
       {/* 1. GARMENT TYPE ARCHITECTURE & BASE PRICING */}
-      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#050505]">
+      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#000000]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-brand-text pb-3">
           <div className="flex items-center gap-2">
             <Layers size={16} className="text-brand-accent shrink-0" />
@@ -338,7 +338,7 @@ export default function VariantMatrixManager({
                   onClick={() => handleToggleGarmentPreset(preset)}
                   className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-2 transition-all cursor-pointer flex items-center gap-1.5 ${
                     isSelected 
-                      ? "border-brand-text bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]" 
+                      ? "border-brand-text bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]" 
                       : "border-brand-text/30 bg-brand-surface text-brand-text/70 hover:border-brand-text hover:text-brand-text"
                   }`}
                 >
@@ -363,7 +363,7 @@ export default function VariantMatrixManager({
               {garmentTypes.map(t => (
                 <div 
                   key={t.id}
-                  className="p-3 bg-brand-surface border-2 border-brand-text flex items-center justify-between gap-3 shadow-[2px_2px_0px_#050505]"
+                  className="p-3 bg-brand-surface border-2 border-brand-text flex items-center justify-between gap-3 shadow-[2px_2px_0px_#000000]"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-xs font-black uppercase tracking-tight truncate">{t.name}</p>
@@ -385,7 +385,7 @@ export default function VariantMatrixManager({
                   <button
                     type="button"
                     onClick={() => handleRemoveGarmentType(t.id)}
-                    className="text-red-600 hover:text-red-800 p-1 cursor-pointer"
+                    className="text-[#ff4500] hover:text-[#ff4500] p-1 cursor-pointer"
                     title="Remove Garment Type"
                   >
                     <Trash2 size={13} />
@@ -423,7 +423,7 @@ export default function VariantMatrixManager({
                 type="button"
                 onClick={handleAddGarmentType}
                 disabled={!newTypeName.trim()}
-                className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap border-2 border-brand-text shadow-[1px_1px_0px_#050505]"
+                className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap border-2 border-brand-text shadow-[1px_1px_0px_#000000]"
               >
                 + ADD TYPE
               </button>
@@ -433,7 +433,7 @@ export default function VariantMatrixManager({
       </div>
 
       {/* 2. VISUAL COLORWAY PALETTE */}
-      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#050505]">
+      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#000000]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-brand-text pb-3">
           <div className="flex items-center gap-2">
             <Palette size={16} className="text-brand-accent shrink-0" />
@@ -461,7 +461,7 @@ export default function VariantMatrixManager({
                   onClick={() => handleToggleColorPreset(preset)}
                   className={`p-2 border-2 text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                     isSelected
-                      ? "border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505]"
+                      ? "border-brand-text bg-brand-surface shadow-[2px_2px_0px_#000000]"
                       : "border-brand-text/20 bg-brand-bg opacity-70 hover:opacity-100 hover:border-brand-text"
                   }`}
                 >
@@ -509,7 +509,7 @@ export default function VariantMatrixManager({
               type="button"
               onClick={handleAddCustomColor}
               disabled={!newColorName.trim()}
-              className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap border-2 border-brand-text shadow-[1px_1px_0px_#050505]"
+              className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap border-2 border-brand-text shadow-[1px_1px_0px_#000000]"
             >
               + ADD COLOR
             </button>
@@ -522,7 +522,7 @@ export default function VariantMatrixManager({
             {colors.map(col => (
               <div 
                 key={col.id || col.name}
-                className="flex items-center gap-2 px-2.5 py-1 bg-brand-surface border-2 border-brand-text shadow-[1px_1px_0px_#050505]"
+                className="flex items-center gap-2 px-2.5 py-1 bg-brand-surface border-2 border-brand-text shadow-[1px_1px_0px_#000000]"
               >
                 <div 
                   className="w-3.5 h-3.5 rounded-none border border-black/30"
@@ -532,7 +532,7 @@ export default function VariantMatrixManager({
                 <button
                   type="button"
                   onClick={() => handleRemoveColor(col.name)}
-                  className="text-brand-text/50 hover:text-red-600 ml-1 cursor-pointer"
+                  className="text-brand-text/50 hover:text-[#ff4500] ml-1 cursor-pointer"
                 >
                   &times;
                 </button>
@@ -543,7 +543,7 @@ export default function VariantMatrixManager({
       </div>
 
       {/* 3. SIZES & VOLUMES */}
-      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#050505]">
+      <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[2px_2px_0px_#000000]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-brand-text pb-3">
           <div className="flex items-center gap-2">
             <Ruler size={16} className="text-brand-accent shrink-0" />
@@ -571,7 +571,7 @@ export default function VariantMatrixManager({
                   onClick={() => handleToggleSizePreset(sz)}
                   className={`w-11 h-9 border-2 text-xs font-mono font-black uppercase transition-all cursor-pointer flex items-center justify-center ${
                     isSelected
-                      ? "border-brand-text bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                      ? "border-brand-text bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                       : "border-brand-text/30 bg-brand-surface text-brand-text/60 hover:border-brand-text hover:text-brand-text"
                   }`}
                 >
@@ -595,7 +595,7 @@ export default function VariantMatrixManager({
             type="button"
             onClick={handleAddCustomSize}
             disabled={!newSizeInput.trim()}
-            className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer border-2 border-brand-text shadow-[1px_1px_0px_#050505]"
+            className="px-4 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer border-2 border-brand-text shadow-[1px_1px_0px_#000000]"
           >
             + ADD SIZE
           </button>
@@ -603,7 +603,7 @@ export default function VariantMatrixManager({
       </div>
 
       {/* 4. VARIANT PRICING & INVENTORY MATRIX */}
-      <div className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 space-y-5 shadow-[4px_4px_0px_#050505]">
+      <div className="bg-brand-surface border-2 border-brand-text p-4 sm:p-6 space-y-5 shadow-[4px_4px_0px_#000000]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-brand-text pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -622,7 +622,7 @@ export default function VariantMatrixManager({
             <button
               type="button"
               onClick={() => handleRegenerateMatrix()}
-              className="px-3 py-1.5 bg-brand-bg border-2 border-brand-text text-[10px] font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[1px_1px_0px_#050505] cursor-pointer"
+              className="px-3 py-1.5 bg-brand-bg border-2 border-brand-text text-[10px] font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[1px_1px_0px_#000000] cursor-pointer"
             >
               <RefreshCw size={11} /> REBUILD MATRIX
             </button>
@@ -677,7 +677,7 @@ export default function VariantMatrixManager({
             <button
               type="button"
               onClick={() => handleBulkApplyStock(activeGarmentTab === "all" ? undefined : activeGarmentTab)}
-              className="px-2.5 py-1 bg-brand-text text-brand-bg text-[9px] font-black uppercase hover:opacity-90 cursor-pointer shadow-[1px_1px_0px_#050505]"
+              className="px-2.5 py-1 bg-brand-text text-brand-bg text-[9px] font-black uppercase hover:opacity-90 cursor-pointer shadow-[1px_1px_0px_#000000]"
             >
               APPLY
             </button>
@@ -697,7 +697,7 @@ export default function VariantMatrixManager({
             <button
               type="button"
               onClick={() => handleRegenerateMatrix()}
-              className="px-4 py-2 bg-brand-text text-brand-bg font-black text-xs uppercase tracking-wider shadow-[2px_2px_0px_#050505] cursor-pointer"
+              className="px-4 py-2 bg-brand-text text-brand-bg font-black text-xs uppercase tracking-wider shadow-[2px_2px_0px_#000000] cursor-pointer"
             >
               GENERATE MATRIX NOW
             </button>
@@ -804,8 +804,8 @@ export default function VariantMatrixManager({
                           onClick={() => handleUpdateVariantField(v.id, "inStock", !isAvailable)}
                           className={`px-2 py-1 text-[8px] font-black uppercase tracking-wider border cursor-pointer ${
                             isAvailable 
-                              ? "bg-emerald-600 text-white border-emerald-700" 
-                              : "bg-red-100 text-red-700 border-red-400"
+                              ? "bg-black text-white border-black" 
+                              : "bg-white text-[#ff4500] border-[#ff4500]"
                           }`}
                         >
                           {isAvailable ? "IN STOCK" : "OUT"}
@@ -828,7 +828,7 @@ export default function VariantMatrixManager({
                         <button
                           type="button"
                           onClick={() => handleRemoveSingleVariant(v.id)}
-                          className="text-brand-text/40 hover:text-red-600 p-1 cursor-pointer"
+                          className="text-brand-text/40 hover:text-[#ff4500] p-1 cursor-pointer"
                           title="Remove variant permutation"
                         >
                           <Trash2 size={13} />

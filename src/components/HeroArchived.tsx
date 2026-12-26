@@ -144,7 +144,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
                   rotate: -0.6,
                   transition: { type: "spring", stiffness: 450, damping: 14 },
                 }}
-                className="inline-block bg-brand-accent text-white px-6 sm:px-8 pt-4 pb-3 text-5xl sm:text-7xl lg:text-8xl font-mono font-black uppercase tracking-tighter leading-[0.88] rounded-none border-[3px] border-brand-text shadow-[8px_8px_0px_#050505] cursor-default select-none transition-all hover:shadow-[12px_12px_0px_#050505]"
+                className="inline-block bg-brand-accent text-white px-6 sm:px-8 pt-4 pb-3 text-5xl sm:text-7xl lg:text-8xl font-mono font-black uppercase tracking-tighter leading-[0.88] rounded-none border-[3px] border-brand-text shadow-[8px_8px_0px_#000000] cursor-default select-none transition-all hover:shadow-[12px_12px_0px_#000000]"
               >
                 BE SYMBOLIC.
               </motion.span>
@@ -153,7 +153,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
             {/* Clear Sub-headline: Sculptural organic card */}
             <motion.div 
               variants={itemSlideUp} 
-              className="bg-brand-surface/90 backdrop-blur-md border-[2.5px] border-brand-text p-5 sm:p-6 rounded-none shadow-[5px_5px_0px_#050505] relative"
+              className="bg-brand-surface/90 backdrop-blur-md border-[2.5px] border-brand-text p-5 sm:p-6 rounded-none shadow-[5px_5px_0px_#000000] relative"
             >
               <span className="absolute -top-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text select-none pointer-events-none">+</span>
               <span className="absolute -top-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text select-none pointer-events-none">+</span>
@@ -173,7 +173,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
           {/* Clear Product Statement: What SYMBOLIC Muslims creates */}
           <motion.div 
             variants={itemSlideUp} 
-            className="relative max-w-2xl bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text pl-5 pr-4 py-3.5 rounded-none shadow-[4px_4px_0px_#050505] overflow-hidden"
+            className="relative max-w-2xl bg-brand-surface/90 backdrop-blur-md border-2 border-brand-text pl-5 pr-4 py-3.5 rounded-none shadow-[4px_4px_0px_#000000] overflow-hidden"
           >
             <motion.div
               initial={{ scaleY: 0 }}
@@ -241,13 +241,13 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
               className="relative cursor-pointer select-none"
             >
               {/* Architectural Frame */}
-              <div className="relative p-3 sm:p-4 rounded-none border-3 sm:border-4 border-brand-text bg-brand-surface shadow-[7px_7px_0px_#050505] hover:shadow-[11px_11px_0px_#050505] transition-all">
+              <div className="relative p-3 sm:p-4 rounded-none border-3 sm:border-4 border-brand-text bg-brand-surface shadow-[7px_7px_0px_#000000] hover:shadow-[11px_11px_0px_#000000] transition-all">
                 {/* Concentric Guide Line */}
                 <div className="rounded-none border-2 border-dashed border-brand-text/30 p-2 sm:p-3">
                   <div
                     data-specimen-preview="true"
                     data-preview-canvas="true"
-                    className="w-44 h-44 sm:w-52 sm:h-52 md:w-56 md:h-56 lg:w-60 lg:h-60 rounded-none border-2 border-black overflow-hidden bg-brand-surface select-none shadow-[4px_4px_0px_#050505] relative"
+                    className="w-44 h-44 sm:w-52 sm:h-52 md:w-56 md:h-56 lg:w-60 lg:h-60 rounded-none border-2 border-black overflow-hidden bg-brand-surface select-none shadow-[4px_4px_0px_#000000] relative"
                   >
                     <img 
                       src="/Logo_NoName.webp" 
@@ -279,7 +279,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
                 <span className="w-2 h-2 rounded-none bg-[#ff4500] inline-block animate-pulse"></span>
                 MONOLITHIC IDENTITY EMBLEM
               </div>
-              <div className="font-mono text-xs sm:text-[12.5px] text-brand-text uppercase tracking-wider font-bold flex items-center justify-center gap-2 pt-0.5 bg-brand-surface/95 backdrop-blur-sm border-2 border-brand-text py-2 px-4 rounded-none shadow-[3px_3px_0px_#050505]">
+              <div className="font-mono text-xs sm:text-[12.5px] text-brand-text uppercase tracking-wider font-bold flex items-center justify-center gap-2 pt-0.5 bg-brand-surface/95 backdrop-blur-sm border-2 border-brand-text py-2 px-4 rounded-none shadow-[3px_3px_0px_#000000]">
                 <span>ORANGE: CONFORMITY</span>
                 <span className="text-[#ff4500] font-black">•</span>
                 <span className="text-[#ff4500] font-black">WHITE DISC: STAND APART</span>
@@ -298,7 +298,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
         className="relative z-10 mt-14 space-y-4"
       >
         <div className="flex items-center gap-2.5 text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-widest text-brand-text/75">
-          <span className="w-2.5 h-2.5 rounded-none bg-brand-accent inline-block border border-brand-text shadow-[1.5px_1.5px_0px_#050505]" />
+          <span className="w-2.5 h-2.5 rounded-none bg-brand-accent inline-block border border-brand-text shadow-[1.5px_1.5px_0px_#000000]" />
           <span>THE ARTIFACT ENCOUNTER // 4-STAGE PROTOCOL</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono">
@@ -315,7 +315,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
                   soundManager.playClick(0.12);
                   setActiveStep(isSelected ? null : s.step);
                 }}
-                className={`border-[2.5px] border-brand-text p-5 rounded-none shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505] transition-all flex flex-col justify-between min-h-[135px] cursor-pointer select-none backdrop-blur-md relative ${
+                className={`border-[2.5px] border-brand-text p-5 rounded-none shadow-[5px_5px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000000] transition-all flex flex-col justify-between min-h-[135px] cursor-pointer select-none backdrop-blur-md relative ${
                   isSelected ? "bg-brand-text text-brand-bg shadow-[6px_6px_0px_#ff4500]" : "bg-brand-surface/90 text-brand-text"
                 }`}
               >
@@ -323,7 +323,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
                 <span className="absolute -top-1.5 -right-1.5 font-mono text-[9px] font-black text-brand-text select-none pointer-events-none">+</span>
                 <div className={`flex items-center justify-between text-xs font-black pb-2.5 border-b-2 ${isSelected ? "border-brand-bg/20 text-brand-accent" : "border-brand-text/20 text-brand-accent"}`}>
                   <div className="flex items-center gap-2">
-                    <span className={`w-7 h-7 rounded-none border-2 border-brand-text flex items-center justify-center text-[10px] font-black shadow-[2px_2px_0px_#050505] ${isSelected ? "bg-brand-accent text-white" : "bg-brand-bg text-brand-text"}`}>
+                    <span className={`w-7 h-7 rounded-none border-2 border-brand-text flex items-center justify-center text-[10px] font-black shadow-[2px_2px_0px_#000000] ${isSelected ? "bg-brand-accent text-white" : "bg-brand-bg text-brand-text"}`}>
                       {s.step}
                     </span>
                     <span>STAGE {s.step}</span>
@@ -355,7 +355,7 @@ export default function HeroArchived({ onExplore, onWhy }: HeroProps) {
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.65, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 mt-16 pt-8 bg-brand-surface/90 backdrop-blur-md border-[2.5px] border-brand-text p-6 sm:p-8 rounded-none shadow-[7px_7px_0px_#050505]"
+        className="relative z-10 mt-16 pt-8 bg-brand-surface/90 backdrop-blur-md border-[2.5px] border-brand-text p-6 sm:p-8 rounded-none shadow-[7px_7px_0px_#000000]"
       >
         <span className="absolute -top-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text select-none pointer-events-none">+</span>
         <span className="absolute -top-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text select-none pointer-events-none">+</span>

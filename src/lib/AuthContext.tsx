@@ -170,6 +170,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isFirestoreQuotaExceeded()) {
           try {
             await setDoc(userDocRef, newProfile);
+            if (generatedCode) {
+              await setDoc(doc(db, "referral_codes", generatedCode), {
+                code: generatedCode,
+                referrerUid: firebaseUser.uid,
+                updatedAt: Date.now(),
+              });
+            }
           } catch (e) {
             if (isQuotaError(e)) {
               markFirestoreQuotaExceeded();
@@ -206,14 +213,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (shouldWriteRemote && !isFirestoreQuotaExceeded()) {
           try {
-            const { db, doc, updateDoc } = await loadFirebaseRuntime();
+            const { db, doc, updateDoc, setDoc } = await loadFirebaseRuntime();
             const userDocRef = doc(db, "users", firebaseUser.uid);
-            await updateDoc(userDocRef, {
-              role: userRole,
+            const patch: Record<string, any> = {
               referralCode: userReferralCode,
               lastLoginAt: Date.now(),
               ...(additionalData || {})
-            });
+            };
+            if (userRole === "admin") {
+              patch.role = "admin";
+            }
+            await updateDoc(userDocRef, patch);
+            if (userReferralCode) {
+              await setDoc(doc(db, "referral_codes", userReferralCode), {
+                code: userReferralCode,
+                referrerUid: firebaseUser.uid,
+                updatedAt: Date.now(),
+              });
+            }
           } catch (e) {
             if (isQuotaError(e)) {
               markFirestoreQuotaExceeded();

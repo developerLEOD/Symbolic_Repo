@@ -190,13 +190,9 @@ export default function ArtifactCard({
           delay: Math.min(index * 0.035, 0.22),
         }}
         ref={cardRef}
-        className="rounded-none border-[2.5px] border-brand-text bg-white shadow-[5px_5px_0px_#050505] relative flex items-stretch justify-center min-h-[340px] h-full"
+        className="rounded-none border-2 border-brand-text bg-brand-surface-elevated shadow-[4px_4px_0px_var(--color-ink)] relative flex items-stretch justify-center min-h-[340px] h-full"
         data-coming-soon-card="true"
       >
-        <span className="absolute -top-1.5 -left-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -top-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -bottom-1.5 -left-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
-        <span className="absolute -bottom-1.5 -right-1.5 z-20 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none">+</span>
         <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="card" className="flex-1 min-h-[335px]" />
       </motion.div>
     );
@@ -225,17 +221,26 @@ export default function ArtifactCard({
         transition: { duration: 0.12, ease: "easeOut" },
       }}
       ref={cardRef}
-      className={`group artifact-card cursor-pointer rounded-none border-2 sm:border-[2.5px] bg-brand-surface/90 backdrop-blur-md transition-all duration-150 flex flex-col justify-between relative p-3 sm:p-4 transform-gpu will-change-transform ${
+      className={`group artifact-card cursor-pointer rounded-none border-2 transition-[background-color,box-shadow,transform] duration-150 flex flex-col justify-between relative p-3.5 sm:p-4 ${
         isHovered
-          ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#050505] -translate-x-[1px] -translate-y-[1px]"
-          : "border-brand-text bg-brand-surface shadow-[4px_4px_0px_#050505] sm:shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
-      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]`}
+          ? "border-brand-text bg-brand-surface-elevated shadow-[6px_6px_0px_var(--color-ink)]"
+          : "border-brand-text bg-brand-surface shadow-[3px_3px_0px_var(--color-ink)]"
+      }`}
       data-product-card="true"
       data-artifact-card="true"
       data-specimen-card="true"
       data-specimen-preview="true"
       data-preview-element="true"
+      role="button"
+      tabIndex={0}
+      aria-label={`Explore ${artifact.name}`}
       onClick={handleCardClick}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          handleCardClick();
+        }
+      }}
       onMouseEnter={() => {
         if (hoverLeaveTimerRef.current) {
           clearTimeout(hoverLeaveTimerRef.current);
@@ -264,30 +269,24 @@ export default function ArtifactCard({
         }, 400);
       }}
     >
-      {/* Corner Crosshairs */}
-      <span className="absolute -top-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none group-hover:text-brand-accent transition-colors">+</span>
-      <span className="absolute -top-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none group-hover:text-brand-accent transition-colors">+</span>
-      <span className="absolute -bottom-1.5 -left-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none group-hover:text-brand-accent transition-colors">+</span>
-      <span className="absolute -bottom-1.5 -right-1.5 font-mono text-[10px] font-black text-brand-text/60 select-none pointer-events-none group-hover:text-brand-accent transition-colors">+</span>
-
       {/* Top Identification Header */}
-      <div className="flex items-center justify-between border-b sm:border-b-2 border-brand-text pb-1.5 sm:pb-2 mb-2 sm:mb-3 text-[9px] font-mono font-black uppercase">
+      <div className="flex items-center justify-between gap-2 border-b border-brand-text/20 pb-2 mb-3 font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-brand-text/75 tabular-nums">#{artifactNum}</span>
-          <span className="hidden sm:inline text-brand-text/30">·</span>
-          <span className="text-brand-text truncate">{artifact.collectionName || "CANONICAL"}</span>
+          <span className="text-brand-text/70 tabular-nums">{artifactNum}</span>
+          <span aria-hidden="true" className="text-brand-text/30">&middot;</span>
+          <span className="text-brand-text/85 truncate">{artifact.collectionName || "Canonical"}</span>
         </div>
 
-        <span className="text-[8.5px] font-black uppercase text-brand-accent shrink-0">
+        <span className="text-[10px] font-semibold uppercase text-brand-accent-ink shrink-0">
           {isDraft
-            ? "DRAFT"
+            ? "Draft"
             : isComingSoon
-              ? "COMING SOON"
+              ? "Coming Soon"
               : activeVariant
                 ? getArtifactVariantAvailabilityState(activeVariant, trackingMap).badgeText
                 : variants.length > 0
-                  ? `${variants.length} ${variants.length === 1 ? "VARIANT" : "VARIANTS"}`
-                  : "MAIN EDITION"}
+                  ? `${variants.length} ${variants.length === 1 ? "Variant" : "Variants"}`
+                  : "Main Edition"}
         </span>
       </div>
 
@@ -324,16 +323,16 @@ export default function ArtifactCard({
                 )}
 
                 <div className="absolute top-2 left-2 z-10 flex items-center gap-1 flex-wrap">
-                  <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#050505]">
+                  <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#000000]">
                     {artifact.artifactId || `ART-${artifactNum}`}
                   </span>
                   {activeVariant && (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent-ink text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
                       {activeVariant.code || activeVariant.name}
                     </span>
                   )}
                   {activeSpecimen && (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
                       {activeSpecimen.medium}
                     </span>
                   )}
@@ -341,8 +340,8 @@ export default function ArtifactCard({
 
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
                   {currentAngleItem ? (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
-                      <Camera size={9} className="text-brand-accent" />
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
+                      <Camera size={9} className="text-brand-accent-ink" />
                       <span>
                         {currentAngleItem.medium} (0{currentAngleItem.angleIndex + 1}/0
                         {currentAngleItem.totalAnglesForSpecimen})
@@ -350,9 +349,9 @@ export default function ArtifactCard({
                     </span>
                   ) : (
                     <span
-                      className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_#050505] ${
+                      className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_#000000] ${
                         activeSpecimen || activeVariant
-                          ? "bg-brand-accent text-white border-brand-text"
+                          ? "bg-brand-accent-ink text-white border-brand-text"
                           : variants.length > 0
                             ? "bg-brand-surface text-brand-text border-brand-accent"
                             : "bg-brand-surface/90 text-brand-text/80 border-brand-text/60"
@@ -371,7 +370,7 @@ export default function ArtifactCard({
 
                 {isAutoCycling && angleSequence.length > 1 && (
                   <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-center gap-1">
-                    <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#050505]">
+                    <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
                       {angleSequence.map((item, aIdx) => {
                         const isActiveDot = aIdx === (hoverCycleIndex % angleSequence.length);
                         return (
@@ -389,7 +388,7 @@ export default function ArtifactCard({
 
                 {!isAutoCycling && activeInscription && (
                   <div className="absolute bottom-2 left-2 z-10">
-                    <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505] flex items-center">
+                    <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#000000] flex items-center">
                       <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
                         {activeInscription.startsWith("#") ? activeInscription : `# ${activeInscription}`}
                       </span>
@@ -404,7 +403,7 @@ export default function ArtifactCard({
                       e.stopPropagation();
                       setSelectedSpecimenId(null);
                     }}
-                    className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
+                    className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
                   >
                     VIEW {activeVariant ? "VARIANT" : "ARTWORK"}
                   </button>
@@ -419,15 +418,15 @@ export default function ArtifactCard({
       <div className="space-y-2.5 flex-1 flex flex-col justify-between">
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-base sm:text-lg font-mono font-black uppercase text-brand-text tracking-tight group-hover:text-brand-accent transition-colors truncate">
+            <h3 className="font-display text-lg sm:text-xl font-bold uppercase text-brand-text tracking-[-0.02em] group-hover:text-brand-accent-ink transition-colors truncate">
               {artifact.name}
             </h3>
-            <span className="font-mono text-[9px] font-black text-brand-accent uppercase tracking-wider whitespace-nowrap">
+            <span className="font-mono text-[10px] font-semibold text-brand-accent-ink uppercase tracking-[0.08em] whitespace-nowrap">
               {activeSpecimen
                 ? activeSpecimen.medium
                 : activeVariant
                   ? activeVariant.name
-                  : "ARCHIVE"}
+                  : "Archive"}
             </span>
           </div>
 
@@ -447,7 +446,7 @@ export default function ArtifactCard({
               cleanCopy(artifact.concept) ||
               cleanCopy(artifact.symbolicTagline);
             return summary ? (
-              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase text-brand-text/75 leading-relaxed line-clamp-2">
+              <p className="hidden sm:block font-sans text-xs text-brand-text/75 leading-relaxed line-clamp-2">
                 {summary}
               </p>
             ) : null;
@@ -490,6 +489,8 @@ export default function ArtifactCard({
                   <button
                     key={spec.id}
                     type="button"
+                    aria-label={`Preview ${spec.medium} specimen`}
+                    aria-pressed={isPinned}
                     onClick={(e) => {
                       e.stopPropagation();
                       soundManager.playToggle(0.06);
@@ -502,7 +503,7 @@ export default function ArtifactCard({
                         : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
                       zIndex: isPinned ? 40 : 10 + sIdx,
                     }}
-                    className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                    className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0"
                   >
                     <img
                       src={specImgUrl}
@@ -518,13 +519,13 @@ export default function ArtifactCard({
                       className={`block object-cover border-[1.5px] transition-all ${
                         isPinned
                           ? "border-brand-accent shadow-[3px_3px_0px_#ff4500]"
-                          : "border-brand-text shadow-[2px_2px_0px_#050505]"
+                          : "border-brand-text shadow-[2px_2px_0px_#000000]"
                       }`}
                     />
                     <span
-                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1px_1px_0px_#050505] truncate max-w-[68px] ${
+                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1px_1px_0px_#000000] truncate max-w-[68px] ${
                         isPinned
-                          ? "bg-brand-accent text-white"
+                          ? "bg-brand-accent-ink text-white"
                           : "bg-brand-text text-brand-bg"
                       }`}
                     >
@@ -542,15 +543,15 @@ export default function ArtifactCard({
         {setCalculation.hasDiscount && setCalculation.setPrice > 0 && !activeVariant && (
           <div className="hidden sm:flex bg-brand-accent/5 border border-brand-accent/30 p-1.5 items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
-              <Box size={10} className="text-brand-accent" />
+              <Box size={10} className="text-brand-accent-ink" />
               <span>COMPLETE SET BUNDLE:</span>
             </div>
-            <span className="font-black text-brand-accent uppercase tracking-wider">BUNDLE AVAILABLE</span>
+            <span className="font-black text-brand-accent-ink uppercase tracking-wider">BUNDLE AVAILABLE</span>
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="border-t sm:border-t-2 border-brand-text pt-2 flex items-stretch gap-2">
+        <div className="border-t border-brand-text/20 pt-3 flex items-stretch gap-2">
           <button
             type="button"
             data-action="true"
@@ -559,19 +560,19 @@ export default function ArtifactCard({
               soundManager.playClick();
               onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
             }}
-            className="flex-1 flex items-center justify-between gap-1 py-2 sm:py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] sm:text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap overflow-hidden"
+            className="flex-1 flex items-center justify-between gap-1.5 py-2 px-3 bg-brand-surface-elevated group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-sans text-[11px] font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap overflow-hidden"
           >
             <span className="truncate sm:hidden">
-              {activeSpecimen ? activeSpecimen.medium.toUpperCase() : "EXPLORE"}
+              {activeSpecimen ? activeSpecimen.medium : "Explore"}
             </span>
             <span className="truncate hidden sm:inline">
               {activeSpecimen
-                ? `EXPLORE ${activeSpecimen.medium.toUpperCase()}`
+                ? `Explore ${activeSpecimen.medium}`
                 : activeVariant
-                  ? `EXPLORE ${activeVariant.name.toUpperCase()}`
-                  : "EXPLORE ARTIFACT & SPECIMENS"}
+                  ? `Explore ${activeVariant.name}`
+                  : "Explore Artifact"}
             </span>
-            <ArrowUpRight size={11} className="shrink-0 group-hover:text-brand-accent transition-colors" />
+            <ArrowUpRight size={13} aria-hidden="true" className="shrink-0 group-hover:text-brand-accent transition-colors" />
           </button>
 
           <button
@@ -593,10 +594,10 @@ export default function ArtifactCard({
                 navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
               }
             }}
-            className="shrink-0 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white border border-brand-text transition-colors font-mono text-[8.5px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer whitespace-nowrap"
+            className="shrink-0 flex items-center justify-center gap-1.5 py-2 px-3 bg-brand-accent-ink hover:bg-brand-text text-white border border-brand-text transition-colors font-sans text-[11px] font-bold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
           >
-            <ShoppingBag size={11} className="shrink-0" />
-            <span>ACQUIRE</span>
+            <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
+            <span>Acquire</span>
           </button>
         </div>
       </div>

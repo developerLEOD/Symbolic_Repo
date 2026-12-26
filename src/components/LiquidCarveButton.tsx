@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { motion, HTMLMotionProps } from "motion/react";
 import { soundManager } from "../lib/soundEffects";
 
@@ -13,7 +13,7 @@ interface LiquidCarveButtonProps extends HTMLMotionProps<"button"> {
 export default function LiquidCarveButton({
   children,
   variant = "primary",
-  shape = "pill",
+  shape = "box",
   className = "",
   onClick,
   onMouseEnter,
@@ -22,26 +22,28 @@ export default function LiquidCarveButton({
   type = "button",
   ...props
 }: LiquidCarveButtonProps) {
-  const [isHovered, setIsHovered] = useState(false);
-
-  // Neo-Brutalist tactile variants with thick high-contrast borders and solid offset shadows
   const variantStyles = {
-    primary: "bg-brand-text text-brand-bg border-[2.5px] border-brand-text shadow-[4px_4px_0px_#050505] hover:bg-brand-accent hover:border-brand-text hover:text-white hover:shadow-[7px_7px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]",
-    dark: "bg-brand-text text-brand-bg border-[2.5px] border-brand-text shadow-[4px_4px_0px_#050505] hover:bg-brand-accent hover:border-brand-text hover:text-white hover:shadow-[7px_7px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]",
-    secondary: "bg-brand-surface text-brand-text border-[2.5px] border-brand-text shadow-[4px_4px_0px_#050505] hover:bg-brand-text hover:text-brand-bg hover:shadow-[7px_7px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]",
-    outline: "bg-brand-bg/95 text-brand-text border-[2.5px] border-brand-text shadow-[4px_4px_0px_#050505] hover:bg-brand-text hover:text-brand-bg hover:shadow-[7px_7px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]"
+    primary:
+      "bg-brand-text text-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:bg-brand-accent-ink hover:border-brand-text hover:text-white hover:shadow-[4px_4px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_var(--color-ink)]",
+    dark:
+      "bg-brand-text text-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:bg-brand-accent-ink hover:border-brand-text hover:text-white hover:shadow-[4px_4px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_var(--color-ink)]",
+    secondary:
+      "bg-brand-surface text-brand-text border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:bg-brand-text hover:text-brand-bg hover:shadow-[4px_4px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_var(--color-ink)]",
+    outline:
+      "bg-transparent text-brand-text border-2 border-brand-text hover:bg-brand-text hover:text-brand-bg active:translate-x-[1px] active:translate-y-[1px]"
   };
 
+  // Standardize crisp sharp architectural corners across all controls
   const shapeStyles = {
-    pill: "rounded-full",
-    chamfer: "rounded-none [clip-path:polygon(10px_0,calc(100%-10px)_0,100%_10px,100%_calc(100%-10px),calc(100%-10px)_100%,10px_100%,0_calc(100%-10px),0_10px)]",
-    rounded: "rounded-2xl",
+    pill: "rounded-none",
+    chamfer: "rounded-none",
+    rounded: "rounded-none",
     box: "rounded-none"
   };
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!disabled && !disableSound) {
-      soundManager.playClick(0.16);
+      soundManager.playClick(0.14);
     }
     if (onClick) {
       onClick(e);
@@ -50,9 +52,8 @@ export default function LiquidCarveButton({
 
   const handleMouseEnter = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!disabled && !disableSound) {
-      soundManager.playHover(0.04);
+      soundManager.playHover(0.035);
     }
-    setIsHovered(true);
     if (onMouseEnter) {
       onMouseEnter(e);
     }
@@ -64,45 +65,15 @@ export default function LiquidCarveButton({
       disabled={disabled}
       onClick={handleClick}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={() => setIsHovered(false)}
-      whileHover={{ y: -2.5, transition: { type: "spring", stiffness: 500, damping: 17 } }}
-      whileTap={{ scale: 0.965, y: 0.5, transition: { type: "spring", stiffness: 650, damping: 14 } }}
-      className={`relative px-7 py-3.5 font-mono text-[11px] uppercase tracking-widest font-black transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none overflow-hidden group ${shapeStyles[shape]} ${variantStyles[variant]} ${className}`}
+      whileHover={disabled ? undefined : { y: -1, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
+      whileTap={disabled ? undefined : { scale: 0.99, y: 1, transition: { duration: 0.08 } }}
+      className={`relative px-6 py-3 font-sans text-xs uppercase tracking-[0.1em] font-bold transition-[background-color,color,border-color,box-shadow,transform] duration-150 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none whitespace-nowrap ${shapeStyles[shape]} ${variantStyles[variant]} ${className}`}
       data-cursor-snap="true"
       {...props}
     >
-      {/* Subtle corner crosshairs micro-interaction for non-pill */}
-      {shape !== "pill" && (
-        <>
-          <motion.span 
-            animate={{ rotate: isHovered ? 90 : 0, scale: isHovered ? 1.25 : 1 }}
-            transition={{ type: "spring", stiffness: 520, damping: 18 }}
-            className="absolute top-0.5 left-1.5 text-[8px] font-mono select-none opacity-40 group-hover:opacity-100 transition-opacity pointer-events-none"
-          >
-            +
-          </motion.span>
-          <motion.span 
-            animate={{ rotate: isHovered ? -90 : 0, scale: isHovered ? 1.25 : 1 }}
-            transition={{ type: "spring", stiffness: 520, damping: 18 }}
-            className="absolute top-0.5 right-1.5 text-[8px] font-mono select-none opacity-40 group-hover:opacity-100 transition-opacity pointer-events-none"
-          >
-            +
-          </motion.span>
-        </>
-      )}
-
-      {/* Diagonal scanline glint sweep on hover */}
-      <motion.span
-        initial={{ x: "-130%", skewX: -25 }}
-        animate={{ x: isHovered ? "230%" : "-130%", skewX: -25 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute inset-y-0 w-1/3 bg-white/25 pointer-events-none z-0"
-      />
-
-      <span className="relative z-10 flex items-center gap-2">
+      <span className="relative z-10 inline-flex items-center justify-center gap-2">
         {children}
       </span>
     </motion.button>
   );
 }
-

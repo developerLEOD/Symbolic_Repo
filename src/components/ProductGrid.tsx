@@ -310,39 +310,25 @@ export default function ProductGrid({
         onBackToHome={handleBackToHome}
       />
 
-      <div className="px-3 sm:px-8 lg:px-12 xl:px-16 py-4 sm:py-10 space-y-3 sm:space-y-7">
+      <div className="px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 lg:py-14 space-y-6 sm:space-y-8">
         {/* 1. CLEAN ARCHITECTURAL HEADER */}
-        <div className="border-b sm:border-b-2 border-brand-text pb-2.5 sm:pb-5 space-y-2 sm:space-y-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 sm:gap-4">
-            <div className="space-y-1 sm:space-y-2">
-              <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono font-black uppercase tracking-widest text-brand-accent">
-                <span>
-                  {selectedCollection === "be-palestine"
-                    ? "COLLECTION FALASTEEN"
-                    : selectedCollection === "be-symbolic"
-                      ? "COLLECTION BE SYMBOLIC"
-                      : "PERMANENT ARCHIVE"}
-                </span>
-                <span aria-hidden="true" className="text-brand-text/30">·</span>
-                <span className="text-brand-text/65 tabular-nums">
-                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between sm:justify-start gap-2.5 flex-wrap">
-                <h2 className="text-xl sm:text-4xl lg:text-5xl font-mono font-black uppercase tracking-tight text-brand-text leading-none">
-                  THE COLLECTION
+        <div className="border-b-2 border-brand-text pb-4 sm:pb-6 space-y-3 sm:space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <div className="flex items-baseline justify-between sm:justify-start gap-3 flex-wrap">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold uppercase tracking-[-0.03em] text-brand-text leading-none">
+                  The Collection
                 </h2>
-                <span className="sm:hidden font-mono text-[10px] font-bold text-brand-text/65 uppercase tracking-wider tabular-nums whitespace-nowrap">
-                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ARTIFACTS
+                <span className="font-sans text-[11px] font-medium text-brand-text/70 uppercase tracking-[0.08em] tabular-nums whitespace-nowrap">
+                  {totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} Artifacts
                 </span>
               </div>
             </div>
 
-            {/* Mobile: Filters beside compact icon-only switcher; Desktop: Switcher only */}
-            <div className="flex items-stretch justify-between sm:justify-end gap-1.5 w-full md:w-auto">
-              {/* Mobile (< 640px) Filters inline beside the icons */}
-              <div className="sm:hidden flex flex-1 min-w-0 items-stretch gap-1">
-                {/* Mediums Dropdown */}
+            {/* Mobile: Readable Filters beside icon-only switcher; Desktop: Switcher only */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2 w-full md:w-auto">
+              {/* Mobile (< 640px) Filters */}
+              <div className="sm:hidden flex flex-1 min-w-0 items-center gap-1.5">
                 <div className="relative flex-1 min-w-0">
                   <select
                     aria-label="Filter by medium"
@@ -352,29 +338,28 @@ export default function ProductGrid({
                       const val = e.target.value;
                       if (onCategoryChange) onCategoryChange(val ? val : null);
                     }}
-                    className={`w-full h-full appearance-none pl-1.5 pr-4 py-1 font-mono text-[8px] font-black uppercase tracking-wide border transition-colors cursor-pointer truncate focus:outline-none ${
+                    className={`w-full h-9 appearance-none pl-2 pr-6 font-sans text-[11px] font-semibold uppercase tracking-[0.04em] border transition-colors cursor-pointer truncate ${
                       activeMedium !== null
                         ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-surface text-brand-text border-brand-text/45"
+                        : "bg-brand-surface-elevated text-brand-text border-brand-text/50"
                     }`}
                   >
                     {mediums.map((item) => (
-                      <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-surface text-brand-text">
+                      <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-bg text-brand-text">
                         {item.label}
                       </option>
                     ))}
                   </select>
                   <ChevronDown
-                    size={10}
+                    size={13}
                     aria-hidden="true"
-                    className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 ${
+                    className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 ${
                       activeMedium !== null ? "text-brand-bg" : "text-brand-text/70"
                     }`}
                   />
                 </div>
 
-                {/* Collections Dropdown */}
-                <div className="relative flex-[1.2] min-w-0">
+                <div className="relative flex-[1.15] min-w-0">
                   <select
                     aria-label="Filter by collection"
                     value={selectedCollection}
@@ -382,28 +367,27 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       setSelectedCollection(e.target.value as "all" | "be-symbolic" | "be-palestine");
                     }}
-                    className={`w-full h-full appearance-none pl-1.5 pr-4 py-1 font-mono text-[8px] font-black uppercase tracking-wide border transition-colors cursor-pointer truncate focus:outline-none ${
+                    className={`w-full h-9 appearance-none pl-2 pr-6 font-sans text-[11px] font-semibold uppercase tracking-[0.04em] border transition-colors cursor-pointer truncate ${
                       selectedCollection !== "all"
                         ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-surface text-brand-text border-brand-text/45"
+                        : "bg-brand-surface-elevated text-brand-text border-brand-text/50"
                     }`}
                   >
                     {ethosCollections.map((col) => (
-                      <option key={col.id} value={col.id} className="bg-brand-surface text-brand-text">
+                      <option key={col.id} value={col.id} className="bg-brand-bg text-brand-text">
                         {col.label}
                       </option>
                     ))}
                   </select>
                   <ChevronDown
-                    size={10}
+                    size={13}
                     aria-hidden="true"
-                    className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 ${
+                    className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 ${
                       selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/70"
                     }`}
                   />
                 </div>
 
-                {/* Compact In-Stock Toggle */}
                 <button
                   type="button"
                   onClick={() => {
@@ -412,18 +396,18 @@ export default function ProductGrid({
                   }}
                   aria-pressed={inStockOnly}
                   aria-label="Filter artifacts in stock only"
-                  className={`px-1.5 py-1 border font-mono text-[8px] font-black uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center ${
+                  className={`h-9 px-2.5 border font-sans text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center ${
                     inStockOnly
-                      ? "bg-brand-accent text-white border-brand-text"
-                      : "bg-brand-surface text-brand-text border-brand-text/45"
+                      ? "bg-brand-accent-ink text-white border-brand-text"
+                      : "bg-brand-surface-elevated text-brand-text border-brand-text/50"
                   }`}
                 >
-                  IN STOCK
+                  In Stock
                 </button>
               </div>
 
-              {/* Compact Icon-Only View Switcher */}
-              <div className="inline-flex items-center p-0.5 border border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] gap-0.5 shrink-0">
+              {/* Compact View Switcher */}
+              <div className="inline-flex items-center p-0.5 border border-brand-text bg-brand-surface gap-0.5 shrink-0">
                 <button
                   id="view-mode-exhibition-btn"
                   type="button"
@@ -431,7 +415,7 @@ export default function ProductGrid({
                     soundManager.playToggle(0.06);
                     setViewMode("exhibition");
                   }}
-                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                  className={`w-8 h-8 flex items-center justify-center transition-colors cursor-pointer select-none ${
                     viewMode === "exhibition"
                       ? "bg-brand-text text-brand-bg"
                       : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
@@ -440,7 +424,7 @@ export default function ProductGrid({
                   aria-label="Exhibition Showcase"
                   aria-pressed={viewMode === "exhibition"}
                 >
-                  <LayoutGrid size={13} />
+                  <LayoutGrid size={14} aria-hidden="true" />
                 </button>
                 <button
                   id="view-mode-cards-btn"
@@ -449,7 +433,7 @@ export default function ProductGrid({
                     soundManager.playToggle(0.06);
                     setViewMode("grid");
                   }}
-                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                  className={`w-8 h-8 flex items-center justify-center transition-colors cursor-pointer select-none ${
                     viewMode === "grid"
                       ? "bg-brand-text text-brand-bg"
                       : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
@@ -458,7 +442,7 @@ export default function ProductGrid({
                   aria-label="Grid View"
                   aria-pressed={viewMode === "grid"}
                 >
-                  <Grid size={13} />
+                  <Grid size={14} aria-hidden="true" />
                 </button>
                 <button
                   id="view-mode-ledger-btn"
@@ -467,7 +451,7 @@ export default function ProductGrid({
                     soundManager.playToggle(0.06);
                     setViewMode("ledger");
                   }}
-                  className={`w-[26px] h-[26px] sm:w-7 sm:h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                  className={`w-8 h-8 flex items-center justify-center transition-colors cursor-pointer select-none ${
                     viewMode === "ledger"
                       ? "bg-brand-text text-brand-bg"
                       : "bg-transparent text-brand-text/75 hover:bg-brand-text/10 hover:text-brand-text"
@@ -476,27 +460,24 @@ export default function ProductGrid({
                   aria-label="Table View"
                   aria-pressed={viewMode === "ledger"}
                 >
-                  <List size={13} />
+                  <List size={14} aria-hidden="true" />
                 </button>
               </div>
             </div>
           </div>
 
-          <p className="hidden sm:block font-space-grotesk text-sm text-brand-text/80 leading-relaxed max-w-2xl">
-            Master artworks featuring their central graphic inscription, materialized across separate physical specimens.
+          <p className="hidden sm:block font-sans text-sm text-brand-text/75 leading-relaxed max-w-2xl">
+            Master artworks anchored by their central inscription, crafted across garments, headwear, and stoneware vessels.
           </p>
         </div>
 
         {/* 2. MEDIUMS & COLLECTION FILTERS — Desktop Rails (>= 640px) */}
-
-        {/* Desktop (>= 640px): Mediums & Collection Rails */}
-        <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-brand-text/20">
-          {/* Primary Medium Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
-            <span className="font-mono text-[9px] font-black uppercase tracking-widest text-brand-text/60 shrink-0">
-              MEDIUMS //
+        <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-brand-border">
+          <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-text/65 shrink-0">
+              Mediums
             </span>
-            <div className="inline-flex items-center gap-1 p-1 border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
+            <div className="inline-flex items-center gap-0.5 p-0.5 border border-brand-text bg-brand-surface flex-nowrap shrink-0">
               {mediums.map((item) => {
                 const isSelected = activeMedium === item.id;
                 return (
@@ -507,7 +488,7 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       if (onCategoryChange) onCategoryChange(item.id);
                     }}
-                    className={`px-3.5 py-1.5 text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center whitespace-nowrap shrink-0 ${
+                    className={`px-3.5 py-1.5 text-[11px] font-sans font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer flex items-center whitespace-nowrap shrink-0 ${
                       isSelected
                         ? "bg-brand-text text-brand-bg"
                         : "bg-transparent text-brand-text hover:bg-brand-text/10"
@@ -520,9 +501,8 @@ export default function ProductGrid({
             </div>
           </div>
 
-          {/* Ethos Collections & Availability */}
           <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar">
-            <div className="inline-flex items-center gap-1 p-1 border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#050505] flex-nowrap shrink-0">
+            <div className="inline-flex items-center gap-0.5 p-0.5 border border-brand-text bg-brand-surface flex-nowrap shrink-0">
               {ethosCollections.map((col) => {
                 const isSelected = selectedCollection === col.id;
                 return (
@@ -533,7 +513,7 @@ export default function ProductGrid({
                       soundManager.playClick(0.08);
                       setSelectedCollection(col.id);
                     }}
-                    className={`px-3 py-1.5 text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 text-[11px] font-sans font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
                         ? "bg-brand-text text-brand-bg"
                         : "bg-transparent text-brand-text hover:bg-brand-text/10"
@@ -545,7 +525,6 @@ export default function ProductGrid({
               })}
             </div>
 
-            {/* In-Stock Filter */}
             <button
               id="filter-available-only-btn"
               type="button"
@@ -553,90 +532,76 @@ export default function ProductGrid({
                 soundManager.playToggle(0.06);
                 setInStockOnly(!inStockOnly);
               }}
-              className={`px-3.5 py-1.5 border-2 border-brand-text font-mono text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 shadow-[3px_3px_0px_#050505] whitespace-nowrap shrink-0 select-none ${
+              className={`px-3.5 py-1.5 border border-brand-text font-sans text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 select-none ${
                 inStockOnly
-                  ? "bg-brand-accent text-white"
-                  : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
+                  ? "bg-brand-accent-ink text-white"
+                  : "bg-brand-surface-elevated text-brand-text hover:bg-brand-text/10"
               }`}
-              title="Filter by availability: toggle between showing all items or only artifacts currently in stock"
+              title="Toggle showing only artifacts currently in stock"
               aria-pressed={inStockOnly}
               aria-label="Filter artifacts in stock only"
             >
-              <span>IN STOCK ONLY</span>
+              <span>In Stock Only</span>
             </button>
           </div>
         </div>
 
       {/* 3. ARTIFACTS DISPLAY: EXHIBITION, CARDS, OR ARCHIVAL LEDGER */}
       {filteredArtifacts.length === 0 ? (
-        /* Empty / In Fabrication State */
-        <div className="py-20 px-6 text-center space-y-6 border-2 border-dashed border-brand-text/40 bg-brand-surface/50 p-8 sm:p-14 shadow-[4px_4px_0px_#050505] max-w-2xl mx-auto my-8 font-mono">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-brand-accent text-white text-[10px] font-black uppercase tracking-widest border border-brand-text shadow-[2px_2px_0px_#050505]">
-            <span className="w-2 h-2 rounded-none bg-white animate-pulse" />
-            <span>[ STATUS: IN FABRICATION // ATELIER PROTOCOL ACTIVE ]</span>
-          </div>
-          
-          <div className="space-y-3">
-            <h3 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-brand-text">
-              ALLOTMENTS IN FABRICATION
+        <div className="py-16 px-6 text-center space-y-5 border border-dashed border-brand-text/40 bg-brand-surface/50 max-w-2xl mx-auto my-8">
+          <div className="space-y-2.5">
+            <h3 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-brand-text">
+              No Artifacts in This View
             </h3>
-            <p className="text-xs uppercase text-brand-text/80 leading-relaxed max-w-md mx-auto">
-              Artifacts for [{currentCategoryName ? ` ${currentCategoryName} ` : " THIS SELECTION "}] are currently being tailored under strict material mandates.
+            <p className="font-sans text-sm text-brand-text/75 leading-relaxed max-w-md mx-auto">
+              Pieces for {currentCategoryName || "this selection"} are currently in fabrication. Reset filters to view the full collection.
             </p>
           </div>
 
-          <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
-            <button 
+          <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+            <button
               type="button"
-              onClick={() => { 
+              onClick={() => {
                 setSelectedCollection("all");
                 setInStockOnly(false);
-                if (onCategoryChange) onCategoryChange(null); 
-              }} 
-              className="px-6 py-3 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
+                if (onCategoryChange) onCategoryChange(null);
+              }}
+              className="px-5 py-2.5 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-sans text-xs font-bold uppercase tracking-[0.08em] border border-brand-text transition-colors cursor-pointer"
             >
-              EXPLORE ALL REGISTERED ARTIFACTS
+              View All Artifacts
             </button>
-            <button 
+            <button
               type="button"
               disabled={reverifying}
-              onClick={() => syncArchiveData()} 
-              className="px-6 py-3 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg disabled:opacity-50 text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+              onClick={() => syncArchiveData()}
+              className="px-5 py-2.5 bg-brand-surface-elevated text-brand-text hover:bg-brand-text hover:text-brand-bg disabled:opacity-50 font-sans text-xs font-semibold uppercase tracking-[0.08em] border border-brand-text transition-colors cursor-pointer"
             >
-              {reverifying ? (
-                <>
-                  <span className="w-2 h-2 rounded-none bg-brand-accent animate-ping" />
-                  <span>VERIFYING ARCHIVE...</span>
-                </>
-              ) : (
-                <span>RE-VERIFY COLLECTION STATUS</span>
-              )}
+              {reverifying ? "Refreshing..." : "Refresh Catalog"}
             </button>
           </div>
         </div>
       ) : (
         <AnimatePresence mode="wait">
           {viewMode === "ledger" ? (
-            /* ARCHIVAL REGISTRY LEDGER VIEW (Organized by Artifact with separate Specimens) */
             <motion.div
               key="ledger-view"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="border-2 border-brand-text bg-brand-surface shadow-[6px_6px_0px_#050505] overflow-x-auto"
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="border-2 border-brand-text bg-brand-surface-elevated shadow-[4px_4px_0px_var(--color-ink)] overflow-x-auto"
             >
-              <table className="w-full text-left font-mono border-collapse">
+              <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b-2 border-brand-text bg-brand-text text-brand-bg text-[9.5px] uppercase tracking-widest font-black">
-                <th className="p-3.5">MASTER ARTIFACT // CENTRAL GRAPHIC</th>
-                <th className="p-3.5">INSCRIPTION</th>
-                <th className="p-3.5">COLLECTION</th>
-                <th className="p-3.5">MEDIUMS</th>
-                <th className="p-3.5 text-right">ACTION</th>
+              <tr className="border-b-2 border-brand-text bg-brand-text text-brand-bg font-mono text-[11px] uppercase tracking-[0.1em] font-semibold">
+                <th className="p-3.5">Artifact</th>
+                <th className="p-3.5">Inscription</th>
+                <th className="p-3.5">Series</th>
+                <th className="p-3.5">Mediums</th>
+                <th className="p-3.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y-2 divide-brand-text text-xs">
+            <tbody className="divide-y divide-brand-border text-xs">
               {filteredArtifacts.map((art, idx) => {
                 const artifactNum = String(idx + 1).padStart(2, "0");
                 const isComingSoon = isArtifactComingSoon(art);
@@ -664,8 +629,8 @@ export default function ProductGrid({
                           <span className="font-mono text-xs font-black uppercase text-black tracking-wider">
                             {artifactSequenceLabel.toUpperCase()}
                           </span>
-                          <span className="px-2 py-0.5 bg-[#ff4500] text-white font-mono text-[10px] font-black uppercase tracking-wider">
-                            COMING SOON!
+                          <span className="px-2 py-0.5 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold uppercase tracking-wider">
+                            Coming Soon
                           </span>
                         </div>
                       </td>
@@ -707,7 +672,7 @@ export default function ProductGrid({
                                 [{art.artifactId || `ART-${artifactNum}`}]
                               </span>
                               {isDraft && (
-                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-500">
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-white text-black border border-black">
                                   DRAFT
                                 </span>
                               )}
@@ -756,7 +721,7 @@ export default function ProductGrid({
                               soundManager.playClick(0.12);
                               onProductClick(art);
                             }}
-                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#000000] cursor-pointer whitespace-nowrap"
                           >
                             <span>EXPLORE</span>
                             <ArrowUpRight size={10} />
@@ -768,9 +733,9 @@ export default function ProductGrid({
                               soundManager.playClick(0.14);
                               handleAcquireEntity(art);
                             }}
-                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-accent text-white hover:bg-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#050505] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-[0.06em] px-2.5 py-1.5 bg-brand-accent-ink text-white hover:bg-brand-text border border-brand-text transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            <span>ACQUIRE</span>
+                            <span>Acquire</span>
                           </button>
                         </div>
                       </td>
@@ -838,7 +803,7 @@ export default function ProductGrid({
                           <td className="py-2.5 px-3.5">
                             <span
                               className={`text-[9px] font-black uppercase tabular-nums ${
-                                isManualSoldOut ? "text-red-600" : "text-emerald-700"
+                                isManualSoldOut ? "text-[#ff4500]" : "text-black"
                               }`}
                             >
                               {isManualSoldOut ? "SOLD OUT" : "AVAILABLE"}
@@ -905,10 +870,10 @@ export default function ProductGrid({
                             <span
                               className={`text-[9px] font-black uppercase tabular-nums ${
                                 vAvail.isSoldOut || vAvail.isExpired
-                                  ? "text-red-600"
+                                  ? "text-[#ff4500]"
                                   : vAvail.isUrgent
-                                    ? "text-brand-accent"
-                                    : "text-emerald-700"
+                                    ? "text-[#ff4500]"
+                                    : "text-black"
                               }`}
                             >
                               {vAvail.badgeText}
@@ -971,28 +936,25 @@ export default function ProductGrid({
   )}
 
         {/* Persistent Bottom Collection Navigation Bar */}
-        <div className="pt-8 mt-6 border-t-2 border-brand-text flex flex-wrap items-center justify-between gap-4 font-mono select-none">
-          <div className="flex items-center gap-2 text-[9.5px] sm:text-[10px] font-black uppercase tracking-widest text-brand-text/75">
-            <span className="w-2.5 h-2.5 bg-brand-accent inline-block" />
-            <span>COLLECTION REGISTER TERMINUS // {totalArtifactsCount} ARTIFACTS LOADED</span>
+        <div className="pt-8 mt-8 border-t border-brand-border flex flex-wrap items-center justify-between gap-4 select-none">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-text/70">
+            End of catalog &middot; {totalArtifactsCount} artifacts shown
           </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
-              title="Return to top of Collection"
-            >
-              <span>↑ TOP OF ARCHIVE</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-brand-surface-elevated hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text font-sans text-xs font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer"
+            title="Return to top"
+          >
+            <span>Back to top</span>
+          </button>
         </div>
       </div>
 
       {/* BOTTOM ORANGE TRIANGLE BOUNDARY STRIP */}
-      <OrangeTriangleBoundary 
-        position="bottom" 
-        label="THE COLLECTION // END OF CATALOGUE"
+      <OrangeTriangleBoundary
+        position="bottom"
+        label="End of Collection Catalogue"
       />
     </section>
   );

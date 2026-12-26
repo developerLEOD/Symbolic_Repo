@@ -217,10 +217,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
       {/* Live GitHub commit feedback toast when panel is collapsed */}
       {!isOpen && showToast && lastSync && (
         <div
-          className={`mb-2 max-w-[340px] border-2 px-3 py-2 text-[9.5px] shadow-[3px_3px_0px_#050505] flex items-start justify-between gap-2 ${
+          className={`mb-2 max-w-[340px] border-2 px-3 py-2 text-[9.5px] shadow-[3px_3px_0px_#000000] flex items-start justify-between gap-2 ${
             lastSync.committed
-              ? "bg-emerald-50 border-emerald-700 text-emerald-950"
-              : "bg-amber-50 border-amber-700 text-amber-950"
+              ? "bg-white border-black text-black"
+              : "bg-white border-[#ff4500] text-[#ff4500]"
           }`}
         >
           <div className="space-y-0.5 min-w-0">
@@ -264,10 +264,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
             soundManager.playClick(0.08);
             setIsOpen(true);
           }}
-          className="flex items-center gap-2 px-3 py-1.5 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text shadow-[3px_3px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all cursor-pointer text-left group"
+          className="flex items-center gap-2 px-3 py-1.5 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:bg-brand-text hover:text-brand-bg transition-all cursor-pointer text-left group"
           title="Open Code Repository & GitHub JSON Diagnostic Panel"
         >
-          <span className={`w-2 h-2 rounded-full shrink-0 ${artifactCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-red-500 animate-ping"}`} />
+          <span className={`w-2 h-2 rounded-full shrink-0 ${artifactCount > 0 ? "bg-black animate-pulse" : "bg-[#ff4500] animate-ping"}`} />
           <div className="flex flex-col leading-none">
             <span className="text-[9.5px] font-black uppercase tracking-wider">
               REPO DIAGNOSTIC // {artifactCount} ARTIFACTS
@@ -282,7 +282,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
       {/* Expanded Diagnostic Panel Modal / Drawer */}
       {isOpen && (
-        <div className="w-[94vw] sm:w-[540px] max-w-[94vw] max-h-[85vh] bg-brand-bg border-3 border-brand-text shadow-[8px_8px_0px_#050505] flex flex-col overflow-hidden text-brand-text">
+        <div className="w-[94vw] sm:w-[540px] max-w-[94vw] max-h-[85vh] bg-brand-bg border-3 border-brand-text shadow-[8px_8px_0px_#000000] flex flex-col overflow-hidden text-brand-text">
           {/* Header */}
           <div className="bg-brand-text text-brand-bg px-3.5 py-2.5 flex items-center justify-between border-b-2 border-brand-text shrink-0">
             <div className="flex items-center gap-2">
@@ -307,12 +307,12 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
           {/* Body Content */}
           <div className="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto text-[11px] leading-relaxed">
             {/* Repository Coordinates */}
-            <div className="bg-brand-surface border border-brand-text p-2.5 space-y-1.5 shadow-[2px_2px_0px_#050505]">
+            <div className="bg-brand-surface border border-brand-text p-2.5 space-y-1.5 shadow-[2px_2px_0px_#000000]">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/60">
                   GITHUB CODE REPOSITORY ENGINE
                 </span>
-                <span className="text-[8.5px] font-black uppercase px-2 py-0.5 border bg-emerald-100 text-emerald-900 border-emerald-600">
+                <span className="text-[8.5px] font-black uppercase px-2 py-0.5 border bg-white text-black border-black">
                   ZERO-FIRESTORE // ACTIVE
                 </span>
               </div>
@@ -327,7 +327,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
             </div>
 
             {/* GitHub API Auto-Commit Status & One-Click Sync */}
-            <div className="bg-brand-surface border border-brand-text p-2.5 space-y-2 shadow-[2px_2px_0px_#050505]">
+            <div className="bg-brand-surface border border-brand-text p-2.5 space-y-2 shadow-[2px_2px_0px_#000000]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/70 flex items-center gap-1.5">
                   <GitBranch size={11} className="text-brand-accent" />
@@ -336,10 +336,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                 <span
                   className={`text-[8px] font-black uppercase px-2 py-0.5 border ${
                     ghStatus?.verified
-                      ? "bg-emerald-100 text-emerald-900 border-emerald-600"
+                      ? "bg-white text-black border-black"
                       : ghStatus?.configured
-                      ? "bg-sky-100 text-sky-900 border-sky-600"
-                      : "bg-amber-100 text-amber-900 border-amber-600"
+                      ? "bg-white text-black border-black"
+                      : "bg-white text-[#ff4500] border-[#ff4500]"
                   }`}
                 >
                   {ghStatus?.verified
@@ -397,7 +397,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                     <span>
                       PENDING DIFF:{" "}
                       {ghStatus.diff.toUploadCount === 0 && ghStatus.diff.toDeleteCount === 0 ? (
-                        <span className="text-emerald-700">100% IN SYNC</span>
+                        <span className="text-black">100% IN SYNC</span>
                       ) : (
                         <span className="text-brand-accent">
                           +{ghStatus.diff.toUploadCount} TO UPLOAD
@@ -414,12 +414,12 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   {(ghStatus.diff.toUpload.length > 0 || ghStatus.diff.toDelete.length > 0) && (
                     <div className="max-h-24 overflow-y-auto space-y-0.5 border-t border-brand-text/15 pt-1 text-[8px] font-mono">
                       {ghStatus.diff.toUpload.map((p) => (
-                        <div key={`up-${p}`} className="text-emerald-800 truncate" title={p}>
+                        <div key={`up-${p}`} className="text-black truncate" title={p}>
                           + {p}
                         </div>
                       ))}
                       {ghStatus.diff.toDelete.map((p) => (
-                        <div key={`del-${p}`} className="text-red-700 truncate" title={p}>
+                        <div key={`del-${p}`} className="text-[#ff4500] truncate" title={p}>
                           - {p}
                         </div>
                       ))}
@@ -429,7 +429,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
               )}
 
               {isPushingGh && syncProgress && (
-                <div className="bg-sky-50 border border-sky-600 px-2 py-1.5 text-[9px] text-sky-950 font-bold flex items-center justify-between gap-2">
+                <div className="bg-white border border-black px-2 py-1.5 text-[9px] text-black font-bold flex items-center justify-between gap-2">
                   <span className="truncate">{syncProgress.label}</span>
                   {syncProgress.total > 0 && (
                     <span className="shrink-0 font-black">
@@ -440,7 +440,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
               )}
 
               {(ghStatus?.error || ghStatus?.configError) && (
-                <div className="bg-amber-50 border border-amber-600 px-2 py-1 text-[9px] text-amber-950 font-bold break-words">
+                <div className="bg-white border border-[#ff4500] px-2 py-1 text-[9px] text-[#ff4500] font-bold break-words">
                   {ghStatus.error || ghStatus.configError}
                 </div>
               )}
@@ -449,10 +449,10 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                 <div
                   className={`border px-2 py-1.5 text-[9px] space-y-0.5 ${
                     lastSync.committed
-                      ? "bg-emerald-50 border-emerald-600 text-emerald-950"
+                      ? "bg-white border-black text-black"
                       : lastSync.noChanges
                       ? "bg-brand-bg border-brand-text/40 text-brand-text/80"
-                      : "bg-amber-50 border-amber-600 text-amber-950"
+                      : "bg-white border-[#ff4500] text-[#ff4500]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-black uppercase text-[8.5px]">
@@ -505,7 +505,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   type="button"
                   disabled={isCheckingGh || isPushingGh}
                   onClick={handleVerifyGitHub}
-                  className="px-2.5 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 bg-brand-bg hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#000000] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                   title={
                     ghStatus?.runtimeMode === "serverless"
                       ? "Verify server GITHUB_TOKEN write permission against GitHub"
@@ -527,7 +527,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                     type="button"
                     disabled={isPushingGh || !ghStatus?.configured}
                     onClick={handlePushAllToGitHub}
-                    className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black uppercase text-[8.5px] border border-brand-text shadow-[2px_2px_0px_#000000] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Push all changed workspace source code, /src/Artifacts, variants, and configs to GitHub in one commit"
                   >
                     <UploadCloud size={10} className={isPushingGh ? "animate-pulse" : ""} />
@@ -565,9 +565,9 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
 
             {/* Error Message Notice if any */}
             {diagnostic?.error && (
-              <div className="bg-amber-50 border-2 border-amber-600 p-2.5 text-[10px] text-amber-900 font-bold space-y-1">
+              <div className="bg-white border-2 border-[#ff4500] p-2.5 text-[10px] text-[#ff4500] font-bold space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <AlertTriangle size={12} className="text-amber-700 shrink-0" />
+                  <AlertTriangle size={12} className="text-[#ff4500] shrink-0" />
                   <span className="font-black uppercase tracking-wider">DIAGNOSTIC NOTICE:</span>
                 </div>
                 <p className="font-mono">{diagnostic.error}</p>
@@ -623,7 +623,7 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                   type="button"
                   disabled={isVerifying}
                   onClick={handleRunLiveTest}
-                  className="px-3 py-1.5 bg-brand-accent text-white hover:bg-black font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 bg-brand-accent text-white hover:bg-black font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                   title="Re-scan individual folders in /src/Artifacts"
                 >
                   <RefreshCw size={11} className={isVerifying ? "animate-spin" : ""} />
@@ -633,17 +633,17 @@ export default function ArtifactDatabaseDiagnosticPanel({ onOpenStudio }: Artifa
                 <button
                   type="button"
                   onClick={handleCopyRepoManifestJson}
-                  className="px-2.5 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-colors cursor-pointer"
                   title="Copy per-folder artifact.json summary keyed by repo path"
                 >
-                  {copiedJsonFeedback ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                  {copiedJsonFeedback ? <Check size={11} className="text-black" /> : <Copy size={11} />}
                   <span>{copiedJsonFeedback ? "COPIED JSON!" : "COPY JSON"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDumpToConsole}
-                  className="px-2.5 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#050505] flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-black uppercase text-[9.5px] border border-brand-text shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-colors cursor-pointer"
                   title="Dumps console.table of artifacts to DevTools console"
                 >
                   <Terminal size={11} />

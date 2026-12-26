@@ -1,73 +1,143 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper function to verify if the authenticated user is a designated owner
-    function isOwner() {
-      return request.auth != null && (
-        request.auth.token.email == 'araizhasan60@gmail.com' ||
-        request.auth.token.email == 'araizhasan00@gmail.com' ||
-        request.auth.token.email == 'developertwl@gmail.com' ||
-        request.auth.token.email == 'araizhasan41@gmail.com' ||
-        request.auth.token.email == 'araizhasan@gmail.com' ||
-        request.auth.token.email == 'thewisdomlounge1@gmail.com' ||
-        request.auth.token.email == 'thewisdomlounge@gmail.com' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email.matches('(?i)^araizhasan.*@gmail\\.com$') ||
-          request.auth.token.email.matches('(?i)^araiz.*@gmail\\.com$') ||
-          request.auth.token.email.matches('(?i).*thewisdomlounge.*') ||
-          request.auth.token.email.matches('(?i).*developertwl.*')
-        ))
-      );
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Categories and Products are publicly readable, owner writeable
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Verified explicit owner email allowlist (eliminates unverified claim or prefix spoofing)
+    function isOwner() {
+      return isVerifiedUser() &&
+             request.auth.token.email != null &&
+             request.auth.token.email in [
+               'araizhasan60@gmail.com',
+               'araizhasan00@gmail.com',
+               'developertwl@gmail.com',
+               'araizhasan41@gmail.com',
+               'araizhasan@gmail.com',
+               'thewisdomlounge1@gmail.com',
+               'thewisdomlounge@gmail.com'
+             ];
+    }
+
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.keys().hasOnly([
+               'uid', 'email', 'displayName', 'photoURL', 'phone',
+               'address', 'city', 'zip', 'postalCode', 'country',
+               'role', 'referralCode', 'referralsCount', 'referralVisitsCount',
+               'referredBy', 'createdAt', 'lastLoginAt'
+             ]) &&
+             data.uid is string && data.uid == userId &&
+             data.email is string && data.email.size() <= 128 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('zip' in data) || (data.zip is string && data.zip.size() <= 24)) &&
+             (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 24)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 80)) &&
+             (!('role' in data) || data.role == 'customer' || isOwner()) &&
+             (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32)) &&
+             (!('referralsCount' in data) || data.referralsCount == 0) &&
+             (!('referralVisitsCount' in data) || data.referralVisitsCount == 0) &&
+             (!('createdAt' in data) || data.createdAt is number) &&
+             (!('lastLoginAt' in data) || data.lastLoginAt is number);
+    }
+
+    function isValidUserSelfUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return !affected.hasAny(['uid', 'role', 'referralsCount', 'referralVisitsCount', 'createdAt']) &&
+             request.resource.data.keys().hasOnly([
+               'uid', 'email', 'displayName', 'photoURL', 'phone',
+               'address', 'city', 'zip', 'postalCode', 'country',
+               'role', 'referralCode', 'referralsCount', 'referralVisitsCount',
+               'referredBy', 'createdAt', 'lastLoginAt'
+             ]) &&
+             (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 120)) &&
+             (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 40)) &&
+             (!('address' in request.resource.data) || (request.resource.data.address is string && request.resource.data.address.size() <= 300)) &&
+             (!('city' in request.resource.data) || (request.resource.data.city is string && request.resource.data.city.size() <= 80)) &&
+             (!('zip' in request.resource.data) || (request.resource.data.zip is string && request.resource.data.zip.size() <= 24)) &&
+             (!('postalCode' in request.resource.data) || (request.resource.data.postalCode is string && request.resource.data.postalCode.size() <= 24)) &&
+             (!('country' in request.resource.data) || (request.resource.data.country is string && request.resource.data.country.size() <= 80)) &&
+             (!('referralCode' in request.resource.data) || (request.resource.data.referralCode is string && request.resource.data.referralCode.size() <= 32)) &&
+             (!('lastLoginAt' in request.resource.data) || request.resource.data.lastLoginAt is number);
+    }
+
+    // Storefront public catalog: public read, owner write
     match /categories/{categoryId} {
       allow read: if true;
       allow write: if isOwner();
     }
-    
-    // Artifacts (designs/concepts) and physical specimens
+
     match /artifacts/{artifactId} {
       allow read: if true;
       allow write: if isOwner();
-      
+
       match /specimens/{specimenId} {
         allow read: if true;
         allow write: if isOwner();
       }
     }
-    
+
     match /specimens/{specimenId} {
       allow read: if true;
       allow write: if isOwner();
     }
-    
-    // Connection health check path
+
     match /test/{docId} {
-      allow read: if true;
+      allow read: if isOwner();
       allow write: if isOwner();
     }
-    
+
     match /products/{productId} {
       allow read: if true;
       allow write: if isOwner();
-      
+
       match /variants/{variantId} {
         allow read: if true;
         allow write: if isOwner();
       }
     }
-    
-    // User profile documents: publicly readable for referral code lookup, owner/self writeable, referral counters incrementable
+
+    // User profiles: strict PII privacy (only owner or self may read/write; no public listing or unauthenticated counter edits)
     match /users/{userId} {
-      allow read: if true;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if (request.auth != null && request.auth.uid == userId) ||
-                    (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referralsCount', 'referralVisitsCount'])) ||
-                    isOwner();
-      allow delete: if request.auth != null && (request.auth.uid == userId || isOwner());
+      allow get, list: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUserCreate(request.resource.data, userId);
+      allow update: if isOwner() || (isSignedIn() && request.auth.uid == userId && isValidUserSelfUpdate());
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == userId);
     }
-    
+
+    // Non-PII referral code index for safe lookup during checkout
+    match /referral_codes/{code} {
+      allow get: if isValidId(code) && code.size() <= 32;
+      allow list: if isOwner();
+      allow create, update: if isValidId(code) && code.size() <= 32 && (
+        isOwner() || (
+          isSignedIn() &&
+          request.resource.data.keys().hasAll(['code', 'referrerUid', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['code', 'referrerUid', 'updatedAt']) &&
+          request.resource.data.code == code &&
+          request.resource.data.referrerUid == request.auth.uid &&
+          request.resource.data.updatedAt is number
+        )
+      );
+      allow delete: if isOwner();
+    }
+
     function isValidOrderId(orderId) {
       return orderId.size() >= 1 &&
              orderId.size() <= 128 &&
@@ -86,6 +156,12 @@ service cloud.firestore {
              (!('city' in info) || (info.city is string && info.city.size() <= 80)) &&
              (!('zip' in info) || (info.zip is string && info.zip.size() <= 24)) &&
              (!('country' in info) || (info.country is string && info.country.size() <= 80));
+    }
+
+    function isValidPassId(passId) {
+      return passId.size() >= 2 &&
+             passId.size() <= 32 &&
+             passId.matches('^[A-Z0-9_\\-]+$');
     }
 
     function isValidCustomerOrderCreate(data) {
@@ -166,34 +242,13 @@ service cloud.firestore {
              isValidCustomerInfo(data.customerInfo);
     }
 
-    function isValidPassId(passId) {
-      return passId.size() >= 2 &&
-             passId.size() <= 32 &&
-             passId.matches('^[A-Z0-9_\\-]+$');
-    }
-
     function isValidPrivilegePass(data, passId) {
       return data.keys().hasAll(['code', 'label', 'discountType', 'discountValue', 'isActive', 'usageCount', 'createdAt', 'updatedAt']) &&
              data.keys().hasOnly([
-               'code',
-               'label',
-               'description',
-               'discountType',
-               'discountValue',
-               'maxDiscountCap',
-               'minimumOrderAmount',
-               'freeShipping',
-               'isActive',
-               'stackableWithReferral',
-               'usageLimit',
-               'usageCount',
-               'startsAt',
-               'expiresAt',
-               'lastUsedAt',
-               'createdAt',
-               'updatedAt',
-               'createdBy',
-               'updatedBy'
+               'code', 'label', 'description', 'discountType', 'discountValue',
+               'maxDiscountCap', 'minimumOrderAmount', 'freeShipping', 'isActive',
+               'stackableWithReferral', 'usageLimit', 'usageCount', 'startsAt',
+               'expiresAt', 'lastUsedAt', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
              ]) &&
              data.code is string && data.code == passId && isValidPassId(data.code) &&
              data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
@@ -227,27 +282,29 @@ service cloud.firestore {
              (!('lastUsedAt' in request.resource.data) || request.resource.data.lastUsedAt == null || request.resource.data.lastUsedAt is number);
     }
 
-    // Orders: website customers create their own validated pending orders; owners manage all via Studio
+    // Orders: verified customers read their own orders; owners manage all
     match /orders/{orderId} {
-      allow create: if isOwner() || (request.auth != null && isValidOrderId(orderId) && isValidCustomerOrderCreate(request.resource.data));
-      allow read: if isOwner();
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow read: if request.auth != null && request.auth.token.email != null && resource.data.customerInfo.email == request.auth.token.email;
+      allow create: if isOwner() || (isSignedIn() && isValidOrderId(orderId) && isValidCustomerOrderCreate(request.resource.data));
+      allow get, list: if isOwner() ||
+                          (isSignedIn() && resource.data.userId == request.auth.uid) ||
+                          (isVerifiedUser() && request.auth.token.email != null && resource.data.customerInfo.email == request.auth.token.email);
       allow update, delete: if isOwner();
     }
 
-    // Global Store Settings (Referral Parameters, etc.): Publicly readable
-    // Hero configuration & version history: open read/write to allow synchronized live editing from studio and webapp
+    // Studio & Store settings: public read for storefront display, strict owner-only write
     match /settings/hero {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isOwner();
     }
 
     match /hero_revisions/{revisionId} {
-      allow read, write: if true;
+      allow read: if isOwner();
+      allow write: if isOwner();
     }
 
     match /avatar_graphics/{graphicId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isOwner();
     }
 
     match /settings/{settingId} {
@@ -255,28 +312,47 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
-    // Referral Redemptions & Tracking: created upon order completion, owners can manage, public read for stats
+    // Referrals: strict authenticated creation and private read (owner or own referrer stats only)
+    function isValidReferralCreate(data) {
+      return data.keys().hasAll(['id', 'referrerCode', 'refereeEmail', 'orderId', 'orderTotal', 'discountApplied', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'referrerUid', 'referrerCode', 'refereeEmail', 'refereeUid', 'orderId', 'orderTotal', 'discountApplied', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.referrerCode is string && data.referrerCode.size() >= 2 && data.referrerCode.size() <= 32 &&
+             data.refereeEmail is string && data.refereeEmail.size() <= 128 &&
+             (!('refereeUid' in data) || data.refereeUid == request.auth.uid) &&
+             (!('referrerUid' in data) || data.referrerUid == null || (data.referrerUid is string && data.referrerUid.size() <= 128)) &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             data.orderTotal is number && data.orderTotal >= 0 &&
+             data.discountApplied is number && data.discountApplied >= 0 &&
+             data.createdAt is number;
+    }
+
     match /referrals/{referralId} {
-      allow create: if true;
-      allow read: if true;
+      allow create: if isOwner() || (isSignedIn() && isValidId(referralId) && isValidReferralCreate(request.resource.data));
+      allow get, list: if isOwner() || (isSignedIn() && resource.data.referrerUid == request.auth.uid);
       allow update, delete: if isOwner();
     }
 
-    // Referral Link Unique Visits Tracking: anyone can log a visit, public read for counts
     match /referral_visits/{visitId} {
-      allow create: if true;
-      allow read: if true;
+      allow create: if isOwner() || (
+        isSignedIn() &&
+        isValidId(visitId) &&
+        request.resource.data.keys().hasAll(['referrerCode', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['referrerUid', 'referrerCode', 'visitorSessionId', 'createdAt']) &&
+        request.resource.data.referrerCode is string && request.resource.data.referrerCode.size() <= 32 &&
+        request.resource.data.createdAt is number
+      );
+      allow read: if isOwner();
       allow update, delete: if isOwner();
     }
 
-    // Privilege Passes: exact-code lookup only for checkout; list/create/edit/delete restricted to owners
-    // Authenticated customers may only increment usageCount by +1 on active passes within limit
+    // Privilege Passes: exact-code get only for checkout; list/write restricted to owners
     match /privilege_passes/{passId} {
       allow get: if isValidPassId(passId);
       allow list: if isOwner();
       allow create: if isOwner() && isValidPassId(passId) && isValidPrivilegePass(request.resource.data, passId);
       allow update: if (isOwner() && isValidPassId(passId) && isValidPrivilegePass(request.resource.data, passId)) ||
-                    (request.auth != null && isValidPassId(passId) && isValidPrivilegePassRedemption());
+                    (isSignedIn() && isValidPassId(passId) && isValidPrivilegePassRedemption());
       allow delete: if isOwner() && isValidPassId(passId);
     }
 
@@ -305,25 +381,57 @@ service cloud.firestore {
              request.resource.data.claimedCount <= resource.data.claimedCount + 50;
     }
 
-    // Individual Specimen Tracking: public read for live scarcity badges; customers increment on checkout; owners manage/reset
+    // Individual Specimen Tracking: public read for live scarcity badges; customers increment on checkout
     match /specimen_tracking/{specimenId} {
       allow read: if true;
       allow create: if isValidSpecimenTrackingId(specimenId) &&
                     isValidSpecimenTrackingPayload(request.resource.data, specimenId) && (
                       isOwner() ||
-                      (request.auth != null && request.resource.data.claimedCount >= 1 && request.resource.data.claimedCount <= 50)
+                      (isSignedIn() && request.resource.data.claimedCount >= 1 && request.resource.data.claimedCount <= 50)
                     );
       allow update: if isValidSpecimenTrackingId(specimenId) && (
                       (isOwner() && isValidSpecimenTrackingPayload(request.resource.data, specimenId)) ||
-                      (request.auth != null && isValidSpecimenTrackingClaimUpdate(specimenId))
+                      (isSignedIn() && isValidSpecimenTrackingClaimUpdate(specimenId))
                     );
       allow delete: if isOwner() && isValidSpecimenTrackingId(specimenId);
     }
 
-    // Default catch-all
+    // Authenticated Refund & Return Requests with mandatory policy consent flag
+    function isValidRefundRequestCreate(data, requestId) {
+      return data.keys().hasAll([
+               'id', 'userId', 'orderNumber', 'contactEmail', 'contactPhone',
+               'itemDetails', 'reason', 'preferredResolution', 'consentAccepted',
+               'status', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'userId', 'orderNumber', 'contactEmail', 'contactPhone',
+               'itemDetails', 'reason', 'preferredResolution', 'details',
+               'consentAccepted', 'consentAcceptedAt', 'status', 'createdAt'
+             ]) &&
+             data.id == requestId &&
+             data.userId == request.auth.uid &&
+             data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 64 &&
+             data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 120 &&
+             data.contactPhone is string && data.contactPhone.size() >= 5 && data.contactPhone.size() <= 32 &&
+             data.itemDetails is string && data.itemDetails.size() >= 1 && data.itemDetails.size() <= 240 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120 &&
+             data.preferredResolution is string && data.preferredResolution.size() >= 1 && data.preferredResolution.size() <= 120 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000)) &&
+             data.consentAccepted == true &&
+             (!('consentAcceptedAt' in data) || data.consentAcceptedAt is number) &&
+             data.status == 'submitted' &&
+             data.createdAt is number;
+    }
+
+    match /refund_requests/{requestId} {
+      allow create: if isSignedIn() && isValidId(requestId) && isValidRefundRequestCreate(request.resource.data, requestId);
+      allow get, list: if isOwner() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isOwner();
+    }
+
+    // Strict deny catch-all
     match /{document=**} {
-      allow read, write: if isOwner();
+      allow read, write: if false;
     }
   }
 }
-

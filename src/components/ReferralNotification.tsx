@@ -95,7 +95,7 @@ export default function ReferralNotification({
           transition={{ type: "spring", stiffness: 420, damping: 28 }}
           role="complementary"
           aria-label="Refer a Friend Notification"
-          className="fixed bottom-4 sm:bottom-6 right-3 sm:right-6 left-3 sm:left-auto z-[45] max-w-sm sm:max-w-md w-auto bg-brand-surface border-2 sm:border-[2.5px] border-brand-text shadow-[6px_6px_0px_#050505] font-mono text-brand-text overflow-hidden select-none"
+          className="fixed bottom-4 sm:bottom-6 right-3 sm:right-6 left-3 sm:left-auto z-[45] max-w-sm sm:max-w-md w-auto bg-brand-surface border-2 sm:border-[2.5px] border-brand-text shadow-[6px_6px_0px_#000000] font-mono text-brand-text overflow-hidden select-none"
         >
           {/* Top Banner Accent Line */}
           <div className="h-1 bg-brand-accent w-full" />
@@ -104,17 +104,17 @@ export default function ReferralNotification({
             {/* Header / Sub-badge + Close Button */}
             <div className="flex items-center justify-between gap-2 border-b border-brand-text/15 pb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 bg-brand-accent animate-pulse shrink-0" />
-                <span className="text-[9px] font-black uppercase tracking-widest text-brand-accent bg-brand-accent/10 px-1.5 py-0.5 border border-brand-accent/30">
+                <span className="w-2 h-2 bg-brand-accent-ink animate-pulse shrink-0" />
+                <span className="text-[9px] font-black uppercase tracking-widest text-brand-accent-ink bg-brand-accent/10 px-1.5 py-0.5 border border-brand-accent/30">
                   EXCLUSIVE PRIVILEGE
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="text-brand-text/60 hover:text-brand-text hover:bg-brand-text/10 p-1 border border-transparent hover:border-brand-text/20 transition-all cursor-pointer"
-                title="Dismiss (Esc)"
-                aria-label="Close notification"
+                className="text-brand-text/75 hover:text-brand-text hover:bg-brand-text/10 p-1 border border-transparent hover:border-brand-text/20 transition-all cursor-pointer"
+                title="Dismiss notification"
+                aria-label="Close referral notification"
               >
                 <X size={14} />
               </button>
@@ -122,7 +122,7 @@ export default function ReferralNotification({
 
             {/* Title & Gift Badge */}
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 bg-brand-accent text-white flex items-center justify-center border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 bg-brand-accent-ink text-white flex items-center justify-center border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                 <Gift size={20} className="animate-bounce" />
               </div>
               <div className="space-y-0.5 flex-1 min-w-0">
@@ -130,7 +130,7 @@ export default function ReferralNotification({
                   {headline}
                 </h3>
                 <p className="text-[10px] sm:text-[11px] font-sans text-brand-text/80 leading-snug">
-                  Give friends <strong className="text-brand-accent font-mono font-black">{friendDiscount}% OFF</strong>. Unlock <strong className="text-brand-accent font-mono font-black">{referrerReward}% OFF</strong> for yourself when <strong className="underline decoration-brand-accent decoration-2">{minOrders} friends order</strong> <span className="font-bold text-brand-accent">OR</span> <strong className="underline decoration-brand-accent decoration-2">{minVisits} visitors</strong> browse through your link.
+                  Give friends <strong className="text-brand-accent-ink font-mono font-black">{friendDiscount}% OFF</strong>. Unlock <strong className="text-brand-accent-ink font-mono font-black">{referrerReward}% OFF</strong> for yourself when <strong className="underline decoration-brand-accent-ink decoration-2">{minOrders} friends order</strong> <span className="font-bold text-brand-accent-ink">OR</span> <strong className="underline decoration-brand-accent-ink decoration-2">{minVisits} visitors</strong> browse through your link.
                 </p>
               </div>
             </div>
@@ -138,10 +138,10 @@ export default function ReferralNotification({
             {/* Micro dual-milestone indicator */}
             <div className="bg-brand-bg border border-brand-text/25 px-2.5 py-1.5 flex items-center justify-between text-[8px] sm:text-[8.5px] uppercase font-bold text-brand-text/75">
               <span className="flex items-center gap-1.5">
-                <Users size={11} className="text-brand-accent shrink-0" />
-                <span>{minOrders} Orders <span className="text-brand-accent">OR</span> {minVisits} Visits</span>
+                <Users size={11} className="text-brand-accent-ink shrink-0" />
+                <span>{minOrders} Orders <span className="text-brand-accent-ink">OR</span> {minVisits} Visits</span>
               </span>
-              <span className="font-black text-brand-accent">
+              <span className="font-black text-brand-accent-ink">
                 = {referrerReward}% OFF REWARD
               </span>
             </div>
@@ -151,7 +151,7 @@ export default function ReferralNotification({
               <button
                 type="button"
                 onClick={handleAction}
-                className="flex-1 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white py-2 px-3 text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
+                className="flex-1 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white py-2 px-3 text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
                 <span>GET REFERRAL LINK</span>
                 <ArrowRight size={13} />
@@ -159,7 +159,7 @@ export default function ReferralNotification({
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="px-2.5 py-2 text-[10px] font-mono font-bold uppercase text-brand-text/60 hover:text-brand-text hover:bg-brand-text/5 border border-brand-text/30 transition-all cursor-pointer"
+                className="px-2.5 py-2 text-[10px] font-mono font-bold uppercase text-brand-text/75 hover:text-brand-text hover:bg-brand-text/5 border border-brand-text/30 transition-all cursor-pointer"
               >
                 LATER
               </button>

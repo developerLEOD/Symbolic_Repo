@@ -397,7 +397,7 @@ export default function CustomCursor() {
           scale: isClicked ? 0.75 : boundaryTarget ? 0.9 : isIdle ? [0.85, 1.15, 0.85] : 1,
           borderRadius: isOverOrange ? "50%" : "0px",
           backgroundColor: isOverOrange ? "#ffffff" : "#ff4500",
-          boxShadow: isOverOrange ? "0 0 0 1px #050505" : "none",
+          boxShadow: isOverOrange ? "0 0 0 1px #000000" : "none",
         }}
         transition={{
           scale: isIdle && !boundaryTarget && !isClicked

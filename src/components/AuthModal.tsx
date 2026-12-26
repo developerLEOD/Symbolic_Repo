@@ -69,17 +69,20 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
         }}
       >
         <motion.div 
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.18 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_#050505] flex flex-col overflow-hidden"
+          className="relative w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_#000000] flex flex-col overflow-hidden"
         >
           {/* PINNED FIXED HEADER BAR: ALWAYS 100% VISIBLE AT THE TOP */}
           <div className="shrink-0 flex items-center justify-between border-b-2 border-brand-text px-4 py-3 sm:px-6 sm:py-3.5 bg-brand-bg select-none z-10 shadow-[0_2px_4px_rgba(0,0,0,0.06)]">
             <div className="flex items-center gap-2.5">
-              <div className="w-2.5 h-2.5 bg-brand-accent shadow-[1px_1px_0px_#050505]" />
+              <div className="w-2.5 h-2.5 bg-brand-accent shadow-[1px_1px_0px_#000000]" />
               <span className="font-mono text-[11px] sm:text-xs font-black uppercase tracking-widest text-brand-text">
                 SYMBOLIC // IDENTITY ACCESS
               </span>
@@ -90,7 +93,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
                 soundManager.playClick(0.1);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer group font-mono text-[10px] font-black uppercase select-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer group font-mono text-[10px] font-black uppercase select-none"
               title="Close Dialogue Box (Esc)"
               aria-label="Close dialog"
             >
@@ -103,10 +106,10 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
             {/* Context Notice (e.g. Mandatory Registration for Checkout) */}
             {notice && (
-              <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent text-brand-text flex items-start gap-2.5 font-mono shadow-[2px_2px_0px_#050505]">
-                <ShieldCheck size={16} className="text-brand-accent shrink-0 mt-0.5" />
+              <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent text-brand-text flex items-start gap-2.5 font-mono shadow-[2px_2px_0px_#000000]">
+                <ShieldCheck size={16} className="text-brand-accent-ink shrink-0 mt-0.5" />
                 <div className="space-y-0.5 text-left">
-                  <span className="font-black text-[10px] uppercase tracking-wider text-brand-accent block">
+                  <span className="font-black text-[10px] uppercase tracking-wider text-brand-accent-ink block">
                     CUSTODY PROTOCOL NOTICE
                   </span>
                   <p className="text-[11px] font-bold uppercase leading-snug">
@@ -118,21 +121,21 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
 
             {/* Architectural Security Framing Description */}
             <div className="space-y-2 font-mono">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-brand-surface border border-brand-text/30 text-[9.5px] font-bold uppercase tracking-wider text-brand-text/75">
-                <Lock size={11} className="text-brand-accent" />
-                <span>ZERO-CREDENTIAL AUTHENTICATION</span>
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-brand-surface border border-brand-text/30 text-[9.5px] font-bold uppercase tracking-wider text-brand-text/80">
+                <Lock size={11} className="text-brand-accent-ink" />
+                <span>GOOGLE SIGN-IN // PASSWORDLESS</span>
               </div>
-              <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-brand-text">
+              <h3 id="auth-modal-title" className="text-base sm:text-lg font-black uppercase tracking-tight text-brand-text">
                 ONE-CLICK VERIFIED SIGN IN
               </h3>
-              <p className="text-[11.5px] text-brand-text/70 leading-relaxed font-mono">
-                Symbolic uses verified Google Sign-In for cryptographic identity protection, artifact order tracking, and custody records. No passwords to remember or store.
+              <p className="text-[11.5px] text-brand-text/80 leading-relaxed font-mono">
+                Symbolic uses verified Google Sign-In for account authentication, artifact order tracking, and custody records. No passwords are stored on our servers.
               </p>
             </div>
 
             {/* Error Display */}
             {error && (
-              <div className="p-3 bg-red-500/10 border-2 border-red-500 text-red-600 flex items-start gap-2.5 font-mono text-xs font-bold">
+              <div className="p-3 bg-white border-2 border-[#ff4500] text-[#ff4500] flex items-start gap-2.5 font-mono text-xs font-bold">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -144,7 +147,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
                 type="button"
                 onClick={handleGoogleAuth}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-3 py-3.5 px-5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-mono text-xs font-black uppercase tracking-wider transition-all shadow-[4px_4px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 select-none group"
+                className="w-full flex items-center justify-center gap-3 py-3.5 px-5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-mono text-xs font-black uppercase tracking-wider transition-all shadow-[4px_4px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 select-none group"
               >
                 <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                   <path
@@ -175,7 +178,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
                     soundManager.playClick(0.08);
                     onClose();
                   }}
-                  className="font-mono text-[10px] font-bold uppercase tracking-wider text-brand-text/60 hover:text-brand-text hover:underline cursor-pointer select-none"
+                  className="font-mono text-[10px] font-bold uppercase tracking-wider text-brand-text/75 hover:text-brand-text hover:underline cursor-pointer select-none"
                 >
                   [ CANCEL & RETURN TO ARCHIVE ]
                 </button>
@@ -183,12 +186,12 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
             </div>
 
             {/* Privacy / Security Notice */}
-            <div className="pt-4 border-t border-brand-text/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-[9px] font-mono text-brand-text/60 select-none">
+            <div className="pt-4 border-t border-brand-text/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-[9px] font-mono text-brand-text/75 select-none">
               <span className="flex items-center gap-1.5 font-bold uppercase">
-                <ShieldCheck size={12} className="text-brand-accent" />
+                <ShieldCheck size={12} className="text-brand-accent-ink" />
                 FIREBASE GOOGLE AUTH
               </span>
-              <span className="uppercase">OAUTH 2.0 // ZERO CREDENTIAL PRIVACY</span>
+              <span className="uppercase">OAUTH 2.0 // GOOGLE SIGN-IN</span>
             </div>
           </div>
         </motion.div>

@@ -114,15 +114,15 @@ const STATUS_META: Record<
 > = {
   pending: {
     label: "PENDING",
-    badgeClass: "bg-amber-400 text-black border-brand-text",
+    badgeClass: "bg-[#ff4500] text-black border-brand-text",
   },
   confirmed: {
     label: "CONFIRMED",
-    badgeClass: "bg-emerald-700 text-white border-brand-text",
+    badgeClass: "bg-black text-white border-brand-text",
   },
   processing: {
     label: "PROCESSING",
-    badgeClass: "bg-blue-600 text-white border-brand-text",
+    badgeClass: "bg-black text-white border-brand-text",
   },
   shipped: {
     label: "SHIPPED",
@@ -130,19 +130,19 @@ const STATUS_META: Record<
   },
   delivered: {
     label: "DELIVERED",
-    badgeClass: "bg-emerald-600 text-white border-brand-text",
+    badgeClass: "bg-black text-white border-brand-text",
   },
   cancelled: {
     label: "CANCELLED",
-    badgeClass: "bg-red-600 text-white border-brand-text",
+    badgeClass: "bg-[#ff4500] text-white border-brand-text",
   },
   pending_wa_verification: {
     label: "PENDING (WA)",
-    badgeClass: "bg-amber-500 text-black border-brand-text",
+    badgeClass: "bg-[#ff4500] text-black border-brand-text",
   },
   wa_verified: {
     label: "WA VERIFIED",
-    badgeClass: "bg-[#25D366] text-black border-brand-text",
+    badgeClass: "bg-[#ff4500] text-black border-brand-text",
   },
 };
 
@@ -161,19 +161,19 @@ const PAYMENT_STATUS_META: Record<
 > = {
   unpaid: {
     label: "UNPAID",
-    badgeClass: "bg-zinc-100 text-zinc-800 border-zinc-400",
+    badgeClass: "bg-white text-black border-black",
   },
   awaiting_confirmation: {
     label: "VERIFY PAYMENT",
-    badgeClass: "bg-amber-500/20 text-amber-950 border-amber-600",
+    badgeClass: "bg-[#ff4500]/20 text-[#ff4500] border-[#ff4500]",
   },
   paid: {
     label: "PAID",
-    badgeClass: "bg-emerald-100 text-emerald-900 border-emerald-700",
+    badgeClass: "bg-white text-black border-black",
   },
   refunded: {
     label: "REFUNDED",
-    badgeClass: "bg-red-100 text-red-900 border-red-600",
+    badgeClass: "bg-white text-[#ff4500] border-[#ff4500]",
   },
 };
 
@@ -183,19 +183,19 @@ const WA_STATUS_META: Record<
 > = {
   unverified: {
     label: "WA: UNVERIFIED",
-    badgeClass: "bg-amber-500/20 text-amber-900 border-amber-600",
+    badgeClass: "bg-[#ff4500]/20 text-[#ff4500] border-[#ff4500]",
   },
   awaiting_reply: {
     label: "WA: AWAITING REPLY",
-    badgeClass: "bg-sky-500/20 text-sky-900 border-sky-600",
+    badgeClass: "bg-black/20 text-black border-black",
   },
   verified: {
     label: "WA: VERIFIED",
-    badgeClass: "bg-[#25D366]/20 text-emerald-950 border-[#128C7E]",
+    badgeClass: "bg-[#ff4500]/20 text-black border-[#000000]",
   },
   flagged: {
     label: "WA: FLAGGED",
-    badgeClass: "bg-red-500/20 text-red-900 border-red-600",
+    badgeClass: "bg-[#ff4500]/20 text-[#ff4500] border-[#ff4500]",
   },
 };
 
@@ -1405,10 +1405,10 @@ export default function OwnerOrdersManager({
             type="button"
             onClick={handleToggleCodPause}
             disabled={togglingCod}
-            className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-50 ${
+            className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-50 ${
               isCodPaused
-                ? "bg-amber-400 text-black hover:bg-amber-300"
-                : "bg-emerald-100 text-emerald-950 hover:bg-emerald-200"
+                ? "bg-[#ff4500] text-black hover:bg-[#ff4500]"
+                : "bg-white text-black hover:bg-white"
             }`}
             title={
               isCodPaused
@@ -1430,7 +1430,7 @@ export default function OwnerOrdersManager({
             type="button"
             onClick={() => loadOrders(true)}
             disabled={syncing}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-50"
           >
             <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
             <span>{syncing ? "SYNCING..." : "SYNC ORDERS"}</span>
@@ -1442,7 +1442,7 @@ export default function OwnerOrdersManager({
               soundManager.playClick(0.08);
               setShowManualOrderModal(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-accent text-white hover:brightness-110 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-accent text-white hover:brightness-110 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer"
           >
             <Plus size={12} />
             <span>LOG ORDER</span>
@@ -1465,10 +1465,10 @@ export default function OwnerOrdersManager({
             type="button"
             onClick={handleCopyOrdersJson}
             disabled={filteredOrders.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-40"
             title="Copy filtered orders JSON to clipboard"
           >
-            {copiedOrdersJson ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+            {copiedOrdersJson ? <Check size={12} className="text-black" /> : <Copy size={12} />}
             <span>{copiedOrdersJson ? "COPIED!" : "COPY JSON"}</span>
           </button>
 
@@ -1476,7 +1476,7 @@ export default function OwnerOrdersManager({
             type="button"
             onClick={handleExportCsv}
             disabled={filteredOrders.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-text text-brand-bg hover:bg-neutral-800 text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-text text-brand-bg hover:bg-black text-[10px] font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-40"
           >
             <Download size={12} />
             <span>CSV</span>
@@ -1486,7 +1486,7 @@ export default function OwnerOrdersManager({
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#000000]">
           <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 block">
             TOTAL ORDERS
           </span>
@@ -1496,31 +1496,31 @@ export default function OwnerOrdersManager({
           </span>
         </div>
 
-        <div className="p-4 bg-amber-500/10 border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-amber-900 block">
+        <div className="p-4 bg-[#ff4500]/10 border-2 border-brand-text shadow-[3px_3px_0px_#000000]">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-[#ff4500] block">
             PENDING REVIEW
           </span>
           <div className="text-2xl font-black mt-1 text-brand-accent">
             {stats.pendingReviewCount}
           </div>
-          <span className="text-[9px] font-bold mt-0.5 block uppercase text-amber-900/80">
+          <span className="text-[9px] font-bold mt-0.5 block uppercase text-[#ff4500]/80">
             Rs. {stats.pendingReviewValue.toLocaleString()} PKR AWAITING
           </span>
         </div>
 
-        <div className="p-4 bg-emerald-500/10 border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-900 block">
+        <div className="p-4 bg-black/10 border-2 border-brand-text shadow-[3px_3px_0px_#000000]">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-black block">
             CONFIRMED &amp; ACTIVE
           </span>
-          <div className="text-2xl font-black mt-1 text-emerald-800">
+          <div className="text-2xl font-black mt-1 text-black">
             {stats.confirmedActiveCount}
           </div>
-          <span className="text-[9px] font-bold mt-0.5 block uppercase text-emerald-900/75">
+          <span className="text-[9px] font-bold mt-0.5 block uppercase text-black/75">
             IN STUDIO / IN TRANSIT
           </span>
         </div>
 
-        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#000000]">
           <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 block">
             DELIVERED / OLD
           </span>
@@ -1538,9 +1538,9 @@ export default function OwnerOrdersManager({
             soundManager.playClick(0.06);
             setSubView("qa_check");
           }}
-          className={`p-4 text-left border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-colors cursor-pointer ${
+          className={`p-4 text-left border-2 border-brand-text shadow-[3px_3px_0px_#000000] transition-colors cursor-pointer ${
             stats.dueQualityCheckCount > 0
-              ? "bg-amber-400/20 hover:bg-amber-400/30"
+              ? "bg-[#ff4500]/20 hover:bg-[#ff4500]/30"
               : "bg-brand-surface hover:bg-brand-bg"
           }`}
           title="Filter orders aged 2 months+ for Fabric & Printing Quality Assurance check-ins"
@@ -1563,7 +1563,7 @@ export default function OwnerOrdersManager({
           </span>
         </button>
 
-        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+        <div className="p-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#000000]">
           <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 block">
             ORDER VOLUME
           </span>
@@ -1578,7 +1578,7 @@ export default function OwnerOrdersManager({
 
       {/* 2-Month Quality Assurance Reminder Alert Queue */}
       {dueQaOrders.length > 0 && (
-        <div className="bg-amber-500/15 border-2 border-brand-text shadow-[4px_4px_0px_#050505]">
+        <div className="bg-[#ff4500]/15 border-2 border-brand-text shadow-[4px_4px_0px_#000000]">
           <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-brand-text/25">
             <div className="flex items-start sm:items-center gap-2.5">
               <div className="w-8 h-8 bg-brand-accent text-white border-2 border-brand-text flex items-center justify-center shrink-0">
@@ -1642,7 +1642,7 @@ export default function OwnerOrdersManager({
                 return (
                   <div
                     key={`qa-banner-${qaOrder.id}`}
-                    className="bg-brand-bg border-2 border-brand-text p-3 space-y-2.5 shadow-[2px_2px_0px_#050505]"
+                    className="bg-brand-bg border-2 border-brand-text p-3 space-y-2.5 shadow-[2px_2px_0px_#000000]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -1650,7 +1650,7 @@ export default function OwnerOrdersManager({
                           <span className="text-[11px] font-black text-brand-accent">
                             #{qaRef}
                           </span>
-                          <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-amber-400 text-black border border-brand-text">
+                          <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-[#ff4500] text-black border border-brand-text">
                             {formatOrderQualityAgeLabel(qaOrder)}
                           </span>
                         </div>
@@ -1681,7 +1681,7 @@ export default function OwnerOrdersManager({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => handleMarkQualityCheckSent(qaOrder, "whatsapp", qaWaText)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-black text-[8.5px] font-black uppercase border border-brand-text hover:brightness-95 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#ff4500] text-black text-[8.5px] font-black uppercase border border-brand-text hover:brightness-95 cursor-pointer"
                         >
                           <MessageCircle size={10} />
                           <span>WHATSAPP QA</span>
@@ -1715,7 +1715,7 @@ export default function OwnerOrdersManager({
                         type="button"
                         disabled={isSavingOrder}
                         onClick={() => handleDismissQualityCheck(qaOrder, false)}
-                        className="ml-auto px-2 py-1 text-[8.5px] font-black uppercase text-brand-text/60 hover:text-red-700 cursor-pointer"
+                        className="ml-auto px-2 py-1 text-[8.5px] font-black uppercase text-brand-text/60 hover:text-[#ff4500] cursor-pointer"
                         title="Dismiss 2-month quality check reminder"
                       >
                         DISMISS
@@ -1730,7 +1730,7 @@ export default function OwnerOrdersManager({
       )}
 
       {/* Sub-Views & Search / Filter Toolbar */}
-      <div className="bg-brand-surface border-2 border-brand-text p-3 sm:p-4 shadow-[4px_4px_0px_#050505] space-y-3">
+      <div className="bg-brand-surface border-2 border-brand-text p-3 sm:p-4 shadow-[4px_4px_0px_#000000] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Sub-view Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1760,10 +1760,10 @@ export default function OwnerOrdersManager({
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-2 transition-all cursor-pointer ${
                   subView === tab.id
                     ? tab.id === "pending_review" || (tab.id === "qa_check" && stats.dueQualityCheckCount > 0)
-                      ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#050505]"
-                      : "bg-brand-text text-brand-bg border-brand-text shadow-[2px_2px_0px_#050505]"
+                      ? "bg-brand-accent text-white border-brand-text shadow-[2px_2px_0px_#000000]"
+                      : "bg-brand-text text-brand-bg border-brand-text shadow-[2px_2px_0px_#000000]"
                     : tab.id === "qa_check" && stats.dueQualityCheckCount > 0
-                    ? "bg-amber-400/25 text-brand-text border-brand-text hover:bg-amber-400/40"
+                    ? "bg-[#ff4500]/25 text-brand-text border-brand-text hover:bg-[#ff4500]/40"
                     : tab.id === "wa_queue"
                     ? "bg-brand-bg text-brand-text/60 border-brand-text/40 hover:border-brand-text hover:text-brand-text"
                     : "bg-brand-bg text-brand-text/75 border-brand-text hover:text-brand-text"
@@ -1835,7 +1835,7 @@ export default function OwnerOrdersManager({
 
       {/* Master-Detail Orders Workspace */}
       {filteredOrders.length === 0 ? (
-        <div className="bg-brand-surface border-2 border-brand-text p-12 text-center shadow-[4px_4px_0px_#050505] space-y-3">
+        <div className="bg-brand-surface border-2 border-brand-text p-12 text-center shadow-[4px_4px_0px_#000000] space-y-3">
           <ShoppingBag size={32} className="mx-auto text-brand-text/30" />
           <h3 className="text-sm font-black uppercase tracking-wider text-brand-text">
             NO ORDERS MATCH CURRENT FILTER
@@ -1877,7 +1877,7 @@ export default function OwnerOrdersManager({
                   className={`p-4 border-2 border-brand-text transition-all cursor-pointer space-y-2.5 ${
                     isSelected
                       ? "bg-white shadow-[5px_5px_0px_#ff4500] -translate-x-0.5 -translate-y-0.5"
-                      : "bg-brand-surface hover:bg-brand-bg shadow-[3px_3px_0px_#050505]"
+                      : "bg-brand-surface hover:bg-brand-bg shadow-[3px_3px_0px_#000000]"
                   }`}
                 >
                   {/* Row 1: Order # + Source + Age tag + Total */}
@@ -1889,18 +1889,18 @@ export default function OwnerOrdersManager({
                       <span
                         className={`px-1.5 py-0.5 text-[8px] font-black uppercase border border-brand-text ${
                           oldFlag
-                            ? "bg-zinc-200 text-zinc-700"
+                            ? "bg-white text-black"
                             : "bg-brand-text text-brand-bg"
                         }`}
                       >
                         {oldFlag ? "OLD" : "NEW"}
                       </span>
                       {order.source === "whatsapp_manual" ? (
-                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-zinc-100 text-zinc-700 border border-zinc-500">
+                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-white text-black border border-black">
                           WA MANUAL
                         </span>
                       ) : order.source === "studio_manual" ? (
-                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-zinc-100 text-zinc-800 border border-brand-text/40">
+                        <span className="px-1.5 py-0.5 text-[8px] font-black uppercase bg-white text-black border border-brand-text/40">
                           STUDIO
                         </span>
                       ) : (
@@ -1977,15 +1977,15 @@ export default function OwnerOrdersManager({
                         </span>
                       )}
                       {isOrderDueForQualityCheck(order) ? (
-                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-brand-text bg-amber-400 text-black">
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-brand-text bg-[#ff4500] text-black">
                           2MO QA DUE
                         </span>
                       ) : order.qualityCheckReminder?.status === "responded" ? (
-                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-emerald-700 bg-emerald-100 text-emerald-900">
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-black bg-white text-black">
                           QA FEEDBACK
                         </span>
                       ) : order.qualityCheckReminder?.status === "sent" ? (
-                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-sky-700 bg-sky-100 text-sky-900">
+                        <span className="px-2 py-0.5 text-[8.5px] font-black uppercase border border-black bg-white text-black">
                           QA SENT
                         </span>
                       ) : null}
@@ -1999,7 +1999,7 @@ export default function OwnerOrdersManager({
                           setSelectedOrderId(order.id);
                           handleStatusChange(order, "confirmed");
                         }}
-                        className="px-2 py-0.5 text-[8.5px] font-black uppercase bg-emerald-700 text-white border border-brand-text hover:bg-brand-text cursor-pointer"
+                        className="px-2 py-0.5 text-[8.5px] font-black uppercase bg-black text-white border border-brand-text hover:bg-brand-text cursor-pointer"
                         title="Confirm this order in Firestore"
                       >
                         ✓ CONFIRM
@@ -2014,7 +2014,7 @@ export default function OwnerOrdersManager({
           {/* Right Column: Selected Order Dossier & WhatsApp Verification Hub */}
           <div className="lg:col-span-7 lg:sticky lg:top-20">
             {selectedOrder ? (
-              <div className="bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_#050505] p-5 sm:p-6 space-y-6">
+              <div className="bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_#000000] p-5 sm:p-6 space-y-6">
                 {/* Dossier Header */}
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-brand-text pb-4">
                   <div className="space-y-1">
@@ -2033,7 +2033,7 @@ export default function OwnerOrdersManager({
                       <span
                         className={`px-2 py-0.5 text-[9px] font-black uppercase border ${
                           isOldOrder(selectedOrder)
-                            ? "bg-zinc-200 text-zinc-800 border-brand-text"
+                            ? "bg-white text-black border-brand-text"
                             : "bg-brand-text text-brand-bg border-brand-text"
                         }`}
                       >
@@ -2056,7 +2056,7 @@ export default function OwnerOrdersManager({
                       type="button"
                       disabled={isSavingOrder}
                       onClick={() => handleToggleArchive(selectedOrder)}
-                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-black uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#050505] cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-black uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#000000] cursor-pointer"
                       title={
                         selectedOrder.archived
                           ? "Restore to New / Active Orders"
@@ -2077,7 +2077,7 @@ export default function OwnerOrdersManager({
                     <button
                       type="button"
                       onClick={() => setOrderToDelete(selectedOrder)}
-                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-black uppercase border-2 border-brand-text bg-red-50 text-red-700 hover:bg-red-600 hover:text-white transition-colors shadow-[2px_2px_0px_#050505] cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-black uppercase border-2 border-brand-text bg-white text-[#ff4500] hover:bg-[#ff4500] hover:text-white transition-colors shadow-[2px_2px_0px_#000000] cursor-pointer"
                       title="Delete Order Record"
                     >
                       <Trash2 size={11} />
@@ -2114,7 +2114,7 @@ export default function OwnerOrdersManager({
                           onClick={() => handleStatusChange(selectedOrder, st)}
                           className={`px-2 py-2 text-[9px] font-black uppercase border-2 border-brand-text transition-all cursor-pointer text-center ${
                             active
-                              ? `${STATUS_META[st].badgeClass} shadow-[2px_2px_0px_#050505]`
+                              ? `${STATUS_META[st].badgeClass} shadow-[2px_2px_0px_#000000]`
                               : "bg-brand-bg text-brand-text/70 hover:text-brand-text hover:bg-white"
                           }`}
                         >
@@ -2127,7 +2127,7 @@ export default function OwnerOrdersManager({
                   {/* Quick One-Click Status WhatsApp Messages */}
                   <div className="pt-2.5 border-t border-brand-text/15 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/65 flex items-center gap-1.5">
-                      <MessageCircle size={11} className="text-[#128C7E]" />
+                      <MessageCircle size={11} className="text-[#000000]" />
                       WHATSAPP STATUS MESSAGE:
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -2167,8 +2167,8 @@ export default function OwnerOrdersManager({
                         const statusMsg = buildStatusWhatsAppMessage(selectedOrder, item.tpl);
                         const btnClasses = `inline-flex items-center gap-1 px-2.5 py-1 text-[8.5px] font-black uppercase tracking-wider border border-brand-text transition-colors cursor-pointer ${
                           item.active
-                            ? "bg-[#25D366] text-black shadow-[2px_2px_0px_#050505]"
-                            : "bg-brand-bg text-brand-text hover:bg-[#25D366] hover:text-black"
+                            ? "bg-[#ff4500] text-black shadow-[2px_2px_0px_#000000]"
+                            : "bg-brand-bg text-brand-text hover:bg-[#ff4500] hover:text-black"
                         }`;
 
                         if (customerPhoneDigits) {
@@ -2232,7 +2232,7 @@ export default function OwnerOrdersManager({
                 </div>
 
                 {/* 2. Studio Payment & Settlement Control Panel */}
-                <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[4px_4px_0px_#050505]">
+                <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-5 space-y-4 shadow-[4px_4px_0px_#000000]">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-text/20 pb-3">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 bg-brand-text text-brand-bg border border-brand-text flex items-center justify-center shrink-0">
@@ -2245,7 +2245,7 @@ export default function OwnerOrdersManager({
                         <p className="text-[10px] text-brand-text/65 uppercase">
                           METHOD: <strong className="text-brand-text">{formatPaymentMethodLabel(selectedOrder.paymentMethod)}</strong>
                           {selectedOrder.confirmedAt && (
-                            <span className="ml-2 text-emerald-700 font-bold">
+                            <span className="ml-2 text-black font-bold">
                               &bull; CONFIRMED {formatDateTime(selectedOrder.confirmedAt)}
                             </span>
                           )}
@@ -2319,7 +2319,7 @@ export default function OwnerOrdersManager({
                         onClick={() =>
                           handleSavePaymentDetails(selectedOrder, paymentStatusInput, true)
                         }
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-black text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text cursor-pointer disabled:opacity-50"
                       >
                         <CheckCircle2 size={13} />
                         <span>CONFIRM ORDER</span>
@@ -2331,7 +2331,7 @@ export default function OwnerOrdersManager({
                         type="button"
                         disabled={isSavingOrder}
                         onClick={() => handleSavePaymentDetails(selectedOrder, "paid", true)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text cursor-pointer disabled:opacity-50"
                       >
                         <Check size={13} />
                         <span>MARK PAID &amp; CONFIRM</span>
@@ -2342,7 +2342,7 @@ export default function OwnerOrdersManager({
                       type="button"
                       disabled={isSavingOrder}
                       onClick={() => handleSavePaymentDetails(selectedOrder)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-surface text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-surface text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-brand-bg cursor-pointer disabled:opacity-50"
                     >
                       <Save size={12} />
                       <span>SAVE PAYMENT INFO</span>
@@ -2388,7 +2388,7 @@ export default function OwnerOrdersManager({
                     <div className="pt-1 flex flex-wrap gap-1.5 text-[9px] font-bold uppercase text-brand-text/60">
                       <span>ACCOUNT: {selectedOrder.userId ? "REGISTERED" : "GUEST / MANUAL"}</span>
                       {selectedOrder.privilegePassCode && (
-                        <span className="text-emerald-800 bg-emerald-100 px-1.5 py-0.5 border border-emerald-600">
+                        <span className="text-black bg-white px-1.5 py-0.5 border border-black">
                           PASS: {selectedOrder.privilegePassCode}
                         </span>
                       )}
@@ -2522,7 +2522,7 @@ export default function OwnerOrdersManager({
                       </span>
                     </div>
                     {selectedOrder.privilegePassCode && (selectedOrder.privilegePassDiscount || 0) > 0 && (
-                      <div className="flex justify-between text-emerald-800 font-bold">
+                      <div className="flex justify-between text-black font-bold">
                         <span>
                           PRIVILEGE PASS ({selectedOrder.privilegePassCode}
                           {selectedOrder.privilegePassDiscountType === "percentage" &&
@@ -2638,7 +2638,7 @@ export default function OwnerOrdersManager({
                       type="button"
                       disabled={isSavingOrder}
                       onClick={() => handleSaveTrackingAndNotes(selectedOrder, false)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-neutral-800 cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-black cursor-pointer disabled:opacity-50"
                     >
                       <Save size={12} />
                       <span>SAVE TRACKING &amp; NOTES</span>
@@ -2650,7 +2650,7 @@ export default function OwnerOrdersManager({
                           type="button"
                           disabled={isSavingOrder}
                           onClick={() => handleSaveTrackingAndNotes(selectedOrder, true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-accent text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text cursor-pointer disabled:opacity-50"
                         >
                           <Truck size={12} />
                           <span>SAVE &amp; MARK SHIPPED</span>
@@ -2675,7 +2675,7 @@ export default function OwnerOrdersManager({
                     <div
                       className={`border-2 border-brand-text p-4 space-y-3.5 ${
                         isDueQa
-                          ? "bg-amber-500/10 shadow-[4px_4px_0px_#ff4500]"
+                          ? "bg-[#ff4500]/10 shadow-[4px_4px_0px_#ff4500]"
                           : "bg-brand-bg"
                       }`}
                     >
@@ -2700,7 +2700,7 @@ export default function OwnerOrdersManager({
                                 ? " • ELIGIBLE FOR 2-MONTH CHECK"
                                 : ` • ${Math.max(0, 60 - ageDays)} DAY${60 - ageDays === 1 ? "" : "S"} UNTIL 2-MONTH MARK`}
                               {selectedOrder.qualityCheckReminder?.sentAt && (
-                                <span className="ml-2 text-emerald-700 font-bold">
+                                <span className="ml-2 text-black font-bold">
                                   &bull; SENT {formatDateTime(selectedOrder.qualityCheckReminder.sentAt)}
                                 </span>
                               )}
@@ -2711,13 +2711,13 @@ export default function OwnerOrdersManager({
                         <span
                           className={`px-2.5 py-1 text-[9px] font-black uppercase border ${
                             qaStatus === "responded"
-                              ? "bg-emerald-100 text-emerald-900 border-emerald-700"
+                              ? "bg-white text-black border-black"
                               : qaStatus === "sent"
-                              ? "bg-sky-100 text-sky-900 border-sky-700"
+                              ? "bg-white text-black border-black"
                               : qaStatus === "dismissed"
-                              ? "bg-zinc-200 text-zinc-700 border-zinc-500"
+                              ? "bg-white text-black border-black"
                               : isDueQa
-                              ? "bg-amber-400 text-black border-brand-text"
+                              ? "bg-[#ff4500] text-black border-brand-text"
                               : "bg-brand-surface text-brand-text/70 border-brand-text/40"
                           }`}
                         >
@@ -2768,7 +2768,7 @@ export default function OwnerOrdersManager({
                             onClick={() =>
                               handleMarkQualityCheckSent(selectedOrder, "whatsapp", qaDraftMessage)
                             }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] text-black text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-95 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#ff4500] text-black text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:brightness-95 cursor-pointer"
                           >
                             <Send size={11} />
                             <span>WHATSAPP &amp; MARK SENT</span>
@@ -2786,7 +2786,7 @@ export default function OwnerOrdersManager({
                             onClick={() =>
                               handleMarkQualityCheckSent(selectedOrder, "email", plainDraftForEmail)
                             }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-brand-text text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-brand-text text-[9.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
                           >
                             <Mail size={11} />
                             <span>EMAIL &amp; MARK SENT</span>
@@ -2821,7 +2821,7 @@ export default function OwnerOrdersManager({
                             type="button"
                             disabled={isSavingOrder}
                             onClick={() => handleDismissQualityCheck(selectedOrder, false)}
-                            className="ml-auto px-2.5 py-2 text-[9px] font-black uppercase text-brand-text/65 hover:text-red-700 cursor-pointer"
+                            className="ml-auto px-2.5 py-2 text-[9px] font-black uppercase text-brand-text/65 hover:text-[#ff4500] cursor-pointer"
                           >
                             DISMISS
                           </button>
@@ -2904,7 +2904,7 @@ export default function OwnerOrdersManager({
                           </strong>
                         </span>
                         {selectedOrder.whatsappVerification?.lastContactedAt && (
-                          <span className="text-emerald-700 font-bold uppercase">
+                          <span className="text-black font-bold uppercase">
                             LAST SENT: {formatDateTime(selectedOrder.whatsappVerification.lastContactedAt)}
                           </span>
                         )}
@@ -2930,7 +2930,7 @@ export default function OwnerOrdersManager({
                           onClick={() =>
                             handleSaveWhatsAppVerification(selectedOrder, "verified", true)
                           }
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface text-brand-text text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#25D366] hover:text-black cursor-pointer disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface text-brand-text text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#ff4500] hover:text-black cursor-pointer disabled:opacity-50"
                         >
                           <CheckCircle2 size={12} />
                           <span>MARK WA VERIFIED</span>
@@ -2941,7 +2941,7 @@ export default function OwnerOrdersManager({
                           onClick={() =>
                             handleSaveWhatsAppVerification(selectedOrder, "awaiting_reply", false)
                           }
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-900 text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-sky-100 cursor-pointer disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-black text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-white cursor-pointer disabled:opacity-50"
                         >
                           <Clock size={11} />
                           <span>AWAITING REPLY</span>
@@ -2952,7 +2952,7 @@ export default function OwnerOrdersManager({
                           onClick={() =>
                             handleSaveWhatsAppVerification(selectedOrder, "flagged", false)
                           }
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-800 text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#ff4500] text-[9.5px] font-black uppercase tracking-wider border border-brand-text/60 hover:bg-white cursor-pointer disabled:opacity-50"
                         >
                           <Flag size={11} />
                           <span>FLAG / HOLD</span>
@@ -3005,7 +3005,7 @@ export default function OwnerOrdersManager({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => handleLogWhatsAppContact(selectedOrder)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#25D366] hover:text-black transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-brand-text text-brand-bg text-[9.5px] font-black uppercase tracking-wider border border-brand-text hover:bg-[#ff4500] hover:text-black transition-colors cursor-pointer"
                             >
                               <Send size={11} />
                               <span>
@@ -3014,7 +3014,7 @@ export default function OwnerOrdersManager({
                               <ExternalLink size={10} />
                             </a>
                           ) : (
-                            <span className="text-[10px] font-bold text-red-700 bg-red-50 px-3 py-1.5 border border-red-400">
+                            <span className="text-[10px] font-bold text-[#ff4500] bg-white px-3 py-1.5 border border-[#ff4500]">
                               NO CUSTOMER PHONE ON FILE
                             </span>
                           )}
@@ -3034,7 +3034,7 @@ export default function OwnerOrdersManager({
                 </div>
               </div>
             ) : (
-              <div className="bg-brand-surface border-2 border-brand-text p-12 text-center shadow-[4px_4px_0px_#050505]">
+              <div className="bg-brand-surface border-2 border-brand-text p-12 text-center shadow-[4px_4px_0px_#000000]">
                 <p className="text-xs font-black uppercase text-brand-text/60">
                   SELECT AN ORDER FROM THE LEDGER TO INSPECT &amp; VERIFY
                 </p>
@@ -3047,10 +3047,10 @@ export default function OwnerOrdersManager({
       {/* Modal 1: WhatsApp Message Parser & Verifier */}
       {showWaParserModal && (
         <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
-          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-5 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain">
+          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-4 sm:space-y-5 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain">
             <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <div className="flex items-center gap-2">
-                <MessageCircle size={18} className="text-[#128C7E]" />
+                <MessageCircle size={18} className="text-[#000000]" />
                 <h3 className="text-sm font-black uppercase tracking-wider">
                   PASTE &amp; VERIFY WHATSAPP ORDER MESSAGE
                 </h3>
@@ -3084,11 +3084,11 @@ export default function OwnerOrdersManager({
                     EXTRACTED SIGNAL
                   </span>
                   {matchedWaOrder ? (
-                    <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-[#25D366] text-black border border-brand-text">
+                    <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-[#ff4500] text-black border border-brand-text">
                       MATCHED IN FIRESTORE: #{getOrderReferenceCode(matchedWaOrder)}
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-amber-200 text-black border border-brand-text">
+                    <span className="px-2 py-0.5 text-[9px] font-black uppercase bg-white text-black border border-brand-text">
                       NO EXISTING ORDER MATCHED
                     </span>
                   )}
@@ -3124,7 +3124,7 @@ export default function OwnerOrdersManager({
                       <strong>Rs. {(matchedWaOrder.total || 0).toLocaleString()} PKR</strong>
                       {parsedWaData.total !== undefined &&
                         parsedWaData.total !== matchedWaOrder.total && (
-                          <span className="ml-2 text-red-600 font-black">
+                          <span className="ml-2 text-[#ff4500] font-black">
                             (MISMATCH WITH WA TOTAL!)
                           </span>
                         )}
@@ -3137,7 +3137,7 @@ export default function OwnerOrdersManager({
                         setShowWaParserModal(false);
                         setWaPasteText("");
                       }}
-                      className="px-4 py-2 bg-[#25D366] text-black text-[10px] font-black uppercase border-2 border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer"
+                      className="px-4 py-2 bg-[#ff4500] text-black text-[10px] font-black uppercase border-2 border-brand-text shadow-[2px_2px_0px_#000000] cursor-pointer"
                     >
                       CONFIRM MATCH &amp; MARK WA VERIFIED
                     </button>
@@ -3147,7 +3147,7 @@ export default function OwnerOrdersManager({
                     <button
                       type="button"
                       onClick={handlePrefillManualFromWa}
-                      className="px-4 py-2 bg-brand-accent text-white text-[10px] font-black uppercase border-2 border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer"
+                      className="px-4 py-2 bg-brand-accent text-white text-[10px] font-black uppercase border-2 border-brand-text shadow-[2px_2px_0px_#000000] cursor-pointer"
                     >
                       LOG AS NEW ORDER FROM THIS MSG
                     </button>
@@ -3164,7 +3164,7 @@ export default function OwnerOrdersManager({
         <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
           <form
             onSubmit={handleCreateManualOrder}
-            className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-3.5 sm:space-y-4 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain"
+            className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 max-w-2xl w-full shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-3.5 sm:space-y-4 max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain"
           >
             <div className="sticky -top-4 sm:-top-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-3 bg-brand-bg z-10 flex items-center justify-between border-b-2 border-brand-text">
               <div className="flex items-center gap-2">
@@ -3477,7 +3477,7 @@ export default function OwnerOrdersManager({
               <button
                 type="submit"
                 disabled={isSavingOrder}
-                className="px-5 py-2 text-xs font-black uppercase bg-brand-accent text-white border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 text-xs font-black uppercase bg-brand-accent text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer disabled:opacity-50"
               >
                 {isSavingOrder ? "SAVING..." : "SAVE ORDER TO FIRESTORE"}
               </button>
@@ -3489,9 +3489,9 @@ export default function OwnerOrdersManager({
       {/* Modal 3: Delete Confirmation */}
       {orderToDelete && (
         <div className="fixed inset-0 z-[210] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-mono">
-          <div className="bg-brand-bg border-2 border-brand-text p-6 max-w-md w-full shadow-[8px_8px_0px_#050505] space-y-5">
+          <div className="bg-brand-bg border-2 border-brand-text p-6 max-w-md w-full shadow-[8px_8px_0px_#000000] space-y-5">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 bg-red-100 text-red-600 border-2 border-brand-text shrink-0">
+              <div className="p-2.5 bg-white text-[#ff4500] border-2 border-brand-text shrink-0">
                 <Trash2 size={20} />
               </div>
               <div className="space-y-1.5">
@@ -3520,7 +3520,7 @@ export default function OwnerOrdersManager({
                 type="button"
                 disabled={isDeleting}
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2 text-xs font-black uppercase bg-red-600 text-white border-2 border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-xs font-black uppercase bg-[#ff4500] text-white border-2 border-brand-text shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? "DELETING..." : "CONFIRM DELETE"}
               </button>

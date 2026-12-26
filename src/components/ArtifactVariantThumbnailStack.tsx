@@ -312,7 +312,7 @@ export default function ArtifactVariantThumbnailStack({
                 className={`group/peek absolute top-0 left-0 border-2 bg-brand-bg overflow-hidden cursor-pointer text-left transition-colors duration-100 ${
                   isHoveringThisCorner
                     ? "border-brand-accent shadow-[6px_6px_0px_#ff4500]"
-                    : "border-brand-text shadow-[4px_4px_0px_#050505]"
+                    : "border-brand-text shadow-[4px_4px_0px_#000000]"
                 }`}
               >
                 {/* Variant (or tucked Main) actual thumbnail clearly visible along the tucked-out edges */}
@@ -340,8 +340,8 @@ export default function ArtifactVariantThumbnailStack({
                 <div
                   className={`absolute top-1.5 right-1 flex flex-col items-center gap-0.5 px-1 py-1 border pointer-events-none font-mono transition-colors ${
                     isHoveringThisCorner
-                      ? "bg-brand-accent text-white border-brand-text shadow-[1px_1px_0px_#050505]"
-                      : "bg-brand-surface/95 text-brand-text border-brand-text shadow-[1px_1px_0px_#050505]"
+                      ? "bg-brand-accent text-white border-brand-text shadow-[1px_1px_0px_#000000]"
+                      : "bg-brand-surface/95 text-brand-text border-brand-text shadow-[1px_1px_0px_#000000]"
                   }`}
                 >
                   <span className="text-[7px] font-black uppercase tabular-nums leading-none">
@@ -380,7 +380,7 @@ export default function ArtifactVariantThumbnailStack({
                     <span
                       className={`text-[6.5px] sm:text-[7px] font-black uppercase tabular-nums shrink-0 ${
                         availState.isSoldOut || availState.isExpired
-                          ? "text-red-500"
+                          ? "text-[#ff4500]"
                           : isHoveringThisCorner
                             ? "text-brand-accent"
                             : availState.isUrgent
@@ -427,8 +427,8 @@ export default function ArtifactVariantThumbnailStack({
           activeVariant
             ? "border-brand-accent shadow-[8px_8px_0px_#ff4500]"
             : isFocused
-              ? "border-brand-text shadow-[10px_10px_0px_#050505,0_0_0_1.5px_#ff4500]"
-              : "border-brand-text shadow-[5px_5px_0px_#050505]"
+              ? "border-brand-text shadow-[10px_10px_0px_#000000,0_0_0_1.5px_#ff4500]"
+              : "border-brand-text shadow-[5px_5px_0px_#000000]"
         }`}
       >
         <motion.img
@@ -485,7 +485,7 @@ export function VariantAvailabilityBanner({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`border-2 border-brand-text bg-brand-surface shadow-[4px_4px_0px_#050505] font-mono ${
+      className={`border-2 border-brand-text bg-brand-surface shadow-[4px_4px_0px_#000000] font-mono ${
         compact ? "p-2.5 space-y-1.5" : "p-3 space-y-2"
       }`}
     >
@@ -548,7 +548,7 @@ export function VariantAvailabilityBanner({
       <div
         className={`border border-brand-text/20 px-2.5 py-1.5 space-y-1 ${
           avail.isSoldOut || avail.isExpired
-            ? "bg-red-50/90"
+            ? "bg-white"
             : avail.isUrgent
               ? "bg-brand-accent/10"
               : "bg-brand-bg/90"
@@ -561,7 +561,7 @@ export function VariantAvailabilityBanner({
                 size={10}
                 className={
                   avail.isExpired
-                    ? "text-red-600"
+                    ? "text-[#ff4500]"
                     : avail.isUrgent
                       ? "text-brand-accent"
                       : "text-brand-text"
@@ -572,7 +572,7 @@ export function VariantAvailabilityBanner({
                 size={10}
                 className={
                   avail.isSoldOut
-                    ? "text-red-600"
+                    ? "text-[#ff4500]"
                     : avail.isUrgent
                       ? "text-brand-accent"
                       : "text-brand-text/70"
@@ -585,7 +585,7 @@ export function VariantAvailabilityBanner({
           <span
             className={`tabular-nums truncate ${
               avail.isSoldOut || avail.isExpired
-                ? "text-red-700"
+                ? "text-[#ff4500]"
                 : avail.isUrgent
                   ? "text-brand-accent"
                   : "text-brand-text"
@@ -599,7 +599,7 @@ export function VariantAvailabilityBanner({
           <div
             className={`h-full transition-all duration-300 ${
               avail.isSoldOut || avail.isExpired
-                ? "bg-red-600"
+                ? "bg-[#ff4500]"
                 : avail.isUrgent
                   ? "bg-brand-accent"
                   : "bg-brand-text"

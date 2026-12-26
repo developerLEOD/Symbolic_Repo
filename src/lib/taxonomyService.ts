@@ -71,7 +71,7 @@ export const DEFAULT_TAGS: CustomArtifactTag[] = [
   { id: "tag-series-01", name: "Series 01", description: "Foundational Studio Series 01", color: "#7d3f32", createdAt: Date.now() },
   { id: "tag-series-02", name: "Series 02", description: "Second Studio Release Collection", color: "#92400e", createdAt: Date.now() },
   { id: "tag-archival", name: "Archival", description: "Permanent studio heritage lineage", color: "#1e3a5f", createdAt: Date.now() },
-  { id: "tag-organic-cotton", name: "Organic Cotton", description: "100% GOTS certified combed organic cotton", color: "#14532d", createdAt: Date.now() },
+  { id: "tag-organic-cotton", name: "Combed Cotton", description: "Combed heavy cotton fabrication", color: "#14532d", createdAt: Date.now() },
   { id: "tag-artisan-stoneware", name: "Artisan Stoneware", description: "Dense kiln-fired earthenware", color: "#78350f", createdAt: Date.now() },
   { id: "tag-duck-canvas", name: "18 oz Duck Canvas", description: "Heavyweight unbleached industrial canvas", color: "#57534e", createdAt: Date.now() },
   { id: "tag-steadfast-heritage", name: "Steadfast Heritage", description: "Cultural solidarity and rooted symbols", color: "#991b1b", createdAt: Date.now() },

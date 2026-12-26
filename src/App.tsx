@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Routes, Route, useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { Product, CartItem, Category } from "./types";
 import Header from "./components/Header";
@@ -43,6 +43,12 @@ const UserProfileModal = lazy(() => import("./components/UserProfileModal"));
 const ReferralNotification = lazy(() => import("./components/ReferralNotification"));
 const ArtifactDatabaseDiagnosticPanel = lazy(() => import("./components/ArtifactDatabaseDiagnosticPanel"));
 const ComingSoonIntroOverlay = lazy(() => import("./components/ComingSoonIntroOverlay"));
+const PrivacyPolicyPage = lazy(() => import("./components/legal/PrivacyPolicyPage"));
+const TermsConditionsPage = lazy(() => import("./components/legal/TermsConditionsPage"));
+const CookiePolicyPage = lazy(() => import("./components/legal/CookiePolicyPage"));
+const RefundPolicyPage = lazy(() => import("./components/legal/RefundPolicyPage"));
+const CookieConsentBanner = lazy(() => import("./components/legal/CookieConsentBanner"));
+import { CONSENT_UPDATED_EVENT, hasReferralConsent } from "./lib/consentService";
 
 function scrollToCatalogSection(id: string = "catalog-section") {
   import("./lib/smoothScroll")
@@ -85,8 +91,8 @@ function ArtifactsDirectoryView({
   return (
     <div className="pt-2 sm:pt-4">
       {/* Top Breadcrumb & Back to Homepage Bar */}
-      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 mb-2 sm:mb-4">
-        <div className="flex items-center justify-between py-2 sm:py-2.5 px-3 sm:px-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 mb-3 sm:mb-5">
+        <div className="flex items-center justify-between gap-4 py-2.5 px-3.5 sm:px-4 bg-brand-surface border border-brand-text">
           <button
             type="button"
             onClick={() => {
@@ -94,18 +100,19 @@ function ArtifactsDirectoryView({
               navigate("/");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] font-mono text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer group select-none"
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text font-sans text-xs font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer group select-none"
             title="Return to Symbolic Homepage"
             aria-label="Back to Homepage"
           >
-            <ArrowLeft size={14} className="text-brand-accent group-hover:text-brand-bg group-hover:-translate-x-1 transition-transform" />
-            <span>BACK TO HOMEPAGE</span>
+            <ArrowLeft size={14} aria-hidden="true" className="text-brand-accent-ink group-hover:text-brand-bg group-hover:-translate-x-0.5 transition-transform" />
+            <span>Home</span>
           </button>
 
-          <div className="flex items-center gap-2 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-widest text-brand-text/75">
-            <span className="hidden sm:inline">COLLECTION REGISTER //</span>
-            <span className="text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
-              {categoryId ? categoryId.toUpperCase() : "ALL COLLECTIONS"}
+          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-text/75">
+            <span className="hidden sm:inline">Collection</span>
+            <span className="hidden sm:inline text-brand-text/30">&middot;</span>
+            <span className="text-brand-accent-ink">
+              {categoryId ? categoryId.replace(/-/g, " ").toUpperCase() : "All Artifacts"}
             </span>
           </div>
         </div>
@@ -171,8 +178,8 @@ function CollectionDirectoryView({
   return (
     <div className="pt-2 sm:pt-4">
       {/* Top Breadcrumb & Back to Homepage Bar */}
-      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 mb-2 sm:mb-4">
-        <div className="flex items-center justify-between py-2 sm:py-2.5 px-3 sm:px-4 bg-brand-surface border-2 border-brand-text shadow-[3px_3px_0px_#050505]">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 mb-3 sm:mb-5">
+        <div className="flex items-center justify-between gap-4 py-2.5 px-3.5 sm:px-4 bg-brand-surface border border-brand-text">
           <button
             type="button"
             onClick={() => {
@@ -180,18 +187,19 @@ function CollectionDirectoryView({
               navigate("/");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:shadow-[3px_3px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] font-mono text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer group select-none"
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text font-sans text-xs font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer group select-none"
             title="Return to Symbolic Homepage"
             aria-label="Back to Homepage"
           >
-            <ArrowLeft size={14} className="text-brand-accent group-hover:text-brand-bg group-hover:-translate-x-1 transition-transform" />
-            <span>BACK TO HOMEPAGE</span>
+            <ArrowLeft size={14} aria-hidden="true" className="text-brand-accent-ink group-hover:text-brand-bg group-hover:-translate-x-0.5 transition-transform" />
+            <span>Home</span>
           </button>
 
-          <div className="flex items-center gap-2 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-widest text-brand-text/75">
-            <span className="hidden sm:inline">LINEAGE //</span>
-            <span className="text-brand-accent bg-brand-accent/10 border border-brand-accent/30 px-2 py-0.5">
-              {collectionId ? collectionId.replace(/-/g, " ").toUpperCase() : "ALL COLLECTIONS"}
+          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-text/75">
+            <span className="hidden sm:inline">Series</span>
+            <span className="hidden sm:inline text-brand-text/30">&middot;</span>
+            <span className="text-brand-accent-ink">
+              {collectionId ? collectionId.replace(/-/g, " ").toUpperCase() : "All Collections"}
             </span>
           </div>
         </div>
@@ -489,15 +497,33 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_products_cache_synced", handleSyncEvent);
   }, []);
 
-  // Track inbound visits via referral link (?ref=CODE or ?referral=CODE) and defer referral settings sync
+  // Track inbound visits via referral link (?ref=CODE or ?referral=CODE) only after user consents to referral attribution
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
     let active = true;
 
+    const recordParamIfConsented = async () => {
+      if (!active || typeof window === "undefined") return;
+      if (!hasReferralConsent()) return;
+      const params = new URLSearchParams(window.location.search);
+      const refParam = params.get("ref") || params.get("referral");
+      if (!refParam) return;
+      try {
+        const { trackReferralVisit } = await import("./lib/referralService");
+        const res = await trackReferralVisit(refParam, user?.uid, user?.email);
+        if (res.success && active) {
+          setReferralWelcomeBanner({
+            code: refParam.toUpperCase(),
+            referrerName: res.referrerName
+          });
+        }
+      } catch {}
+    };
+
     const initReferral = async () => {
       if (!active) return;
       try {
-        const { subscribeReferralSettings, trackReferralVisit } = await import("./lib/referralService");
+        const { subscribeReferralSettings } = await import("./lib/referralService");
         if (!active) return;
         unsubscribe = subscribeReferralSettings((settings) => {
           if (!active) return;
@@ -507,22 +533,18 @@ function StorefrontApp() {
           }
         });
 
-        if (typeof window !== "undefined") {
-          const params = new URLSearchParams(window.location.search);
-          const refParam = params.get("ref") || params.get("referral");
-          if (refParam) {
-            trackReferralVisit(refParam, user?.uid, user?.email).then(res => {
-              if (res.success && active) {
-                setReferralWelcomeBanner({
-                  code: refParam.toUpperCase(),
-                  referrerName: res.referrerName
-                });
-              }
-            });
-          }
-        }
+        await recordParamIfConsented();
       } catch {}
     };
+
+    const handleConsentChange = () => {
+      if (!hasReferralConsent()) {
+        setReferralWelcomeBanner(null);
+      } else {
+        void recordParamIfConsented();
+      }
+    };
+    window.addEventListener(CONSENT_UPDATED_EVENT, handleConsentChange);
 
     const hasReferralParam =
       typeof window !== "undefined" &&
@@ -532,6 +554,7 @@ function StorefrontApp() {
     return () => {
       active = false;
       window.clearTimeout(timerId);
+      window.removeEventListener(CONSENT_UPDATED_EVENT, handleConsentChange);
       if (unsubscribe) unsubscribe();
     };
   }, [user?.uid, user?.email]);
@@ -773,6 +796,9 @@ function StorefrontApp() {
         <LoadingScreen />
       ) : (
         <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
+      <a href="#main-content" className="skip-to-content">
+        Skip to main content
+      </a>
       <StudioBackground currentView={location.pathname} />
       <CustomCursor />
       <ScrollToTop />
@@ -805,17 +831,22 @@ function StorefrontApp() {
       />
 
       {referralWelcomeBanner && (
-        <div className="bg-brand-surface text-brand-text px-4 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-3 border-b-2 border-brand-text shadow-[0_2px_0px_#050505] sticky top-0 z-[60]">
+        <div
+          role="region"
+          aria-label="Referral discount notice"
+          className="bg-brand-surface text-brand-text px-4 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-3 border-b-2 border-brand-text shadow-[0_2px_0px_#000000] sticky top-0 z-[60]"
+        >
           <div className="flex items-center gap-2.5">
             <span className="font-black uppercase tracking-wider bg-brand-text text-brand-bg px-2 py-0.5 text-[9px] shrink-0">
               AFFILIATION LINKED
             </span>
             <span className="text-[11px] text-brand-text/90 uppercase tracking-wide">
-              ACCREDITED BY <strong className="font-black text-brand-text">{referralWelcomeBanner.referrerName || "COLLEAGUE"}</strong> (KEY: <strong className="font-black text-brand-accent">{referralWelcomeBanner.code}</strong>) — PRIVILEGE LOGGED FOR DISPATCH.
+              ACCREDITED BY <strong className="font-black text-brand-text">{referralWelcomeBanner.referrerName || "COLLEAGUE"}</strong> (KEY: <strong className="font-black text-brand-accent-ink">{referralWelcomeBanner.code}</strong>) — PRIVILEGE LOGGED FOR DISPATCH.
             </span>
           </div>
           <button 
             type="button"
+            aria-label="Dismiss referral notice"
             onClick={() => setReferralWelcomeBanner(null)} 
             className="text-brand-text hover:bg-brand-text hover:text-brand-bg text-[10px] font-black uppercase px-2 py-0.5 border border-brand-text transition-colors cursor-pointer shrink-0"
           >
@@ -842,10 +873,10 @@ function StorefrontApp() {
         />
       )}
 
-      <div className={`${isStudioRoute || location.pathname === "/" ? "pt-0" : isComingSoonActive ? "pt-16 sm:pt-36" : "pt-12 sm:pt-32"} relative z-10`}>
+      <div className={`${isStudioRoute || location.pathname === "/" ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative z-10`}>
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
-        <main className="min-h-screen bg-transparent relative">
+        <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative focus:outline-none">
           <Routes location={location}>
             {/* Dedicated Sub-URL Routes for Studio & Hero Canvas */}
             <Route
@@ -1051,6 +1082,40 @@ function StorefrontApp() {
               } 
             />
 
+            {/* Legal & Compliance Routes */}
+            <Route
+              path="/privacy-policy"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <PrivacyPolicyPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/terms-and-conditions"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <TermsConditionsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/cookie-policy"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <CookiePolicyPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/refund-policy"
+              element={
+                <Suspense fallback={<LoadingScreen />}>
+                  <RefundPolicyPage />
+                </Suspense>
+              }
+            />
+
             {/* Fallback route back to home */}
             <Route
               path="*"
@@ -1205,6 +1270,13 @@ function StorefrontApp() {
             />
           </Suspense>
         )}
+
+        {/* Cookie & Storage Preferences Banner */}
+        {!isStudioRoute && (
+          <Suspense fallback={null}>
+            <CookieConsentBanner />
+          </Suspense>
+        )}
           </div>
         )}
       </>
@@ -1213,10 +1285,12 @@ function StorefrontApp() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <AuthProvider>
-        <StorefrontApp />
-      </AuthProvider>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <AuthProvider>
+          <StorefrontApp />
+        </AuthProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }

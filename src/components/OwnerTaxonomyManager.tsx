@@ -443,7 +443,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
   return (
     <div className="space-y-8 w-full pb-16">
       {/* Header Banner */}
-      <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-brand-accent mb-1.5">
             <FolderTree size={16} />
@@ -461,10 +461,10 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
           <button
             type="button"
             onClick={handleCopyTaxonomyJson}
-            className="px-3.5 py-2 text-xs font-mono font-bold uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#050505] cursor-pointer"
+            className="px-3.5 py-2 text-xs font-mono font-bold uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#000000] cursor-pointer"
             title="Copy taxonomy hierarchy JSON to clipboard"
           >
-            {copiedJson ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+            {copiedJson ? <Check size={13} className="text-black" /> : <Copy size={13} />}
             <span>{copiedJson ? "COPIED!" : "COPY JSON"}</span>
           </button>
 
@@ -472,7 +472,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
             type="button"
             onClick={loadTaxonomy}
             disabled={loading || saving}
-            className="px-3.5 py-2 text-xs font-mono font-bold uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#050505] cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 text-xs font-mono font-bold uppercase border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1.5 shadow-[2px_2px_0px_#000000] cursor-pointer disabled:opacity-50"
             title="Reload from database"
           >
             <RotateCcw size={13} className={loading ? "animate-spin" : ""} />
@@ -483,7 +483,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
             type="button"
             onClick={() => handleSaveAll(catalog)}
             disabled={saving}
-            className="px-4 py-2 text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-text text-brand-bg hover:bg-neutral-800 transition-all flex items-center gap-1.5 shadow-[3px_3px_0px_#050505] cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-text text-brand-bg hover:bg-black transition-all flex items-center gap-1.5 shadow-[3px_3px_0px_#000000] cursor-pointer disabled:opacity-50"
           >
             <Save size={13} />
             <span>{saving ? "SAVING..." : "SAVE HIERARCHY"}</span>
@@ -492,8 +492,8 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
       </div>
 
       {saveMessage && (
-        <div className={`p-3.5 border-2 border-brand-text text-xs font-mono font-bold flex items-center gap-2 shadow-[3px_3px_0px_#050505] ${
-          saveMessage.type === "success" ? "bg-emerald-100 text-emerald-950" : "bg-red-100 text-red-950"
+        <div className={`p-3.5 border-2 border-brand-text text-xs font-mono font-bold flex items-center gap-2 shadow-[3px_3px_0px_#000000] ${
+          saveMessage.type === "success" ? "bg-white text-black" : "bg-white text-[#ff4500]"
         }`}>
           <AlertCircle size={14} />
           <span>{saveMessage.text}</span>
@@ -505,7 +505,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
         
         {/* Panel 1: Top-Level Mediums (Cols 5) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505] space-y-4">
+          <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#000000] space-y-4">
             <div className="border-b-2 border-brand-text pb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Layers size={16} className="text-brand-accent" />
@@ -520,7 +520,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                   setNewClassificationName("");
                   setNewClassificationDesc("");
                 }}
-                className="px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-neutral-800 flex items-center gap-1 shadow-[2px_2px_0px_#050505] cursor-pointer"
+                className="px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-black flex items-center gap-1 shadow-[2px_2px_0px_#000000] cursor-pointer"
               >
                 <Plus size={11} />
                 <span>ADD MEDIUM</span>
@@ -570,7 +570,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                     type="button"
                     onClick={handleAddClassification}
                     disabled={!newClassificationName.trim()}
-                    className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                    className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-black disabled:opacity-50 cursor-pointer"
                   >
                     CREATE
                   </button>
@@ -589,7 +589,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                     key={item.id}
                     className={`border-2 border-brand-text p-3 transition-all ${
                       isSelected 
-                        ? "bg-brand-text text-brand-bg shadow-[3px_3px_0px_#050505]" 
+                        ? "bg-brand-text text-brand-bg shadow-[3px_3px_0px_#000000]" 
                         : "bg-brand-bg text-brand-text hover:border-brand-text"
                     }`}
                   >
@@ -697,7 +697,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                             onClick={() => handleDeleteClassification(item.id)}
                             title="Delete Medium"
                             className={`p-1 border cursor-pointer ${
-                              isSelected ? "border-brand-bg hover:bg-red-600 hover:border-red-600 text-brand-bg" : "border-brand-text hover:bg-red-600 hover:border-red-600 hover:text-white"
+                              isSelected ? "border-brand-bg hover:bg-[#ff4500] hover:border-[#ff4500] text-brand-bg" : "border-brand-text hover:bg-[#ff4500] hover:border-[#ff4500] hover:text-white"
                             }`}
                           >
                             <Trash2 size={11} />
@@ -714,7 +714,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
 
         {/* Panel 2: Artifact Types for Selected Medium (Cols 7) */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505] space-y-4">
+          <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#000000] space-y-4">
             <div className="border-b-2 border-brand-text pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
@@ -738,7 +738,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                     setNewTypeName("");
                     setNewTypeDesc("");
                   }}
-                  className="px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-neutral-800 flex items-center gap-1 shadow-[2px_2px_0px_#050505] cursor-pointer shrink-0 self-start sm:self-auto"
+                  className="px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-black flex items-center gap-1 shadow-[2px_2px_0px_#000000] cursor-pointer shrink-0 self-start sm:self-auto"
                 >
                   <Plus size={11} />
                   <span>ADD ARTIFACT TYPE</span>
@@ -789,7 +789,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                     type="button"
                     onClick={handleAddType}
                     disabled={!newTypeName.trim()}
-                    className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                    className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-black disabled:opacity-50 cursor-pointer"
                   >
                     ADD TYPE
                   </button>
@@ -806,7 +806,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                   return (
                     <div 
                       key={tItem.id}
-                      className="border-2 border-brand-text bg-brand-bg p-3 flex items-start justify-between gap-3 shadow-[2px_2px_0px_#050505]"
+                      className="border-2 border-brand-text bg-brand-bg p-3 flex items-start justify-between gap-3 shadow-[2px_2px_0px_#000000]"
                     >
                       {isEditingType ? (
                         <div className="flex-1 space-y-2">
@@ -895,7 +895,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                             type="button"
                             onClick={() => handleDeleteType(tItem.id)}
                             title="Delete Type"
-                            className="p-1 border border-brand-text hover:bg-red-600 hover:border-red-600 hover:text-white cursor-pointer"
+                            className="p-1 border border-brand-text hover:bg-[#ff4500] hover:border-[#ff4500] hover:text-white cursor-pointer"
                           >
                             <Trash2 size={11} />
                           </button>
@@ -917,7 +917,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                     setNewTypeName("");
                     setNewTypeDesc("");
                   }}
-                  className="px-3 py-1.5 text-xs font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-neutral-800 inline-flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                  className="px-3 py-1.5 text-xs font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-black inline-flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000000]"
                 >
                   <Plus size={12} />
                   <span>ADD FIRST ARTIFACT TYPE</span>
@@ -929,7 +929,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
       </div>
 
       {/* Section 2: Reusable Global Tag Repository */}
-      <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+      <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
         <div className="border-b-2 border-brand-text pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <TagIcon size={18} className="text-brand-accent" />
@@ -963,7 +963,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                 setNewTagDesc("");
                 setNewTagColor("#0c0c0c");
               }}
-              className="px-3 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-neutral-800 flex items-center gap-1 shadow-[2px_2px_0px_#050505] cursor-pointer shrink-0"
+              className="px-3 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-brand-text text-brand-bg hover:bg-black flex items-center gap-1 shadow-[2px_2px_0px_#000000] cursor-pointer shrink-0"
             >
               <Plus size={11} />
               <span>NEW TAG</span>
@@ -1003,7 +1003,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                       type="button"
                       onClick={() => setNewTagColor(c.hex)}
                       className={`w-6 h-6 border-2 transition-transform cursor-pointer ${
-                        newTagColor === c.hex ? "border-brand-text scale-110 shadow-[1px_1px_0px_#050505]" : "border-transparent hover:scale-105"
+                        newTagColor === c.hex ? "border-brand-text scale-110 shadow-[1px_1px_0px_#000000]" : "border-transparent hover:scale-105"
                       }`}
                       style={{ backgroundColor: c.hex }}
                       title={c.name}
@@ -1045,7 +1045,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                 type="button"
                 onClick={handleAddTag}
                 disabled={!newTagName.trim()}
-                className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1 text-[10px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-black disabled:opacity-50 cursor-pointer"
               >
                 CREATE TAG
               </button>
@@ -1061,7 +1061,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
             return (
               <div 
                 key={tag.id}
-                className="border-2 border-brand-text bg-brand-bg p-3 flex flex-col justify-between gap-2 shadow-[2px_2px_0px_#050505]"
+                className="border-2 border-brand-text bg-brand-bg p-3 flex flex-col justify-between gap-2 shadow-[2px_2px_0px_#000000]"
               >
                 {isEditingThisTag ? (
                   <div className="space-y-2">
@@ -1144,7 +1144,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                         type="button"
                         onClick={() => handleDeleteTag(tag.id)}
                         title="Delete Tag"
-                        className="p-1 border border-brand-text hover:bg-red-600 hover:border-red-600 hover:text-white text-[9px] font-mono cursor-pointer"
+                        className="p-1 border border-brand-text hover:bg-[#ff4500] hover:border-[#ff4500] hover:text-white text-[9px] font-mono cursor-pointer"
                       >
                         <Trash2 size={11} />
                       </button>
@@ -1166,11 +1166,11 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
           onClick={() => setConfirmDeleteState(null)}
         >
           <div 
-            className="w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-surface border-4 border-brand-text p-4 sm:p-6 shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4"
+            className="w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-surface border-4 border-brand-text p-4 sm:p-6 shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-brand-text/30 pb-3">
-              <div className="flex items-center gap-2 text-red-600">
+              <div className="flex items-center gap-2 text-[#ff4500]">
                 <Trash2 size={18} />
                 <span className="text-xs font-mono font-black uppercase tracking-wider">
                   CONFIRM DELETION
@@ -1191,7 +1191,7 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
                 <span className="font-bold text-brand-text">&quot;{confirmDeleteState.name}&quot;</span>?
               </p>
               {confirmDeleteState.extraMsg && (
-                <p className="p-2 bg-red-500/10 border border-red-500/30 text-red-700 text-[11px]">
+                <p className="p-2 bg-[#ff4500]/10 border border-[#ff4500]/30 text-[#ff4500] text-[11px]">
                   {confirmDeleteState.extraMsg}
                 </p>
               )}
@@ -1201,14 +1201,14 @@ export default function OwnerTaxonomyManager({ onCatalogUpdated }: OwnerTaxonomy
               <button
                 type="button"
                 onClick={() => setConfirmDeleteState(null)}
-                className="px-4 py-2 bg-brand-surface border-2 border-brand-text text-xs font-black uppercase hover:bg-brand-text/10 cursor-pointer shadow-[2px_2px_0px_#050505]"
+                className="px-4 py-2 bg-brand-surface border-2 border-brand-text text-xs font-black uppercase hover:bg-brand-text/10 cursor-pointer shadow-[2px_2px_0px_#000000]"
               >
                 CANCEL
               </button>
               <button
                 type="button"
                 onClick={executeConfirmedDelete}
-                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white border-2 border-brand-text text-xs font-black uppercase flex items-center gap-2 shadow-[2px_2px_0px_#050505] cursor-pointer"
+                className="px-5 py-2 bg-[#ff4500] hover:bg-[#ff4500] text-white border-2 border-brand-text text-xs font-black uppercase flex items-center gap-2 shadow-[2px_2px_0px_#000000] cursor-pointer"
               >
                 <Trash2 size={13} />
                 <span>CONFIRM DELETE</span>

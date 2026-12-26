@@ -111,10 +111,10 @@ export default function LoadingScreen() {
 
       {/* Center: Brand Logo & Title */}
       <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center my-auto">
-        <div className="sym-logo-pulse relative w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 mb-6 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#050505]">
+        <div className="sym-logo-pulse relative w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 mb-6 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#000000]">
           <img
             src="/Logo_NoName.webp"
-            alt="SYMBOLIC"
+            alt="SYMBOLIC logo"
             referrerPolicy="no-referrer"
             loading="eager"
             fetchPriority="high"
@@ -128,11 +128,11 @@ export default function LoadingScreen() {
             <span className="block text-3xl sm:text-4xl md:text-5xl font-mono font-black tracking-tight uppercase text-brand-text leading-none">
               SYMBOLIC
             </span>
-            <span className="self-end text-sm sm:text-base md:text-lg font-mono font-black italic tracking-wider text-brand-accent uppercase leading-none -mt-1 sm:-mt-1.5 md:-mt-2">
+            <span className="self-end text-sm sm:text-base md:text-lg font-mono font-black italic tracking-wider text-brand-accent-ink uppercase leading-none -mt-1 sm:-mt-1.5 md:-mt-2">
               MUSLIMS
             </span>
           </div>
-          <p className="text-[9px] sm:text-[10px] font-mono tracking-widest text-brand-text/50 uppercase mt-3 font-semibold">
+          <p className="text-[9px] sm:text-[10px] font-mono tracking-widest text-brand-text/75 uppercase mt-3 font-semibold">
             POSSESSION &amp; IDENTITY STUDIO
           </p>
         </div>
@@ -140,8 +140,8 @@ export default function LoadingScreen() {
 
       {/* Bottom Part: Loading Progress Bar and Status Text */}
       <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center pb-2 sm:pb-4 shrink-0">
-        <div className="w-56 sm:w-64 h-2 bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[3px_3px_0px_#050505] mb-3">
-          <div className="h-full bg-brand-accent sym-progress-slide" />
+        <div className="w-56 sm:w-64 h-2 bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[3px_3px_0px_#000000] mb-3">
+          <div className="h-full bg-brand-accent-ink sym-progress-slide" />
         </div>
 
         <div className="h-12 sm:h-14 flex flex-col items-center justify-center w-full px-2">
@@ -152,7 +152,7 @@ export default function LoadingScreen() {
             <p className="text-[11px] sm:text-xs font-mono font-black tracking-[0.16em] uppercase text-brand-text leading-tight">
               {current.primary}
             </p>
-            <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.2em] text-brand-accent font-bold uppercase leading-tight">
+            <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.2em] text-brand-accent-ink font-bold uppercase leading-tight">
               {current.secondary}
             </p>
           </div>

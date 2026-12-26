@@ -23,6 +23,7 @@ import {
   markFirestoreQuotaExceeded, 
   isQuotaError 
 } from "./firestoreCircuitBreaker";
+import { hasReferralConsent } from "./consentService";
 
 export const REFERRAL_SETTINGS_DOC_PATH = "settings/referral";
 export const REFERRAL_CACHE_KEY = "sym_referral_settings_cache_v1";
@@ -308,33 +309,21 @@ export async function validateReferralCode(
   let referrerUid: string | undefined;
   let referrerEmail: string | undefined;
 
-  // Check Firestore user lookup if online
+  // Check non-PII referral_codes index if online (never query public /users PII)
   if (!isFirestoreQuotaExceeded()) {
     try {
-      const usersRef = collection(db, "users");
-      const q = query(usersRef, where("referralCode", "==", normalizedCode), limit(1));
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        const userDoc = snap.docs[0];
-        referrerUid = userDoc.id;
-        const data = userDoc.data();
-        referrerEmail = data.email;
-        if (currentUserUid && userDoc.id === currentUserUid) {
+      const codeRef = doc(db, "referral_codes", normalizedCode);
+      const snap = await getDoc(codeRef);
+      if (snap.exists()) {
+        const data = snap.data();
+        referrerUid = typeof data?.referrerUid === "string" ? data.referrerUid : undefined;
+        if (currentUserUid && referrerUid && referrerUid === currentUserUid) {
           return {
             valid: false,
             referrerCode: normalizedCode,
             discountAmount: 0,
             discountPercentage: 0,
             message: "Self-referrals are not permitted."
-          };
-        }
-        if (customerEmail && data.email && customerEmail.toLowerCase() === data.email.toLowerCase()) {
-          return {
-            valid: false,
-            referrerCode: normalizedCode,
-            discountAmount: 0,
-            discountPercentage: 0,
-            message: "You cannot redeem your own referral code."
           };
         }
       }
@@ -367,6 +356,7 @@ export async function recordReferralUsage(params: {
   referrerUid?: string;
   referrerCode: string;
   refereeEmail: string;
+  refereeUid?: string;
   orderId: string;
   orderTotal: number;
   discountApplied: number;
@@ -393,7 +383,10 @@ export async function recordReferralUsage(params: {
 
   if (!isFirestoreQuotaExceeded()) {
     try {
-      await addDoc(collection(db, "referrals"), record);
+      await setDoc(doc(db, "referrals", record.id), {
+        ...record,
+        ...(params.refereeUid ? { refereeUid: params.refereeUid } : {}),
+      });
     } catch (err) {
       if (isQuotaError(err)) {
         markFirestoreQuotaExceeded();
@@ -404,13 +397,16 @@ export async function recordReferralUsage(params: {
 }
 
 /**
- * Tracks a referral link visit
+ * Tracks a referral link visit only when user has consented to referral attribution storage
  */
 export async function trackReferralVisit(
   referralCode: string,
   visitorUid?: string,
   visitorEmail?: string
 ): Promise<{ success: boolean; referrerName?: string }> {
+  if (!hasReferralConsent()) {
+    return { success: false };
+  }
   const code = referralCode.trim().toUpperCase();
   if (typeof window !== "undefined") {
     try {

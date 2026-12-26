@@ -84,7 +84,7 @@ export const SPECIMEN_SIZING_PROFILES: Record<SpecimenSizingKey, SpecimenSizingP
   "t-shirt": {
     key: "t-shirt",
     label: "T-Shirt",
-    fabricWeight: "400 GSM 100% Combed Organic Cotton",
+    fabricWeight: "400 GSM Combed Cotton",
     fitSilhouette: "Boxy Drop-Shoulder Cut",
     shrinkageNote: "Garment-washed jersey (< 2% vertical shrinkage in cold cycle)",
     kind: "apparel",
@@ -298,19 +298,15 @@ export default function SizeGuideModal({
       onClick={onClose}
     >
       <div
-        className="bg-brand-bg border-2 border-brand-text w-full max-w-4xl max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#050505] text-brand-text"
+        className="bg-brand-bg border-2 border-brand-text w-full max-w-4xl max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#000000] text-brand-text"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}
         <div className="sticky top-0 z-20 bg-brand-surface border-b-2 border-brand-text px-5 sm:px-7 py-4 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-accent">
-              <Ruler size={13} />
-              <span>Specimen Sizing & Fit Specifications</span>
-            </div>
             <h2
               id="size-guide-title"
-              className="text-lg sm:text-2xl font-bold uppercase tracking-tight text-brand-text mt-0.5 truncate"
+              className="text-lg sm:text-2xl font-bold uppercase tracking-tight text-brand-text truncate"
             >
               {profile.label} Dimensions & Fit Guide
             </h2>
@@ -401,7 +397,7 @@ export default function SizeGuideModal({
               <span aria-hidden="true">·</span>
               <span>{profile.fabricWeight}</span>
             </div>
-            <span className="text-brand-text/60">{profile.shrinkageNote}</span>
+            <span className="text-brand-text/75">{profile.shrinkageNote}</span>
           </div>
 
           {profile.kind === "apparel" && profile.apparelRows && activeRow ? (
@@ -412,7 +408,7 @@ export default function SizeGuideModal({
                   <span className="text-xs font-bold uppercase tracking-wider text-brand-text">
                     Flat Garment Schematic
                   </span>
-                  <span className="text-xs font-bold uppercase text-brand-accent tabular-nums">
+                  <span className="text-xs font-bold uppercase text-brand-accent-ink tabular-nums">
                     Size {activeRow.size}
                   </span>
                 </div>
@@ -493,8 +489,8 @@ export default function SizeGuideModal({
                     />
                     <circle cx="76" cy="108" r="2.5" fill="#ff4500" />
                     <circle cx="184" cy="108" r="2.5" fill="#ff4500" />
-                    <rect x="86" y="96" width="88" height="16" fill="#f2f2ee" />
-                    <text x="130" y="107" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#050505">
+                    <rect x="86" y="96" width="88" height="16" fill="#ffffff" />
+                    <text x="130" y="107" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#000000">
                       CHEST · {formatMeasure(activeRow.chestIn)}
                     </text>
 
@@ -504,11 +500,11 @@ export default function SizeGuideModal({
                       y1="34"
                       x2="150"
                       y2="206"
-                      stroke="#050505"
+                      stroke="#000000"
                       strokeWidth="1.3"
                       strokeDasharray="4 3"
                     />
-                    <text x="130" y="222" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#050505">
+                    <text x="130" y="222" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#000000">
                       LENGTH · {formatMeasure(activeRow.lengthIn)} · SLEEVE · {formatMeasure(activeRow.sleeveIn)}
                     </text>
                   </svg>
@@ -517,25 +513,25 @@ export default function SizeGuideModal({
                 {/* Live Active Size Stat Readout */}
                 <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
                   <div className="bg-brand-bg border border-brand-text/20 p-2.5">
-                    <span className="text-[11px] text-brand-text/60 block">Chest (Pit-to-Pit)</span>
+                    <span className="text-[11px] text-brand-text/75 block">Chest (Pit-to-Pit)</span>
                     <strong className="text-sm font-bold text-brand-text">
                       {formatMeasure(activeRow.chestIn)}
                     </strong>
                   </div>
                   <div className="bg-brand-bg border border-brand-text/20 p-2.5">
-                    <span className="text-[11px] text-brand-text/60 block">Body Length</span>
+                    <span className="text-[11px] text-brand-text/75 block">Body Length</span>
                     <strong className="text-sm font-bold text-brand-text">
                       {formatMeasure(activeRow.lengthIn)}
                     </strong>
                   </div>
                   <div className="bg-brand-bg border border-brand-text/20 p-2.5">
-                    <span className="text-[11px] text-brand-text/60 block">Shoulder Width</span>
+                    <span className="text-[11px] text-brand-text/75 block">Shoulder Width</span>
                     <strong className="text-sm font-bold text-brand-text">
                       {formatMeasure(activeRow.shoulderIn)}
                     </strong>
                   </div>
                   <div className="bg-brand-bg border border-brand-text/20 p-2.5">
-                    <span className="text-[11px] text-brand-text/60 block">Sleeve Length</span>
+                    <span className="text-[11px] text-brand-text/75 block">Sleeve Length</span>
                     <strong className="text-sm font-bold text-brand-text">
                       {formatMeasure(activeRow.sleeveIn)}
                     </strong>
@@ -551,7 +547,7 @@ export default function SizeGuideModal({
                     <span className="font-bold uppercase tracking-wider text-brand-text">
                       Garment Measurements ({unit === "in" ? "Inches" : "Centimeters"})
                     </span>
-                    <span className="text-brand-text/60">Click a row to inspect</span>
+                    <span className="text-brand-text/75">Click a row to inspect</span>
                   </div>
 
                   <div className="overflow-x-auto border-2 border-brand-text bg-brand-bg">
@@ -625,7 +621,7 @@ export default function SizeGuideModal({
                           soundManager.playClick(0.05);
                           setFocusedSize(recommendedSize);
                         }}
-                        className="text-xs font-bold uppercase text-brand-accent hover:underline cursor-pointer"
+                        className="text-xs font-bold uppercase text-brand-accent-ink hover:underline cursor-pointer"
                       >
                         Recommended for You: Size {recommendedSize}
                       </button>
@@ -694,7 +690,7 @@ export default function SizeGuideModal({
                 {/* Apply Size Button (when editing active specimen size) */}
                 {canApplySelectedSize && onSelectSize && (
                   <div className="pt-2 border-t border-brand-text/20 flex items-center justify-between gap-4">
-                    <span className="text-xs text-brand-text/70">
+                    <span className="text-xs text-brand-text/75">
                       Ready to select Size <strong className="text-brand-text">{focusedSize}</strong>?
                     </span>
                     <button
@@ -704,7 +700,7 @@ export default function SizeGuideModal({
                         onSelectSize(focusedSize);
                         onClose();
                       }}
-                      className="px-5 py-2.5 bg-brand-accent hover:bg-brand-text text-white text-xs font-bold uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#050505] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                      className="px-5 py-2.5 bg-brand-accent-ink hover:bg-brand-text text-white text-xs font-bold uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#000000] inline-flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <Check size={14} />
                       <span>Apply Size {focusedSize}</span>
@@ -725,9 +721,9 @@ export default function SizeGuideModal({
                     <div key={dim.label} className="py-3 flex items-baseline justify-between gap-3">
                       <div>
                         <dt className="text-xs font-bold text-brand-text">{dim.label}</dt>
-                        <span className="text-[11px] text-brand-text/60">{dim.note}</span>
+                        <span className="text-[11px] text-brand-text/75">{dim.note}</span>
                       </div>
-                      <dd className="text-sm font-bold tabular-nums text-brand-accent shrink-0">
+                      <dd className="text-sm font-bold tabular-nums text-brand-accent-ink shrink-0">
                         {unit === "in" ? dim.valueIn : dim.valueCm}
                       </dd>
                     </div>

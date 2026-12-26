@@ -142,12 +142,12 @@ export default function ComingSoonRibbon({
 
   const surfaceClass =
     variant === "footer-banner"
-      ? "bg-[#050505] text-white border-t-2 border-[#ff4500] border-b-0 hover:bg-[#111111]"
+      ? "bg-brand-text text-brand-bg border-t-2 border-brand-accent-ink border-b-0 hover:bg-[#1c1915]"
       : isDarkVariant
-      ? "bg-[#050505] text-white border-y-2 border-[#ff4500] hover:bg-[#111111]"
+      ? "bg-brand-text text-brand-bg border-y-2 border-brand-accent-ink hover:bg-[#1c1915]"
       : variant === "hero-bottom"
-      ? "bg-[#050505] text-white border-t-2 border-brand-text hover:bg-[#141414]"
-      : "bg-white text-black border-b-2 border-brand-text hover:bg-[#f7f7f2]";
+      ? "bg-brand-text text-brand-bg border-t-2 border-brand-text hover:bg-[#1c1915]"
+      : "bg-brand-surface-elevated text-brand-text border-b border-brand-text hover:bg-brand-surface";
 
   const customBannerText = (campaign.bannerText || "").trim();
 
@@ -182,27 +182,20 @@ export default function ComingSoonRibbon({
     return (
       <div
         key={`${art.id}_${idx}`}
-        className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 leading-none"
+        className="flex items-center gap-3 px-5 leading-none"
       >
-        <span className="inline-flex items-center gap-1 px-1.5 py-[1px] bg-[#ff4500] text-white font-mono text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-none">
-          <span>COMING SOON!</span>
+        <span className="inline-flex items-center px-1.5 py-0.5 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold uppercase tracking-[0.1em] leading-none">
+          Upcoming
         </span>
         <span
-          className={`font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-widest leading-none ${
-            isDarkVariant || variant === "hero-bottom" ? "text-white" : "text-black"
+          className={`font-sans text-[11px] font-semibold uppercase tracking-[0.08em] leading-none ${
+            isDarkVariant || variant === "hero-bottom" ? "text-brand-bg" : "text-brand-text"
           }`}
         >
-          {seqLabel} // {stripLabel}
+          {seqLabel} &middot; {stripLabel}
         </span>
-        <span
-          className={`font-mono text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-wider leading-none ${
-            isDarkVariant || variant === "hero-bottom" ? "text-white/70" : "text-black/65"
-          }`}
-        >
-          // UPCOMING RELEASE
-        </span>
-        <span className="font-mono text-[9px] font-black text-[#ff4500] leading-none" aria-hidden="true">
-          ◆
+        <span className="text-[10px] text-brand-accent leading-none" aria-hidden="true">
+          &bull;
         </span>
       </div>
     );
@@ -226,7 +219,7 @@ export default function ComingSoonRibbon({
       type="button"
       onClick={handlePress}
       aria-label="Upcoming artifact launch announcement ribbon"
-      className={`${positionClass} w-full h-6 pointer-events-auto flex items-center overflow-hidden cursor-pointer transition-colors group ${surfaceClass} ${className}`}
+      className={`${positionClass} w-full h-7 pointer-events-auto flex items-center overflow-hidden cursor-pointer transition-colors group ${surfaceClass} ${className}`}
     >
       <div className="animate-marquee flex items-center whitespace-nowrap">
         {Array.from({ length: 6 }).map((_, copyIdx) => (

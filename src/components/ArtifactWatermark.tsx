@@ -34,7 +34,7 @@ export default function ArtifactWatermark({
   if (variant === "badge") {
     return (
       <div 
-        className={`pointer-events-none select-none absolute bottom-2 right-2 z-20 font-mono text-[7.5px] font-black uppercase tracking-wider bg-brand-bg/90 text-brand-text/80 px-2 py-0.5 border border-brand-text/40 shadow-[1px_1px_0px_#050505] backdrop-blur-[2px] flex items-center gap-1.5 ${className}`}
+        className={`pointer-events-none select-none absolute bottom-2 right-2 z-20 font-mono text-[7.5px] font-black uppercase tracking-wider bg-brand-bg/90 text-brand-text/80 px-2 py-0.5 border border-brand-text/40 shadow-[1px_1px_0px_#000000] backdrop-blur-[2px] flex items-center gap-1.5 ${className}`}
         aria-hidden="true"
       >
         <span className="w-1.5 h-1.5 bg-brand-accent inline-block animate-pulse" />
@@ -144,7 +144,7 @@ export default function ArtifactWatermark({
         </div>
 
         {/* Small Archival Seal in Bottom Right */}
-        <div className="bg-brand-bg/80 border border-brand-text/30 px-2 py-1 shadow-[1px_1px_0px_#050505] flex items-center gap-1.5 backdrop-blur-[2px]">
+        <div className="bg-brand-bg/80 border border-brand-text/30 px-2 py-1 shadow-[1px_1px_0px_#000000] flex items-center gap-1.5 backdrop-blur-[2px]">
           <div className="w-1.5 h-1.5 bg-brand-accent/80" />
           <span className="font-mono text-[7.5px] sm:text-[8px] font-black uppercase tracking-wider text-brand-text/75">
             SYMBOLIC // ARCHIVE PROOF

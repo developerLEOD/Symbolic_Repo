@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { 
   X, 
   Check, 
@@ -66,6 +67,7 @@ import {
   claimSpecimensForOrder,
   validateCartItemsAvailability,
 } from "../lib/specimenTrackingService";
+import { hasReferralConsent } from "../lib/consentService";
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -98,6 +100,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
   const [isCopied, setIsCopied] = useState(false);
   const [completedOrderSnapshot, setCompletedOrderSnapshot] = useState<OrderSnapshotData | null>(null);
   const [showDirectivePreview, setShowDirectivePreview] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
 
   const handleGoogleSignInDirect = async () => {
     try {
@@ -181,6 +184,17 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     setValidationError(null);
     onClose();
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleCloseModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, step]);
 
   // Auto-fill from authenticated user profile (updates cleanly when switching accounts)
   useEffect(() => {
@@ -271,11 +285,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
         return;
       }
 
-      const savedCode = localStorage.getItem("sym_applied_referral_code");
+      const savedCode = hasReferralConsent() ? localStorage.getItem("sym_applied_referral_code") : null;
       if (savedCode) {
         setReferralCodeInput(savedCode);
         if (valuation.subtotal > 0) {
-          validateReferralCode(savedCode, valuation.subtotal, user?.uid, user?.email, settings).then(res => {
+          validateReferralCode(savedCode, valuation.subtotal, user?.email || formData.email, user?.uid, settings).then(res => {
             if (res.valid) {
               setAppliedReferral({
                 code: res.referrerCode,
@@ -341,8 +355,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       const result = await validateReferralCode(
         referralCodeInput,
         valuation.subtotal,
+        user?.email || formData.email,
         user?.uid,
-        user?.email,
         referralSettings || undefined
       );
 
@@ -356,7 +370,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           referrerEmail: result.referrerEmail,
           isReferrerReward: result.isReferrerReward
         });
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && hasReferralConsent()) {
           localStorage.setItem("sym_applied_referral_code", result.referrerCode);
         }
         setReferralMessage({ type: "success", text: result.message });
@@ -517,6 +531,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
     if (items.length === 0) {
       setSubmitError("Your custody ledger is empty. Add a specimen before submitting an order.");
+      return;
+    }
+
+    if (!acceptedPolicies) {
+      setSubmitError("Please confirm the Terms & Conditions, Privacy Policy, and Refund Policy checkbox before placing your order.");
       return;
     }
 
@@ -690,6 +709,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
             referrerUid: activeReferral.referrerUid,
             referrerCode: activeReferral.code,
             refereeEmail: formData.email.trim(),
+            refereeUid: user.uid,
             orderId: createdOrder.id,
             orderTotal: valuation.total,
             discountApplied: valuation.referralDiscountAmount,
@@ -777,23 +797,26 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={handleCloseModal}
-          className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm"
         />
         <motion.div 
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-modal-title"
           initial={{ scale: 0.96, opacity: 0, y: 16 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.96, opacity: 0, y: 16 }}
-          className="relative w-full max-w-3xl max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#050505] sm:shadow-2xl z-[100] flex flex-col overflow-hidden"
+          className="relative w-full max-w-3xl max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 border-brand-text shadow-[6px_6px_0px_#000000] sm:shadow-2xl z-[100] flex flex-col overflow-hidden"
         >
           {/* Pinned Header — Always visible at top on mobile */}
           <div className="shrink-0 px-4 py-3 sm:px-7 sm:py-4 border-b-2 border-brand-text flex items-center justify-between gap-2 bg-brand-surface/95 backdrop-blur-md z-10">
             <div className="flex items-center gap-2.5 min-w-0">
-              <ShieldCheck size={18} className="text-brand-accent shrink-0" />
+              <ShieldCheck size={18} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
               <div className="min-w-0">
-                <h2 className="text-[11px] sm:text-xs font-mono font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] truncate">
+                <h2 id="checkout-modal-title" className="text-[11px] sm:text-xs font-mono font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] truncate">
                   CUSTODY TRANSFER PROTOCOL
                 </h2>
-                <p className="text-[8.5px] sm:text-[9px] font-mono text-brand-text/60 uppercase truncate">
+                <p className="text-[8.5px] sm:text-[9px] font-mono text-brand-text/75 uppercase truncate">
                   FINALIZATION OF ARTIFACT POSSESSION
                 </p>
               </div>
@@ -802,9 +825,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
               type="button"
               onClick={handleCloseModal}
               aria-label="Close checkout dialog"
-              className="shrink-0 p-1.5 sm:p-2 border border-brand-text bg-brand-bg hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[1px_1px_0px_#050505]"
+              className="shrink-0 p-1.5 sm:p-2 border border-brand-text bg-brand-bg hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[1px_1px_0px_#000000]"
             >
-              <X size={15} />
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
 
@@ -880,7 +903,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                               {displayMethod === "bank_transfer" && displayChannel ? ` (${displayChannel})` : ""}
                             </span>
                             {displayPaymentRef && (
-                              <span className="text-[9.5px] font-bold text-emerald-700 block mt-0.5">
+                              <span className="text-[9.5px] font-bold text-black block mt-0.5">
                                 REF: {displayPaymentRef}
                               </span>
                             )}
@@ -891,7 +914,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                             </span>
                             <span className="font-black text-base text-brand-accent">Rs. {displayTotal.toLocaleString()} PKR</span>
                             {completedOrderSnapshot?.privilegePassCode && (
-                              <span className="block text-[9px] font-bold text-emerald-700 mt-0.5">
+                              <span className="block text-[9px] font-bold text-black mt-0.5">
                                 PASS: {completedOrderSnapshot.privilegePassCode}
                                 {(completedOrderSnapshot.privilegePassDiscount || 0) > 0
                                   ? ` (-Rs. ${(completedOrderSnapshot.privilegePassDiscount || 0).toLocaleString()})`
@@ -905,18 +928,18 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
                         {/* Website Confirmation Banner */}
                         {savedLocallyOnly ? (
-                          <div className="bg-amber-500/10 border-2 border-amber-600 p-4 text-center space-y-1.5">
-                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-amber-900">
+                          <div className="bg-[#ff4500]/10 border-2 border-[#ff4500] p-4 text-center space-y-1.5">
+                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-[#ff4500]">
                               <AlertCircle size={15} className="shrink-0" />
                               <span>SAVED LOCALLY // DATABASE QUOTA REACHED</span>
                             </div>
-                            <p className="font-mono text-[9.5px] sm:text-[10px] uppercase text-amber-900/90 font-bold leading-relaxed">
+                            <p className="font-mono text-[9.5px] sm:text-[10px] uppercase text-[#ff4500] font-bold leading-relaxed">
                               Daily database write capacity is temporarily full. Copy your summary below or optionally send it on WhatsApp so our studio can process order #{orderNumber}.
                             </p>
                           </div>
                         ) : (
-                          <div className="bg-emerald-50 border-2 border-brand-text p-4 text-center space-y-1.5 shadow-[3px_3px_0px_#050505]">
-                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-emerald-800">
+                          <div className="bg-white border-2 border-brand-text p-4 text-center space-y-1.5 shadow-[3px_3px_0px_#000000]">
+                            <div className="flex items-center justify-center gap-2 font-mono text-xs font-black uppercase text-black">
                               <CheckCircle2 size={15} className="shrink-0" />
                               <span>ORDER SAVED TO STUDIO ARCHIVE</span>
                             </div>
@@ -975,7 +998,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         setShowDirectivePreview(false);
                         onViewOrders();
                       }}
-                      className="w-full sm:w-auto bg-brand-accent text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-brand-text transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                      className="w-full sm:w-auto bg-brand-accent text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-brand-text transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#000000] cursor-pointer"
                     >
                       <ShoppingBag size={14} /> VIEW MY ORDERS
                     </button>
@@ -987,7 +1010,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                       setStep("details");
                       setShowDirectivePreview(false);
                     }}
-                    className="w-full sm:w-auto bg-brand-text text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-neutral-800 transition-all border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer"
+                    className="w-full sm:w-auto bg-brand-text text-white px-7 py-4 text-[10px] font-mono font-black uppercase tracking-[0.18em] hover:bg-black transition-all border-2 border-brand-text shadow-[4px_4px_0px_#000000] cursor-pointer"
                   >
                     RETURN TO STOREFRONT
                   </button>
@@ -1017,15 +1040,15 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
               <form onSubmit={handleCompleteOrder} className="space-y-4 sm:space-y-6">
                 {/* Progress Steps */}
                 <div className="flex items-center justify-between gap-2 border-b-2 border-brand-text pb-3 sm:pb-4 font-mono">
-                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "details" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "details" ? "text-brand-accent-ink" : "text-brand-text/75"}`}>
                     <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">1</span>
                     <span className="leading-tight">DETAILS</span>
                   </div>
-                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "shipping" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "shipping" ? "text-brand-accent-ink" : "text-brand-text/75"}`}>
                     <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">2</span>
                     <span className="leading-tight">LOGISTICS</span>
                   </div>
-                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "payment" ? "text-brand-accent" : "text-brand-text opacity-40"}`}>
+                  <div className={`flex items-center gap-1.5 sm:gap-2 text-[9.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider ${step === "payment" ? "text-brand-accent-ink" : "text-brand-text/75"}`}>
                     <span className="w-5 h-5 shrink-0 border-2 border-current flex items-center justify-center text-[10px]">3</span>
                     <span className="leading-tight">SETTLEMENT</span>
                   </div>
@@ -1036,7 +1059,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 border-b border-brand-text/10 pb-2.5">
                       <h3 className="font-mono font-black uppercase text-sm sm:text-base tracking-tight">Personal &amp; Delivery Details</h3>
                       {user ? (
-                        <div className="flex items-center gap-1.5 font-mono text-[9.5px] sm:text-[10px] font-bold text-green-700 bg-green-500/10 px-2 py-0.5 sm:px-2.5 sm:py-1 border border-green-600 truncate max-w-full">
+                        <div className="flex items-center gap-1.5 font-mono text-[9.5px] sm:text-[10px] font-bold text-black bg-[#ff4500]/10 px-2 py-0.5 sm:px-2.5 sm:py-1 border border-[#ff4500] truncate max-w-full">
                           <Check size={11} className="shrink-0" />
                           <span className="truncate">LOGGED IN AS {user.email}</span>
                         </div>
@@ -1045,7 +1068,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={() => onOpenAuth?.("signin")}
-                            className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase text-brand-text bg-brand-surface border-2 border-brand-text px-2.5 py-1.5 shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+                            className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase text-brand-text bg-brand-surface border-2 border-brand-text px-2.5 py-1.5 shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-brand-bg transition-all active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
                           >
                             <UserIcon size={12} className="text-brand-accent shrink-0" />
                             <span>[ HAVE AN ACCOUNT? SIGN IN ]</span>
@@ -1053,7 +1076,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={() => onOpenAuth?.("signup", "REGISTRATION MANDATORY // Studio protocol mandates all custodians register before acquiring physical artifacts.")}
-                            className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase text-white bg-brand-accent border-2 border-brand-text px-2.5 py-1.5 shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+                            className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase text-white bg-brand-accent border-2 border-brand-text px-2.5 py-1.5 shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-brand-bg transition-all active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
                           >
                             <ShieldCheck size={12} className="shrink-0" />
                             <span>[ REGISTER FIRST ]</span>
@@ -1063,13 +1086,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                     </div>
 
                     {!user && (
-                      <div className="p-4 sm:p-5 border-2 border-brand-text bg-amber-500/10 shadow-[4px_4px_0px_#050505] space-y-3">
+                      <div className="p-4 sm:p-5 border-2 border-brand-text bg-[#ff4500]/10 shadow-[4px_4px_0px_#000000] space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-brand-text/20 pb-2.5">
                           <div className="flex items-center gap-2 font-mono text-xs font-black uppercase text-brand-accent">
                             <ShieldCheck size={16} className="shrink-0" />
                             <span>ARCHIVAL DISCIPLINE // REGISTRATION MANDATORY</span>
                           </div>
-                          <span className="self-start sm:self-auto text-[9px] font-mono font-black uppercase text-white bg-brand-accent px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+                          <span className="self-start sm:self-auto text-[9px] font-mono font-black uppercase text-white bg-brand-accent px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
                             MUST BE REGISTERED FIRST
                           </span>
                         </div>
@@ -1082,7 +1105,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={() => onOpenAuth?.("signup", "REGISTRATION MANDATORY // Studio protocol mandates all custodians register before acquiring physical artifacts.")}
-                            className="px-4 py-2.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                            className="px-4 py-2.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                           >
                             <UserIcon size={14} />
                             <span>INITIALIZE REGISTRATION (REQUIRED)</span>
@@ -1091,7 +1114,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={() => onOpenAuth?.("signin")}
-                            className="px-4 py-2.5 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                            className="px-4 py-2.5 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                           >
                             <span>SIGN IN TO IDENTITY</span>
                           </button>
@@ -1099,7 +1122,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={handleGoogleSignInDirect}
-                            className="px-4 py-2.5 bg-white text-black hover:bg-neutral-100 font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                            className="px-4 py-2.5 bg-white text-black hover:bg-white font-mono text-xs font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                           >
                             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
                               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -1114,145 +1137,161 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                     )}
                     <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                       <div className="space-y-1 col-span-2">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Email Address</label>
+                        <label htmlFor="checkout-email" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Email Address *</label>
                         <input
+                          id="checkout-email"
                           required
                           type="email"
                           name="email"
+                          autoComplete="email"
                           value={formData.email}
                           onChange={handleChange}
-                          placeholder="seeker@symbolic.system"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="you@example.com"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">First Name</label>
+                        <label htmlFor="checkout-first-name" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Recipient Name *</label>
                         <input
+                          id="checkout-first-name"
                           required
                           type="text"
                           name="firstName"
+                          autoComplete="given-name"
                           value={formData.firstName}
                           onChange={handleChange}
-                          placeholder="Marcus"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="e.g. Tariq"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Last Name</label>
+                        <label htmlFor="checkout-last-name" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Last Name (Optional)</label>
                         <input
-                          required
+                          id="checkout-last-name"
                           type="text"
                           name="lastName"
+                          autoComplete="family-name"
                           value={formData.lastName}
                           onChange={handleChange}
-                          placeholder="Aurelius"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="e.g. Mansoor"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">House / Apt #</label>
+                        <label htmlFor="checkout-house" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">House / Apt # (Optional)</label>
                         <input
-                          required
+                          id="checkout-house"
                           type="text"
                           name="houseNo"
+                          autoComplete="address-line2"
                           value={formData.houseNo}
                           onChange={handleChange}
-                          placeholder="House 42B"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="House / Flat (if applicable)"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Street</label>
+                        <label htmlFor="checkout-street" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Street / Delivery Address *</label>
                         <input
+                          id="checkout-street"
                           required
                           type="text"
                           name="street"
+                          autoComplete="street-address"
                           value={formData.street}
                           onChange={handleChange}
-                          placeholder="Street 12"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="Street, block, or delivery point"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1 col-span-2 sm:col-span-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Suburb / Ilaqa</label>
+                        <label htmlFor="checkout-suburb" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Sector / Area (Optional)</label>
                         <input
-                          required
+                          id="checkout-suburb"
                           type="text"
                           name="suburb"
+                          autoComplete="address-level3"
                           value={formData.suburb}
                           onChange={handleChange}
-                          placeholder="Gulberg / Defence / Sector F-7"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          placeholder="e.g. Sector F-7 / Gulberg"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">City</label>
+                        <label htmlFor="checkout-city" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">City *</label>
                         <input
+                          id="checkout-city"
                           required
                           type="text"
                           name="city"
+                          autoComplete="address-level2"
                           value={formData.city}
                           onChange={handleChange}
                           placeholder="Islamabad / Lahore"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Postal Code (Opt)</label>
+                        <label htmlFor="checkout-zip" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Postal Code (Optional)</label>
                         <input
+                          id="checkout-zip"
                           type="text"
                           name="zip"
+                          autoComplete="postal-code"
                           value={formData.zip}
                           onChange={handleChange}
                           placeholder="44000"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1 col-span-2 sm:col-span-1">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">Phone Number</label>
+                        <label htmlFor="checkout-phone" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">Phone Number *</label>
                         <input
+                          id="checkout-phone"
                           required
                           type="tel"
                           name="phone"
+                          autoComplete="tel"
                           value={formData.phone}
                           onChange={handleChange}
                           placeholder="+92 300 1234567"
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs focus:outline-none focus:border-brand-accent-ink"
                         />
                       </div>
                       <div className="space-y-1 col-span-2">
-                        <label className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight opacity-70 block">
+                        <label htmlFor="checkout-notes" className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-tight text-brand-text/80 block">
                           Delivery / Order Notes (Optional)
                         </label>
                         <textarea
+                          id="checkout-notes"
                           rows={2}
                           name="customerNotes"
                           maxLength={1000}
                           value={formData.customerNotes}
                           onChange={handleChange}
                           placeholder="Landmark, preferred delivery window, or sizing instructions..."
-                          className="w-full bg-brand-surface border border-brand-text/15 px-3 py-2 text-xs focus:outline-none focus:border-brand-accent resize-none"
+                          className="w-full bg-brand-surface border border-brand-text/30 px-3 py-2 text-xs focus:outline-none focus:border-brand-accent-ink resize-none"
                         />
                       </div>
                     </div>
 
                     {validationError && (
-                      <div className="p-2.5 border-2 border-red-600 bg-red-50 text-red-800 font-mono text-[10px] font-bold uppercase flex items-center gap-2">
-                        <AlertCircle size={14} className="shrink-0" />
+                      <div role="alert" className="p-2.5 border-2 border-[#ff4500] bg-white text-[#ff4500] font-mono text-[10px] font-bold uppercase flex items-center gap-2">
+                        <AlertCircle size={14} aria-hidden="true" className="shrink-0" />
                         <span>{validationError}</span>
                       </div>
                     )}
 
                     <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 border-t border-brand-text/10">
                       {!user ? (
-                        <div className="flex items-center gap-2 text-[11px] font-mono font-black uppercase text-brand-accent">
-                          <AlertCircle size={14} className="shrink-0" />
+                        <div className="flex items-center gap-2 text-[11px] font-mono font-black uppercase text-brand-accent-ink">
+                          <AlertCircle size={14} aria-hidden="true" className="shrink-0" />
                           <span>MANDATORY: REGISTER OR SIGN IN TO CONTINUE</span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase text-emerald-700">
-                          <Check size={14} className="shrink-0" />
-                          <span>AUTHENTICATED POSSESSOR CONFIRMED</span>
+                        <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase text-black">
+                          <Check size={14} aria-hidden="true" className="shrink-0" />
+                          <span>AUTHENTICATED ACCOUNT CONFIRMED</span>
                         </div>
                       )}
 
@@ -1268,16 +1307,14 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           if (
                             formData.email.trim() &&
                             formData.firstName.trim() &&
-                            formData.houseNo.trim() &&
                             formData.street.trim() &&
-                            formData.suburb.trim() &&
                             formData.city.trim() &&
                             formData.phone.trim()
                           ) {
                             setValidationError(null);
                             setStep("shipping");
                           } else {
-                            setValidationError("Please complete all required name, email, phone, and shipping address fields.");
+                            setValidationError("Please complete all required recipient name, email, phone, street address, and city fields.");
                           }
                         }}
                         variant="primary"
@@ -1298,21 +1335,21 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                     <div className="flex items-center justify-between">
                       <h3 className="font-mono font-black uppercase text-base tracking-tight">Shipping Method</h3>
                       {valuation.isComplimentaryShipping && (
-                        <span className="text-[9px] font-mono font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 border border-emerald-300 uppercase tracking-widest">
+                        <span className="text-[9px] font-mono font-black text-black bg-white px-2.5 py-1 border border-[#ff4500] uppercase tracking-widest">
                           COMPLIMENTARY THRESHOLD UNLOCKED
                         </span>
                       )}
                     </div>
                     <div className="space-y-4">
-                      <label className="flex items-center justify-between p-4 border-2 border-brand-accent bg-brand-surface cursor-pointer shadow-[2px_2px_0px_#050505]">
+                      <label className="flex items-center justify-between p-4 border-2 border-brand-text bg-brand-surface cursor-pointer shadow-[2px_2px_0px_#000000]">
                         <div className="flex items-center gap-4">
-                          <Truck size={20} className="text-brand-accent shrink-0" />
+                          <Truck size={20} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
                           <div>
-                            <p className="text-xs font-bold uppercase tracking-tight">Curated Express Courier</p>
-                            <p className="text-[10px] text-brand-text/70">
+                            <p className="text-xs font-bold uppercase tracking-tight">Courier Dispatch (Pakistan)</p>
+                            <p className="text-[10px] text-brand-text/80">
                               {valuation.isComplimentaryShipping 
-                                ? "Complimentary archival dispatch unlocked (subtotal exceeds Rs. 15,000 PKR)."
-                                : "Delivered within 2–4 business days with tamper-evident seal and carbon-neutral transit."}
+                                ? "Complimentary dispatch unlocked (subtotal exceeds Rs. 15,000 PKR)."
+                                : "Estimated dispatch within 2–5 business days via courier."}
                             </p>
                             {!valuation.isComplimentaryShipping && valuation.amountNeededForComplimentaryShipping > 0 && (
                               <p className="text-[9px] font-mono text-brand-accent font-bold mt-1">
@@ -1323,7 +1360,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         </div>
                         <span className="text-xs font-mono font-black ml-4 shrink-0">
                           {valuation.isComplimentaryShipping ? (
-                            <span className="text-emerald-700 font-black">COMPLIMENTARY</span>
+                            <span className="text-black font-black">COMPLIMENTARY</span>
                           ) : (
                             `Rs. ${valuation.shippingFee.toLocaleString()} PKR`
                           )}
@@ -1373,7 +1410,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                       <div
                         className={`border-2 transition-all ${
                           formData.paymentMethod === "bank_transfer"
-                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505]"
+                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#000000]"
                             : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text"
                         }`}
                       >
@@ -1465,7 +1502,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           isCodPaused
                             ? "border-dashed border-brand-text/25 bg-brand-bg/60 opacity-65 cursor-not-allowed"
                             : formData.paymentMethod === "cod"
-                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#050505] cursor-pointer"
+                            ? "border-brand-accent bg-brand-surface shadow-[4px_4px_0px_#000000] cursor-pointer"
                             : "border-brand-text/30 bg-brand-surface/70 hover:border-brand-text cursor-pointer"
                         }`}
                       >
@@ -1473,7 +1510,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <div className="flex items-center gap-2.5">
                             <div className={`w-6 h-6 flex items-center justify-center shrink-0 border border-brand-text ${
                               isCodPaused
-                                ? "bg-amber-500/20 text-amber-900 border-amber-600/50"
+                                ? "bg-[#ff4500]/10 text-[#ff4500] border-[#ff4500]"
                                 : formData.paymentMethod === "cod"
                                 ? "bg-brand-accent text-white"
                                 : "bg-brand-bg text-brand-text"
@@ -1493,7 +1530,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           </div>
                           <span className={`text-[8px] font-mono font-black uppercase px-2 py-0.5 border shrink-0 ${
                             isCodPaused
-                              ? "bg-amber-400 text-black border-brand-text"
+                              ? "bg-[#ff4500] text-black border-brand-text"
                               : formData.paymentMethod === "cod"
                               ? "bg-brand-accent text-white border-brand-text"
                               : "bg-brand-bg text-brand-text/60 border-brand-text/30"
@@ -1515,7 +1552,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         onClick={() => setFormData(prev => ({ ...prev, paymentMethod: "whatsapp_interaction" }))}
                         className={`w-full text-left px-4 py-3 border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                           formData.paymentMethod === "whatsapp_interaction"
-                            ? "border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505]"
+                            ? "border-brand-text bg-brand-surface shadow-[2px_2px_0px_#000000]"
                             : "border-brand-text/20 bg-brand-bg/50 hover:border-brand-text/50"
                         }`}
                       >
@@ -1567,8 +1604,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         <div
                           className={`p-3 border-2 flex items-start sm:items-center justify-between gap-3 ${
                             valuation.isPrivilegePassEligible
-                              ? "bg-emerald-50 border-emerald-600"
-                              : "bg-amber-50 border-amber-500"
+                              ? "bg-white border-[#ff4500]"
+                              : "bg-white border-[#ff4500]"
                           }`}
                         >
                           <div className="flex items-start gap-2.5 min-w-0">
@@ -1576,16 +1613,16 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                               size={16}
                               className={`shrink-0 mt-0.5 ${
                                 valuation.isPrivilegePassEligible
-                                  ? "text-emerald-700"
-                                  : "text-amber-600"
+                                  ? "text-black"
+                                  : "text-[#ff4500]"
                               }`}
                             />
                             <div className="min-w-0">
                               <div
                                 className={`text-xs font-mono font-black uppercase tracking-wider ${
                                   valuation.isPrivilegePassEligible
-                                    ? "text-emerald-950"
-                                    : "text-amber-950"
+                                    ? "text-black"
+                                    : "text-[#ff4500]"
                                 }`}
                               >
                                 PASS VERIFIED: {appliedPrivilegePass.code} ({formatPassBenefit(appliedPrivilegePass)})
@@ -1593,8 +1630,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                               <div
                                 className={`text-[10px] font-sans mt-0.5 ${
                                   valuation.isPrivilegePassEligible
-                                    ? "text-emerald-800"
-                                    : "text-amber-800"
+                                    ? "text-black"
+                                    : "text-[#ff4500]"
                                 }`}
                               >
                                 {valuation.isPrivilegePassEligible ? (
@@ -1620,7 +1657,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           <button
                             type="button"
                             onClick={handleRemovePrivilegePass}
-                            className="text-[10px] font-mono font-black uppercase text-red-700 hover:underline cursor-pointer shrink-0"
+                            className="text-[10px] font-mono font-black uppercase text-[#ff4500] hover:underline cursor-pointer shrink-0"
                           >
                             REMOVE
                           </button>
@@ -1643,13 +1680,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                                 }
                               }}
                               placeholder="Enter Privilege Pass code"
-                              className="flex-grow bg-white border border-brand-text/30 px-3 py-2 text-xs font-mono font-black uppercase tracking-[0.1em] focus:outline-none focus:border-brand-accent shadow-[1px_1px_0px_#050505]"
+                              className="flex-grow bg-white border border-brand-text/30 px-3 py-2 text-xs font-mono font-black uppercase tracking-[0.1em] focus:outline-none focus:border-brand-accent shadow-[1px_1px_0px_#000000]"
                             />
                             <button
                               type="button"
                               onClick={handleApplyPrivilegePass}
                               disabled={isApplyingPass || !passCodeInput.trim()}
-                              className="px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-accent disabled:opacity-40 transition-colors cursor-pointer shadow-[2px_2px_0px_#050505] whitespace-nowrap"
+                              className="px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-accent disabled:opacity-40 transition-colors cursor-pointer shadow-[2px_2px_0px_#000000] whitespace-nowrap"
                             >
                               {isApplyingPass ? "VERIFYING..." : "VERIFY PASS"}
                             </button>
@@ -1659,8 +1696,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                             <div
                               className={`p-2.5 text-[10px] flex items-center gap-2 ${
                                 passMessage.type === "success"
-                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
-                                  : "bg-red-50 text-red-700 border border-red-300"
+                                  ? "bg-white text-black border border-[#ff4500]"
+                                  : "bg-white text-[#ff4500] border border-[#ff4500]"
                               }`}
                             >
                               {passMessage.type === "success" ? (
@@ -1681,13 +1718,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
                     {/* Friend Referral & Referrer Reward Box (Only shown if referral program is active) */}
                     {referralSettings?.isEnabled && (
-                      <div className="bg-brand-surface p-4 border border-brand-text/10 space-y-3">
+                      <div className="bg-brand-surface p-4 border border-brand-text/15 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <Tag size={14} className="text-[#ff5500]" />
+                            <Tag size={14} aria-hidden="true" className="text-brand-accent-ink" />
                             <span className="text-xs font-black uppercase tracking-wider">Referral Program</span>
                           </div>
-                          <span className="text-[9px] font-mono font-black uppercase text-[#ff5500] bg-[#ff5500]/10 px-2 py-0.5 border border-[#ff5500]/30">
+                          <span className="text-[9px] font-mono font-black uppercase text-brand-accent-ink bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/40">
                             REFERRERS EARN {referralSettings.referrerRewardPercentage}% OFF
                           </span>
                         </div>
@@ -1701,14 +1738,14 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           if (!unlockCheck.unlocked) return null;
 
                           return (
-                            <div className="p-3 bg-[#ff5500]/10 border-2 border-[#ff5500] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+                            <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent-ink flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
                               <div className="flex items-center gap-2">
-                                <Gift size={16} className="text-[#ff5500] shrink-0" />
+                                <Gift size={16} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
                                 <div>
-                                  <div className="text-xs font-mono font-black uppercase text-[#ff5500]">
+                                  <div className="text-xs font-mono font-black uppercase text-brand-accent-ink">
                                     REWARD UNLOCKED ({unlockCheck.reason === "orders" ? `${ordersCount} ORDERS MET` : `${visitsCount} VISITS MET`})!
                                   </div>
-                                  <div className="text-[10px] text-brand-text/80">
+                                  <div className="text-[10px] text-brand-text/85">
                                     You met your referral milestone. Claim your {referralSettings.referrerRewardPercentage}% discount!
                                   </div>
                                 </div>
@@ -1718,7 +1755,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                                 onClick={() => {
                                   const code = userProfile?.referralCode || "SYM-REWARD";
                                   setReferralCodeInput(code);
-                                  validateReferralCode(code, valuation.subtotal, user.uid, user.email, referralSettings).then(res => {
+                                  validateReferralCode(code, valuation.subtotal, user.email || formData.email, user.uid, referralSettings).then(res => {
                                     if (res.valid) {
                                       setAppliedReferral({
                                         code: res.referrerCode,
@@ -1729,14 +1766,14 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                                         referrerEmail: res.referrerEmail,
                                         isReferrerReward: true
                                       });
-                                      if (typeof window !== "undefined") {
+                                      if (typeof window !== "undefined" && hasReferralConsent()) {
                                         localStorage.setItem("sym_applied_referral_code", res.referrerCode);
                                       }
                                       setReferralMessage({ type: "success", text: res.message });
                                     }
                                   });
                                 }}
-                                className="px-3 py-1.5 bg-[#ff5500] text-white font-mono text-[10px] font-black uppercase tracking-wider hover:bg-neutral-900 transition-colors shadow-[2px_2px_0px_#050505] shrink-0 cursor-pointer"
+                                className="px-3 py-1.5 bg-[#ff4500] text-white font-mono text-[10px] font-black uppercase tracking-wider hover:bg-black transition-colors shadow-[2px_2px_0px_#000000] shrink-0 cursor-pointer"
                               >
                                 CLAIM REWARD
                               </button>
@@ -1747,21 +1784,21 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         {appliedReferral ? (
                           <div className={`p-3 border flex items-center justify-between ${
                             valuation.referralDiscountAmount > 0 
-                              ? "bg-emerald-50 border-emerald-300" 
-                              : "bg-amber-50 border-amber-300"
+                              ? "bg-white border-[#ff4500]" 
+                              : "bg-white border-[#ff4500]"
                           }`}>
                             <div className="flex items-center gap-2.5">
-                              <CheckCircle2 size={16} className={valuation.referralDiscountAmount > 0 ? "text-emerald-600 shrink-0" : "text-amber-600 shrink-0"} />
+                              <CheckCircle2 size={16} className={valuation.referralDiscountAmount > 0 ? "text-black shrink-0" : "text-[#ff4500] shrink-0"} />
                               <div>
                                 <div className={`text-xs font-mono font-black uppercase tracking-wider ${
-                                  valuation.referralDiscountAmount > 0 ? "text-emerald-900" : "text-amber-900"
+                                  valuation.referralDiscountAmount > 0 ? "text-black" : "text-[#ff4500]"
                                 }`}>
                                   {appliedReferral.isReferrerReward
                                     ? `REWARD APPLIED: ${appliedReferral.code} (${appliedReferral.discountPercentage}% OFF)` 
                                     : `FRIEND PRIVILEGE APPLIED: ${appliedReferral.code} (${appliedReferral.discountPercentage}% OFF)`}
                                 </div>
                                 <div className={`text-[10px] font-sans ${
-                                  valuation.referralDiscountAmount > 0 ? "text-emerald-700" : "text-amber-800"
+                                  valuation.referralDiscountAmount > 0 ? "text-black" : "text-[#ff4500]"
                                 }`}>
                                   {valuation.isReferralEligible
                                     ? (appliedReferral.message || `Privilege activated. -Rs. ${valuation.referralDiscountAmount.toLocaleString()} PKR discounted.`)
@@ -1772,7 +1809,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                             <button
                               type="button"
                               onClick={handleRemoveReferral}
-                              className="text-[10px] font-mono font-black uppercase text-red-600 hover:underline cursor-pointer ml-3 shrink-0"
+                              className="text-[10px] font-mono font-black uppercase text-[#ff4500] hover:underline cursor-pointer ml-3 shrink-0"
                             >
                               REMOVE
                             </button>
@@ -1788,13 +1825,13 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                                   setReferralMessage(null);
                                 }}
                                 placeholder="Enter friend's code or your reward code"
-                                className="flex-grow bg-white border border-brand-text/20 px-3 py-2 text-xs font-mono font-bold uppercase focus:outline-none focus:border-brand-accent shadow-[1px_1px_0px_#050505]"
+                                className="flex-grow bg-white border border-brand-text/20 px-3 py-2 text-xs font-mono font-bold uppercase focus:outline-none focus:border-brand-accent shadow-[1px_1px_0px_#000000]"
                               />
                               <button
                                 type="button"
                                 onClick={handleApplyReferral}
                                 disabled={isApplyingReferral || !referralCodeInput.trim()}
-                                className="px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shadow-[2px_2px_0px_#050505] whitespace-nowrap"
+                                className="px-4 py-2 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shadow-[2px_2px_0px_#000000] whitespace-nowrap"
                               >
                                 {isApplyingReferral ? "CHECKING..." : "APPLY CODE"}
                               </button>
@@ -1803,8 +1840,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                             {referralMessage && (
                               <div className={`p-2.5 text-[10px] flex items-center gap-2 ${
                                 referralMessage.type === "success" 
-                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-300" 
-                                  : "bg-red-50 text-red-700 border border-red-300"
+                                  ? "bg-white text-black border border-[#ff4500]" 
+                                  : "bg-white text-[#ff4500] border border-[#ff4500]"
                               }`}>
                                 {referralMessage.type === "success" ? <CheckCircle2 size={13} className="shrink-0" /> : <AlertCircle size={13} className="shrink-0" />}
                                 <span>{referralMessage.text}</span>
@@ -1865,7 +1902,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                         <span className="font-mono uppercase font-bold text-[10px]">Atelier Dispatch &amp; Logistics</span>
                         <span className="font-mono font-bold">
                           {valuation.isComplimentaryShipping ? (
-                            <span className="text-emerald-700 font-black">
+                            <span className="text-black font-black">
                               COMPLIMENTARY{valuation.privilegePassFreeShipping ? " (PASS)" : ""}
                             </span>
                           ) : (
@@ -1875,7 +1912,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                       </div>
 
                       {valuation.totalSavings > 0 && (
-                        <div className="flex justify-between text-xs text-emerald-800 bg-emerald-50/70 p-2 border border-emerald-200">
+                        <div className="flex justify-between text-xs text-black bg-white p-2 border border-[#ff4500]">
                           <span className="font-mono uppercase font-bold text-[10px]">Total Privileges Saved</span>
                           <span className="font-mono font-black">Rs. {valuation.totalSavings.toLocaleString()} PKR</span>
                         </div>
@@ -1892,10 +1929,39 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                       </div>
                     </div>
 
+                    <div className="p-3.5 bg-brand-surface border-2 border-brand-text flex items-start gap-3">
+                      <input
+                        id="checkout-policy-consent"
+                        type="checkbox"
+                        checked={acceptedPolicies}
+                        onChange={(e) => {
+                          setAcceptedPolicies(e.target.checked);
+                          if (submitError) setSubmitError(null);
+                        }}
+                        required
+                        className="mt-0.5 w-4 h-4 accent-[#ff4500] cursor-pointer shrink-0"
+                      />
+                      <label htmlFor="checkout-policy-consent" className="text-[11px] font-sans text-brand-text/85 cursor-pointer leading-relaxed">
+                        I have reviewed and agree to the{" "}
+                        <Link to="/terms-and-conditions" onClick={handleCloseModal} className="underline font-bold text-brand-accent-ink hover:text-brand-text">
+                          Terms &amp; Conditions
+                        </Link>
+                        ,{" "}
+                        <Link to="/privacy-policy" onClick={handleCloseModal} className="underline font-bold text-brand-accent-ink hover:text-brand-text">
+                          Privacy Policy
+                        </Link>
+                        , and{" "}
+                        <Link to="/refund-policy" onClick={handleCloseModal} className="underline font-bold text-brand-accent-ink hover:text-brand-text">
+                          7-Day Refund &amp; Return Policy
+                        </Link>
+                        .
+                      </label>
+                    </div>
+
                     {submitError && (
-                      <div className="p-3.5 border-2 border-red-600 bg-red-50 text-red-900 font-mono text-[10px] space-y-2">
+                      <div role="alert" className="p-3.5 border-2 border-[#ff4500] bg-white text-[#ff4500] font-mono text-[10px] space-y-2">
                         <div className="flex items-start gap-2 font-bold uppercase">
-                          <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-600" />
+                          <AlertCircle size={14} aria-hidden="true" className="shrink-0 mt-0.5 text-[#ff4500]" />
                           <span>{submitError}</span>
                         </div>
                         <div className="pl-5">
@@ -1903,9 +1969,9 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                             href={getWhatsAppUrl(generateWhatsAppMessage())}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-black uppercase underline underline-offset-2 text-red-800 hover:text-red-950"
+                            className="inline-flex items-center gap-1 font-black uppercase underline underline-offset-2 text-[#ff4500] hover:text-[#ff4500]"
                           >
-                            <MessageCircle size={11} />
+                            <MessageCircle size={11} aria-hidden="true" />
                             <span>Optional: Send order via WhatsApp ({STUDIO_WHATSAPP_LOCAL_DISPLAY})</span>
                           </a>
                         </div>
@@ -1919,20 +1985,20 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                           setSubmitError(null);
                           setStep("shipping");
                         }}
-                        className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-text/60 hover:text-brand-text cursor-pointer"
+                        className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-text/80 hover:text-brand-text cursor-pointer"
                       >
                         ← BACK TO LOGISTICS
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full sm:w-auto bg-brand-accent text-white hover:bg-brand-text px-8 py-4 text-xs font-mono font-black uppercase tracking-[0.18em] transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] cursor-pointer disabled:opacity-50"
+                        className="w-full sm:w-auto bg-[#ff4500] text-white hover:bg-black px-8 py-4 text-xs font-mono font-black uppercase tracking-[0.18em] transition-all flex items-center justify-center gap-2 border-2 border-black shadow-[4px_4px_0px_#000000] cursor-pointer disabled:opacity-50"
                       >
                         {isSubmitting ? (
                           "SAVING ORDER TO ARCHIVE..."
                         ) : (
                           <>
-                            <ShieldCheck size={16} />
+                            <ShieldCheck size={16} aria-hidden="true" />
                             <span>
                               {formData.paymentMethod === "whatsapp_interaction"
                                 ? "SAVE ORDER & CONTINUE"

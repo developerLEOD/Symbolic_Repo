@@ -1,10 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, ChevronRight, ChevronDown, User as UserIcon, Sliders } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Menu, X, Sliders, ShoppingBag } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Category } from "../types";
 import { useAuth } from "../lib/AuthContext";
-import { fetchCategories } from "../lib/productService";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
@@ -20,25 +18,24 @@ interface HeaderProps {
   onTryOnClick?: () => void;
 }
 
-export default function Header({ 
-  onCartClick, 
-  cartCount, 
-  onCategoryClick, 
-  onOwnerClick, 
-  onAuthClick, 
-  onReferralClick 
+const NAV_LINKS = [
+  { label: "Collection", path: "/artifacts", match: (p: string) => p.startsWith("/artifacts") || p === "/collection/be-symbolic" },
+  { label: "Be Palestine", path: "/collection/be-palestine", match: (p: string) => p.startsWith("/collection/be-palestine") },
+  { label: "About", path: "/about", match: (p: string) => p.startsWith("/about") },
+  { label: "Manifesto", path: "/manifesto", match: (p: string) => p.startsWith("/manifesto") || p.startsWith("/why-merchandise") },
+];
+
+export default function Header({
+  onCartClick,
+  cartCount,
+  onOwnerClick,
+  onAuthClick,
 }: HeaderProps) {
   const { user, userProfile, isOwner } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<"corpus" | "collections" | "manifestoes" | null>(null);
-  const [isProductHovered, setIsProductHovered] = useState(false);
-  const [isInCollectionSection, setIsInCollectionSection] = useState(false);
-  const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
-  const navigate = useNavigate();
   const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const isStudioRoute =
     location.pathname.startsWith("/studio") ||
@@ -46,129 +43,36 @@ export default function Header({
     location.pathname.startsWith("/avatar_graphics");
   const showTopOffset = isComingSoonActive && !isStudioRoute;
 
-  // Detect when the screen is in THE COLLECTION SECTION & header compact threshold using passive IO + RAF
   useEffect(() => {
-    let scrollRafId: number | null = null;
-
-    const evaluateScrollOnly = () => {
-      scrollRafId = null;
-      const nextScrolled = window.scrollY > 20;
-      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+    let rafId: number | null = null;
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const next = window.scrollY > 24;
+        setScrolled((prev) => (prev === next ? prev : next));
+      });
     };
-
-    const scheduleCheck = () => {
-      if (scrollRafId === null) {
-        scrollRafId = requestAnimationFrame(evaluateScrollOnly);
-      }
-    };
-
-    window.addEventListener("scroll", scheduleCheck, { passive: true });
-    window.addEventListener("resize", scheduleCheck, { passive: true });
-
-    let observer: IntersectionObserver | null = null;
-    const attachObserver = () => {
-      const target =
-        document.getElementById("catalog-section") ||
-        document.querySelector("[data-collection-section='true']");
-
-      if (target && typeof IntersectionObserver !== "undefined") {
-        observer = new IntersectionObserver(
-          (entries) => {
-            const entry = entries[0];
-            if (!entry) return;
-            const windowHeight = window.innerHeight || document.documentElement.clientHeight;
-            const inView =
-              entry.isIntersecting &&
-              entry.boundingClientRect.top < windowHeight * 0.85 &&
-              entry.boundingClientRect.bottom > 70;
-            setIsInCollectionSection((prev) => (prev === inView ? prev : inView));
-          },
-          {
-            root: null,
-            rootMargin: "-70px 0px -70px 0px",
-            threshold: [0, 0.1, 0.5],
-          }
-        );
-        observer.observe(target);
-      }
-    };
-
-    const idleAttach = requestAnimationFrame(attachObserver);
-
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      window.removeEventListener("scroll", scheduleCheck);
-      window.removeEventListener("resize", scheduleCheck);
-      if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
-      cancelAnimationFrame(idleAttach);
-      if (observer) observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
     };
+  }, []);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
   }, [location.pathname]);
 
-  // Hide header when hovering over any product card, specimen plate, or artifact preview
   useEffect(() => {
-    const isProductElement = (el: EventTarget | null): boolean => {
-      if (!el || !(el instanceof Element)) return false;
-      return Boolean(
-        el.closest(
-          "[data-product-card], [data-preview-element], [data-preview-canvas], [data-specimen-card], .product-card, .artifact-card, .specimen-card, .featured-product"
-        )
-      );
+    if (!isMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
     };
-
-    const handleMouseOver = (e: MouseEvent) => {
-      if (isProductElement(e.target)) {
-        setIsProductHovered((prev) => (prev ? prev : true));
-      }
-    };
-
-    const handleMouseOut = (e: MouseEvent) => {
-      if (e.relatedTarget && isProductElement(e.relatedTarget)) {
-        return;
-      }
-      setIsProductHovered((prev) => (prev ? false : prev));
-    };
-
-    window.addEventListener("mouseover", handleMouseOver, { passive: true });
-    window.addEventListener("mouseout", handleMouseOut, { passive: true });
-
-    return () => {
-      window.removeEventListener("mouseover", handleMouseOver);
-      window.removeEventListener("mouseout", handleMouseOut);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenDropdown(null);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
-
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const loadedCats = await fetchCategories();
-        if (loadedCats.length > 0) {
-          setCategories(loadedCats);
-        }
-      } catch (err) {
-        console.warn("Categories header sync note (using fallback):", err);
-      }
-    };
-    loadCategories();
-  }, []);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMenuOpen]);
 
   // Studio owners only: check Firestore (cached / quota-safe) for pending new orders
   useEffect(() => {
@@ -191,14 +95,9 @@ export default function Header({
     };
 
     void syncPendingOrders();
-
-    const handleOrdersUpdated = () => {
-      void syncPendingOrders();
-    };
+    const handleOrdersUpdated = () => void syncPendingOrders();
     const handleFocus = () => {
-      if (document.visibilityState === "visible") {
-        void syncPendingOrders();
-      }
+      if (document.visibilityState === "visible") void syncPendingOrders();
     };
 
     window.addEventListener(STUDIO_ORDERS_UPDATED_EVENT, handleOrdersUpdated);
@@ -215,173 +114,179 @@ export default function Header({
 
   const formattedCartCount = String(cartCount).padStart(2, "0");
 
-  // Canonical Mediums
-  const standardMediums = [
-    { id: null, path: "/artifacts", label: "MEDIUMS // ALL", desc: "Complete Transmission Archive" },
-    { id: "wear", path: "/artifacts/wear", label: "WEAR", desc: "Heavyweight Tees, Fleece & Outerwear" },
-    { id: "carry", path: "/artifacts/carry", label: "CARRY", desc: "Utility Totes & Artifact Carriers" },
-    { id: "headwear", path: "/artifacts/headwear", label: "HEADWEAR", desc: "Structured Twill Caps & Headwear" },
-    { id: "vessels", path: "/artifacts/vessels", label: "VESSELS", desc: "Ceramic Mugs & Stoneware" },
-  ];
-
-  const canonicalMediumIds = new Set(["wear", "carry", "headwear", "vessels", "be-palestine", "palestine", "be-symbolic", "garments"]);
-  const extraCategories = categories
-    .filter(c => !canonicalMediumIds.has((c.id || "").toLowerCase()))
-    .map(c => ({
-      id: c.id,
-      path: `/artifacts/${c.id}`,
-      label: (c.label || c.name).toUpperCase(),
-      desc: "Custom Medium Taxonomy"
-    }));
-
-  const mediumItems = [...standardMediums, ...extraCategories];
-
-  const collectionItems = [
-    { id: null, path: "/artifacts", label: "ALL COLLECTIONS", desc: "Unified Archive // Both Ethos Lines" },
-    { id: "be-symbolic", path: "/collection/be-symbolic", label: "BE SYMBOLIC", desc: "Core Identity & Modern Islamic Ethos" },
-    { id: "be-palestine", path: "/collection/be-palestine", label: "BE PALESTINE", desc: "The Steadfast Line // Heritage & Solidarity" },
-  ];
-
-  const manifestoItems = [
-    { id: "manifesto", path: "/manifesto", label: "FOUNDATIONAL MANIFESTO", desc: "Doctrine // Why We Wear What We Wear" },
-    { id: "about", path: "/about", label: "PROVENANCE // ABOUT SYMBOLIC", desc: "Identity, Origin & Material Mandates" },
-  ];
-
-  const isMediumActive = location.pathname.startsWith("/artifacts");
-  const isCollectionActive = location.pathname.startsWith("/collection");
-  const isManifestoActive = location.pathname === "/manifesto" || location.pathname === "/why-merchandise";
-  const isAboutActive = location.pathname === "/about";
-
-  const handleItemSelect = (path: string, id: string | null) => {
-    setOpenDropdown(null);
-    setIsMenuOpen(false);
-    if (onCategoryClick) {
-      onCategoryClick(id);
-    }
-    navigate(path);
-  };
-
   return (
-    <motion.header 
-      initial={false}
-      animate={{ y: "0%", opacity: 1, scale: 1 }}
-      className={`fixed ${showTopOffset ? "top-6" : "top-0"} left-0 w-full z-50 h-10 bg-brand-accent border-b-2 border-brand-text shadow-[0_2px_0px_#050505] flex items-center justify-between px-2.5 sm:px-8 lg:px-12 transition-[background-color,height,border-color,box-shadow] duration-200 select-none ${
-        scrolled ? "sm:h-10 sm:bg-brand-accent sm:border-b-2 sm:shadow-[0_2px_0px_#050505]" : "sm:h-28 sm:bg-transparent sm:border-b-0 sm:shadow-none"
+    <header
+      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-[background-color,border-color,box-shadow] duration-200 select-none ${
+        scrolled || isMenuOpen
+          ? "bg-brand-bg border-b-2 border-brand-text"
+          : "bg-brand-bg/92 backdrop-blur-md border-b border-brand-border"
       }`}
     >
-      {/* Top Left: Logo */}
-      <div className="flex items-center shrink-0">
-        <Link 
+      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-4">
+        {/* Left: Brand Wordmark */}
+        <Link
           to="/"
-          className="group flex items-center gap-2 sm:gap-4 focus:outline-none cursor-pointer shrink-0 select-none"
+          aria-label="SYMBOLIC homepage"
+          className="group flex items-center gap-2.5 sm:gap-3 shrink-0"
         >
-          <div className={`shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border border-brand-text shadow-[1.5px_1.5px_0px_#050505] transition-all w-7 h-7 ${
-            scrolled ? "sm:w-7 sm:h-7 sm:border sm:shadow-[1.5px_1.5px_0px_#050505]" : "sm:w-14 sm:h-14 sm:border-2 sm:shadow-[2px_2px_0px_#050505]"
-          }`}>
-            <img 
-              src="/Logo_NoName.webp" 
-              alt="SYMBOLIC" 
+          <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border border-brand-text">
+            <img
+              src="/Logo_NoName.webp"
+              alt="SYMBOLIC logo"
               referrerPolicy="no-referrer"
               decoding="async"
-              className="w-full h-full object-contain p-0.5 sm:p-1"
+              className="w-full h-full object-contain p-0.5"
             />
           </div>
-          <div className="flex flex-col justify-center text-left shrink-0">
-            <div className="w-fit inline-flex flex-col">
-              <span className={`block font-mono font-black tracking-tight uppercase text-white leading-none text-xs ${
-                scrolled ? "sm:text-xs sm:text-white" : "sm:text-2xl sm:text-brand-text"
-              }`}>
-                SYMBOLIC
-              </span>
-              <span className={`self-end font-mono font-black italic tracking-wider text-black leading-none mt-0.5 text-[8px] ${
-                scrolled ? "sm:text-[8px] sm:text-black" : "sm:text-sm sm:text-brand-accent"
-              }`}>
-                MUSLIMS
-              </span>
-            </div>
+          <div className="inline-flex flex-col leading-none shrink-0">
+            <span className="font-display font-extrabold tracking-[-0.02em] uppercase text-brand-text text-sm sm:text-base leading-none">
+              SYMBOLIC
+            </span>
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-brand-accent-ink text-[10px] leading-none mt-0.5">
+              Muslims
+            </span>
           </div>
         </Link>
-      </div>
 
-      {/* Top Right: Actions (Studio [Owner Only], Auth/Profile, Cart) */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Studio Button (Owner Only) - Right beside Profile button */}
-        {isOwner && onOwnerClick && (
-          <motion.button
+        {/* Center: Primary Navigation (Desktop) */}
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-7 lg:gap-9 shrink-0">
+          {NAV_LINKS.map((item) => {
+            const active = item.match(location.pathname);
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`relative py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? "text-brand-accent-ink"
+                    : "text-brand-text/80 hover:text-brand-text"
+                }`}
+              >
+                {item.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-brand-accent-ink"
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Utility & Cart Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          {isOwner && onOwnerClick && (
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playClick(0.12);
+                onOwnerClick();
+              }}
+              className="h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-[11px] font-sans uppercase font-semibold tracking-[0.08em] bg-brand-surface-elevated text-brand-text border border-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={
+                pendingOrdersCount > 0
+                  ? `Open Studio (${pendingOrdersCount} pending order${pendingOrdersCount === 1 ? "" : "s"})`
+                  : "Open Studio Manager"
+              }
+              aria-label={
+                pendingOrdersCount > 0
+                  ? `Studio (${pendingOrdersCount} pending orders)`
+                  : "Studio"
+              }
+            >
+              <Sliders size={13} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
+              <span className="hidden sm:inline">Studio</span>
+              {pendingOrdersCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold tabular-nums">
+                  {pendingOrdersCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          <button
             type="button"
             onClick={() => {
               soundManager.playClick(0.12);
-              onOwnerClick();
+              onAuthClick();
             }}
-            className={`h-7 relative flex items-center justify-center gap-1.5 px-2.5 text-[9px] font-mono uppercase font-black tracking-wider rounded-none transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer border border-brand-text bg-white text-brand-text hover:bg-black hover:text-white ${
-              scrolled
-                ? "sm:h-7 sm:px-2.5 sm:text-[9px] sm:rounded-none sm:shadow-[1.5px_1.5px_0px_#050505] sm:border sm:bg-white sm:text-brand-text"
-                : "sm:h-12 sm:px-5 sm:text-xs sm:tracking-widest sm:rounded-full sm:shadow-[2px_2px_0px_#050505] sm:border-2 sm:bg-brand-surface"
-            }`}
-            title={
-              pendingOrdersCount > 0
-                ? `Open Studio (${pendingOrdersCount} pending order${pendingOrdersCount === 1 ? "" : "s"})`
-                : "Open Studio Manager"
-            }
-            aria-label={
-              pendingOrdersCount > 0
-                ? `Studio (${pendingOrdersCount} new pending order${pendingOrdersCount === 1 ? "" : "s"})`
-                : "Studio"
-            }
+            className="h-9 sm:h-10 inline-flex items-center justify-center px-2.5 sm:px-3.5 text-[11px] font-sans uppercase font-semibold tracking-[0.08em] bg-transparent text-brand-text border border-brand-border-strong hover:bg-brand-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            title={user ? "Account & Orders" : "Sign In"}
+            aria-label={user ? "Open customer account and orders" : "Sign in"}
           >
-            <Sliders size={12} className="text-brand-accent shrink-0" />
-            <span className="shrink-0">STUDIO</span>
-            {pendingOrdersCount > 0 && (
-              <span
-                className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0"
-                aria-hidden="true"
-              >
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-accent opacity-80" />
-                <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-brand-accent border border-brand-text" />
+            {user ? (
+              <span className="truncate max-w-[84px] sm:max-w-[120px]">
+                {userProfile?.displayName || "Account"}
               </span>
+            ) : (
+              <span>Sign In</span>
             )}
-          </motion.button>
-        )}
+          </button>
 
-        {/* User Account */}
-        <motion.button
-          onClick={() => {
-            soundManager.playClick(0.12);
-            onAuthClick();
-          }}
-          className={`h-7 flex items-center justify-center px-2.5 text-[9px] font-mono uppercase font-black tracking-wider rounded-none transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer border border-brand-text bg-white text-brand-text hover:bg-black hover:text-white ${
-            scrolled 
-              ? "sm:h-7 sm:px-2.5 sm:text-[9px] sm:rounded-none sm:shadow-[1.5px_1.5px_0px_#050505] sm:border sm:bg-white sm:text-brand-text" 
-              : "sm:h-12 sm:px-5 sm:text-xs sm:tracking-widest sm:rounded-full sm:shadow-[2px_2px_0px_#050505] sm:border-2 sm:bg-brand-surface"
-          }`}
-          title={user ? "Profile" : "Authenticate"}
-        >
-          {user ? (
-            <span className="truncate max-w-[70px] sm:max-w-none">{userProfile?.displayName || "PROFILE"}</span>
-          ) : (
-            <span className="shrink-0">AUTH</span>
-          )}
-        </motion.button>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playClick(0.14);
+              onCartClick();
+            }}
+            className="h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-[11px] font-sans uppercase font-bold tracking-[0.08em] bg-brand-text text-brand-bg border border-brand-text hover:bg-brand-accent-ink hover:border-brand-accent-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            title="Open Shopping Cart"
+            aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
+          >
+            <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
+            <span className="hidden sm:inline">Cart</span>
+            <span className="font-mono font-semibold tabular-nums">({formattedCartCount})</span>
+          </button>
 
-        {/* Cart */}
-        <motion.button 
-          onClick={() => {
-            soundManager.playClick(0.14);
-            onCartClick();
-          }}
-          className={`h-7 relative flex items-center px-2.5 text-[9px] font-mono uppercase font-black tracking-wider bg-black text-white rounded-none border border-brand-text hover:bg-brand-surface hover:text-brand-text transition-colors shadow-[1.5px_1.5px_0px_#050505] cursor-pointer ${
-            scrolled 
-              ? "sm:h-7 sm:px-2.5 sm:text-[9px] sm:rounded-none sm:shadow-[1.5px_1.5px_0px_#050505] sm:border" 
-              : "sm:h-12 sm:px-5 sm:text-xs sm:tracking-widest sm:rounded-full sm:shadow-[2px_2px_0px_#050505] sm:border-2"
-          }`}
-          title="Possessions"
-        >
-          <span className={`shrink-0 ${scrolled ? "hidden sm:hidden" : "hidden sm:inline"}`}>POSSESSIONS // </span>
-          <span className="shrink-0 font-black">
-            [ {formattedCartCount} ]
-          </span>
-        </motion.button>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playClick(0.08);
+              setIsMenuOpen((prev) => !prev);
+            }}
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-nav-menu"
+            aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="md:hidden h-9 w-9 inline-flex items-center justify-center border border-brand-text bg-brand-surface-elevated text-brand-text cursor-pointer shrink-0"
+          >
+            {isMenuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+          </button>
+        </div>
       </div>
-    </motion.header>
+
+      {/* Mobile Navigation Drawer */}
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.nav
+            id="mobile-nav-menu"
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="md:hidden w-full bg-brand-bg border-b-2 border-brand-text shadow-[0_6px_0px_rgba(15,13,10,0.08)]"
+          >
+            <div className="px-4 py-3 flex flex-col divide-y divide-brand-border">
+              {NAV_LINKS.map((item) => {
+                const active = item.match(location.pathname);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setIsMenuOpen(false)}
+                    className={`py-3 font-display text-lg font-bold tracking-tight uppercase transition-colors ${
+                      active ? "text-brand-accent-ink" : "text-brand-text"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
+    </header>
   );
 }

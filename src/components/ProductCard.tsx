@@ -150,14 +150,23 @@ export default function ProductCard({
       }}
       className={`group product-card cursor-pointer rounded-none border-[2.5px] transition-all duration-150 flex flex-col justify-between relative p-3.5 sm:p-4 transform-gpu will-change-transform ${
         isHovered
-          ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#050505] -translate-x-[1px] -translate-y-[1px]"
-          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505] hover:shadow-[8px_8px_0px_#050505]"
-      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050505]`}
+          ? "border-brand-text bg-brand-bg shadow-[8px_8px_0px_#000000] -translate-x-[1px] -translate-y-[1px]"
+          : "border-brand-text bg-brand-surface shadow-[5px_5px_0px_#000000] hover:shadow-[8px_8px_0px_#000000]"
+      } active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000000]`}
       data-product-card="true"
       data-specimen-card="true"
       data-specimen-preview="true"
       data-preview-element="true"
+      role="button"
+      tabIndex={0}
+      aria-label={`Explore ${product.name}`}
       onClick={handleCardClick}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          handleCardClick();
+        }
+      }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -194,7 +203,7 @@ export default function ProductCard({
           </span>
         </div>
 
-        <div className="font-mono text-[9px] sm:text-[9.5px] font-black uppercase text-brand-accent tracking-wider bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
+        <div className="font-mono text-[9px] sm:text-[9.5px] font-black uppercase text-brand-accent-ink tracking-wider bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
           {editionLabel}
         </div>
       </div>
@@ -239,11 +248,11 @@ export default function ProductCard({
 
         {/* Collection Badge & Coming Soon Pill */}
         <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">
-          <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#050505]">
+          <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#000000]">
             {collectionTag}
           </span>
           {isComingSoon && (
-            <span className="text-[8px] font-mono tracking-wider font-black bg-brand-accent text-white px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_#050505] animate-pulse">
+            <span className="text-[8px] font-mono tracking-wider font-black bg-brand-accent-ink text-white px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_#000000] animate-pulse">
               COMING SOON
             </span>
           )}
@@ -252,7 +261,7 @@ export default function ProductCard({
         {/* Top Right Angle Tag */}
         {images.length > 1 && (
           <div className="absolute top-2 right-2 z-10 font-mono">
-            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505] flex items-center gap-1">
+            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
               <Camera size={9} className="text-brand-accent" />
               <span>ANG 0{activeImageIndex + 1}/0{images.length}</span>
             </span>
@@ -262,7 +271,7 @@ export default function ProductCard({
         {/* Clean subtle dot indicators when cycling */}
         {isHovered && images.length > 1 && (
           <div className="absolute bottom-2.5 inset-x-3 z-20 flex items-center justify-center gap-1">
-            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#050505]">
+            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
               {images.map((_, i) => (
                 <div 
                   key={i} 
@@ -278,7 +287,7 @@ export default function ProductCard({
         {/* Arabic Inscription Plaque (if present and not cycling) */}
         {product.inscription && !isHovered && (
           <div className="absolute bottom-2 left-2 z-10">
-            <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#050505] flex items-center">
+            <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#000000] flex items-center">
               <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
                 {product.inscription.startsWith('#') ? product.inscription : `# ${product.inscription}`}
               </span>
@@ -290,7 +299,7 @@ export default function ProductCard({
         {images.length > 1 && !isHovered && (
           <>
             <div className="absolute bottom-2 right-2 z-10">
-              <span className="text-[8px] font-mono font-black uppercase tracking-wider bg-brand-bg/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#050505]">
+              <span className="text-[8px] font-mono font-black uppercase tracking-wider bg-brand-bg/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
                 0{activeImageIndex + 1}/0{images.length}
               </span>
             </div>
@@ -300,7 +309,7 @@ export default function ProductCard({
                 type="button"
                 onClick={handlePrevImage}
                 aria-label="Previous angle"
-                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#050505] cursor-pointer transition-colors"
+                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000] cursor-pointer transition-colors"
               >
                 <ChevronLeft size={14} />
               </button>
@@ -308,7 +317,7 @@ export default function ProductCard({
                 type="button"
                 onClick={handleNextImage}
                 aria-label="Next angle"
-                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#050505] cursor-pointer transition-colors"
+                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000] cursor-pointer transition-colors"
               >
                 <ChevronRight size={14} />
               </button>
@@ -365,8 +374,8 @@ export default function ProductCard({
                 }}
                 className={`absolute z-40 w-16 h-16 sm:w-18 sm:h-18 p-1 bg-brand-surface border-2 font-mono pointer-events-auto cursor-pointer transition-colors ${
                   isSelected
-                    ? "border-[#ff4500] shadow-[4px_4px_0px_#050505] bg-brand-bg ring-2 ring-[#ff4500]"
-                    : "border-brand-text shadow-[3px_3px_0px_#050505] opacity-90 hover:opacity-100 hover:border-brand-accent"
+                    ? "border-[#ff4500] shadow-[4px_4px_0px_#000000] bg-brand-bg ring-2 ring-[#ff4500]"
+                    : "border-brand-text shadow-[3px_3px_0px_#000000] opacity-90 hover:opacity-100 hover:border-brand-accent"
                 }`}
                 title={`Angle 0${i + 1}`}
               >
@@ -379,7 +388,7 @@ export default function ProductCard({
                     decoding="async"
                     className="w-full h-full object-cover" 
                   />
-                  <span className={`absolute bottom-0 inset-x-0 text-[7.5px] font-black text-center uppercase py-0.5 tracking-wider ${isSelected ? "bg-[#ff4500] text-white" : "bg-brand-text text-brand-bg"}`}>
+                  <span className={`absolute bottom-0 inset-x-0 text-[7.5px] font-black text-center uppercase py-0.5 tracking-wider ${isSelected ? "bg-brand-accent-ink text-white" : "bg-brand-text text-brand-bg"}`}>
                     VIEW 0{i + 1}
                   </span>
                 </div>
@@ -403,12 +412,12 @@ export default function ProductCard({
         {/* Technical Ledger Strip */}
         <div className="grid grid-cols-2 gap-2 border-t border-brand-text/20 pt-2 font-mono text-[8.5px] uppercase">
           <div>
-            <span className="text-brand-text/50 block text-[7px] font-bold">MATERIAL:</span>
+            <span className="text-brand-text/75 block text-[7px] font-bold">MATERIAL:</span>
             <span className="font-black text-brand-text truncate block">{product.material || "280 GSM COTTON"}</span>
           </div>
           <div className="text-right">
-            <span className="text-brand-text/50 block text-[7px] font-bold">AVAILABILITY:</span>
-            <span className={`font-black ${isComingSoon ? "text-brand-accent" : isSoldOut ? "text-red-600" : "text-brand-text"}`}>
+            <span className="text-brand-text/75 block text-[7px] font-bold">AVAILABILITY:</span>
+            <span className={`font-black ${isComingSoon ? "text-brand-accent-ink" : isSoldOut ? "text-brand-accent-ink" : "text-brand-text"}`}>
               {isComingSoon ? "COMING SOON" : isSoldOut ? "ALLOTTED" : "REGISTERED"}
             </span>
           </div>
@@ -417,9 +426,8 @@ export default function ProductCard({
         {/* ─── 4. ACTION BAR ─── */}
         <div className="border-t-2 border-brand-text pt-2.5">
           <div 
-            role="button"
             data-action="true"
-            className="w-full flex items-center justify-between py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#050505] cursor-pointer"
+            className="w-full flex items-center justify-between py-1.5 px-2.5 bg-brand-surface group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-mono text-[9px] font-black uppercase tracking-wider shadow-[1.5px_1.5px_0px_#000000]"
           >
             <span>{isComingSoon ? "PREVIEW DOSSIER" : "EXPLORE SPECIMEN"}</span>
             <div>

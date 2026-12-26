@@ -808,7 +808,7 @@ export default function OwnerProductManager({
 
     return (
       <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm text-brand-text flex items-center justify-center p-2.5 sm:p-6 font-mono overflow-hidden">
-        <div className="max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-bg border-2 border-brand-text p-4 sm:p-8 shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6">
+        <div className="max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain bg-brand-bg border-2 border-brand-text p-4 sm:p-8 shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-4 sm:space-y-6">
           {/* Header */}
           <div className="flex items-center justify-between border-b-2 border-brand-text pb-4">
             <div className="flex items-center gap-2.5">
@@ -843,14 +843,14 @@ export default function OwnerProductManager({
               {user ? user.email : "[ UNAUTHENTICATED SESSION ]"}
             </span>
             {user && !isOwner && (
-              <p className="text-[10px] text-red-600 font-bold uppercase mt-1">
+              <p className="text-[10px] text-[#ff4500] font-bold uppercase mt-1">
                 Notice: Logged in account is not on the owner whitelist. Sign in with an authorized owner Google account below.
               </p>
             )}
           </div>
 
           {authError && (
-            <div className="p-3 bg-red-50 border-2 border-red-500 text-red-700 text-xs font-bold flex items-start gap-2">
+            <div className="p-3 bg-white border-2 border-[#ff4500] text-[#ff4500] text-xs font-bold flex items-start gap-2">
               <AlertCircle size={16} className="shrink-0 mt-0.5" />
               <span>{authError}</span>
             </div>
@@ -865,7 +865,7 @@ export default function OwnerProductManager({
               type="button"
               disabled={authLoading}
               onClick={handleOwnerGoogleLogin}
-              className="w-full py-3.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-black text-xs uppercase tracking-widest transition-all shadow-[3px_3px_0px_#050505] flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-black text-xs uppercase tracking-widest transition-all shadow-[3px_3px_0px_#000000] flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -959,7 +959,7 @@ export default function OwnerProductManager({
             type="button"
             onClick={onClose}
             title="Exit Studio & Return to Storefront"
-            className="group flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 transition-all text-left shrink-0 cursor-pointer"
+            className="group flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all text-left shrink-0 cursor-pointer"
           >
             <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 overflow-hidden bg-brand-bg flex items-center justify-center border border-brand-text group-hover:border-brand-bg transition-colors">
               <img 
@@ -989,13 +989,13 @@ export default function OwnerProductManager({
         </div>
 
         {/* Center: Screen-Width Adaptive Segmented Mode Switcher */}
-        <div className="flex flex-wrap items-center bg-brand-surface border-2 border-brand-text p-1 shadow-[2px_2px_0px_#050505] gap-0.5 max-w-full">
+        <div className="flex flex-wrap items-center bg-brand-surface border-2 border-brand-text p-1 shadow-[2px_2px_0px_#000000] gap-0.5 max-w-full">
           <button
             type="button"
             onClick={() => setActiveTab("artifacts")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "artifacts" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1007,7 +1007,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("specimens")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "specimens" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1019,7 +1019,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("upload")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "upload" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1040,7 +1040,7 @@ export default function OwnerProductManager({
             onClick={() => { setActiveTab("catalog"); loadExistingProducts(); }}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "catalog" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1052,7 +1052,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("orders")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "orders" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1065,7 +1065,7 @@ export default function OwnerProductManager({
             )}
             {dueQualityCheckCount > 0 && (
               <span
-                className="px-1.5 py-0.2 text-[9px] font-black bg-amber-400 text-black border border-brand-text leading-tight"
+                className="px-1.5 py-0.2 text-[9px] font-black bg-[#ff4500] text-black border border-brand-text leading-tight"
                 title={`${dueQualityCheckCount} order${dueQualityCheckCount === 1 ? "" : "s"} due for 2-month Quality Assurance check`}
               >
                 {dueQualityCheckCount} QA
@@ -1077,7 +1077,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("passes")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "passes"
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]"
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]"
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1094,7 +1094,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("referrals")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === "referrals" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1106,7 +1106,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("taxonomy")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 ${
               activeTab === "taxonomy" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1118,7 +1118,7 @@ export default function OwnerProductManager({
             onClick={() => setActiveTab("hero")}
             className={`px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               (activeTab as string) === "hero" 
-                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                 : "text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
             }`}
           >
@@ -1136,7 +1136,7 @@ export default function OwnerProductManager({
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0"
+                    className="hidden md:flex items-center gap-1 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] whitespace-nowrap shrink-0"
                     title="Start a new blank product"
                   >
                     <Plus size={12} className="shrink-0" />
@@ -1148,7 +1148,7 @@ export default function OwnerProductManager({
                       const prod = existingProducts.find(p => p.id === editingProductId);
                       if (prod) handleDeleteProduct(prod.id, prod.name);
                     }}
-                    className="flex items-center gap-1 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:border-red-700 transition-all whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1 bg-white text-[#ff4500] hover:bg-[#ff4500] hover:text-white px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:border-[#ff4500] transition-all whitespace-nowrap shrink-0"
                     title="Delete product"
                   >
                     <Trash2 size={12} className="shrink-0" />
@@ -1159,7 +1159,7 @@ export default function OwnerProductManager({
               <button
                 type="button"
                 onClick={handleCopyDraftJson}
-                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] whitespace-nowrap shrink-0 cursor-pointer"
                 title={`Copy clean artifact & specimen JSON for ${ARTIFACTS_REPO_PATH}`}
               >
                 <Copy size={12} className="shrink-0" />
@@ -1169,7 +1169,7 @@ export default function OwnerProductManager({
                 type="submit"
                 form="owner-product-form"
                 disabled={isSubmitting}
-                className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="bg-brand-accent text-white px-3.5 sm:px-5 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 {isSubmitting ? (
                   <>
@@ -1190,7 +1190,7 @@ export default function OwnerProductManager({
                 type="button"
                 onClick={() => handleAutomatedSync(false)}
                 disabled={isSyncing}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border-2 border-brand-text bg-brand-accent text-white hover:bg-brand-text hover:text-brand-bg text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                 title={`Reloads individual artifact.json & specimen.json folders under ${ARTIFACTS_REPO_PATH}`}
               >
                 <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
@@ -1200,7 +1200,7 @@ export default function OwnerProductManager({
               <button
                 type="button"
                 onClick={() => { resetForm(); setActiveTab("upload"); }}
-                className="bg-brand-text text-brand-bg px-3.5 sm:px-4 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-neutral-800 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="bg-brand-text text-brand-bg px-3.5 sm:px-4 py-1.5 text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-black transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus size={12} className="shrink-0" />
                 <span>+ NEW OBJECT</span>
@@ -1208,7 +1208,7 @@ export default function OwnerProductManager({
             </>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-[9px] font-mono font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 border border-emerald-600">
+              <span className="text-[9px] font-mono font-black uppercase tracking-wider text-black bg-white px-2.5 py-1 border border-black">
                 {activeTab === "specimens"
                   ? "SPECIMENS // ACTIVE"
                   : activeTab === "artifacts"
@@ -1234,7 +1234,7 @@ export default function OwnerProductManager({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-20 left-1/2 -translate-x-1/2 z-[150] px-6 py-3 border-2 border-brand-text shadow-[6px_6px_0px_#050505] flex items-center gap-3 text-xs font-black uppercase tracking-wider ${notification.type === "success" ? "bg-brand-text text-brand-bg" : "bg-red-600 text-white"}`}
+            className={`fixed top-20 left-1/2 -translate-x-1/2 z-[150] px-6 py-3 border-2 border-brand-text shadow-[6px_6px_0px_#000000] flex items-center gap-3 text-xs font-black uppercase tracking-wider ${notification.type === "success" ? "bg-brand-text text-brand-bg" : "bg-[#ff4500] text-white"}`}
           >
             {notification.type === "success" ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
             {notification.message}
@@ -1346,7 +1346,7 @@ export default function OwnerProductManager({
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
-                    className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-2 px-3 sm:px-4 py-2 border-2 border-brand-text bg-brand-accent text-white text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider hover:bg-black hover:text-white transition-all shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
                     title={`Reloads individual folders under ${ARTIFACTS_REPO_PATH}`}
                   >
                     <RefreshCw size={12} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
@@ -1360,9 +1360,9 @@ export default function OwnerProductManager({
                       soundManager.playClick(0.08);
                       setAutoSyncEnabled(!autoSyncEnabled);
                     }}
-                    className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#050505] cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text text-[10px] font-mono font-black uppercase tracking-wider transition-all shadow-[2px_2px_0px_#000000] cursor-pointer ${
                       autoSyncEnabled 
-                        ? "bg-emerald-500 text-black border-brand-text" 
+                        ? "bg-black text-black border-brand-text" 
                         : "bg-brand-surface text-brand-text/75 hover:text-brand-text"
                     }`}
                     title="Automatically reload /src/Artifacts folders every 60 seconds while viewing catalog"
@@ -1374,7 +1374,7 @@ export default function OwnerProductManager({
                   <button
                     onClick={() => loadExistingProducts(true)}
                     disabled={loadingProducts}
-                    className="hidden lg:flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505]"
+                    className="hidden lg:flex items-center gap-1.5 px-3 py-2 border-2 border-brand-text bg-brand-surface text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#000000]"
                     title="Quick reload of catalog products"
                   >
                     <RefreshCw size={11} className={loadingProducts ? "animate-spin" : ""} />
@@ -1383,7 +1383,7 @@ export default function OwnerProductManager({
 
                   <button
                     onClick={() => { resetForm(); setActiveTab("upload"); }}
-                    className="flex items-center gap-2 bg-brand-text text-brand-bg px-4 sm:px-5 py-2 text-[10px] font-mono font-black uppercase tracking-wider hover:bg-neutral-800 transition-all border-2 border-brand-text shadow-[3px_3px_0px_#050505]"
+                    className="flex items-center gap-2 bg-brand-text text-brand-bg px-4 sm:px-5 py-2 text-[10px] font-mono font-black uppercase tracking-wider hover:bg-black transition-all border-2 border-brand-text shadow-[3px_3px_0px_#000000]"
                   >
                     <Plus size={13} />
                     <span>+ NEW OBJECT</span>
@@ -1392,7 +1392,7 @@ export default function OwnerProductManager({
               </div>
 
               {/* Repository JSON State & Automated Sync Console Banner */}
-              <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs font-mono">
+              <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#000000] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs font-mono">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-brand-bg border border-brand-text">
                     <Database size={13} className="text-brand-accent shrink-0" />
@@ -1400,8 +1400,8 @@ export default function OwnerProductManager({
                       REPO: {ARTIFACTS_REPO_PATH}/&lt;artifact&gt;/artifact.json
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[10px] font-black tracking-wider">
-                    <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`} />
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-black/10 border border-black/30 text-black text-[10px] font-black tracking-wider">
+                    <span className={`w-2 h-2 rounded-full ${isSyncing ? "bg-[#ff4500] animate-ping" : "bg-black animate-pulse"}`} />
                     <span>{isSyncing ? "SYNCING LIVE..." : "PER-FOLDER JSON // NO OVERRIDES"}</span>
                   </div>
                   {lastSyncTime ? (
@@ -1420,7 +1420,7 @@ export default function OwnerProductManager({
                     type="button"
                     onClick={() => handleAutomatedSync(false)}
                     disabled={isSyncing}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white border-2 border-brand-text font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
                     title={`Force reload of all folders under ${ARTIFACTS_REPO_PATH}`}
                   >
                     <RefreshCw size={11} className={`shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
@@ -1431,26 +1431,26 @@ export default function OwnerProductManager({
 
               {/* Metrics Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#050505]">
+                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#000000]">
                   <p className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-text/60">TOTAL OBJECTS</p>
                   <p className="text-2xl sm:text-3xl font-mono font-black text-brand-text mt-1">{existingProducts.length}</p>
                 </div>
-                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#050505]">
-                  <p className="text-[9px] font-mono font-black uppercase tracking-wider text-emerald-700">LIVE ON STORE</p>
-                  <p className="text-2xl sm:text-3xl font-mono font-black text-emerald-700 mt-1">{liveCount}</p>
+                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#000000]">
+                  <p className="text-[9px] font-mono font-black uppercase tracking-wider text-black">LIVE ON STORE</p>
+                  <p className="text-2xl sm:text-3xl font-mono font-black text-black mt-1">{liveCount}</p>
                 </div>
-                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#050505]">
+                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#000000]">
                   <p className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-text/60">DRAFTS / HIDDEN</p>
                   <p className="text-2xl sm:text-3xl font-mono font-black text-brand-text mt-1">{draftCount}</p>
                 </div>
-                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#050505]">
+                <div className="border-2 border-brand-text bg-brand-surface p-4 shadow-[3px_3px_0px_#000000]">
                   <p className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent">CATEGORIES</p>
                   <p className="text-2xl sm:text-3xl font-mono font-black text-brand-accent mt-1">{categories.length}</p>
                 </div>
               </div>
 
               {/* Command Filter & Search Bar */}
-              <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#050505] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="border-2 border-brand-text bg-brand-surface p-3 sm:p-4 shadow-[4px_4px_0px_#000000] flex flex-col md:flex-row md:items-center justify-between gap-3">
                 {/* Search */}
                 <div className="relative flex-1">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text/50" />
@@ -1478,7 +1478,7 @@ export default function OwnerProductManager({
                       onClick={() => setCatalogCategoryFilter("all")}
                       className={`px-3 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text transition-all ${
                         catalogCategoryFilter === "all"
-                          ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                          ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                           : "bg-brand-bg text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
                       }`}
                     >
@@ -1490,7 +1490,7 @@ export default function OwnerProductManager({
                         onClick={() => setCatalogCategoryFilter(cat.id)}
                         className={`px-3 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text transition-all whitespace-nowrap ${
                           catalogCategoryFilter === cat.id
-                            ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                            ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                             : "bg-brand-bg text-brand-text/70 hover:text-brand-text hover:bg-brand-text/5"
                         }`}
                       >
@@ -1532,7 +1532,7 @@ export default function OwnerProductManager({
                 <p className="text-xs font-mono uppercase tracking-wider text-brand-text/60">SYNCHRONIZING WITH ARCHIVE...</p>
               </div>
             ) : filteredCatalogProducts.length === 0 ? (
-              <div className="p-16 border-2 border-dashed border-brand-text/30 bg-brand-surface text-center space-y-4 shadow-[4px_4px_0px_#050505]">
+              <div className="p-16 border-2 border-dashed border-brand-text/30 bg-brand-surface text-center space-y-4 shadow-[4px_4px_0px_#000000]">
                 <Package size={36} className="mx-auto text-brand-text/30" />
                 <p className="text-sm font-mono font-black uppercase tracking-wider text-brand-text">
                   {catalogSearch || catalogCategoryFilter !== "all" 
@@ -1548,14 +1548,14 @@ export default function OwnerProductManager({
                   {catalogSearch || catalogCategoryFilter !== "all" ? (
                     <button
                       onClick={() => { setCatalogSearch(""); setCatalogCategoryFilter("all"); }}
-                      className="border-2 border-brand-text bg-brand-text text-brand-bg px-5 py-2 text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0px_#050505]"
+                      className="border-2 border-brand-text bg-brand-text text-brand-bg px-5 py-2 text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0px_#000000]"
                     >
                       CLEAR FILTERS
                     </button>
                   ) : (
                     <button
                       onClick={() => setActiveTab("upload")}
-                      className="border-2 border-brand-text bg-brand-text text-brand-bg px-6 py-2.5 text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0px_#050505]"
+                      className="border-2 border-brand-text bg-brand-text text-brand-bg px-6 py-2.5 text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0px_#000000]"
                     >
                       + UPLOAD FIRST SPECIMEN
                     </button>
@@ -1563,7 +1563,7 @@ export default function OwnerProductManager({
                 </div>
               </div>
             ) : catalogViewMode === "list" ? (
-              <div className="bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[4px_4px_0px_#050505]">
+              <div className="bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[4px_4px_0px_#000000]">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse font-mono">
                     <thead>
@@ -1609,16 +1609,16 @@ export default function OwnerProductManager({
                           </td>
                           <td className="p-3.5 font-black text-brand-text">Rs. {prod.price?.toLocaleString()}</td>
                           <td className="p-3.5">
-                            <span className={`px-2 py-0.5 text-[10px] font-black uppercase border ${prod.inventory < 10 ? "border-amber-500 bg-amber-50 text-amber-900" : "border-brand-text/20 bg-brand-bg text-brand-text"}`}>
+                            <span className={`px-2 py-0.5 text-[10px] font-black uppercase border ${prod.inventory < 10 ? "border-[#ff4500] bg-white text-[#ff4500]" : "border-brand-text/20 bg-brand-bg text-brand-text"}`}>
                               {prod.inventory} UNITS
                             </span>
                           </td>
                           <td className="p-3.5">
                             <button
                               onClick={() => handleToggleAvailability(prod.id, Boolean(prod.availability))}
-                              className={`text-[9px] font-mono font-black uppercase tracking-wider px-2.5 py-1 border-2 border-brand-text shadow-[1px_1px_0px_#050505] transition-all ${
+                              className={`text-[9px] font-mono font-black uppercase tracking-wider px-2.5 py-1 border-2 border-brand-text shadow-[1px_1px_0px_#000000] transition-all ${
                                 prod.availability 
-                                  ? "bg-emerald-600 text-white" 
+                                  ? "bg-black text-white" 
                                   : "bg-brand-bg text-brand-text/70"
                               }`}
                             >
@@ -1629,20 +1629,20 @@ export default function OwnerProductManager({
                             <button
                               type="button"
                               onClick={() => handleCopyProductJson(prod)}
-                              className="px-2 py-1 bg-brand-surface text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
+                              className="px-2 py-1 bg-brand-surface text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#000000] hover:bg-brand-text hover:text-brand-bg cursor-pointer"
                               title="Copy this specimen's individual specimen.json"
                             >
                               JSON
                             </button>
                             <button
                               onClick={() => startEditProduct(prod)}
-                              className="px-2.5 py-1 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-neutral-800"
+                              className="px-2.5 py-1 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#000000] hover:bg-black"
                             >
                               EDIT
                             </button>
                             <button
                               onClick={() => handleDeleteProduct(prod.id, prod.name)}
-                              className="px-2.5 py-1 bg-red-600 text-white text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#050505] hover:bg-red-700"
+                              className="px-2.5 py-1 bg-[#ff4500] text-white text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[1px_1px_0px_#000000] hover:bg-[#ff4500]"
                             >
                               DELETE
                             </button>
@@ -1658,7 +1658,7 @@ export default function OwnerProductManager({
                 {filteredCatalogProducts.map(prod => (
                   <div 
                     key={prod.id} 
-                    className="border-2 border-brand-text bg-brand-surface p-4 flex flex-col justify-between space-y-4 shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] transition-all"
+                    className="border-2 border-brand-text bg-brand-surface p-4 flex flex-col justify-between space-y-4 shadow-[4px_4px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-all"
                   >
                     <div className="space-y-3">
                       <div className="relative aspect-square w-full bg-brand-bg overflow-hidden border-2 border-brand-text">
@@ -1673,7 +1673,7 @@ export default function OwnerProductManager({
                           </span>
                         </div>
                         <div className="absolute top-2 right-2">
-                          <span className={`text-[8px] font-mono font-black px-2 py-0.5 uppercase tracking-wider border border-brand-text ${prod.availability ? "bg-emerald-600 text-white" : "bg-neutral-800 text-white"}`}>
+                          <span className={`text-[8px] font-mono font-black px-2 py-0.5 uppercase tracking-wider border border-brand-text ${prod.availability ? "bg-black text-white" : "bg-black text-white"}`}>
                             {prod.availability ? "LIVE" : "DRAFT"}
                           </span>
                         </div>
@@ -1711,10 +1711,10 @@ export default function OwnerProductManager({
                     <div className="pt-3 border-t-2 border-brand-text/15 flex items-center justify-between">
                       <button
                         onClick={() => handleToggleAvailability(prod.id, Boolean(prod.availability))}
-                        className={`text-[9px] font-mono font-black uppercase tracking-wider px-3 py-1.5 border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-all ${
+                        className={`text-[9px] font-mono font-black uppercase tracking-wider px-3 py-1.5 border-2 border-brand-text shadow-[2px_2px_0px_#000000] transition-all ${
                           prod.availability 
                             ? "bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg" 
-                            : "bg-emerald-600 text-white hover:bg-emerald-700"
+                            : "bg-black text-white hover:bg-black"
                         }`}
                       >
                         {prod.availability ? "SET TO DRAFT" : "MAKE LIVE"}
@@ -1724,7 +1724,7 @@ export default function OwnerProductManager({
                         <button
                           type="button"
                           onClick={() => handleCopyProductJson(prod)}
-                          className="px-2 py-1.5 bg-brand-bg text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1.5 bg-brand-bg text-brand-text text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-brand-text hover:text-brand-bg transition-all flex items-center gap-1 cursor-pointer"
                           title="Copy this specimen's individual specimen.json"
                         >
                           <Copy size={10} />
@@ -1732,7 +1732,7 @@ export default function OwnerProductManager({
                         </button>
                         <button
                           onClick={() => startEditProduct(prod)}
-                          className="px-2.5 py-1.5 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-neutral-800 transition-all flex items-center gap-1"
+                          className="px-2.5 py-1.5 bg-brand-text text-brand-bg text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-black transition-all flex items-center gap-1"
                           title="Edit Specimen"
                         >
                           <Edit3 size={11} />
@@ -1740,7 +1740,7 @@ export default function OwnerProductManager({
                         </button>
                         <button
                           onClick={() => handleDeleteProduct(prod.id, prod.name)}
-                          className="p-1.5 bg-red-600 text-white border-2 border-brand-text shadow-[2px_2px_0px_#050505] hover:bg-red-700 transition-all"
+                          className="p-1.5 bg-[#ff4500] text-white border-2 border-brand-text shadow-[2px_2px_0px_#000000] hover:bg-[#ff4500] transition-all"
                           title="Delete Specimen"
                         >
                           <Trash2 size={13} />
@@ -1756,14 +1756,14 @@ export default function OwnerProductManager({
           /* Upload Form + Live Preview Split Layout */
           <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 space-y-8">
             {editingProductId && (
-              <div className="flex items-center justify-between p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+              <div className="flex items-center justify-between p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand-text">
                   EDITING SPECIMEN: <span className="text-brand-accent">{name || editingProductId}</span>
                 </span>
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="px-3 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-red-600 text-red-600 bg-brand-bg hover:bg-red-600 hover:text-white transition-all shadow-[1px_1px_0px_#050505]"
+                  className="px-3 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-[#ff4500] text-[#ff4500] bg-brand-bg hover:bg-[#ff4500] hover:text-white transition-all shadow-[1px_1px_0px_#000000]"
                 >
                   CANCEL EDIT / NEW FORM
                 </button>
@@ -1776,7 +1776,7 @@ export default function OwnerProductManager({
               <form id="owner-product-form" onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
                 
                 {/* Prominent Publish Callout Banner */}
-                <div className="bg-brand-surface border-2 border-brand-accent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#050505]">
+                <div className="bg-brand-surface border-2 border-brand-accent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000000]">
                   <div className="space-y-1">
                     <span className="text-[9px] font-mono font-black uppercase tracking-wider text-brand-accent bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
                       STATUS: {availability ? "READY TO DEPLOY" : "DRAFT STAGED"}
@@ -1792,7 +1792,7 @@ export default function OwnerProductManager({
                     <button
                       type="button"
                       onClick={handleCopyDraftJson}
-                      className="bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg px-4 py-3 text-xs font-mono font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer"
+                      className="bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg px-4 py-3 text-xs font-mono font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer"
                       title={`Copy draft JSON for ${ARTIFACTS_REPO_PATH}`}
                     >
                       <Copy size={13} />
@@ -1801,7 +1801,7 @@ export default function OwnerProductManager({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="bg-brand-accent text-white px-6 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[3px_3px_0px_#050505] disabled:opacity-50 shrink-0"
+                      className="bg-brand-accent text-white px-6 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[3px_3px_0px_#000000] disabled:opacity-50 shrink-0"
                     >
                       {isSubmitting ? (
                         <>
@@ -1819,7 +1819,7 @@ export default function OwnerProductManager({
                 </div>
 
                 {/* 1. Identity & Classification */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
                   <div className="border-b-2 border-brand-text pb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">1</span>
@@ -1933,9 +1933,9 @@ export default function OwnerProductManager({
                       <button
                         type="button"
                         onClick={() => setAvailability(!availability)}
-                        className={`px-4 py-2 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-all ${
+                        className={`px-4 py-2 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] transition-all ${
                           availability 
-                            ? "bg-emerald-600 text-white" 
+                            ? "bg-black text-white" 
                             : "bg-brand-surface text-brand-text/70 hover:text-brand-text"
                         }`}
                       >
@@ -1957,7 +1957,7 @@ export default function OwnerProductManager({
                 />
 
                 {/* 3. Editorial Philosophy */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
                   <div className="border-b-2 border-brand-text pb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">3</span>
@@ -2002,7 +2002,7 @@ export default function OwnerProductManager({
                 </div>
 
                 {/* 4. Theological & Moral Thesis (The 4 Pillars of Symbolic Meaning) */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-6">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-6">
                   <div className="border-b-2 border-brand-text pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">4</span>
@@ -2055,7 +2055,7 @@ export default function OwnerProductManager({
                             onClick={() => applySymbolPreset(symKey)}
                             className={`px-2.5 py-1 text-[9px] font-mono font-bold uppercase border border-brand-text transition-all ${
                               inscription === symKey 
-                                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]" 
+                                ? "bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]" 
                                 : "bg-brand-surface hover:bg-brand-text hover:text-brand-bg"
                             }`}
                             title={`Load 4 pillars for ${symData.name}`}
@@ -2073,14 +2073,6 @@ export default function OwnerProductManager({
                     
                     {/* Pillar 01: Doctrine */}
                     <div className="p-4 bg-brand-bg border-2 border-brand-text space-y-2">
-                      <div className="flex items-center justify-between border-b border-brand-text/20 pb-1.5">
-                        <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          PILLAR 01 // DOCTRINE
-                        </span>
-                        <span className="text-[9px] font-mono text-brand-text/50 uppercase">
-                          SCRIPTURAL ROOTS
-                        </span>
-                      </div>
                       <label className="block text-[10px] font-mono font-black uppercase tracking-tight text-brand-text">
                         WHAT THE SYMBOL REPRESENTS *
                       </label>
@@ -2095,14 +2087,6 @@ export default function OwnerProductManager({
 
                     {/* Pillar 02: Intent */}
                     <div className="p-4 bg-brand-bg border-2 border-brand-text space-y-2">
-                      <div className="flex items-center justify-between border-b border-brand-text/20 pb-1.5">
-                        <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          PILLAR 02 // INTENT
-                        </span>
-                        <span className="text-[9px] font-mono text-brand-text/50 uppercase">
-                          DELIBERATE SELECTION
-                        </span>
-                      </div>
                       <label className="block text-[10px] font-mono font-black uppercase tracking-tight text-brand-text">
                         WHY IT WAS CHOSEN *
                       </label>
@@ -2117,14 +2101,6 @@ export default function OwnerProductManager({
 
                     {/* Pillar 03: Transmission */}
                     <div className="p-4 bg-brand-bg border-2 border-brand-text space-y-2">
-                      <div className="flex items-center justify-between border-b border-brand-text/20 pb-1.5">
-                        <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          PILLAR 03 // TRANSMISSION
-                        </span>
-                        <span className="text-[9px] font-mono text-brand-text/50 uppercase">
-                          PUBLIC WITNESS
-                        </span>
-                      </div>
                       <label className="block text-[10px] font-mono font-black uppercase tracking-tight text-brand-text">
                         WHAT THE SPECIMEN COMMUNICATES *
                       </label>
@@ -2139,14 +2115,6 @@ export default function OwnerProductManager({
 
                     {/* Pillar 04: Covenant */}
                     <div className="p-4 bg-brand-bg border-2 border-brand-text space-y-2">
-                      <div className="flex items-center justify-between border-b border-brand-text/20 pb-1.5">
-                        <span className="text-[10px] font-mono font-black uppercase tracking-wider text-brand-accent">
-                          PILLAR 04 // COVENANT
-                        </span>
-                        <span className="text-[9px] font-mono text-brand-text/50 uppercase">
-                          INWARD BURDEN
-                        </span>
-                      </div>
                       <label className="block text-[10px] font-mono font-black uppercase tracking-tight text-brand-text">
                         WHAT IDEA THE WEARER IS CARRYING *
                       </label>
@@ -2163,7 +2131,7 @@ export default function OwnerProductManager({
                 </div>
 
                 {/* 5. Media & Photography */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
                   <div className="border-b-2 border-brand-text pb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">5</span>
@@ -2227,7 +2195,7 @@ export default function OwnerProductManager({
                       />
                       <label 
                         htmlFor="owner-file-upload"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider cursor-pointer hover:bg-neutral-800 transition-all border-2 border-brand-text shadow-[2px_2px_0px_#050505]"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-text text-brand-bg text-[10px] font-mono font-black uppercase tracking-wider cursor-pointer hover:bg-black transition-all border-2 border-brand-text shadow-[2px_2px_0px_#000000]"
                       >
                         <Upload size={12} />
                         <span>CHOOSE FILES</span>
@@ -2246,7 +2214,7 @@ export default function OwnerProductManager({
                       <button
                         type="button"
                         onClick={handleAddImageUrl}
-                        className="px-4 py-2 border-2 border-brand-text bg-brand-surface text-brand-text text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505]"
+                        className="px-4 py-2 border-2 border-brand-text bg-brand-surface text-brand-text text-[10px] font-mono font-black uppercase tracking-wider hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#000000]"
                       >
                         ADD URL
                       </button>
@@ -2294,7 +2262,7 @@ export default function OwnerProductManager({
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveImage(i)}
-                                  className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-red-600 text-white border border-brand-text"
+                                  className="text-[8px] font-mono font-black uppercase tracking-wider px-2 py-1 bg-[#ff4500] text-white border border-brand-text"
                                 >
                                   REMOVE
                                 </button>
@@ -2308,7 +2276,7 @@ export default function OwnerProductManager({
                 </div>
 
                 {/* 6. Materiality & Specifications */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
                   <div className="border-b-2 border-brand-text pb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">6</span>
@@ -2405,7 +2373,7 @@ export default function OwnerProductManager({
                 </div>
 
                 {/* 7. Scalable Variant Architecture & Matrix Manager */}
-                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#050505] space-y-5">
+                <div className="border-2 border-brand-text bg-brand-surface p-5 sm:p-6 shadow-[4px_4px_0px_#000000] space-y-5">
                   <div className="border-b-2 border-brand-text pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="w-5 h-5 bg-brand-text text-brand-bg text-[10px] font-mono font-black flex items-center justify-center">7</span>
@@ -2433,7 +2401,7 @@ export default function OwnerProductManager({
                             setHasVariants(!hasVariants);
                           }
                         }}
-                        className={`px-3.5 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-all cursor-pointer ${
+                        className={`px-3.5 py-1.5 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] transition-all cursor-pointer ${
                           hasVariants ? "bg-brand-text text-brand-bg" : "bg-brand-bg text-brand-text/70 hover:text-brand-text"
                         }`}
                       >
@@ -2464,7 +2432,7 @@ export default function OwnerProductManager({
                     <button
                       type="button"
                       onClick={resetForm}
-                      className="w-full sm:w-auto px-5 py-3 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-surface text-brand-text/70 hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505]"
+                      className="w-full sm:w-auto px-5 py-3 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-surface text-brand-text/70 hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#000000]"
                     >
                       RESET FORM
                     </button>
@@ -2475,7 +2443,7 @@ export default function OwnerProductManager({
                           resetForm();
                           setActiveTab("catalog");
                         }}
-                        className="w-full sm:w-auto px-5 py-3 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#050505]"
+                        className="w-full sm:w-auto px-5 py-3 text-[10px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-bg text-brand-text hover:bg-brand-text hover:text-brand-bg transition-all shadow-[2px_2px_0px_#000000]"
                       >
                         CANCEL EDIT
                       </button>
@@ -2485,7 +2453,7 @@ export default function OwnerProductManager({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full sm:w-auto bg-brand-accent text-white px-8 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#050505] disabled:opacity-50"
+                    className="w-full sm:w-auto bg-brand-accent text-white px-8 py-3 text-xs font-mono font-black uppercase tracking-wider hover:opacity-95 transition-all flex items-center justify-center gap-2 border-2 border-brand-text shadow-[4px_4px_0px_#000000] disabled:opacity-50"
                   >
                     {isSubmitting ? (
                       <>
@@ -2537,7 +2505,7 @@ export default function OwnerProductManager({
 
                   {previewMode === "card" ? (
                     /* Product Card Preview (Matches ProductCard.tsx) */
-                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] space-y-4">
+                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#000000] space-y-4">
                       <div className="flex items-center justify-between">
                         <span className="text-[8px] font-mono font-black uppercase tracking-wider opacity-60">
                           // CUSTOMER GRID REPRESENTATION
@@ -2548,7 +2516,7 @@ export default function OwnerProductManager({
                       </div>
 
                       {/* Card Shell */}
-                      <div className="border-2 border-brand-text bg-brand-surface p-3.5 space-y-3 shadow-[6px_6px_0px_#050505]">
+                      <div className="border-2 border-brand-text bg-brand-surface p-3.5 space-y-3 shadow-[6px_6px_0px_#000000]">
                         <div className="flex items-center justify-between text-[9px] font-mono font-black uppercase tracking-wider border-b-2 border-brand-text pb-2">
                           <span>ARCHIVE // {(collectionName || "BE SYMBOLIC").toUpperCase()}</span>
                           <span className="text-brand-accent">050 SPECIMENS</span>
@@ -2598,7 +2566,7 @@ export default function OwnerProductManager({
                         </div>
                         <div className="flex justify-between">
                           <span className="font-black uppercase">STOREFRONT STATUS:</span>
-                          <span className={availability ? "text-emerald-700 font-black" : "text-amber-700 font-black"}>
+                          <span className={availability ? "text-black font-black" : "text-[#ff4500] font-black"}>
                             {availability ? "ACTIVE (LIVE)" : "DRAFT (HIDDEN)"}
                           </span>
                         </div>
@@ -2606,7 +2574,7 @@ export default function OwnerProductManager({
                     </div>
                   ) : (
                     /* Detail Modal Preview */
-                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#050505] space-y-4">
+                    <div className="p-4 sm:p-5 bg-brand-surface border-2 border-brand-text shadow-[4px_4px_0px_#000000] space-y-4">
                       <div className="flex items-center justify-between border-b-2 border-brand-text pb-2">
                         <span className="text-[8px] font-mono font-black uppercase tracking-wider opacity-60">
                           // CUSTOMER MODAL INSPECTOR
@@ -2684,7 +2652,7 @@ export default function OwnerProductManager({
                             {variants.map((v, idx) => (
                               <span 
                                 key={idx} 
-                                className="px-3 py-1 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-text text-brand-bg shadow-[1px_1px_0px_#050505]"
+                                className="px-3 py-1 text-[9px] font-mono font-black uppercase tracking-wider border-2 border-brand-text bg-brand-text text-brand-bg shadow-[1px_1px_0px_#000000]"
                               >
                                 {v.option1Value}
                               </span>
@@ -2718,7 +2686,7 @@ export default function OwnerProductManager({
                       </div>
 
                       <div className="pt-2">
-                        <div className="w-full bg-brand-text text-brand-bg py-3 text-[10px] font-mono font-black uppercase tracking-wider text-center border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+                        <div className="w-full bg-brand-text text-brand-bg py-3 text-[10px] font-mono font-black uppercase tracking-wider text-center border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                           ADD TO BAG (CUSTOMER VIEW)
                         </div>
                       </div>
@@ -2734,9 +2702,9 @@ export default function OwnerProductManager({
       {/* Custom In-App Delete Confirmation Modal (Bypasses iframe blocked window.confirm) */}
       {productToDelete && (
         <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 font-mono overflow-hidden">
-          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] space-y-4 sm:space-y-6 text-brand-text">
+          <div className="bg-brand-bg border-2 border-brand-text p-4 sm:p-6 md:p-8 max-w-md w-full max-h-[82dvh] sm:max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] space-y-4 sm:space-y-6 text-brand-text">
             <div className="flex items-start gap-4">
-              <div className="p-3 bg-red-100 text-red-600 border-2 border-brand-text shrink-0 shadow-[2px_2px_0px_#050505]">
+              <div className="p-3 bg-white text-[#ff4500] border-2 border-brand-text shrink-0 shadow-[2px_2px_0px_#000000]">
                 <Trash2 size={22} />
               </div>
               <div className="space-y-2">
@@ -2744,7 +2712,7 @@ export default function OwnerProductManager({
                 <p className="text-xs text-brand-text/80 leading-relaxed">
                   Are you certain you want to permanently remove <strong className="text-brand-text font-black">"{productToDelete.name}"</strong> from the store catalog?
                 </p>
-                <p className="text-[10px] text-red-600 font-black uppercase tracking-wider">// THIS ACTION REMOVES THIS ITEM&apos;S FOLDER FROM /src/Artifacts</p>
+                <p className="text-[10px] text-[#ff4500] font-black uppercase tracking-wider">// THIS ACTION REMOVES THIS ITEM&apos;S FOLDER FROM /src/Artifacts</p>
               </div>
             </div>
 
@@ -2753,7 +2721,7 @@ export default function OwnerProductManager({
                 type="button"
                 disabled={isDeletingProduct}
                 onClick={() => setProductToDelete(null)}
-                className="px-4 py-2 text-xs font-mono font-black uppercase tracking-wider text-brand-text/70 hover:text-brand-text border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505] transition-all disabled:opacity-50"
+                className="px-4 py-2 text-xs font-mono font-black uppercase tracking-wider text-brand-text/70 hover:text-brand-text border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#000000] transition-all disabled:opacity-50"
               >
                 CANCEL
               </button>
@@ -2761,7 +2729,7 @@ export default function OwnerProductManager({
                 type="button"
                 disabled={isDeletingProduct}
                 onClick={handleConfirmDelete}
-                className="px-5 py-2 text-xs font-mono font-black uppercase tracking-wider bg-red-600 hover:bg-red-700 text-white flex items-center gap-2 transition-all disabled:opacity-50 border-2 border-brand-text shadow-[3px_3px_0px_#050505]"
+                className="px-5 py-2 text-xs font-mono font-black uppercase tracking-wider bg-[#ff4500] hover:bg-[#ff4500] text-white flex items-center gap-2 transition-all disabled:opacity-50 border-2 border-brand-text shadow-[3px_3px_0px_#000000]"
               >
                 {isDeletingProduct ? (
                   <>
@@ -2787,7 +2755,7 @@ export default function OwnerProductManager({
           aria-live="polite" 
           className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-brand-bg/95 backdrop-blur-md select-none"
         >
-          <div className="w-full max-w-md bg-brand-surface border-4 border-brand-text shadow-[10px_10px_0px_#050505] p-6 space-y-4 font-mono text-brand-text">
+          <div className="w-full max-w-md bg-brand-surface border-4 border-brand-text shadow-[10px_10px_0px_#000000] p-6 space-y-4 font-mono text-brand-text">
             <div className="flex items-center justify-between border-b-2 border-brand-text/30 pb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 bg-brand-accent animate-pulse" />

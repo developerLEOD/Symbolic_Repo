@@ -971,15 +971,15 @@ export default function OwnerSpecimenEditorTab({
         <div
           className={`p-3.5 border-2 font-mono text-xs font-bold flex items-center justify-between gap-3 ${
             notification.type === "success"
-              ? "bg-emerald-50 border-emerald-700 text-emerald-900"
-              : "bg-red-50 border-red-700 text-red-900"
+              ? "bg-white border-black text-black"
+              : "bg-white border-[#ff4500] text-[#ff4500]"
           }`}
         >
           <div className="flex items-center gap-2">
             {notification.type === "success" ? (
-              <CheckCircle2 size={16} className="shrink-0 text-emerald-700" />
+              <CheckCircle2 size={16} className="shrink-0 text-black" />
             ) : (
-              <AlertCircle size={16} className="shrink-0 text-red-700" />
+              <AlertCircle size={16} className="shrink-0 text-[#ff4500]" />
             )}
             <span>{notification.message}</span>
           </div>
@@ -1039,7 +1039,7 @@ export default function OwnerSpecimenEditorTab({
             type="button"
             onClick={() => loadData(true)}
             disabled={loading}
-            className="px-4 py-2 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-bold uppercase border-2 border-brand-text shadow-[2px_2px_0px_#050505] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="px-4 py-2 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text font-mono text-xs font-bold uppercase border-2 border-brand-text shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             <span>Sync</span>
@@ -1049,7 +1049,7 @@ export default function OwnerSpecimenEditorTab({
             type="button"
             disabled={artifacts.length === 0}
             onClick={() => handleRequestCreateNew()}
-            className="px-4 py-2 bg-brand-accent hover:bg-brand-text text-white font-mono text-xs font-bold uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="px-4 py-2 bg-brand-accent hover:bg-brand-text text-white font-mono text-xs font-bold uppercase border-2 border-brand-text shadow-[3px_3px_0px_#000000] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             <Plus size={15} />
             <span>New Specimen</span>
@@ -1058,7 +1058,7 @@ export default function OwnerSpecimenEditorTab({
       </div>
 
       {/* TOP 2-STEP SELECTION BAR (Full Width, No Cramped Sidebar) */}
-      <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#050505] space-y-5">
+      <div className="border-2 border-brand-text bg-brand-surface p-4 sm:p-5 shadow-[4px_4px_0px_#000000] space-y-5">
         {/* Step 1: Select Artifact */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold">
@@ -1209,13 +1209,13 @@ export default function OwnerSpecimenEditorTab({
       </div>
 
       {/* FULL-WIDTH INLINE SPECIMEN EDITOR (NO DIALOGUE BOX) */}
-      <section className="border-2 border-brand-text bg-brand-surface shadow-[5px_5px_0px_#050505]">
+      <section className="border-2 border-brand-text bg-brand-surface shadow-[5px_5px_0px_#000000]">
         {draft ? (
           <div>
             {/* Unsaved Switch Guard Banner */}
             {pendingSwitch && (
-              <div className="p-4 bg-amber-50 border-b-2 border-brand-text flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs font-bold text-amber-950">
+              <div className="p-4 bg-white border-b-2 border-brand-text flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs font-bold text-[#ff4500]">
                   You have unsaved changes on{" "}
                   <span className="underline">{draft.medium || "this specimen"}</span>. Save before switching?
                 </div>
@@ -1296,7 +1296,7 @@ export default function OwnerSpecimenEditorTab({
                     {isDirty && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="font-bold text-amber-700">Unsaved changes</span>
+                        <span className="font-bold text-[#ff4500]">Unsaved changes</span>
                       </>
                     )}
                   </div>
@@ -1342,12 +1342,12 @@ export default function OwnerSpecimenEditorTab({
                     </button>
 
                     {confirmDeleteId === draft.id ? (
-                      <div className="flex items-center gap-1.5 bg-red-50 border border-red-600 p-1">
+                      <div className="flex items-center gap-1.5 bg-white border border-[#ff4500] p-1">
                         <button
                           type="button"
                           disabled={deletingId === draft.id}
                           onClick={() => handleRemoveSpecimen(draft.id!)}
-                          className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 bg-[#ff4500] hover:bg-[#ff4500] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
                         >
                           {deletingId === draft.id ? "Deleting..." : "Confirm Delete"}
                         </button>
@@ -1366,7 +1366,7 @@ export default function OwnerSpecimenEditorTab({
                           soundManager.playClick(0.1);
                           setConfirmDeleteId(draft.id!);
                         }}
-                        className="px-3 py-2 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-brand-text text-xs font-bold uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                        className="px-3 py-2 bg-white hover:bg-[#ff4500] text-[#ff4500] hover:text-white border border-brand-text text-xs font-bold uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Trash2 size={13} />
                         <span>Remove</span>
@@ -1393,7 +1393,7 @@ export default function OwnerSpecimenEditorTab({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveSpecimen}
-                  className="px-5 py-2 bg-brand-accent hover:bg-brand-text text-white border-2 border-brand-text shadow-[2px_2px_0px_#050505] text-xs font-black uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                  className="px-5 py-2 bg-brand-accent hover:bg-brand-text text-white border-2 border-brand-text shadow-[2px_2px_0px_#000000] text-xs font-black uppercase cursor-pointer flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                 >
                   <Check size={14} />
                   <span>
@@ -1603,7 +1603,7 @@ export default function OwnerSpecimenEditorTab({
                               <button
                                 type="button"
                                 onClick={() => handleRemoveImageAt(idx)}
-                                className="p-1 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-brand-text cursor-pointer"
+                                className="p-1 bg-white hover:bg-[#ff4500] text-[#ff4500] hover:text-white border border-brand-text cursor-pointer"
                                 title="Remove image"
                               >
                                 <Trash2 size={11} />
@@ -1985,9 +1985,9 @@ export default function OwnerSpecimenEditorTab({
                               className={`py-2 px-2 border border-brand-text text-xs font-bold uppercase cursor-pointer transition-colors whitespace-nowrap ${
                                 active
                                   ? st.id === "available"
-                                    ? "bg-emerald-700 text-white"
+                                    ? "bg-black text-white"
                                     : st.id === "sold_out"
-                                    ? "bg-red-700 text-white"
+                                    ? "bg-[#ff4500] text-white"
                                     : "bg-brand-text text-brand-bg"
                                   : "bg-brand-bg text-brand-text hover:bg-brand-surface"
                               }`}
@@ -2492,7 +2492,7 @@ export default function OwnerSpecimenEditorTab({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveSpecimen}
-                  className="px-5 py-2.5 bg-brand-accent hover:bg-brand-text text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-accent hover:bg-brand-text text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer flex items-center gap-2 disabled:opacity-50"
                 >
                   <Check size={14} />
                   <span>
@@ -2517,7 +2517,7 @@ export default function OwnerSpecimenEditorTab({
               <button
                 type="button"
                 onClick={() => handleRequestCreateNew(artifacts[0])}
-                className="px-5 py-2.5 bg-brand-accent text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#050505] inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 bg-brand-accent text-white font-mono text-xs font-black uppercase border-2 border-brand-text shadow-[3px_3px_0px_#000000] inline-flex items-center gap-2 cursor-pointer"
               >
                 <Plus size={14} />
                 <span>Create First Specimen</span>

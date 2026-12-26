@@ -312,7 +312,7 @@ export default function ComingSoonIntroOverlay({
             }}
             onMouseEnter={() => soundManager.playHover(0.03)}
             aria-label="Close Coming Soon overlay"
-            className="absolute top-6 right-6 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-[#ff4500] text-[#050505] hover:text-white border border-[#ff4500]/30 shadow-[0_6px_20px_rgba(255,69,0,0.14)] flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-6 right-6 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-[#ff4500] text-[#000000] hover:text-white border border-[#ff4500]/30 shadow-[0_6px_20px_rgba(255,69,0,0.14)] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X size={18} />
           </motion.button>
@@ -393,7 +393,7 @@ export default function ComingSoonIntroOverlay({
                             },
                           }
                     }
-                    className="inline-block text-[#050505]"
+                    className="inline-block text-[#000000]"
                   >
                     {char}
                   </motion.span>
@@ -485,7 +485,7 @@ export default function ComingSoonIntroOverlay({
                       transition: { duration: 0.25, delay: 0.02, ease: [0.64, 0, 0.78, 0] },
                     }
               }
-              className="text-lg sm:text-2xl md:text-3xl font-bold uppercase tracking-[0.08em] text-[#050505]/85 max-w-2xl mx-auto text-balance mb-8 sm:mb-10"
+              className="text-lg sm:text-2xl md:text-3xl font-bold uppercase tracking-[0.08em] text-[#000000]/85 max-w-2xl mx-auto text-balance mb-8 sm:mb-10"
             >
               {releaseHeadline}
             </motion.p>
@@ -512,7 +512,7 @@ export default function ComingSoonIntroOverlay({
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
                 onClick={handleExplore}
                 onMouseEnter={() => soundManager.playHover(0.04)}
-                className="min-h-[46px] px-8 py-3 rounded-full bg-[#ff4500] hover:bg-[#050505] text-white text-sm font-bold uppercase tracking-wider shadow-[0_12px_32px_rgba(255,69,0,0.34)] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="min-h-[46px] px-8 py-3 rounded-full bg-[#ff4500] hover:bg-[#000000] text-white text-sm font-bold uppercase tracking-wider shadow-[0_12px_32px_rgba(255,69,0,0.34)] transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <span>View Collection</span>
                 <ArrowRight size={16} />
@@ -523,7 +523,7 @@ export default function ComingSoonIntroOverlay({
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
                 onClick={handleDismiss}
                 onMouseEnter={() => soundManager.playHover(0.03)}
-                className="min-h-[46px] px-7 py-3 rounded-full bg-white hover:bg-[#ff4500]/10 text-[#050505] border border-[#050505]/20 text-sm font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[46px] px-7 py-3 rounded-full bg-white hover:bg-[#ff4500]/10 text-[#000000] border border-[#000000]/20 text-sm font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Enter Site
               </motion.button>

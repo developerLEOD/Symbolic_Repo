@@ -296,7 +296,7 @@ function LayerGraphicItem({
           className={`relative select-none transition-all duration-300 ${
             item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : "bg-transparent border-0"
           } ${
-            item.shadow ? "shadow-[8px_8px_0px_#050505] hover:shadow-[12px_12px_0px_#050505]" : "shadow-none"
+            item.shadow ? "shadow-[8px_8px_0px_#000000] hover:shadow-[12px_12px_0px_#000000]" : "shadow-none"
           }`}
           style={{
             width: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
@@ -639,7 +639,7 @@ function SingleLayerRenderer({
               className="whitespace-pre-line font-mono pointer-events-auto cursor-default"
               style={{
                 fontSize: `${finalFontSize || (isMobile ? 36 : 64)}px`,
-                color: textObj.color || "#050505",
+                color: textObj.color || "#000000",
                 textAlign: textObj.textAlign || "center",
                 lineHeight: finalLineHeight,
                 letterSpacing: `${finalLetterSpacing}px`,
@@ -807,7 +807,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
         ref={heroStageRef}
         className={`relative w-full transition-all duration-300 ${
           config.showCanvasBoundingBox !== false 
-            ? "bg-brand-surface/75 border-b-2 border-brand-text shadow-[0_4px_0px_#050505]" 
+            ? "bg-brand-surface/75 border-b-2 border-brand-text shadow-[0_4px_0px_#000000]" 
             : "bg-transparent border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
@@ -856,11 +856,11 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 soundManager.playClick(0.1);
                 onOpenOwnerManager();
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text shadow-[2px_2px_0px_#ff4500] text-[9.5px] font-mono font-black uppercase tracking-wider transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-surface-elevated hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[2px_2px_0px_var(--color-accent-ink)] text-[11px] font-sans font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer"
               title="Open Hero Studio Controller"
             >
-              <Compass size={12} className="text-brand-accent animate-spin-slow" />
-              <span>CUSTOMIZE HERO // STUDIO</span>
+              <Compass size={13} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
+              <span>Customize Hero</span>
             </button>
           </div>
         )}
@@ -908,7 +908,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
 
           return (
             <div 
-              className="absolute z-40 flex flex-col sm:flex-row items-center gap-3 sm:gap-4 pointer-events-auto select-none"
+              className="absolute z-40 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 max-w-[calc(100%-2rem)] pointer-events-auto select-none"
               style={{
                 left: `${btnX}%`,
                 top: `${btnY}%`,
@@ -920,17 +920,16 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 {showActionTooltips && (
                   <motion.div
                     role="tooltip"
-                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 26 }}
-                    className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface text-brand-text border-2 border-brand-text shadow-[4px_4px_0px_#050505] px-3 py-2.5 text-left pointer-events-auto"
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface-elevated text-brand-text border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] px-3.5 py-3 text-left pointer-events-auto"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1 border-b border-brand-text/20 pb-1">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-black uppercase tracking-widest text-brand-accent">
-                        <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
-                        WHO WE ARE
-                      </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-sans text-xs leading-snug text-brand-text/85">
+                        Explore the studio&apos;s mission, identity, and the meaning behind our mark.
+                      </p>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -938,17 +937,14 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                           setShowActionTooltips(false);
                         }}
                         aria-label="Dismiss tooltip"
-                        className="text-brand-text/50 hover:text-brand-text transition-colors cursor-pointer p-0.5"
+                        className="text-brand-text/60 hover:text-brand-text transition-colors cursor-pointer p-0.5 shrink-0"
                       >
-                        <X size={11} />
+                        <X size={12} aria-hidden="true" />
                       </button>
                     </div>
-                    <p className="font-mono text-[10px] sm:text-[11px] font-bold leading-snug text-brand-text/90">
-                      Touch to explore the studio&apos;s mission, identity, and the meaning behind our mark.
-                    </p>
                     <span
                       aria-hidden="true"
-                      className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 sm:left-auto sm:right-14 sm:translate-x-0 w-3 h-3 bg-brand-surface border-r-2 border-b-2 border-brand-text rotate-45"
+                      className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 sm:left-auto sm:right-14 sm:translate-x-0 w-3 h-3 bg-brand-surface-elevated border-r-2 border-b-2 border-brand-text rotate-45"
                     />
                   </motion.div>
                 )}
@@ -956,8 +952,8 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
 
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.98 }}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.99 }}
                 onClick={() => {
                   soundManager.playClick(0.14);
                   setShowActionTooltips(false);
@@ -967,10 +963,10 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                     navigate(config.heroButtons?.button1Link || "/about");
                   }
                 }}
-                className="px-6 sm:px-8 py-3 bg-brand-accent hover:bg-brand-text text-white font-mono text-xs sm:text-sm font-black uppercase tracking-wider border-2 border-brand-text shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
+                className="px-6 sm:px-8 py-3 bg-brand-accent-ink hover:bg-brand-text text-white font-sans text-xs sm:text-[13px] font-bold uppercase tracking-[0.1em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[4px_4px_0px_var(--color-ink)] transition-[background-color,box-shadow,transform] flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
               >
                 <span>{config.heroButtons?.button1Label || "ABOUT THE MARK"}</span>
-                <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                <ArrowRight size={15} aria-hidden="true" className="group-hover:translate-x-0.5 transition-transform" />
               </motion.button>
             </div>
 
@@ -979,21 +975,20 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 {showActionTooltips && (
                   <motion.div
                     role="tooltip"
-                    initial={{ opacity: 0, y: isMobile ? -8 : 8, scale: 0.95 }}
+                    initial={{ opacity: 0, y: isMobile ? -8 : 8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: isMobile ? -6 : 6, scale: 0.96 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 26, delay: 0.08 }}
-                    className="absolute top-full mt-3 left-1/2 -translate-x-1/2 sm:top-auto sm:mt-0 sm:bottom-full sm:mb-3 sm:left-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface text-brand-text border-2 border-brand-text shadow-[4px_4px_0px_#050505] px-3 py-2.5 text-left pointer-events-auto"
+                    exit={{ opacity: 0, y: isMobile ? -6 : 6, scale: 0.97 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
+                    className="absolute top-full mt-3 left-1/2 -translate-x-1/2 sm:top-auto sm:mt-0 sm:bottom-full sm:mb-3 sm:left-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface-elevated text-brand-text border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] px-3.5 py-3 text-left pointer-events-auto"
                   >
                     <span
                       aria-hidden="true"
-                      className="absolute -top-[7px] left-1/2 -translate-x-1/2 sm:top-auto sm:-bottom-[7px] sm:left-12 sm:translate-x-0 w-3 h-3 bg-brand-surface border-l-2 border-t-2 sm:border-l-0 sm:border-t-0 sm:border-r-2 sm:border-b-2 border-brand-text rotate-45"
+                      className="absolute -top-[7px] left-1/2 -translate-x-1/2 sm:top-auto sm:-bottom-[7px] sm:left-12 sm:translate-x-0 w-3 h-3 bg-brand-surface-elevated border-l-2 border-t-2 sm:border-l-0 sm:border-t-0 sm:border-r-2 sm:border-b-2 border-brand-text rotate-45"
                     />
-                    <div className="flex items-center justify-between gap-2 mb-1 border-b border-brand-text/20 pb-1">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-black uppercase tracking-widest text-brand-accent">
-                        <span className="w-1.5 h-1.5 bg-brand-accent inline-block" />
-                        WHAT WE STAND FOR
-                      </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-sans text-xs leading-snug text-brand-text/85">
+                        Read our doctrine: conviction garments built for identity, never corporate logos.
+                      </p>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1001,22 +996,19 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                           setShowActionTooltips(false);
                         }}
                         aria-label="Dismiss tooltip"
-                        className="text-brand-text/50 hover:text-brand-text transition-colors cursor-pointer p-0.5"
+                        className="text-brand-text/60 hover:text-brand-text transition-colors cursor-pointer p-0.5 shrink-0"
                       >
-                        <X size={11} />
+                        <X size={12} aria-hidden="true" />
                       </button>
                     </div>
-                    <p className="font-mono text-[10px] sm:text-[11px] font-bold leading-snug text-brand-text/90">
-                      Touch to read our doctrine—conviction garments built for identity, never corporate logos.
-                    </p>
                   </motion.div>
                 )}
               </AnimatePresence>
 
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.98 }}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.99 }}
                 onClick={() => {
                   soundManager.playClick(0.12);
                   setShowActionTooltips(false);
@@ -1026,9 +1018,9 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                     navigate(config.heroButtons?.button2Link || "/manifesto");
                   }
                 }}
-                className="px-6 sm:px-8 py-3 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg font-mono text-xs sm:text-sm font-black uppercase tracking-wider border-2 border-brand-text shadow-[4px_4px_0px_#050505] hover:shadow-[6px_6px_0px_#050505] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
+                className="px-6 sm:px-8 py-3 bg-brand-surface-elevated text-brand-text hover:bg-brand-text hover:text-brand-bg font-sans text-xs sm:text-[13px] font-bold uppercase tracking-[0.1em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[4px_4px_0px_var(--color-ink)] transition-[background-color,color,box-shadow,transform] flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
               >
-                <BookOpen size={16} className="text-brand-accent group-hover:text-brand-bg transition-colors" />
+                <BookOpen size={15} aria-hidden="true" className="text-brand-accent-ink group-hover:text-brand-bg transition-colors" />
                 <span>{config.heroButtons?.button2Label || "MANIFESTO"}</span>
               </motion.button>
             </div>
@@ -1037,13 +1029,13 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       })()}
 
         {/* Scroll Indicator */}
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 z-20 pointer-events-none opacity-60">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center z-20 pointer-events-none opacity-65">
           <motion.div
-            animate={{ y: [0, 6, 0] }}
-            transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
-            className="text-brand-text/50"
+            animate={{ y: [0, 5, 0] }}
+            transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+            className="text-brand-text/60"
           >
-            <ChevronDown size={18} />
+            <ChevronDown size={18} aria-hidden="true" />
           </motion.div>
         </div>
       </div>

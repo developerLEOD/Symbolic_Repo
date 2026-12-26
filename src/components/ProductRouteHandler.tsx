@@ -161,7 +161,7 @@ export default function ProductRouteHandler({
         <div className="h-4 sm:h-8 w-full shrink-0" />
 
         <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center my-auto">
-          <div className="relative w-32 h-32 sm:w-40 sm:h-40 mb-5 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#050505]">
+          <div className="relative w-32 h-32 sm:w-40 sm:h-40 mb-5 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#000000]">
             <img 
               src="/Logo_NoName.webp" 
               alt="SYMBOLIC" 
@@ -186,7 +186,7 @@ export default function ProductRouteHandler({
         </div>
 
         <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center pb-2 sm:pb-4 shrink-0">
-          <div className="w-56 sm:w-64 h-2 bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[3px_3px_0px_#050505] mb-3">
+          <div className="w-56 sm:w-64 h-2 bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[3px_3px_0px_#000000] mb-3">
             <div className="h-full bg-brand-accent animate-[pulse_1.2s_ease-in-out_infinite]" />
           </div>
 
@@ -206,7 +206,7 @@ export default function ProductRouteHandler({
   if (error || (!artifact && !product)) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center font-mono space-y-4">
-        <div className="text-sm font-black uppercase tracking-widest text-brand-accent border-2 border-brand-text p-3 bg-brand-surface shadow-[4px_4px_0px_#050505]">
+        <div className="text-sm font-black uppercase tracking-widest text-brand-accent border-2 border-brand-text p-3 bg-brand-surface shadow-[4px_4px_0px_#000000]">
           ARTIFACT NOT LOCATED IN ARCHIVE
         </div>
         <p className="text-xs text-brand-text/70 max-w-md uppercase">
@@ -215,7 +215,7 @@ export default function ProductRouteHandler({
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="px-4 py-2 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black text-xs uppercase border-2 border-brand-text shadow-[2px_2px_0px_#050505] cursor-pointer"
+          className="px-4 py-2 bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white font-black text-xs uppercase border-2 border-brand-text shadow-[2px_2px_0px_#000000] cursor-pointer"
         >
           RETURN TO ARCHIVE
         </button>

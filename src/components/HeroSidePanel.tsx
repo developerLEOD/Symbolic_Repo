@@ -492,7 +492,7 @@ export default function HeroSidePanel({
           x: effectiveIsOpen ? 6 : 0,
           opacity: 1,
         }}
-        className={`flex items-center gap-2 py-4 px-2.5 bg-brand-surface border-y-2 border-l-2 border-brand-text text-brand-text shadow-[-4px_4px_0px_#050505] cursor-pointer transition-colors group ${
+        className={`flex items-center gap-2 py-4 px-2.5 bg-brand-surface border-y-2 border-l-2 border-brand-text text-brand-text shadow-[-4px_4px_0px_#000000] cursor-pointer transition-colors group ${
           effectiveIsOpen ? "bg-brand-text text-brand-bg border-brand-accent" : "hover:bg-brand-text hover:text-brand-bg"
         }`}
         style={{
@@ -525,7 +525,7 @@ export default function HeroSidePanel({
               damping: 28,
               mass: 0.8,
             }}
-            className="w-[calc(100vw-1.25rem)] sm:w-[390px] max-w-[390px] max-h-[92vh] sm:max-h-[88vh] bg-brand-surface/98 backdrop-blur-md border-2 border-brand-text shadow-[-4px_4px_0px_#050505] flex flex-col font-mono text-brand-text overflow-hidden rounded-l-md"
+            className="w-[calc(100vw-1.25rem)] sm:w-[390px] max-w-[390px] max-h-[92vh] sm:max-h-[88vh] bg-brand-surface/98 backdrop-blur-md border-2 border-brand-text shadow-[-4px_4px_0px_#000000] flex flex-col font-mono text-brand-text overflow-hidden rounded-l-md"
           >
             {/* Panel Header & Control Bar */}
             <div className="p-3.5 bg-brand-bg border-b-2 border-brand-text flex items-center justify-between gap-2 shrink-0">
@@ -577,7 +577,7 @@ export default function HeroSidePanel({
               <div className="space-y-1.5 pb-2 border-b border-brand-text/15">
                 <div className="flex items-center justify-between text-[8px] font-mono text-brand-text/60 uppercase">
                   <span>METADATA STORAGE:</span>
-                  <span className="text-emerald-600 font-bold">hero-config.json [ZERO DB USAGE]</span>
+                  <span className="text-[#FF4500] font-bold">hero-config.json [ZERO DB USAGE]</span>
                 </div>
 
                 {/* Step-by-Step Layer Summoning Button */}
@@ -585,7 +585,7 @@ export default function HeroSidePanel({
                   type="button"
                   onClick={handleSummonStepByStep}
                   disabled={isSaving}
-                  className="w-full py-2 px-2 bg-brand-accent hover:bg-black text-white border-2 border-brand-text text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all"
+                  className="w-full py-2 px-2 bg-brand-accent hover:bg-black text-white border-2 border-brand-text text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all"
                   title="Reads layers sequentially step-by-step: 1. Backdrop -> 2. Background -> 3. Avatar -> 4. Foreground"
                 >
                   <Sparkles size={13} className="text-white animate-pulse" />
@@ -597,10 +597,10 @@ export default function HeroSidePanel({
                   type="button"
                   onClick={handleSummonGraphics}
                   disabled={isSaving}
-                  className="w-full py-1.5 px-2 bg-amber-500 hover:bg-black text-black hover:text-white border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all"
+                  className="w-full py-1.5 px-2 bg-black hover:bg-[#FF4500] text-white border-2 border-black text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all"
                   title="Render all local repo graphics into Studio Hero canvas in one batch"
                 >
-                  <Sparkles size={12} className="text-black group-hover:text-white" />
+                  <Sparkles size={12} className="text-white" />
                   <span>QUICK SUMMON ALL GRAPHICS</span>
                 </button>
 
@@ -615,7 +615,7 @@ export default function HeroSidePanel({
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving}
-                    className="py-2 px-1.5 bg-brand-accent text-white hover:bg-black border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
+                    className="py-2 px-1.5 bg-brand-accent text-white hover:bg-black border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
                     title="Persist hero coordinates and animations into hero-config.json"
                   >
                     {saveSuccess ? <Check size={11} /> : <Zap size={11} />}
@@ -628,7 +628,7 @@ export default function HeroSidePanel({
                       soundManager.playClick(0.1);
                       downloadHeroConfigJson(config);
                     }}
-                    className="py-2 px-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
+                    className="py-2 px-1.5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
                     title="Export and download hero-config.json"
                   >
                     <Download size={11} />
@@ -638,10 +638,10 @@ export default function HeroSidePanel({
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="py-2 px-1.5 bg-brand-surface hover:bg-brand-accent hover:text-white border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
+                    className="py-2 px-1.5 bg-brand-surface hover:bg-brand-accent hover:text-white border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
                     title="Copy hero configuration JSON directly to clipboard"
                   >
-                    {isCopiedJson ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                    {isCopiedJson ? <Check size={11} className="text-[#FF4500]" /> : <Copy size={11} />}
                     <span>{isCopiedJson ? "COPIED!" : "COPY JSON"}</span>
                   </button>
 
@@ -649,7 +649,7 @@ export default function HeroSidePanel({
                     type="button"
                     onClick={handleReset}
                     disabled={isSaving}
-                    className="py-2 px-1.5 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
+                    className="py-2 px-1.5 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw size={10} />
                     <span>RESET</span>
@@ -658,7 +658,7 @@ export default function HeroSidePanel({
               </div>
 
               {/* Target Device Mode Switcher (PC vs Mobile Phone) */}
-              <div className="space-y-1.5 p-2 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+              <div className="space-y-1.5 p-2 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                 <div className="flex items-center justify-between text-[8.5px] font-black uppercase tracking-wider">
                   <span className="flex items-center gap-1.5">
                     <Sliders size={12} className="text-brand-accent" />
@@ -683,7 +683,7 @@ export default function HeroSidePanel({
                     className={`py-1.5 px-2 flex items-center justify-center gap-1.5 border-2 border-brand-text text-[8px] font-black uppercase transition-all cursor-pointer ${
                       deviceEditMode === "desktop"
                         ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#ff4500] -translate-y-0.5"
-                        : "bg-brand-surface hover:bg-brand-bg text-brand-text shadow-[1px_1px_0px_#050505]"
+                        : "bg-brand-surface hover:bg-brand-bg text-brand-text shadow-[1px_1px_0px_#000000]"
                     }`}
                   >
                     <Monitor size={12} />
@@ -699,7 +699,7 @@ export default function HeroSidePanel({
                     className={`py-1.5 px-2 flex items-center justify-center gap-1.5 border-2 border-brand-text text-[8px] font-black uppercase transition-all cursor-pointer ${
                       deviceEditMode === "mobile"
                         ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#ff4500] -translate-y-0.5"
-                        : "bg-brand-surface hover:bg-brand-bg text-brand-text shadow-[1px_1px_0px_#050505]"
+                        : "bg-brand-surface hover:bg-brand-bg text-brand-text shadow-[1px_1px_0px_#000000]"
                     }`}
                   >
                     <Smartphone size={12} />
@@ -717,49 +717,141 @@ export default function HeroSidePanel({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   {(["backdrop", "bg", "mid", "fg"] as const).map((layerId) => {
                     const isSelected = activeLayerId === layerId;
                     const layer = layerId === "backdrop" ? config.backdrop : (layerId === "bg" ? config.bgLayer : layerId === "fg" ? config.fgLayer : config.midLayer);
+                    const isOn = Boolean(layer?.isEnabled);
                     const label = layerId === "backdrop" ? "BACKDROP" : (layerId === "bg" ? "BACKGROUND" : layerId === "mid" ? "AVATAR" : "FOREGROUND");
                     const zText = layerId === "backdrop" ? "Z-0" : (layerId === "bg" ? "Z-10" : layerId === "mid" ? "Z-20" : "Z-30");
+                    const itemCount = layerId === "backdrop" ? (config.backdrop?.imageUrl ? 1 : 0) : ((layer as HeroLayerConfig)?.graphicObjects?.length || 0);
+
+                    const handleToggleLayer = (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      soundManager.playToggle(0.1);
+                      if (layerId === "backdrop") {
+                        updateTopProp("backdrop", { ...(config.backdrop || DEFAULT_BACKDROP), isEnabled: !isOn });
+                      } else {
+                        const layerKey = layerId === "bg" ? "bgLayer" : layerId === "fg" ? "fgLayer" : "midLayer";
+                        onUpdateConfig((prev: CustomHeroConfig) => {
+                          const base = layerId === "bg" ? (prev.bgLayer || DEFAULT_BG_LAYER) : layerId === "fg" ? (prev.fgLayer || DEFAULT_FG_LAYER) : (prev.midLayer || DEFAULT_MID_LAYER);
+                          const updated = { ...base, isEnabled: !isOn };
+                          return {
+                            ...prev,
+                            [layerKey]: updated,
+                            ...(layerId === "mid" ? { isEnabled: !isOn ? true : prev.isEnabled } : {}),
+                          };
+                        });
+                      }
+                    };
 
                     return (
-                    <button
+                      <div
                         key={layerId}
-                        type="button"
-                        onClick={() => {
-                          soundManager.playClick(0.08);
-                          setActiveLayerId(layerId);
-                          updateTopProp("activeEditingLayer", layerId);
-                          onActiveObjectChange("graphic"); // Default to graphic on layer change
-                        }}
-                        className={`p-2 border-2 border-brand-text flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
+                        className={`border-2 border-black flex flex-col justify-between transition-all ${
                           isSelected
-                            ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#ff4500] -translate-y-0.5"
-                            : "bg-brand-bg hover:bg-brand-surface text-brand-text shadow-[1px_1px_0px_#050505]"
+                            ? "bg-black text-white shadow-[2px_2px_0px_#ff4500] -translate-y-0.5"
+                            : "bg-white hover:bg-black/5 text-black shadow-[1px_1px_0px_#000000]"
                         }`}
                       >
-                        <span className="text-[8.5px] font-black leading-tight">{label}</span>
-                        <span className="text-[7.5px] opacity-70">({zText})</span>
-                        <span className="text-[7px] font-black uppercase mt-0.5 opacity-80">
-                          {layerId === "backdrop" ? (config.backdrop?.imageUrl ? 1 : 0) : ((layer as HeroLayerConfig)?.graphicObjects?.length || 0)} ITEMS
-                        </span>
-                        <span className={`text-[7px] font-black uppercase tracking-wider mt-1 px-1 py-0.2 border ${
-                          layer?.isEnabled ? "bg-brand-accent text-white border-brand-accent" : "bg-transparent text-brand-text/50 border-brand-text/30"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.08);
+                            setActiveLayerId(layerId);
+                            updateTopProp("activeEditingLayer", layerId);
+                            onActiveObjectChange("graphic");
+                          }}
+                          className="w-full p-2 flex flex-col items-center justify-center text-center cursor-pointer"
+                        >
+                          <span className="text-[8.5px] font-black leading-tight">{label}</span>
+                          <span className="text-[7.5px] opacity-75">({zText}) &middot; {itemCount} ITEMS</span>
+                        </button>
+
+                        <div className={`px-2 py-1 border-t flex items-center justify-between gap-1.5 ${
+                          isSelected ? "border-white/25" : "border-black/20"
                         }`}>
-                          {layer?.isEnabled ? "ON" : "OFF"}
-                        </span>
-                      </button>
+                          <span className="text-[7px] font-black uppercase tracking-wider">
+                            {isOn ? "ON" : "OFF"}
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isOn}
+                            aria-label={`Toggle ${label} layer`}
+                            onClick={handleToggleLayer}
+                            className={`relative w-8 h-4 border transition-colors cursor-pointer shrink-0 ${
+                              isOn
+                                ? "bg-[#ff4500] border-[#ff4500]"
+                                : isSelected
+                                  ? "bg-black border-white"
+                                  : "bg-white border-black"
+                            }`}
+                          >
+                            <span
+                              className={`block w-2.5 h-2.5 transition-transform ${
+                                isOn
+                                  ? "translate-x-[17px] bg-white"
+                                  : isSelected
+                                    ? "translate-x-[2px] bg-white"
+                                    : "translate-x-[2px] bg-black"
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
+
+                {/* Hero Action Buttons Layer Toggle (Z-40) */}
+                {(() => {
+                  const buttonsOn = config.heroButtons?.showButtons !== false;
+                  return (
+                    <div className="border-2 border-black bg-white text-black shadow-[1px_1px_0px_#000000] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[8.5px] font-black uppercase tracking-wider">
+                        HERO BUTTONS (Z-40)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[7px] font-black uppercase tracking-wider">
+                          {buttonsOn ? "ON" : "OFF"}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={buttonsOn}
+                          aria-label="Toggle Hero Buttons layer"
+                          onClick={() => {
+                            soundManager.playToggle(0.1);
+                            updateTopProp("heroButtons", {
+                              ...(config.heroButtons || DEFAULT_HERO_BUTTONS),
+                              showButtons: !buttonsOn,
+                            });
+                          }}
+                          className={`relative w-8 h-4 border transition-colors cursor-pointer shrink-0 ${
+                            buttonsOn
+                              ? "bg-[#ff4500] border-[#ff4500]"
+                              : "bg-white border-black"
+                          }`}
+                        >
+                          <span
+                            className={`block w-2.5 h-2.5 transition-transform ${
+                              buttonsOn
+                                ? "translate-x-[17px] bg-white"
+                                : "translate-x-[2px] bg-black"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <button
                   type="button"
                   onClick={() => handleSummonSingleLayer(activeLayerId)}
                   disabled={isSaving}
-                  className="w-full py-1.5 px-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[1px_1px_0px_#050505] cursor-pointer disabled:opacity-50 transition-all"
+                  className="w-full py-1.5 px-2 bg-brand-bg hover:bg-brand-text hover:text-brand-bg border border-brand-text text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[1px_1px_0px_#000000] cursor-pointer disabled:opacity-50 transition-all"
                   title={`Summon graphics specifically for ${activeLayerId.toUpperCase()} layer step-by-step`}
                 >
                   <Sparkles size={11} className="text-brand-accent animate-pulse" />
@@ -769,7 +861,7 @@ export default function HeroSidePanel({
 
               {/* Backdrop Layer Editor (Specific Controls) */}
               {activeLayerId === "backdrop" && (
-                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   <div className="flex items-center justify-between border-b border-brand-text/15 pb-1.5">
                     <div className="flex items-center gap-1.5">
                       <ImageIcon size={13} className="text-brand-accent" />
@@ -824,7 +916,7 @@ export default function HeroSidePanel({
 
               {/* Slideshow & Bottom Stick Controller - ONLY for Avatar Layer */}
               {activeLayerId === "mid" && (
-                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   {/* Sticky Bottom Anchor Mode */}
                   <div className="flex items-center justify-between border-b border-brand-text/15 pb-2">
                     <div className="space-y-0.5">
@@ -846,7 +938,7 @@ export default function HeroSidePanel({
                         updateActiveObjectProps({ stickToBottom: !curStick });
                       }}
                       className={`px-2 py-1 border border-brand-text text-[8px] font-black uppercase tracking-wider cursor-pointer transition-all ${
-                        getActiveObjectValue("stickToBottom", false) ? "bg-brand-accent text-white shadow-[1px_1px_0px_#050505]" : "bg-brand-bg text-brand-text/50"
+                        getActiveObjectValue("stickToBottom", false) ? "bg-brand-accent text-white shadow-[1px_1px_0px_#000000]" : "bg-brand-bg text-brand-text/50"
                       }`}
                     >
                       {getActiveObjectValue("stickToBottom", false) ? "STICK TO BOTTOM [ON]" : "FREE FLOAT [OFF]"}
@@ -934,7 +1026,7 @@ export default function HeroSidePanel({
 
               {/* Object Selector (Graphics & Texts) - HIDDEN for Backdrop */}
               {activeLayerId !== "backdrop" && (
-                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-2">
+                <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-2">
                 <div className="flex items-center justify-between text-[10px] font-black uppercase">
                   <span>OBJECT SELECTOR:</span>
                   <div className="flex items-center gap-1.5">
@@ -974,7 +1066,7 @@ export default function HeroSidePanel({
                           posX: 50,
                           posY: 50,
                           fontSize: 64,
-                          color: "#050505",
+                          color: "#000000",
                           rotation: 0,
                           opacity: 1,
                           transitionDirection: "fade",
@@ -1031,7 +1123,7 @@ export default function HeroSidePanel({
                           if (activeObjectId === g.id) onActiveObjectChange("graphic");
                           soundManager.playClick(0.1);
                         }}
-                        className="absolute -top-1.5 -right-1.5 bg-red-600 text-white border border-black rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        className="absolute -top-1.5 -right-1.5 bg-[#ff4500] text-white border border-black p-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 cursor-pointer"
                         title="Delete Graphic"
                       >
                         <Trash2 size={8} />
@@ -1059,7 +1151,7 @@ export default function HeroSidePanel({
                           if (activeObjectId === t.id) onActiveObjectChange("graphic");
                           soundManager.playClick(0.1);
                         }}
-                        className="absolute -top-1.5 -right-1.5 bg-red-600 text-white border border-black rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        className="absolute -top-1.5 -right-1.5 bg-[#ff4500] text-white border border-black p-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 cursor-pointer"
                         title="Delete Text"
                       >
                         <Trash2 size={8} />
@@ -1072,7 +1164,7 @@ export default function HeroSidePanel({
 
               {/* Graphic Asset Editor (Only if graphic selected) */}
               {isGraphicSelected && (
-                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   <div className="flex items-center justify-between border-b border-brand-text/15 pb-1.5">
                     <div className="flex items-center gap-1.5">
                       <ImageIcon size={13} className="text-brand-accent" />
@@ -1099,7 +1191,7 @@ export default function HeroSidePanel({
                           onActiveObjectChange("graphic");
                           soundManager.playClick(0.1);
                         }}
-                        className="px-2 py-0.5 bg-red-600 text-white border border-brand-text text-[8px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1 hover:bg-black"
+                        className="px-2 py-0.5 bg-[#ff4500] text-white border border-black text-[8px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1 hover:bg-black"
                       >
                         <Trash2 size={9} />
                         <span>REMOVE</span>
@@ -1108,7 +1200,7 @@ export default function HeroSidePanel({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505] shrink-0 overflow-hidden flex items-center justify-center p-1">
+                    <div className="w-14 h-14 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000] shrink-0 overflow-hidden flex items-center justify-center p-1">
                       {currentGraphicEntity?.avatarUrl ? (
                         <img 
                           src={currentGraphicEntity.avatarUrl} 
@@ -1283,7 +1375,7 @@ export default function HeroSidePanel({
 
               {/* Text Editor (Only if text selected) */}
               {!isGraphicSelected && selectedTextObject && (
-                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   <div className="flex items-center gap-1.5 border-b border-brand-text/15 pb-1.5">
                     <Type size={13} className="text-brand-accent" />
                     <span className="text-[9.5px] font-black uppercase">
@@ -1303,13 +1395,13 @@ export default function HeroSidePanel({
                       <div className="flex items-center gap-2">
                         <input 
                           type="color" 
-                          value={selectedTextObject.color || "#050505"} 
+                          value={selectedTextObject.color || "#000000"} 
                           onChange={(e) => updateActiveObjectProps({ color: e.target.value })} 
                           className="w-10 h-8 bg-transparent border-0 p-0 cursor-pointer shrink-0"
                         />
                         <input 
                           type="text" 
-                          value={selectedTextObject.color || "#050505"} 
+                          value={selectedTextObject.color || "#000000"} 
                           onChange={(e) => updateActiveObjectProps({ color: e.target.value })} 
                           className="w-full bg-brand-surface border border-brand-text px-2 py-1 text-[8px] font-mono"
                         />
@@ -1321,7 +1413,7 @@ export default function HeroSidePanel({
 
               {/* Text Formatting (Only if text selected) */}
               {!isGraphicSelected && selectedTextObject && (
-                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   <div className="flex items-center gap-1.5 border-b border-brand-text/15 pb-1.5">
                     <Sliders size={13} className="text-brand-accent" />
                     <span className="text-[9.5px] font-black uppercase">
@@ -1441,7 +1533,7 @@ export default function HeroSidePanel({
                         onActiveObjectChange("graphic");
                         soundManager.playClick(0.12);
                       }}
-                      className="w-full py-2 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2"
+                      className="w-full py-2 bg-white hover:bg-[#ff4500] text-[#ff4500] hover:text-white border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2"
                     >
                       <Trash2 size={12} />
                       <span>DELETE TEXT OBJECT</span>
@@ -1478,7 +1570,7 @@ export default function HeroSidePanel({
                 const currentTarget: DeviceTarget = getActiveObjectValue("deviceTarget", "both") || "both";
 
                 return (
-                  <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                  <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                     <div className="flex items-center justify-between border-b border-brand-text/15 pb-1">
                       <div className="flex items-center gap-1.5">
                         <Sliders size={13} className="text-brand-accent" />
@@ -1684,7 +1776,7 @@ export default function HeroSidePanel({
                                   ...(defaultStick !== undefined ? { mobileStickToBottom: defaultStick } : {}),
                                 });
                               }}
-                              className="w-full py-1.5 px-2 bg-brand-accent text-white hover:bg-black border border-brand-text text-[7.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[1px_1px_0px_#050505] cursor-pointer"
+                              className="w-full py-1.5 px-2 bg-brand-accent text-white hover:bg-black border border-brand-text text-[7.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[1px_1px_0px_#000000] cursor-pointer"
                             >
                               <Smartphone size={10} />
                               <span>+ ACTIVATE CUSTOM MOBILE TRANSFORMS</span>
@@ -1724,7 +1816,7 @@ export default function HeroSidePanel({
                                     soundManager.playClick(0.08);
                                     updateActiveObjectProps({ mobileEnabled: false });
                                   }}
-                                  className="px-1.5 py-0.5 bg-red-100 hover:bg-red-600 hover:text-white border border-brand-text text-[6.5px] font-black uppercase cursor-pointer"
+                                  className="px-1.5 py-0.5 bg-white hover:bg-[#ff4500] hover:text-white border border-black text-[6.5px] font-black uppercase cursor-pointer"
                                 >
                                   DISABLE
                                 </button>
@@ -1822,7 +1914,7 @@ export default function HeroSidePanel({
                         <button
                           type="button"
                           onClick={() => handleNudge(0, -1)}
-                          className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
+                          className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
                         >
                           ▲
                         </button>
@@ -1830,7 +1922,7 @@ export default function HeroSidePanel({
                           <button
                             type="button"
                             onClick={() => handleNudge(-1, 0)}
-                            className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
+                            className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
                           >
                             ◀
                           </button>
@@ -1840,7 +1932,7 @@ export default function HeroSidePanel({
                           <button
                             type="button"
                             onClick={() => handleNudge(1, 0)}
-                            className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
+                            className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
                           >
                             ▶
                           </button>
@@ -1848,7 +1940,7 @@ export default function HeroSidePanel({
                         <button
                           type="button"
                           onClick={() => handleNudge(0, 1)}
-                          className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
+                          className="w-10 h-7 bg-brand-surface hover:bg-brand-text hover:text-brand-bg border border-brand-text font-black text-[10px] shadow-[1.5px_1.5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 flex items-center justify-center cursor-pointer"
                         >
                           ▼
                         </button>
@@ -2020,7 +2112,7 @@ export default function HeroSidePanel({
               })()}
 
               {/* Hero Action Buttons Controller Section */}
-              <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+              <div className="p-3 bg-brand-surface border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                 <div className="flex items-center justify-between border-b border-brand-text/15 pb-1.5">
                   <div className="flex items-center gap-1.5">
                     <Zap size={13} className="text-brand-accent" />
@@ -2122,7 +2214,7 @@ export default function HeroSidePanel({
               </div>
 
               {/* Layer-Specific Global Toggles (Box, Coordinates, etc) */}
-              <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-2">
+              <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-2">
                 <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/75 block border-b border-brand-text/15 pb-1">
                   GLOBAL STAGE CONTROLS:
                 </span>
@@ -2188,7 +2280,7 @@ export default function HeroSidePanel({
 
               {/* Bounding/Frame settings & Stick to Bottom for Graphic or Text */}
               {(isGraphicSelected || selectedTextObject) && (
-                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] space-y-3">
+                <div className="p-3 bg-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] space-y-3">
                   <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/75 block border-b border-brand-text/15 pb-1">
                     STICK TO BOTTOM &amp; FRAME STYLING:
                   </span>
@@ -2222,7 +2314,7 @@ export default function HeroSidePanel({
                         (isMobileMode && getActiveObjectValue("mobileEnabled", false) 
                           ? getActiveObjectValue("mobileStickToBottom", getActiveObjectValue("stickToBottom", false)) 
                           : getActiveObjectValue("stickToBottom", false)) 
-                          ? "bg-brand-accent text-white shadow-[1px_1px_0px_#050505]" 
+                          ? "bg-brand-accent text-white shadow-[1px_1px_0px_#000000]" 
                           : "bg-brand-bg text-brand-text/50"
                       }`}
                     >

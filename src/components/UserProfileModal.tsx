@@ -391,30 +391,33 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
         }}
       >
         <motion.div 
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-modal-title"
           initial={{ opacity: 0, scale: 0.96, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 15 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-2xl bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#050505] sm:shadow-[8px_8px_0px_#050505] p-3.5 sm:p-7 max-h-[82dvh] sm:max-h-[min(88dvh,820px)] flex flex-col overflow-hidden"
+          className="relative w-full max-w-2xl bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] p-3.5 sm:p-7 max-h-[82dvh] sm:max-h-[min(88dvh,820px)] flex flex-col overflow-hidden"
         >
           {/* Header Bar */}
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-brand-text pb-3 mb-3 sm:pb-4 sm:mb-5">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 bg-brand-text text-brand-bg flex items-center justify-center font-mono font-black text-sm sm:text-base border-2 border-brand-text shadow-[2px_2px_0px_#050505]">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 bg-brand-text text-brand-bg flex items-center justify-center font-mono font-black text-sm sm:text-base border-2 border-brand-text shadow-[2px_2px_0px_#000000]">
                 {initialLetter}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <h3 className="font-mono text-xs sm:text-sm font-black uppercase text-brand-text truncate">
+                  <h3 id="profile-modal-title" className="font-mono text-xs sm:text-sm font-black uppercase text-brand-text truncate">
                     {userProfile?.displayName || user.displayName || "SYMBOLIC MEMBER"}
                   </h3>
                   <span className={`font-mono text-[8px] sm:text-[9px] font-black uppercase px-1.5 sm:px-2 py-0.5 border border-brand-text whitespace-nowrap ${
-                    userProfile?.role === "admin" ? "bg-amber-500 text-black font-black" : "bg-brand-accent text-white"
+                    userProfile?.role === "admin" ? "bg-[#ff4500] text-black font-black" : "bg-brand-accent-ink text-white"
                   }`}>
                     {userProfile?.role === "admin" ? "OWNER" : "MEMBER"}
                   </span>
                 </div>
-                <p className="font-mono text-[10px] sm:text-xs text-brand-text/60 truncate">{user.email || "VERIFIED STATION"}</p>
+                <p className="font-mono text-[10px] sm:text-xs text-brand-text/75 truncate">{user.email || "VERIFIED STATION"}</p>
               </div>
             </div>
             
@@ -422,7 +425,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="flex items-center gap-1 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                className="flex items-center gap-1 font-mono text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-surface border-2 border-brand-text text-brand-text hover:bg-[#ff4500] hover:text-white transition-colors cursor-pointer"
                 title="Sign out of account"
               >
                 <LogOut size={11} />
@@ -434,7 +437,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                   soundManager.playClick(0.1);
                   onClose();
                 }}
-                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#050505] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer font-mono text-[10px] font-black uppercase select-none group"
+                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer font-mono text-[10px] font-black uppercase select-none group"
                 title="Close Profile (Esc)"
                 aria-label="Close"
               >
@@ -450,7 +453,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
               onClick={() => setActiveTab("orders")}
               className={`py-2 sm:py-2.5 px-2 text-center border-2 border-brand-text transition-all flex items-center justify-center gap-1.5 cursor-pointer truncate ${
                 activeTab === "orders"
-                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                   : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
               }`}
             >
@@ -462,7 +465,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                 onClick={() => setActiveTab("referral")}
                 className={`py-2 sm:py-2.5 px-2 text-center border-2 border-brand-text transition-all flex items-center justify-center gap-1.5 cursor-pointer truncate ${
                   activeTab === "referral"
-                    ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                    ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                     : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
                 }`}
               >
@@ -474,7 +477,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
               onClick={() => setActiveTab("profile")}
               className={`py-2 sm:py-2.5 px-2 text-center border-2 border-brand-text transition-all flex items-center justify-center gap-1.5 cursor-pointer truncate ${
                 activeTab === "profile"
-                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#050505]"
+                  ? "bg-brand-text text-brand-bg shadow-[2px_2px_0px_#000000]"
                   : "bg-brand-surface text-brand-text hover:bg-brand-text/10"
               }`}
             >
@@ -499,7 +502,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                     href={quotaUpgradeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-bg bg-brand-accent hover:bg-brand-text px-2.5 py-1 border border-brand-text transition-colors shadow-[1px_1px_0px_#050505]"
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-bg bg-brand-accent hover:bg-brand-text px-2.5 py-1 border border-brand-text transition-colors shadow-[1px_1px_0px_#000000]"
                   >
                     <span>ENABLE BILLING / UPGRADE DATABASE</span>
                     <ExternalLink size={10} />
@@ -545,14 +548,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                       const orderDate = formatDateSafe(order.createdAt);
 
                       const statusColor = 
-                        order.status === "delivered" ? "bg-emerald-600 text-white" :
+                        order.status === "delivered" ? "bg-black text-white" :
                         order.status === "shipped" ? "bg-brand-accent text-white" :
-                        order.status === "confirmed" ? "bg-emerald-700 text-white" :
-                        order.status === "wa_verified" ? "bg-emerald-600 text-white" :
-                        order.status === "pending" ? "bg-amber-400 text-black" :
-                        order.status === "pending_wa_verification" ? "bg-amber-500 text-black" :
-                        order.status === "processing" ? "bg-blue-600 text-white" :
-                        order.status === "cancelled" ? "bg-red-600 text-white" :
+                        order.status === "confirmed" ? "bg-black text-white" :
+                        order.status === "wa_verified" ? "bg-black text-white" :
+                        order.status === "pending" ? "bg-[#ff4500] text-black" :
+                        order.status === "pending_wa_verification" ? "bg-[#ff4500] text-black" :
+                        order.status === "processing" ? "bg-black text-white" :
+                        order.status === "cancelled" ? "bg-[#ff4500] text-white" :
                         "bg-brand-text text-brand-bg";
 
                       const statusLabel =
@@ -575,7 +578,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                       return (
                         <div 
                           key={order.id}
-                          className="bg-brand-surface border-2 border-brand-text p-4 sm:p-5 shadow-[3px_3px_0px_#050505] space-y-3"
+                          className="bg-brand-surface border-2 border-brand-text p-4 sm:p-5 shadow-[3px_3px_0px_#000000] space-y-3"
                         >
                           <div className="flex flex-wrap items-center justify-between border-b border-brand-text/20 pb-2.5 gap-2">
                             <div>
@@ -586,7 +589,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                                 <Clock size={11} />
                                 <span>{orderDate}</span>
                                 {order.privilegePassCode && (
-                                  <span className="ml-1 px-1.5 py-0.2 bg-emerald-100 text-emerald-900 border border-emerald-600 text-[9px] font-black uppercase">
+                                  <span className="ml-1 px-1.5 py-0.2 bg-white text-black border border-[#ff4500] text-[9px] font-black uppercase">
                                     PASS: {order.privilegePassCode}
                                     {(order.privilegePassDiscount || 0) > 0
                                       ? ` (-Rs. ${(order.privilegePassDiscount || 0).toLocaleString()})`
@@ -657,18 +660,18 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
             ) : (activeTab === "referral" && referralSettings?.isEnabled) ? (
               <div className="space-y-4">
                 {/* Big Orange Header Banner */}
-                <div className="p-4 bg-brand-surface border-2 border-brand-text space-y-2 shadow-[2px_2px_0px_#050505]">
+                <div className="p-4 bg-brand-surface border-2 border-brand-text space-y-2 shadow-[2px_2px_0px_#000000]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#ff5500] bg-[#ff5500]/10 px-2 py-0.5 border border-[#ff5500]/30">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-brand-accent-ink bg-brand-accent/10 px-2 py-0.5 border border-brand-accent/30">
                       EXCLUSIVE MEMBER PROGRAM
                     </span>
-                    <Gift size={16} className="text-[#ff5500]" />
+                    <Gift size={16} className="text-brand-accent-ink" />
                   </div>
-                  <div className="font-mono text-2xl sm:text-3xl font-black uppercase text-[#ff5500] tracking-tight leading-none">
+                  <div className="font-mono text-2xl sm:text-3xl font-black uppercase text-brand-accent-ink tracking-tight leading-none">
                     REFER A FRIEND!
                   </div>
                   <p className="text-[11px] text-brand-text/80 font-sans leading-relaxed">
-                    Share your personal referral link or code. Unlock <span className="font-bold text-[#ff5500]">{referralSettings?.referrerRewardPercentage ?? 20}% OFF</span> your next purchase when <span className="font-bold text-brand-text font-mono underline decoration-[#ff5500] decoration-2">{referralSettings?.minimumReferrals ?? 2} friends</span> place an order <span className="font-bold text-[#ff5500]">OR</span> when <span className="font-bold text-brand-text font-mono underline decoration-[#ff5500] decoration-2">{referralSettings?.minimumVisits ?? 35} unique visitors</span> browse the studio through your link! Referred friends also get <span className="font-bold text-[#ff5500] font-mono">{referralSettings ? getFriendDiscountPercentage(referralSettings) : 10}% OFF</span> immediately.
+                    Share your personal referral link or code. Unlock <span className="font-bold text-brand-accent-ink">{referralSettings?.referrerRewardPercentage ?? 20}% OFF</span> your next purchase when <span className="font-bold text-brand-text font-mono underline decoration-[#ff4500] decoration-2">{referralSettings?.minimumReferrals ?? 2} friends</span> place an order <span className="font-bold text-brand-accent-ink">OR</span> when <span className="font-bold text-brand-text font-mono underline decoration-[#ff4500] decoration-2">{referralSettings?.minimumVisits ?? 35} unique visitors</span> browse the studio through your link! Referred friends also get <span className="font-bold text-brand-accent-ink font-mono">{referralSettings ? getFriendDiscountPercentage(referralSettings) : 10}% OFF</span> immediately.
                   </p>
                 </div>
 
@@ -680,13 +683,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                   const shareableUrl = `${baseUrl}?ref=${userCode}`;
 
                   return (
-                    <div className="p-4 sm:p-5 border-2 border-brand-text bg-white shadow-[4px_4px_0px_#050505] space-y-4">
+                    <div className="p-4 sm:p-5 border-2 border-brand-text bg-white shadow-[4px_4px_0px_#000000] space-y-4">
                       {/* Direct Link Section */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/60 flex items-center gap-1.5">
-                            <Globe size={11} className="text-[#ff5500]" />
-                            YOUR PERSONAL REFERRAL LINK (TRACKS VISITS AUTOMATICALLY)
+                          <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/75 flex items-center gap-1.5">
+                            <Globe size={11} className="text-brand-accent-ink" />
+                            YOUR PERSONAL REFERRAL LINK (CONSENT-GATED ATTRIBUTION)
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2 p-2.5 bg-brand-bg border-2 border-brand-text">
@@ -700,7 +703,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                               setCopiedLink(true);
                               setTimeout(() => setCopiedLink(false), 2500);
                             }}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-[#ff5500] text-white text-[10px] font-black uppercase tracking-wider hover:bg-neutral-900 transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 shrink-0"
+                            aria-label="Copy referral link"
+                            className="flex items-center gap-1 px-3 py-1.5 bg-brand-accent-ink text-white text-[10px] font-black uppercase tracking-wider hover:bg-black transition-all cursor-pointer shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 shrink-0"
                           >
                             {copiedLink ? <CheckCheck size={12} className="text-white" /> : <LinkIcon size={12} />}
                             <span>{copiedLink ? "COPIED" : "COPY LINK"}</span>
@@ -710,8 +714,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
 
                       {/* Direct Code Section */}
                       <div className="space-y-1.5">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/60 flex items-center gap-1.5">
-                          <Tag size={11} className="text-[#ff5500]" />
+                        <span className="text-[9px] font-black uppercase tracking-wider text-brand-text/75 flex items-center gap-1.5">
+                          <Tag size={11} className="text-brand-accent-ink" />
                           OR SHARE DIRECT CODE (FOR CHECKOUT)
                         </span>
                         <div className="flex items-center justify-between gap-3 p-2.5 bg-brand-bg border-2 border-brand-text">
@@ -725,7 +729,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                               setCopiedCode(true);
                               setTimeout(() => setCopiedCode(false), 2500);
                             }}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:bg-[#ff5500] hover:text-white transition-all cursor-pointer shadow-[2px_2px_0px_#050505] active:translate-x-0.5 active:translate-y-0.5 shrink-0"
+                            aria-label="Copy referral code"
+                            className="flex items-center gap-1 px-3 py-1.5 bg-brand-text text-brand-bg text-[10px] font-black uppercase tracking-wider hover:bg-brand-accent-ink hover:text-white transition-all cursor-pointer shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 shrink-0"
                           >
                             {copiedCode ? <CheckCheck size={12} /> : <Copy size={12} />}
                             <span>{copiedCode ? "COPIED" : "COPY CODE"}</span>
@@ -757,12 +762,12 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                   return (
                     <div className="space-y-3">
                       {/* Overall Status Banner */}
-                      <div className={`p-3.5 border-2 border-brand-text font-mono shadow-[3px_3px_0px_#050505] flex items-center justify-between gap-3 ${
-                        isUnlocked ? "bg-emerald-50 text-emerald-900 border-emerald-900" : "bg-amber-50 text-amber-900 border-amber-900"
+                      <div className={`p-3.5 border-2 border-brand-text font-mono shadow-[3px_3px_0px_#000000] flex items-center justify-between gap-3 ${
+                        isUnlocked ? "bg-white text-black border-[#ff4500]" : "bg-white text-[#ff4500] border-[#ff4500]"
                       }`}>
                         <div className="space-y-0.5">
                           <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                            <Gift size={13} className={isUnlocked ? "text-emerald-700" : "text-amber-700"} />
+                            <Gift size={13} className={isUnlocked ? "text-black" : "text-[#ff4500]"} />
                             {isUnlocked ? "🎉 REWARD UNLOCKED & READY TO CLAIM" : "MILESTONE IN PROGRESS"}
                           </span>
                           <p className="text-xs font-bold leading-tight">
@@ -773,7 +778,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                           </p>
                         </div>
                         <span className={`px-2.5 py-1 text-[10px] font-black uppercase border border-current shrink-0 ${
-                          isUnlocked ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
+                          isUnlocked ? "bg-black text-white" : "bg-[#ff4500] text-white"
                         }`}>
                           {isUnlocked ? "ACTIVE" : "LOCKED"}
                         </span>
@@ -782,13 +787,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                       {/* Dual Progress: Orders [OR] Visits */}
                       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-stretch gap-2.5">
                         {/* Option 1: Checkout Orders */}
-                        <div className={`p-3.5 border-2 border-brand-text bg-white shadow-[2px_2px_0px_#050505] flex flex-col justify-between space-y-2.5 ${
-                          currentOrders >= targetOrders ? "border-emerald-600 bg-emerald-50/40" : ""
+                        <div className={`p-3.5 border-2 border-brand-text bg-white shadow-[2px_2px_0px_#000000] flex flex-col justify-between space-y-2.5 ${
+                          currentOrders >= targetOrders ? "border-[#ff4500] bg-white" : ""
                         }`}>
                           <div>
                             <div className="flex items-center justify-between text-[9px] font-mono font-black uppercase text-brand-text/70 mb-1">
                               <span>GOAL A: COMPLETED ORDERS</span>
-                              <span className={currentOrders >= targetOrders ? "text-emerald-700 font-bold" : ""}>
+                              <span className={currentOrders >= targetOrders ? "text-black font-bold" : ""}>
                                 {currentOrders >= targetOrders ? "✓ COMPLETED" : "IN PROGRESS"}
                               </span>
                             </div>
@@ -801,7 +806,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                             {/* Progress bar */}
                             <div className="w-full bg-brand-surface border border-brand-text h-2.5 mt-2 overflow-hidden">
                               <div 
-                                className={`h-full transition-all duration-500 ${currentOrders >= targetOrders ? "bg-emerald-600" : "bg-[#ff5500]"}`}
+                                className={`h-full transition-all duration-500 ${currentOrders >= targetOrders ? "bg-black" : "bg-[#ff4500]"}`}
                                 style={{ width: `${ordersPercent}%` }}
                               />
                             </div>
@@ -814,32 +819,32 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                         </div>
 
                         {/* Middle OR Divider */}
-                        <div className="flex md:flex-col items-center justify-center p-1 font-mono font-black text-xs text-[#ff5500] uppercase tracking-widest bg-brand-surface border-2 border-brand-text shadow-[1px_1px_0px_#050505]">
+                        <div className="flex md:flex-col items-center justify-center p-1 font-mono font-black text-xs text-brand-accent-ink uppercase tracking-widest bg-brand-surface border-2 border-brand-text shadow-[1px_1px_0px_#000000]">
                           <span>O</span>
                           <span>R</span>
                         </div>
 
                         {/* Option 2: Website Visits */}
-                        <div className={`p-3.5 border-2 border-brand-text bg-white shadow-[2px_2px_0px_#050505] flex flex-col justify-between space-y-2.5 ${
-                          currentVisits >= targetVisits ? "border-emerald-600 bg-emerald-50/40" : ""
+                        <div className={`p-3.5 border-2 border-brand-text bg-white shadow-[2px_2px_0px_#000000] flex flex-col justify-between space-y-2.5 ${
+                          currentVisits >= targetVisits ? "border-[#ff4500] bg-white" : ""
                         }`}>
                           <div>
-                            <div className="flex items-center justify-between text-[9px] font-mono font-black uppercase text-brand-text/70 mb-1">
+                            <div className="flex items-center justify-between text-[9px] font-mono font-black uppercase text-brand-text/75 mb-1">
                               <span>GOAL B: STUDIO VISITS</span>
-                              <span className={currentVisits >= targetVisits ? "text-emerald-700 font-bold" : ""}>
+                              <span className={currentVisits >= targetVisits ? "text-black font-bold" : ""}>
                                 {currentVisits >= targetVisits ? "✓ COMPLETED" : "IN PROGRESS"}
                               </span>
                             </div>
                             <div className="flex items-baseline justify-between">
                               <span className="font-mono text-2xl font-black text-brand-text">
-                                {currentVisits} <span className="text-xs text-brand-text/50 font-normal">/ {targetVisits} VISITS</span>
+                                {currentVisits} <span className="text-xs text-brand-text/75 font-normal">/ {targetVisits} VISITS</span>
                               </span>
-                              <span className="font-mono text-xs font-bold text-brand-text/70">{visitsPercent}%</span>
+                              <span className="font-mono text-xs font-bold text-brand-text/75">{visitsPercent}%</span>
                             </div>
                             {/* Progress bar */}
                             <div className="w-full bg-brand-surface border border-brand-text h-2.5 mt-2 overflow-hidden">
                               <div 
-                                className={`h-full transition-all duration-500 ${currentVisits >= targetVisits ? "bg-emerald-600" : "bg-brand-accent"}`}
+                                className={`h-full transition-all duration-500 ${currentVisits >= targetVisits ? "bg-black" : "bg-brand-accent-ink"}`}
                                 style={{ width: `${visitsPercent}%` }}
                               />
                             </div>
@@ -854,15 +859,15 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
 
                       {/* Rates and Privileges Overview */}
                       <div className="grid grid-cols-2 gap-3 pt-1">
-                        <div className="p-3 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505]">
-                          <span className="text-[9px] font-black uppercase text-brand-text/60 block">YOUR REWARD PRIVILEGE</span>
-                          <span className="text-xl font-black font-mono text-[#ff5500]">{rewardPercent}% OFF</span>
-                          <span className="text-[9px] text-brand-text/70 block mt-0.5">Unlocked once either goal is met</span>
+                        <div className="p-3 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#000000]">
+                          <span className="text-[9px] font-black uppercase text-brand-text/75 block">YOUR REWARD PRIVILEGE</span>
+                          <span className="text-xl font-black font-mono text-brand-accent-ink">{rewardPercent}% OFF</span>
+                          <span className="text-[9px] text-brand-text/75 block mt-0.5">Unlocked once either goal is met</span>
                         </div>
-                        <div className="p-3 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#050505]">
-                          <span className="text-[9px] font-black uppercase text-brand-text/60 block">FRIEND PRIVILEGE (HALF)</span>
+                        <div className="p-3 border-2 border-brand-text bg-brand-surface shadow-[2px_2px_0px_#000000]">
+                          <span className="text-[9px] font-black uppercase text-brand-text/75 block">FRIEND PRIVILEGE (HALF)</span>
                           <span className="text-xl font-black font-mono text-brand-text">{friendDiscount}% OFF</span>
-                          <span className="text-[9px] text-brand-text/70 block mt-0.5">Instant checkout discount for friends</span>
+                          <span className="text-[9px] text-brand-text/75 block mt-0.5">Instant checkout discount for friends</span>
                         </div>
                       </div>
                     </div>
@@ -872,15 +877,15 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                 {/* Program Rules Card */}
                 <div className="p-3.5 border border-brand-text/20 bg-brand-surface text-[10px] space-y-2 text-brand-text/85 font-sans">
                   <div className="font-mono font-black uppercase text-brand-text text-[11px] flex items-center gap-1.5">
-                    <Tag size={12} className="text-[#ff5500]" />
+                    <Tag size={12} className="text-brand-accent-ink" />
                     <span>REFERRAL PROTOCOL & RULES</span>
                   </div>
                   <ul className="list-disc pl-4 space-y-1.5 text-[10px]">
                     <li>
-                      <strong className="text-brand-text font-mono">Immediate Friend Discount:</strong> Any friend using your link or code immediately receives <span className="font-bold text-[#ff5500] font-mono">{referralSettings ? getFriendDiscountPercentage(referralSettings) : 10}% OFF</span> their purchase at checkout.
+                      <strong className="text-brand-text font-mono">Immediate Friend Discount:</strong> Any friend using your link or code immediately receives <span className="font-bold text-brand-accent-ink font-mono">{referralSettings ? getFriendDiscountPercentage(referralSettings) : 10}% OFF</span> their purchase at checkout.
                     </li>
                     <li>
-                      <strong className="text-brand-text font-mono">Dual-Unlock OR Milestone:</strong> You unlock your <span className="font-bold text-[#ff5500] font-mono">{referralSettings?.referrerRewardPercentage ?? 20}% OFF</span> reward as soon as <span className="font-bold">EITHER</span> {referralSettings?.minimumReferrals ?? 2} friends complete an order <span className="font-bold text-[#ff5500]">OR</span> {referralSettings?.minimumVisits ?? 35} unique visitors visit through your link.
+                      <strong className="text-brand-text font-mono">Dual-Unlock OR Milestone:</strong> You unlock your <span className="font-bold text-brand-accent-ink font-mono">{referralSettings?.referrerRewardPercentage ?? 20}% OFF</span> reward as soon as <span className="font-bold">EITHER</span> {referralSettings?.minimumReferrals ?? 2} friends complete an order <span className="font-bold text-brand-accent-ink">OR</span> {referralSettings?.minimumVisits ?? 35} unique visitors visit through your link.
                     </li>
                     <li>
                       <strong className="text-brand-text font-mono">Automatic Visit Tracking:</strong> Unique visits through your link are counted automatically per visitor session.
@@ -898,14 +903,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                 </div>
 
                 {profileSaved && (
-                  <div className="p-3 bg-green-500/10 border-2 border-green-600 text-green-700 flex items-center gap-2 font-bold uppercase text-[11px]">
+                  <div className="p-3 bg-[#ff4500]/10 border-2 border-[#ff4500] text-black flex items-center gap-2 font-bold uppercase text-[11px]">
                     <Check size={16} />
                     <span>Identity and shipping profile saved successfully.</span>
                   </div>
                 )}
 
                 {saveError && (
-                  <div className="p-3 bg-red-500/10 border-2 border-red-500 text-red-600 flex items-center gap-2 font-bold uppercase text-[11px]">
+                  <div className="p-3 bg-[#ff4500]/10 border-2 border-[#ff4500] text-[#ff4500] flex items-center gap-2 font-bold uppercase text-[11px]">
                     <AlertCircle size={16} />
                     <span>{saveError}</span>
                   </div>
@@ -913,11 +918,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
+                    <label htmlFor="profile-display-name" className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
                       DISPLAY NAME
                     </label>
                     <input
+                      id="profile-display-name"
                       type="text"
+                      autoComplete="name"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="e.g. Tariq Mansoor"
@@ -926,11 +933,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
+                    <label htmlFor="profile-phone" className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
                       PHONE CONTACT
                     </label>
                     <input
+                      id="profile-phone"
                       type="tel"
+                      autoComplete="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+92 300 1234567"
@@ -940,11 +949,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
+                  <label htmlFor="profile-address" className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
                     STREET ADDRESS
                   </label>
                   <input
+                    id="profile-address"
                     type="text"
+                    autoComplete="street-address"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="House / Apartment / Building, Street"
@@ -954,11 +965,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
+                    <label htmlFor="profile-city" className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
                       CITY
                     </label>
                     <input
+                      id="profile-city"
                       type="text"
+                      autoComplete="address-level2"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="e.g. Lahore / Karachi"
@@ -967,11 +980,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
+                    <label htmlFor="profile-zip" className="block text-[10px] font-black uppercase tracking-wider text-brand-text mb-1">
                       POSTAL CODE
                     </label>
                     <input
+                      id="profile-zip"
                       type="text"
+                      autoComplete="postal-code"
                       value={zip}
                       onChange={(e) => setZip(e.target.value)}
                       placeholder="e.g. 54000"
