@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Sliders, ShoppingBag } from "lucide-react";
+import { Menu, X, ShoppingBag } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -112,133 +112,15 @@ export default function Header({
     };
   }, [isOwner, user?.uid]);
 
-  const formattedCartCount = String(cartCount).padStart(2, "0");
-
   return (
     <header
-      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-[background-color,border-color,box-shadow] duration-200 select-none ${
-        scrolled || isMenuOpen
-          ? "bg-brand-bg border-b-2 border-brand-text"
-          : "bg-brand-bg/92 backdrop-blur-md border-b border-brand-border"
+      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-16 sm:h-20 bg-white transition-colors duration-200 select-none ${
+        scrolled && !isMenuOpen ? "bg-white/95" : "bg-white"
       }`}
     >
-      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-4">
-        {/* Left: Brand Wordmark */}
-        <Link
-          to="/"
-          aria-label="SYMBOLIC homepage"
-          className="group flex items-center gap-2.5 sm:gap-3 shrink-0"
-        >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border border-brand-text">
-            <img
-              src="/Logo_NoName.webp"
-              alt="SYMBOLIC logo"
-              referrerPolicy="no-referrer"
-              decoding="async"
-              className="w-full h-full object-contain p-0.5"
-            />
-          </div>
-          <div className="inline-flex flex-col leading-none shrink-0">
-            <span className="font-display font-extrabold tracking-[-0.02em] uppercase text-brand-text text-sm sm:text-base leading-none">
-              SYMBOLIC
-            </span>
-            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-brand-accent-ink text-[10px] leading-none mt-0.5">
-              Muslims
-            </span>
-          </div>
-        </Link>
-
-        {/* Center: Primary Navigation (Desktop) */}
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-7 lg:gap-9 shrink-0">
-          {NAV_LINKS.map((item) => {
-            const active = item.match(location.pathname);
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`relative py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? "text-brand-accent-ink"
-                    : "text-brand-text/80 hover:text-brand-text"
-                }`}
-              >
-                {item.label}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-brand-accent-ink"
-                  />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Right: Utility & Cart Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          {isOwner && onOwnerClick && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick(0.12);
-                onOwnerClick();
-              }}
-              className="h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-[11px] font-sans uppercase font-semibold tracking-[0.08em] bg-brand-surface-elevated text-brand-text border border-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title={
-                pendingOrdersCount > 0
-                  ? `Open Studio (${pendingOrdersCount} pending order${pendingOrdersCount === 1 ? "" : "s"})`
-                  : "Open Studio Manager"
-              }
-              aria-label={
-                pendingOrdersCount > 0
-                  ? `Studio (${pendingOrdersCount} pending orders)`
-                  : "Studio"
-              }
-            >
-              <Sliders size={13} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
-              <span className="hidden sm:inline">Studio</span>
-              {pendingOrdersCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold tabular-nums">
-                  {pendingOrdersCount}
-                </span>
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick(0.12);
-              onAuthClick();
-            }}
-            className="h-9 sm:h-10 inline-flex items-center justify-center px-2.5 sm:px-3.5 text-[11px] font-sans uppercase font-semibold tracking-[0.08em] bg-transparent text-brand-text border border-brand-border-strong hover:bg-brand-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            title={user ? "Account & Orders" : "Sign In"}
-            aria-label={user ? "Open customer account and orders" : "Sign in"}
-          >
-            {user ? (
-              <span className="truncate max-w-[84px] sm:max-w-[120px]">
-                {userProfile?.displayName || "Account"}
-              </span>
-            ) : (
-              <span>Sign In</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick(0.14);
-              onCartClick();
-            }}
-            className="h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-[11px] font-sans uppercase font-bold tracking-[0.08em] bg-brand-text text-brand-bg border border-brand-text hover:bg-brand-accent-ink hover:border-brand-accent-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            title="Open Shopping Cart"
-            aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
-          >
-            <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
-            <span className="hidden sm:inline">Cart</span>
-            <span className="font-mono font-semibold tabular-nums">({formattedCartCount})</span>
-          </button>
-
+      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        {/* Left: Three-Line Menu Button */}
+        <div className="flex items-center justify-start">
           <button
             type="button"
             onClick={() => {
@@ -246,28 +128,72 @@ export default function Header({
               setIsMenuOpen((prev) => !prev);
             }}
             aria-expanded={isMenuOpen}
-            aria-controls="mobile-nav-menu"
+            aria-controls="site-nav-menu"
             aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="md:hidden h-9 w-9 inline-flex items-center justify-center border border-brand-text bg-brand-surface-elevated text-brand-text cursor-pointer shrink-0"
+            className="relative h-10 w-10 -ml-2 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
           >
-            {isMenuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+            {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+            {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 w-2 h-2 bg-[#ff4500]"
+              />
+            )}
+          </button>
+        </div>
+
+        {/* Center: Large Brand Lockup */}
+        <Link
+          to="/"
+          aria-label="SYMBOLIC Muslims homepage"
+          className="inline-flex flex-col items-center leading-none shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
+        >
+          <span className="inline-flex flex-col leading-none">
+            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-xl sm:text-2xl md:text-[28px] leading-none">
+              SYMBOLIC
+            </span>
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[11px] sm:text-xs leading-none mt-1">
+              Muslims
+            </span>
+          </span>
+        </Link>
+
+        {/* Right: Cart Action */}
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playClick(0.14);
+              onCartClick();
+            }}
+            className="h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+            title="Open Shopping Cart"
+            aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
+          >
+            <ShoppingBag size={15} aria-hidden="true" className="shrink-0" />
+            <span className="hidden sm:inline">Cart</span>
+            {cartCount > 0 && (
+              <span className="font-bold tabular-nums text-[11px] leading-none">
+                {cartCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Navigation Drawer (All Screen Sizes) */}
       <AnimatePresence>
         {isMenuOpen && (
           <motion.nav
-            id="mobile-nav-menu"
-            aria-label="Mobile navigation"
-            initial={{ opacity: 0, y: -8 }}
+            id="site-nav-menu"
+            aria-label="Primary navigation"
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
+            exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className="md:hidden w-full bg-brand-bg border-b-2 border-brand-text shadow-[0_6px_0px_rgba(15,13,10,0.08)]"
+            className="w-full bg-white border-b border-black/15"
           >
-            <div className="px-4 py-3 flex flex-col divide-y divide-brand-border">
+            <div className="max-w-md px-5 sm:px-8 lg:px-12 xl:px-16 py-4 flex flex-col divide-y divide-black/10">
               {NAV_LINKS.map((item) => {
                 const active = item.match(location.pathname);
                 return (
@@ -275,14 +201,45 @@ export default function Header({
                     key={item.path}
                     to={item.path}
                     onClick={() => setIsMenuOpen(false)}
-                    className={`py-3 font-display text-lg font-bold tracking-tight uppercase transition-colors ${
-                      active ? "text-brand-accent-ink" : "text-brand-text"
+                    className={`py-3.5 text-lg font-semibold tracking-tight uppercase transition-colors ${
+                      active ? "text-[#ff4500]" : "text-black hover:text-[#ff4500]"
                     }`}
                   >
                     {item.label}
                   </Link>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playClick(0.12);
+                  setIsMenuOpen(false);
+                  onAuthClick();
+                }}
+                className="py-3.5 text-left text-sm font-medium uppercase tracking-[0.08em] text-black/80 hover:text-[#ff4500] cursor-pointer"
+              >
+                {user ? userProfile?.displayName || "Account" : "Sign In"}
+              </button>
+
+              {isOwner && onOwnerClick && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick(0.12);
+                    setIsMenuOpen(false);
+                    onOwnerClick();
+                  }}
+                  className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-black/80 hover:text-[#ff4500] cursor-pointer"
+                >
+                  <span>Studio</span>
+                  {pendingOrdersCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 bg-[#ff4500] text-white text-[11px] font-bold tabular-nums leading-none">
+                      {pendingOrdersCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           </motion.nav>
         )}

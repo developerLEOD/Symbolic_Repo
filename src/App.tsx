@@ -27,8 +27,6 @@ import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 
 const ProductGrid = lazy(() => import("./components/ProductGrid"));
-const FeaturedObject = lazy(() => import("./components/FeaturedObject"));
-const SystemSpec = lazy(() => import("./components/SystemSpec"));
 const Philosophy = lazy(() => import("./components/Philosophy"));
 const Footer = lazy(() => import("./components/Footer"));
 const ProductDetail = lazy(() => import("./components/ProductDetail"));
@@ -133,16 +131,6 @@ function ArtifactsDirectoryView({
       </Suspense>
 
       <Suspense fallback={null}>
-        {flagshipProduct && isProductLive(flagshipProduct) && (
-          <FeaturedObject 
-            product={flagshipProduct}
-            onViewProduct={onProductClick}
-            onAddToCart={onAddToCart}
-          />
-        )}
-
-        <SystemSpec />
-
         <Philosophy 
           onReadManifesto={onNavigateManifesto}
           onReadAbout={onNavigateAbout}
@@ -220,16 +208,6 @@ function CollectionDirectoryView({
       </Suspense>
 
       <Suspense fallback={null}>
-        {flagshipProduct && isProductLive(flagshipProduct) && (
-          <FeaturedObject 
-            product={flagshipProduct}
-            onViewProduct={onProductClick}
-            onAddToCart={onAddToCart}
-          />
-        )}
-
-        <SystemSpec />
-
         <Philosophy 
           onReadManifesto={onNavigateManifesto}
           onReadAbout={onNavigateAbout}
@@ -290,16 +268,6 @@ function HomeView({
       </Suspense>
 
       <Suspense fallback={null}>
-        {flagshipProduct && isProductLive(flagshipProduct) && (
-          <FeaturedObject 
-            product={flagshipProduct}
-            onViewProduct={onProductClick}
-            onAddToCart={onAddToCart}
-          />
-        )}
-
-        <SystemSpec />
-
         <Philosophy 
           onReadManifesto={onNavigateManifesto}
           onReadAbout={onNavigateAbout}
