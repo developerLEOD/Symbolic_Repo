@@ -807,14 +807,14 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
         ref={heroStageRef}
         className={`relative w-full transition-all duration-300 ${
           config.showCanvasBoundingBox !== false 
-            ? "bg-brand-surface/75 border-b-2 border-brand-text shadow-[0_4px_0px_#000000]" 
+            ? "bg-white border-b-2 border-black shadow-[0_4px_0px_#000000]" 
             : "bg-transparent border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
-          minHeight: isMobile ? "100svh" : "100dvh",
-          height: isMobile ? "100svh" : "100dvh",
+          minHeight: isMobile ? "calc(100svh - 4rem)" : "calc(100dvh - 5rem)",
+          height: isMobile ? "calc(100svh - 4rem)" : "calc(100dvh - 5rem)",
           ...(config.showCanvasBoundingBox !== false ? {
-            backgroundImage: `radial-gradient(rgba(5, 5, 5, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
+            backgroundImage: `radial-gradient(rgba(0, 0, 0, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
             backgroundSize: "28px 28px",
             backgroundPosition: "center center",
           } : {})

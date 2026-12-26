@@ -841,7 +841,7 @@ function StorefrontApp() {
         />
       )}
 
-      <div className={`${isStudioRoute || location.pathname === "/" ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative z-10`}>
+      <div className={`${isStudioRoute ? "pt-0" : isComingSoonActive ? "pt-[92px] sm:pt-[108px]" : "pt-16 sm:pt-20"} relative z-10`}>
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative focus:outline-none">

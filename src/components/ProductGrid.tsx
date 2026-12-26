@@ -286,16 +286,16 @@ export default function ProductGrid({
   return (
     <section 
       id="catalog-section" 
-      aria-label="The Collection" 
+      aria-label="Artifacts" 
       data-collection-section="true" 
-      className="w-full max-w-none mt-0 mb-8 sm:mb-14 relative bg-brand-surface/25 border-x-0 border-b-2 border-brand-text shadow-none"
+      className="w-full max-w-none mt-0 mb-8 sm:mb-14 relative bg-white border-x-0 border-b-2 border-black shadow-none"
     >
       {/* Anchor for Collection Section smooth scrolling */}
       <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
       {/* TOP ORANGE BOUNDARY STRIP (SOLE HEADING) */}
       <OrangeTriangleBoundary 
         position="top" 
-        label="THE COLLECTION"
+        label="ARTIFACTS"
         sublabel={`${totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ${totalArtifactsCount === 1 ? "Artifact" : "Artifacts"}`}
       />
 

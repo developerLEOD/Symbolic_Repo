@@ -36,48 +36,40 @@ export default function Footer({ categories, onCategoryClick, onOwnerClick, onCa
   };
 
   return (
-    <footer className="w-full max-w-none bg-brand-surface border-t-2 border-brand-text relative">
-      <div className="py-14 sm:py-16 lg:py-20">
+    <footer className="w-full max-w-none bg-white border-t-2 border-black relative">
+      <div className="py-12 sm:py-16">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 pb-12 border-b border-brand-text/20">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 pb-10 border-b border-black/15">
             {/* Brand Column */}
             <div className="md:col-span-5 space-y-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 shrink-0 overflow-hidden bg-brand-bg flex items-center justify-center border border-brand-text">
-                  <img
-                    src="/Logo_NoName.webp"
-                    alt="SYMBOLIC geometric emblem mark"
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-contain p-1"
-                  />
-                </div>
-                <div className="flex flex-col">
-                  <div className="inline-flex flex-col leading-none w-fit">
-                    <h2 className="font-display text-base font-extrabold tracking-[-0.02em] uppercase text-brand-text leading-none">
-                      SYMBOLIC
-                    </h2>
-                    <span className="self-end font-sans text-[10px] font-semibold italic tracking-[0.06em] uppercase text-brand-accent-ink leading-none mt-0.5">
-                      Muslims
-                    </span>
-                  </div>
-                  <span className="meta-label mt-1.5">
-                    Est. 1446 AH &middot; Lahore, Pakistan
+                <img
+                  src="/Logo_NoName.webp"
+                  alt="SYMBOLIC geometric emblem mark"
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-9 h-9 object-contain shrink-0"
+                />
+                <div className="inline-flex flex-col leading-none">
+                  <h2 className="text-xl font-extrabold tracking-[-0.03em] uppercase text-black leading-[0.8]">
+                    SYMBOLIC
+                  </h2>
+                  <span className="self-end text-[10px] font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] leading-[0.9] -mt-0.5">
+                    Muslims
                   </span>
                 </div>
               </div>
 
-              <p className="font-sans text-sm text-brand-text/80 max-w-sm leading-relaxed">
+              <p className="text-sm text-black/75 max-w-sm leading-relaxed">
                 An independent design house crafting heavyweight garments, headwear, and stoneware vessels anchored in conviction and everyday restraint.
               </p>
 
-              <div className="text-xs font-sans text-brand-text/75 space-y-1 pt-2">
-                <p className="font-semibold text-brand-text">
-                  {BUSINESS_DETAILS.brandName} &middot; Initiative under {BUSINESS_DETAILS.parentInitiative}
+              <div className="text-xs text-black/70 space-y-1 pt-1">
+                <p className="font-semibold text-black">
+                  {BUSINESS_DETAILS.brandName} &middot; {BUSINESS_DETAILS.parentInitiative}
                 </p>
-                <p>Base: {BUSINESS_DETAILS.cityCountry} &middot; All prices in PKR</p>
-                <p>Support: {BUSINESS_DETAILS.whatsappDisplay}</p>
+                <p>{BUSINESS_DETAILS.cityCountry} &middot; PKR &middot; {BUSINESS_DETAILS.whatsappDisplay}</p>
               </div>
             </div>
 

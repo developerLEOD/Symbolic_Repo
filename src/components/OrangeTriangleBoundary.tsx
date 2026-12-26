@@ -19,14 +19,14 @@ export default function OrangeTriangleBoundary({
 }: OrangeTriangleBoundaryProps) {
   const isTop = position === "top";
   const defaultLabel = isTop
-    ? "The Collection"
+    ? "Artifacts"
     : "End of Collection Catalogue";
 
   return (
     <div className="w-full select-none">
       {isTop ? (
-        <div className="w-full bg-brand-accent-ink border-y-2 border-black text-white px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-7 flex items-center justify-between gap-4 overflow-hidden">
-          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold uppercase tracking-[-0.03em] text-white truncate leading-none">
+        <div className="w-full bg-brand-accent-ink border-y-2 border-black text-white px-4 sm:px-8 lg:px-12 xl:px-16 py-[4px] sm:py-[5px] flex items-center justify-between gap-4 overflow-x-hidden">
+          <h2 className="text-[44px] sm:text-[64px] lg:text-[84px] font-extrabold uppercase tracking-[-0.03em] text-white leading-[0.76] whitespace-nowrap">
             {label || defaultLabel}
           </h2>
           <div className="flex items-center gap-3 shrink-0">

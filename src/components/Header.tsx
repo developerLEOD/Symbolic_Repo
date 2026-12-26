@@ -114,8 +114,8 @@ export default function Header({
 
   return (
     <header
-      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-16 sm:h-20 bg-white transition-colors duration-200 select-none ${
-        scrolled && !isMenuOpen ? "bg-white/95" : "bg-white"
+      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-16 sm:h-20 transition-colors duration-200 select-none ${
+        isMenuOpen ? "bg-white" : "bg-transparent"
       }`}
     >
       <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
@@ -142,17 +142,24 @@ export default function Header({
           </button>
         </div>
 
-        {/* Center: Large Brand Lockup */}
+        {/* Center: Large Brand Lockup with Logo */}
         <Link
           to="/"
           aria-label="SYMBOLIC Muslims homepage"
-          className="inline-flex flex-col items-center leading-none shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
+          className="inline-flex items-center gap-2 sm:gap-3 shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
         >
+          <img
+            src="/Logo_NoName.webp"
+            alt="SYMBOLIC logo"
+            referrerPolicy="no-referrer"
+            decoding="async"
+            className="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0"
+          />
           <span className="inline-flex flex-col leading-none">
-            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-xl sm:text-2xl md:text-[28px] leading-none">
+            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-xl sm:text-2xl md:text-[28px] leading-[0.8]">
               SYMBOLIC
             </span>
-            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[11px] sm:text-xs leading-none mt-1">
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[10px] sm:text-[11px] leading-[0.9] -mt-0.5">
               Muslims
             </span>
           </span>

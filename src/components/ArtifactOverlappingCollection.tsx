@@ -6,16 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   MoveRight,
-  Layers,
-  Box,
-  Camera,
   ShoppingBag,
-  Clock,
   RotateCcw,
 } from "lucide-react";
 import { Artifact, ArtifactVariant, Specimen, Product, Category } from "../types";
 import { resolveProductImages, normalizeProductCategory, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
-import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
+import { isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
 import { buildSpecimenAngleSequence } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
 import ArtifactWatermark from "./ArtifactWatermark";
@@ -34,7 +30,6 @@ import { useAuth } from "../lib/AuthContext";
 import {
   DEFAULT_ARTIFACT_DIMENSIONS,
   getExhibitionFrameSize,
-  getMiniStackFrameSize,
   useImageDimensions,
 } from "../lib/artifactFrameSizing";
 
@@ -78,16 +73,6 @@ const SPECIMEN_OFFSETS = [
   { y: 18, rotate: 0.7 },
   { y: -10, rotate: -0.6 },
   { y: 12, rotate: 0.8 },
-];
-
-const MINI_STACK_OFFSETS = [
-  { y: -3, rotate: -4.2 },
-  { y: 4, rotate: 3.1 },
-  { y: -2, rotate: -2.6 },
-  { y: 5, rotate: 4.4 },
-  { y: -4, rotate: -3.5 },
-  { y: 3, rotate: 2.4 },
-  { y: -2, rotate: 3.7 },
 ];
 
 function stripGenericArtifactPlaceholder(value?: string, artifactName?: string): string {
@@ -900,19 +885,18 @@ export default function ArtifactOverlappingCollection({
 
     return (
       <div ref={mobileRootRef} className="w-full select-none py-1 space-y-2.5">
-        {/* Compact Mobile Header Bar */}
-        <div className="px-3 flex items-center justify-between text-[9.5px] font-mono font-bold uppercase tracking-wider text-brand-text/75">
+        {/* Minimal Mobile Counter Header */}
+        <div className="px-4 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-black">
           <div className="flex items-center gap-2 tabular-nums">
-            <span className="text-brand-accent font-black">
-              {String(activeMobileIdx + 1).padStart(2, "0")} / {String(displayItems.length).padStart(2, "0")}
+            <span className="text-[#ff4500]">
+              {String(activeMobileIdx + 1).padStart(2, "0")}/{String(displayItems.length).padStart(2, "0")}
             </span>
-            <span aria-hidden="true" className="text-brand-text/30">·</span>
-            <span className="text-brand-text font-black truncate max-w-[160px]">
+            <span className="truncate max-w-[190px]">
               {activeMobileItem.name}
             </span>
           </div>
-          <span className="text-[9px] font-black uppercase text-brand-text/60 shrink-0">
-            {activeMobileItem.collectionName || "CANONICAL"}
+          <span className="text-[10px] font-medium text-black/60 shrink-0">
+            {activeMobileItem.artifactId}
           </span>
         </div>
 
@@ -997,22 +981,10 @@ export default function ArtifactOverlappingCollection({
                           />
                         )}
 
-                        {/* Clean Corner Tag */}
                         {(itemActiveSpec || cardVariant) && (
-                          <div className="absolute top-2 left-2 z-10">
-                            <span className="font-mono text-[8px] font-black uppercase bg-brand-accent text-white px-1.5 py-0.5 border border-brand-text">
+                          <div className="absolute top-2.5 left-2.5 z-10">
+                            <span className="text-[9px] font-bold uppercase tracking-[0.06em] bg-[#ff4500] text-white px-2 py-0.5 border border-black">
                               {itemActiveSpec ? itemActiveSpec.medium : cardVariant?.code || cardVariant?.name}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Inscription */}
-                        {(cardVariant?.inscription || item.inscription) && (
-                          <div className="absolute bottom-2 left-2 z-10 bg-brand-bg/95 border border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#000000]">
-                            <span className="font-serif text-sm font-black text-brand-accent leading-none" dir="rtl">
-                              {(cardVariant?.inscription || item.inscription || "").startsWith("#")
-                                ? cardVariant?.inscription || item.inscription
-                                : `# ${cardVariant?.inscription || item.inscription}`}
                             </span>
                           </div>
                         )}
@@ -1025,31 +997,30 @@ export default function ArtifactOverlappingCollection({
           })}
         </div>
 
-        {/* Clean Compact Mobile Variant & Specimen Rail */}
+        {/* Clean Neo-Brutalist Mobile Specimen & Action Panel */}
         {activeMobileItem && (!activeMobileItem.isComingSoon || isOwner) && (
-          <div className="mx-3 p-3 bg-brand-surface/95 backdrop-blur-md border-2 border-brand-text shadow-[4px_4px_0px_#000000] space-y-2.5 font-mono">
-            {/* Minimal Title Row */}
-            <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-brand-text/20">
-              <h3 className="text-sm font-black uppercase tracking-tight text-brand-text truncate">
+          <div className="mx-3 p-3.5 bg-white border-2 border-black shadow-[4px_4px_0px_#000000] space-y-3">
+            <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-black/15">
+              <h3 className="text-sm font-bold uppercase tracking-tight text-black truncate">
                 {activeMobileItem.name}
               </h3>
-              <span className="text-[9px] font-bold text-brand-accent uppercase tracking-wider shrink-0">
+              <span className="text-[10px] font-semibold text-[#ff4500] uppercase tracking-wider shrink-0">
                 {activeMobileSpecimen
                   ? activeMobileSpecimen.medium
                   : activeMobileVariant
                     ? activeMobileVariant.name
-                    : "MAIN EDITION"}
+                    : "MAIN"}
               </span>
             </div>
 
             {activeMobileItem.isComingSoon && !isOwner ? (
-              <div className="space-y-2">
-                <div className="bg-white border border-brand-text p-2.5 flex items-center justify-between gap-2">
-                  <span className="text-[9.5px] font-bold text-black uppercase truncate">
+              <div className="space-y-2.5">
+                <div className="bg-white border border-black p-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold text-black uppercase truncate">
                     {activeMobileItem.launchAnnouncement ||
                       `${formatArtifactSequenceLabel(activeMobileItem.rawEntity, activeMobileIdx)} launching soon.`}
                   </span>
-                  <span className="shrink-0 px-2 py-0.5 bg-[#ff4500] text-white text-[8px] font-black uppercase">
+                  <span className="shrink-0 px-2 py-0.5 bg-[#ff4500] text-white text-[9px] font-bold uppercase">
                     SOON
                   </span>
                 </div>
@@ -1060,78 +1031,47 @@ export default function ArtifactOverlappingCollection({
                     soundManager.playClick(0.14);
                     onProductClick(activeMobileItem.rawEntity);
                   }}
-                  className="w-full py-2.5 px-3 bg-brand-text hover:bg-brand-accent text-brand-bg hover:text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="w-full py-2.5 px-3 bg-black hover:bg-[#ff4500] text-white text-[11px] font-bold uppercase tracking-wider border border-black transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <span>PREVIEW DROP</span>
-                  <MoveRight size={12} className="shrink-0" />
+                  <MoveRight size={13} className="shrink-0" />
                 </button>
               </div>
             ) : (
               <>
-                {/* Horizontally Stacked Variant Previews (Frameless + Organic Rotations) */}
                 {!mobileMaskComingSoon && activeMobileItem.variants.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-brand-text/60">
-                      <span>VARIANTS ({activeMobileItem.variants.length + 1})</span>
-                    </div>
+                  <div className="space-y-1.5">
+                    <span className="block text-[9px] font-bold uppercase tracking-[0.08em] text-black/55">
+                      VARIANTS ({activeMobileItem.variants.length + 1})
+                    </span>
 
-                    <div className="w-full flex overflow-x-auto hide-scrollbar py-4 px-2.5 snap-x">
-                      <div className="mx-auto inline-flex items-center shrink-0">
-                      {(() => {
-                        const isMainActive = !activeMobileVariant;
-                        const mainOffset = MINI_STACK_OFFSETS[0];
-                        const mainImgUrl = activeMobileItem.graphic;
-                        const mainFrame = getMiniStackFrameSize(getDimensions(mainImgUrl), "mobile");
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundManager.playToggle(0.06);
-                              handleSelectVariant(activeMobileItem, null);
-                            }}
-                            style={{
-                              transform: isMainActive
-                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
-                                : `translateY(${mainOffset.y}px) rotate(${mainOffset.rotate}deg)`,
-                              zIndex: isMainActive ? 40 : 10,
-                            }}
-                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
-                          >
-                            <img
-                              src={mainImgUrl}
-                              alt="Main"
-                              referrerPolicy="no-referrer"
-                              loading={hasScrolledToCollection ? "eager" : "lazy"}
-                              decoding="async"
-                              onLoad={handleImageLoad(mainImgUrl)}
-                              style={{
-                                width: `${mainFrame.width}px`,
-                                height: `${mainFrame.height}px`,
-                              }}
-                              className={`block object-cover border-[1.5px] transition-all ${
-                                isMainActive
-                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
-                                  : "border-brand-text shadow-[3px_3px_0px_#000000]"
-                              }`}
-                            />
-                            <span
-                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[116px] ${
-                                isMainActive
-                                  ? "bg-brand-accent text-white"
-                                  : "bg-brand-text text-brand-bg"
-                              }`}
-                            >
-                              MAIN
-                            </span>
-                          </button>
-                        );
-                      })()}
+                    <div className="w-full flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playToggle(0.06);
+                          handleSelectVariant(activeMobileItem, null);
+                        }}
+                        className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
+                          !activeMobileVariant
+                            ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
+                            : "border-black bg-white text-black hover:bg-black/5"
+                        }`}
+                      >
+                        <img
+                          src={activeMobileItem.graphic}
+                          alt="Main"
+                          referrerPolicy="no-referrer"
+                          className="w-8 h-8 object-cover border border-black/20 shrink-0"
+                        />
+                        <span className="text-[10px] font-bold uppercase whitespace-nowrap">
+                          MAIN
+                        </span>
+                      </button>
 
                       {activeMobileItem.variants.map((variant, vIdx) => {
                         const isSelectedVar = activeMobileVariant?.id === variant.id;
-                        const offset = MINI_STACK_OFFSETS[(vIdx + 1) % MINI_STACK_OFFSETS.length];
                         const varImgUrl = variant.thumbnail || activeMobileItem.graphic;
-                        const varFrame = getMiniStackFrameSize(getDimensions(varImgUrl), "mobile");
                         return (
                           <button
                             key={variant.id}
@@ -1140,58 +1080,36 @@ export default function ArtifactOverlappingCollection({
                               soundManager.playToggle(0.08);
                               handleSelectVariant(activeMobileItem, variant.id);
                             }}
-                            style={{
-                              marginLeft: "-12px",
-                              transform: isSelectedVar
-                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
-                                : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
-                              zIndex: isSelectedVar ? 40 : 11 + vIdx,
-                            }}
-                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                            className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
+                              isSelectedVar
+                                ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
+                                : "border-black bg-white text-black hover:bg-black/5"
+                            }`}
                           >
                             <img
                               src={varImgUrl}
                               alt={variant.name}
                               referrerPolicy="no-referrer"
-                              loading={hasScrolledToCollection ? "eager" : "lazy"}
-                              decoding="async"
-                              onLoad={handleImageLoad(varImgUrl)}
-                              style={{
-                                width: `${varFrame.width}px`,
-                                height: `${varFrame.height}px`,
-                              }}
-                              className={`block object-cover border-[1.5px] transition-all ${
-                                isSelectedVar
-                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
-                                  : "border-brand-text shadow-[3px_3px_0px_#000000]"
-                              }`}
+                              className="w-8 h-8 object-cover border border-black/20 shrink-0"
                             />
-                            <span
-                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[116px] ${
-                                isSelectedVar
-                                  ? "bg-brand-accent text-white"
-                                  : "bg-brand-text text-brand-bg"
-                              }`}
-                            >
+                            <span className="text-[10px] font-bold uppercase whitespace-nowrap">
                               {variant.name || variant.code || `VAR ${vIdx + 1}`}
                             </span>
                           </button>
                         );
                       })}
-                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Horizontally Stacked Specimen Previews (Frameless + Organic Rotations) */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-brand-text/60">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.08em] text-black/55">
                     <span>SPECIMENS</span>
                     {activeMobileSpecimen && (
                       <button
                         type="button"
                         onClick={() => handleSelectSpecimen(activeMobileItem.id, null)}
-                        className="text-brand-accent underline cursor-pointer text-[8.5px] font-bold uppercase"
+                        className="text-[#ff4500] underline cursor-pointer text-[9px] font-bold uppercase"
                       >
                         SHOW ARTWORK
                       </button>
@@ -1199,67 +1117,43 @@ export default function ArtifactOverlappingCollection({
                   </div>
 
                   {mobileGrantedEntries.length > 0 ? (
-                    <div className="w-full flex overflow-x-auto hide-scrollbar py-4 px-2.5 snap-x">
-                      <div className="mx-auto inline-flex items-center shrink-0">
-                      {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
+                    <div className="w-full flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
+                      {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }) => {
                         const isPinned = mobileSelectedSpecId === spec.id;
-                        const offset = MINI_STACK_OFFSETS[sIdx % MINI_STACK_OFFSETS.length];
                         const specImgUrl = specImgs[0] || mobileBaseThumb;
-                        const specFrame = getMiniStackFrameSize(getDimensions(specImgUrl), "mobile");
                         return (
                           <button
                             key={spec.id}
                             type="button"
                             onClick={() => handleSelectSpecimen(activeMobileItem.id, spec.id)}
-                            style={{
-                              marginLeft: sIdx === 0 ? "0px" : "-12px",
-                              transform: isPinned
-                                ? "translateY(-5px) rotate(0deg) scale(1.06)"
-                                : `translateY(${offset.y}px) rotate(${offset.rotate}deg)`,
-                              zIndex: isPinned ? 40 : 10 + sIdx,
-                            }}
-                            className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0 focus:outline-none"
+                            className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
+                              isPinned
+                                ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
+                                : "border-black bg-white text-black hover:bg-black/5"
+                            }`}
                           >
                             <img
                               src={specImgUrl}
                               alt={spec.medium}
                               referrerPolicy="no-referrer"
-                              loading={hasScrolledToCollection ? "eager" : "lazy"}
-                              decoding="async"
-                              onLoad={handleImageLoad(specImgUrl)}
-                              style={{
-                                width: `${specFrame.width}px`,
-                                height: `${specFrame.height}px`,
-                              }}
-                              className={`block object-cover border-[1.5px] transition-all ${
-                                isPinned
-                                  ? "border-brand-accent shadow-[4px_4px_0px_#ff4500]"
-                                  : "border-brand-text shadow-[3px_3px_0px_#000000]"
-                              }`}
+                              className="w-8 h-8 object-cover border border-black/20 shrink-0"
                             />
-                            <span
-                              className={`-mt-2.5 relative z-10 px-2 py-0.5 text-[8.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[116px] ${
-                                isPinned
-                                  ? "bg-brand-accent text-white"
-                                  : "bg-brand-text text-brand-bg"
-                              }`}
-                            >
+                            <span className="text-[10px] font-bold uppercase whitespace-nowrap">
                               {spec.medium}
                             </span>
                           </button>
                         );
                       })}
-                      </div>
                     </div>
                   ) : (
-                    <p className="text-[9px] font-bold uppercase text-brand-text/55">
+                    <p className="text-[10px] font-medium uppercase text-black/50">
                       No specimens in this edition.
                     </p>
                   )}
                 </div>
 
-                {/* Compact Single-Row Actions */}
-                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                {/* Clean Two-Button Row */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1270,7 +1164,7 @@ export default function ArtifactOverlappingCollection({
                         activeMobileVariant?.id
                       );
                     }}
-                    className="py-2.5 px-2.5 bg-brand-text hover:bg-brand-bg text-brand-bg hover:text-brand-text text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="py-2.5 px-3 bg-white hover:bg-black text-black hover:text-white text-[10px] font-bold uppercase tracking-wider border border-black transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <span className="truncate">
                       {activeMobileSpecimen ? activeMobileSpecimen.medium.toUpperCase() : "EXPLORE"}
@@ -1288,7 +1182,7 @@ export default function ArtifactOverlappingCollection({
                         activeMobileVariant?.id
                       );
                     }}
-                    className="py-2.5 px-2.5 bg-brand-accent hover:bg-brand-text text-white text-[10px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="py-2.5 px-3 bg-black hover:bg-[#ff4500] text-white text-[10px] font-bold uppercase tracking-wider border border-black transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <ShoppingBag size={12} className="shrink-0" />
                     <span>ACQUIRE</span>
@@ -1364,40 +1258,33 @@ export default function ArtifactOverlappingCollection({
       onMouseLeave={scheduleRevertToDefault}
       className="relative w-full overflow-x-clip overflow-y-visible select-none py-4"
     >
-      {/* Desktop Exhibition Controls */}
-      <div className="flex items-center justify-between px-6 sm:px-12 mb-2 font-mono text-[9px] font-black uppercase tracking-wider text-brand-text/70">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 bg-brand-accent inline-block" />
-          <span>CURATED ARTIFACT EXHIBITION // {displayItems.length} MASTER ARTIFACTS</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden md:inline-flex items-center gap-1.5 text-[8.5px] font-mono font-bold text-brand-text/65 uppercase tracking-widest border border-brand-text/20 bg-brand-surface/80 px-2 py-0.5 shadow-[1px_1px_0px_#000000]">
-            <Layers size={10} className="text-brand-accent" />
-            <span>HOVER TO REVEAL SPECIMENS // PAN OR DRAG TO EXPLORE</span>
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handlePan("left")}
-              disabled={!canScrollLeft}
-              data-cursor-snap="true"
-              className="w-8 h-8 rounded-full border-2 border-brand-text bg-brand-surface disabled:opacity-30 hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#000000] flex items-center justify-center cursor-pointer"
-              title="Previous Artifact"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePan("right")}
-              disabled={!canScrollRight}
-              data-cursor-snap="true"
-              className="w-8 h-8 rounded-full border-2 border-brand-text bg-brand-surface disabled:opacity-30 hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#000000] flex items-center justify-center cursor-pointer"
-              title="Next Artifact"
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
+      {/* Desktop Exhibition Navigation Controls */}
+      <div className="flex items-center justify-end gap-2 px-4 sm:px-6 mb-2">
+        <span className="text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums text-black/60 mr-2">
+          {String((activeIdx ?? 0) + 1).padStart(2, "0")} / {String(displayItems.length).padStart(2, "0")}
+        </span>
+        <button
+          type="button"
+          onClick={() => handlePan("left")}
+          disabled={!canScrollLeft}
+          data-cursor-snap="true"
+          aria-label="Previous artifact"
+          className="w-8 h-8 border border-black bg-white text-black disabled:opacity-30 hover:bg-black hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+          title="Previous Artifact"
+        >
+          <ChevronLeft size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={() => handlePan("right")}
+          disabled={!canScrollRight}
+          data-cursor-snap="true"
+          aria-label="Next artifact"
+          className="w-8 h-8 border border-black bg-white text-black disabled:opacity-30 hover:bg-black hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+          title="Next Artifact"
+        >
+          <ChevronRight size={15} />
+        </button>
       </div>
 
       {/* Horizontal Overlapping Staging Area */}
@@ -1625,15 +1512,15 @@ export default function ArtifactOverlappingCollection({
                               marginTop: `-${Math.round(satelliteCardHeightPx / 2)}px`,
                               zIndex: isSpecPinned ? 60 : 45,
                             }}
-                            className={`specimen-card absolute flex flex-col justify-between bg-brand-surface border-2 overflow-hidden text-left cursor-pointer transition-colors ${
+                            className={`specimen-card absolute flex flex-col justify-between bg-white overflow-hidden text-left cursor-pointer transition-colors ${
                               isSpecPinned
-                                ? "border-brand-accent shadow-[5px_5px_0px_#ff4500] ring-1 ring-brand-accent"
+                                ? "border-2 border-[#ff4500] shadow-[4px_4px_0px_#ff4500]"
                                 : isSpecCycled
-                                  ? "border-brand-accent/80 shadow-[4px_4px_0px_#000000]"
-                                  : "border-brand-text shadow-[4px_4px_0px_#000000] hover:border-brand-accent"
+                                  ? "border-2 border-black shadow-[4px_4px_0px_#000000]"
+                                  : "border border-black shadow-[3px_3px_0px_#000000] hover:border-[#ff4500]"
                             }`}
                           >
-                            <div className="w-full flex-1 bg-brand-bg overflow-hidden relative flex items-center justify-center p-1.5">
+                            <div className="w-full flex-1 bg-white overflow-hidden relative flex items-center justify-center p-1.5">
                               <img
                                 src={satImg}
                                 alt={spec.medium}
@@ -1642,26 +1529,13 @@ export default function ArtifactOverlappingCollection({
                                 loading={hasScrolledToCollection ? "eager" : "lazy"}
                                 decoding="async"
                               />
-                              {activeVariant && (
-                                <span className="absolute top-1 left-1 bg-brand-accent text-white font-mono text-[6.5px] font-black uppercase px-1 py-0.2 border border-brand-text">
-                                  {activeVariant.code || "VAR"}
-                                </span>
-                              )}
                             </div>
-                            <div className="px-2 py-1.5 border-t border-brand-text bg-brand-surface font-mono">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[8.5px] font-black uppercase text-brand-text truncate">
-                                  {spec.medium}
-                                </span>
-                                {isSpecPinned && (
-                                  <span className="text-[6.5px] font-black text-brand-accent uppercase shrink-0">
-                                    PIN
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[7px] font-bold uppercase text-brand-text/60 truncate">
-                                {spec.material || spec.sku}
-                              </div>
+                            <div className={`px-2 py-1.5 border-t border-black flex items-center justify-between gap-1 ${
+                              isSpecPinned ? "bg-[#ff4500] text-white" : "bg-white text-black"
+                            }`}>
+                              <span className="text-[9.5px] font-bold uppercase tracking-wide truncate">
+                                {spec.medium}
+                              </span>
                             </div>
                           </motion.button>
                         );
@@ -1709,15 +1583,15 @@ export default function ArtifactOverlappingCollection({
                               marginTop: `-${Math.round(satelliteCardHeightPx / 2)}px`,
                               zIndex: isSpecPinned ? 60 : 45,
                             }}
-                            className={`specimen-card absolute flex flex-col justify-between bg-brand-surface border-2 overflow-hidden text-left cursor-pointer transition-colors ${
+                            className={`specimen-card absolute flex flex-col justify-between bg-white overflow-hidden text-left cursor-pointer transition-colors ${
                               isSpecPinned
-                                ? "border-brand-accent shadow-[5px_5px_0px_#ff4500] ring-1 ring-brand-accent"
+                                ? "border-2 border-[#ff4500] shadow-[4px_4px_0px_#ff4500]"
                                 : isSpecCycled
-                                  ? "border-brand-accent/80 shadow-[4px_4px_0px_#000000]"
-                                  : "border-brand-text shadow-[4px_4px_0px_#000000] hover:border-brand-accent"
+                                  ? "border-2 border-black shadow-[4px_4px_0px_#000000]"
+                                  : "border border-black shadow-[3px_3px_0px_#000000] hover:border-[#ff4500]"
                             }`}
                           >
-                            <div className="w-full flex-1 bg-brand-bg overflow-hidden relative flex items-center justify-center p-1.5">
+                            <div className="w-full flex-1 bg-white overflow-hidden relative flex items-center justify-center p-1.5">
                               <img
                                 src={satImg}
                                 alt={spec.medium}
@@ -1726,26 +1600,13 @@ export default function ArtifactOverlappingCollection({
                                 loading={hasScrolledToCollection ? "eager" : "lazy"}
                                 decoding="async"
                               />
-                              {activeVariant && (
-                                <span className="absolute top-1 left-1 bg-brand-accent text-white font-mono text-[6.5px] font-black uppercase px-1 py-0.2 border border-brand-text">
-                                  {activeVariant.code || "VAR"}
-                                </span>
-                              )}
                             </div>
-                            <div className="px-2 py-1.5 border-t border-brand-text bg-brand-surface font-mono">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[8.5px] font-black uppercase text-brand-text truncate">
-                                  {spec.medium}
-                                </span>
-                                {isSpecPinned && (
-                                  <span className="text-[6.5px] font-black text-brand-accent uppercase shrink-0">
-                                    PIN
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[7px] font-bold uppercase text-brand-text/60 truncate">
-                                {spec.material || spec.sku}
-                              </div>
+                            <div className={`px-2 py-1.5 border-t border-black flex items-center justify-between gap-1 ${
+                              isSpecPinned ? "bg-[#ff4500] text-white" : "bg-white text-black"
+                            }`}>
+                              <span className="text-[9.5px] font-bold uppercase tracking-wide truncate">
+                                {spec.medium}
+                              </span>
                             </div>
                           </motion.button>
                         );
@@ -1814,114 +1675,56 @@ export default function ArtifactOverlappingCollection({
                           />
                         )}
 
-                        {/* Top Accession & Collection / Active Variant Badge */}
-                        <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 font-mono flex-wrap">
-                          <span className="text-[8px] font-black uppercase bg-brand-surface text-brand-text px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
+                        {/* Single Minimal Top-Left Tag */}
+                        <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5">
+                          <span className="text-[9px] font-bold uppercase bg-white text-black px-2 py-0.5 border border-black tracking-[0.06em]">
                             {item.artifactId}
                           </span>
-                          <span className="text-[7.5px] font-black uppercase bg-brand-text text-brand-bg px-2.5 py-0.5">
-                            {item.collectionName?.toUpperCase() || "CANONICAL"}
-                          </span>
-                          {activeVariant && (
-                            <span className="text-[7.5px] font-black uppercase bg-brand-accent text-white px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
-                              {activeVariant.code || activeVariant.name}
-                            </span>
-                          )}
-                          {isDraft && (
-                            <span className="text-[7.5px] font-black uppercase bg-white text-black px-2 py-0.5 border border-black">
-                              DRAFT
-                            </span>
-                          )}
-                          {isComingSoon && (
-                            <span className="text-[7.5px] font-black uppercase bg-[#ff4500] text-white px-2 py-0.5 border border-brand-text">
-                              COMING SOON
-                            </span>
-                          )}
-                          {activeSpecimen && (
-                            <span className="text-[7.5px] font-black uppercase bg-brand-accent text-white px-2 py-0.5 border border-brand-text">
-                              {activeSpecimen.medium}
+                          {(isComingSoon || isDraft || activeSpecimen || activeVariant) && (
+                            <span className="text-[9px] font-bold uppercase bg-[#ff4500] text-white px-2 py-0.5 border border-black tracking-[0.06em]">
+                              {isComingSoon
+                                ? "SOON"
+                                : isDraft
+                                  ? "DRAFT"
+                                  : activeSpecimen
+                                    ? activeSpecimen.medium
+                                    : activeVariant?.code || activeVariant?.name}
                             </span>
                           )}
                         </div>
 
-                        {/* Top Right Angle / Status Tag */}
-                        <div className="absolute top-3 right-3 z-20 flex items-center gap-1 font-mono">
-                          {currentAngleItem ? (
-                            <span className="text-[7.5px] font-black uppercase bg-brand-surface/95 text-brand-text px-2.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
-                              <Camera size={9} className="text-brand-accent" />
-                              <span>
-                                {currentAngleItem.medium} (0{currentAngleItem.angleIndex + 1}/0
-                                {currentAngleItem.totalAnglesForSpecimen})
-                              </span>
-                            </span>
-                          ) : (
-                            <span
-                              className={`text-[7.5px] font-black uppercase px-2.5 py-0.5 border shadow-[1px_1px_0px_#000000] ${
-                                activeSpecimen || activeVariant
-                                  ? "bg-brand-accent text-white border-brand-text"
-                                  : item.variants.length > 0
-                                    ? "bg-brand-surface text-brand-text border-brand-accent"
-                                    : "bg-brand-surface/95 text-brand-text/80 border-brand-text"
-                              }`}
-                            >
-                              {activeSpecimen
-                                ? "SPECIMEN PINNED"
-                                : activeVariant
-                                  ? "VARIANT ARTWORK"
-                                  : item.variants.length > 0
-                                    ? `ARTWORK · +${item.variants.length} VAR`
-                                    : "ARTWORK"}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Segment dots on auto-cycling */}
+                        {/* Minimal Progress Bar Only During Active Angle Cycling */}
                         {isAutoCycling && itemAngleSeq.length > 1 && (
-                          <div className="absolute bottom-3 inset-x-4 z-20 flex items-center justify-center gap-1">
-                            <div className="bg-brand-surface/90 border border-brand-text px-2.5 py-1 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
-                              {itemAngleSeq.map((it, aIdx) => {
-                                const isActiveDot = aIdx === (desktopHoverCycleIndex % itemAngleSeq.length);
-                                return (
-                                  <div
-                                    key={it.id}
-                                    className={`h-1.5 transition-all duration-200 ${
-                                      isActiveDot ? "w-3 bg-brand-accent" : "w-1.5 bg-brand-text/30"
-                                    }`}
-                                  />
-                                );
-                              })}
-                            </div>
+                          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-white border border-black px-2 py-1 flex items-center gap-1">
+                            {itemAngleSeq.map((it, aIdx) => {
+                              const isActiveDot = aIdx === (desktopHoverCycleIndex % itemAngleSeq.length);
+                              return (
+                                <div
+                                  key={it.id}
+                                  className={`h-[3px] transition-all duration-200 ${
+                                    isActiveDot ? "w-4 bg-[#ff4500]" : "w-1.5 bg-black/25"
+                                  }`}
+                                />
+                              );
+                            })}
                           </div>
                         )}
 
-                        {/* Arabic Inscription Plaque */}
-                        {!isAutoCycling && activeInscription && (
-                          <div className="absolute bottom-2.5 left-2.5 z-20">
-                            <div className="bg-brand-bg/95 border-2 border-brand-text px-2.5 py-1 shadow-[2px_2px_0px_#000000] flex items-center">
-                              <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
-                                {activeInscription.startsWith("#") ? activeInscription : `# ${activeInscription}`}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Reset Specimen Pin button */}
                         {selectedSpecId && (
                           <button
                             type="button"
                             onClick={(e) => handleSelectSpecimen(item.id, null, e)}
-                            className="absolute bottom-2.5 right-2.5 z-20 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg hover:bg-brand-accent hover:text-white px-2 py-0.5 border border-brand-text shadow-[1.5px_1.5px_0px_#000000] cursor-pointer"
+                            className="absolute bottom-3 right-3 z-20 text-[9px] font-bold uppercase bg-black text-white hover:bg-[#ff4500] px-2 py-1 border border-black cursor-pointer tracking-[0.06em] transition-colors"
                           >
-                            VIEW {activeVariant ? "VARIANT" : "ARTWORK"}
+                            RESET VIEW
                           </button>
                         )}
-
                       </>
                     }
                   />
                 )}
 
-                {/* COMPACT CENTERED ACTION STRIP + REAL-TIME VARIANT BANNER (Only when Variant selected) */}
+                {/* CLEAN CENTERED ACTION BAR BELOW EXHIBITION CARD */}
                 <AnimatePresence>
                   {isCentered && !maskAsComingSoon && (
                     <motion.div
@@ -1935,8 +1738,8 @@ export default function ArtifactOverlappingCollection({
                         setTooltipIdx(null);
                       }}
                       style={{
-                        top: `calc(50% + ${Math.round(frameSize.height / 2) + (stackBackCount > 0 ? stackBackCount * exhibitionStepY + 20 : 14)}px)`,
-                        width: `${Math.max(frameSize.width, 300)}px`,
+                        top: `calc(50% + ${Math.round(frameSize.height / 2) + (stackBackCount > 0 ? stackBackCount * exhibitionStepY + 18 : 14)}px)`,
+                        width: `${Math.max(frameSize.width, 280)}px`,
                       }}
                       className="absolute left-1/2 -translate-x-1/2 z-40 space-y-2 transition-[top,width] duration-300 ease-out"
                     >
@@ -1950,9 +1753,8 @@ export default function ArtifactOverlappingCollection({
                         />
                       )}
 
-                      {/* Quick Variant Selector Chips only if variants exist and none is currently active (gives obvious cue alongside peeking corners) */}
                       {!activeVariant && item.variants.length > 0 && (
-                        <div className="flex flex-wrap items-center justify-center gap-1 font-mono">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
                           {item.variants.map((v, vIdx) => {
                             const vAvail = getArtifactVariantAvailabilityState(v, trackingMap, nowMs);
                             return (
@@ -1964,8 +1766,8 @@ export default function ArtifactOverlappingCollection({
                                   soundManager.playToggle(0.08);
                                   handleSelectVariant(item, v.id);
                                 }}
-                                className="px-2 py-1 border border-brand-text bg-brand-surface hover:bg-brand-accent hover:text-white text-brand-text text-[7.5px] font-black uppercase shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                                title={`Stack ${v.name} over Main artwork`}
+                                className="px-2 py-0.5 border border-black bg-white hover:bg-[#ff4500] hover:text-white text-black text-[9px] font-bold uppercase transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                                title={`Select ${v.name}`}
                               >
                                 {v.colorHex && (
                                   <span
@@ -1974,14 +1776,14 @@ export default function ArtifactOverlappingCollection({
                                   />
                                 )}
                                 <span>{v.code || `VAR 0${vIdx + 1}`}</span>
-                                <span className="opacity-70 tabular-nums">({vAvail.badgeText})</span>
+                                <span className="opacity-65 tabular-nums">{vAvail.badgeText}</span>
                               </button>
                             );
                           })}
                         </div>
                       )}
 
-                      <div className="flex items-center justify-center gap-2 font-mono whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1993,16 +1795,16 @@ export default function ArtifactOverlappingCollection({
                               activeVariant?.id
                             );
                           }}
-                          className="flex-1 py-1.5 px-3 bg-brand-text hover:bg-brand-bg text-brand-bg hover:text-brand-text text-[8.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2 px-3 bg-white hover:bg-black text-black hover:text-white text-[10px] font-bold uppercase tracking-wider border border-black shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <span className="truncate">
                             {activeSpecimen
                               ? `EXPLORE ${activeSpecimen.medium}`.toUpperCase()
                               : activeVariant
                                 ? `EXPLORE ${activeVariant.name}`.toUpperCase()
-                                : "EXPLORE ARTIFACT"}
+                                : "EXPLORE"}
                           </span>
-                          <MoveRight size={10} className="shrink-0" />
+                          <MoveRight size={12} className="shrink-0" />
                         </button>
 
                         <button
@@ -2016,9 +1818,9 @@ export default function ArtifactOverlappingCollection({
                               activeVariant?.id
                             );
                           }}
-                          className="shrink-0 py-1.5 px-3.5 bg-brand-accent hover:bg-brand-text text-white text-[8.5px] font-black uppercase tracking-wider border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                          className="shrink-0 py-2 px-4 bg-black hover:bg-[#ff4500] text-white text-[10px] font-bold uppercase tracking-wider border border-black shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                         >
-                          <ShoppingBag size={10} className="shrink-0" />
+                          <ShoppingBag size={12} className="shrink-0" />
                           <span>ACQUIRE</span>
                         </button>
                       </div>
@@ -2031,10 +1833,10 @@ export default function ArtifactOverlappingCollection({
                             soundManager.playToggle(0.06);
                             handleSelectVariant(item, null);
                           }}
-                          className="w-full py-1 text-center font-mono text-[7.5px] font-black uppercase text-brand-text/65 hover:text-brand-accent cursor-pointer flex items-center justify-center gap-1"
+                          className="w-full py-0.5 text-center text-[9px] font-bold uppercase text-black/60 hover:text-[#ff4500] cursor-pointer flex items-center justify-center gap-1"
                         >
-                          <RotateCcw size={8} />
-                          <span>RETURN TO MAIN ARTWORK</span>
+                          <RotateCcw size={9} />
+                          <span>RETURN TO MAIN</span>
                         </button>
                       )}
                     </motion.div>
@@ -2046,7 +1848,7 @@ export default function ArtifactOverlappingCollection({
         </div>
       </div>
 
-      {/* MINIMIZED CURSOR-FOLLOWING ARTIFACT POINTER TOOLTIP */}
+      {/* MINIMAL NEO-BRUTALIST POINTER TOOLTIP */}
       {typeof document !== "undefined" &&
         createPortal(
           <AnimatePresence>
@@ -2070,82 +1872,33 @@ export default function ArtifactOverlappingCollection({
                   : tipAngle
                     ? tipSpecs.find((s) => s.id === tipAngle.specimenId) || null
                     : null;
-                const tipSetCalc = calculateArtifactSetPrice(tipItem.rawEntity as any, tipItem.specimens);
-                const tipArtifactNum = String(tooltipIdx + 1).padStart(2, "0");
-                const tipSeqLabel = formatArtifactSequenceLabel(tipItem.rawEntity, tooltipIdx);
-                const tipConcept =
-                  stripGenericArtifactPlaceholder(tipItem.concept, tipItem.name) ||
-                  stripGenericArtifactPlaceholder(tipItem.symbolicTagline, tipItem.name);
 
                 return (
                   <motion.div
                     key={`artifact-pointer-tooltip-${tipItem.id}`}
                     ref={tooltipRef}
                     role="tooltip"
-                    initial={{ opacity: 0, scale: 0.94 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.94 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.12, ease: "easeOut" }}
                     style={{
                       x: smoothTooltipX,
                       y: smoothTooltipY,
                     }}
-                    className="fixed top-0 left-0 z-[85] pointer-events-none select-none will-change-transform w-[216px] max-w-[244px] bg-brand-surface/95 backdrop-blur-md text-brand-text border-[1.5px] border-brand-text shadow-[3px_3px_0px_#000000] px-2.5 py-1.5 font-mono"
+                    className="fixed top-0 left-0 z-[85] pointer-events-none select-none will-change-transform max-w-[240px] bg-white text-black border border-black shadow-[3px_3px_0px_#000000] px-3 py-2"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute w-2 h-2 bg-brand-accent border border-brand-text rotate-45 ${
-                        tooltipFlip.flipX ? "-right-1" : "-left-1"
-                      } ${tooltipFlip.flipY ? "-bottom-1" : "-top-1"}`}
-                    />
-
-                    <div className="flex items-center justify-between gap-2 text-[6.5px] font-black uppercase tracking-widest border-b border-brand-text/15 pb-0.5">
-                      <span className="text-brand-accent truncate">
-                        {tipVariant
-                          ? `VARIANT // ${tipVariant.code || tipVariant.name}`
-                          : tipItem.isDraft
-                            ? `DRAFT // ART ${tipArtifactNum}`
-                            : tipItem.isComingSoon
-                              ? `COMING SOON // ${tipSeqLabel.toUpperCase()}`
-                              : `ARTIFACT // ${tipArtifactNum}`}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11px] font-bold uppercase tracking-tight text-black truncate">
+                        {tipItem.name}
                       </span>
-                      <span className="text-brand-text/60 font-bold shrink-0">
-                        {tipItem.artifactId}
-                      </span>
-                    </div>
-
-                    <div className="flex items-baseline justify-between gap-1.5 pt-1">
-                      <span className="text-[10.5px] font-black uppercase tracking-tight text-brand-text truncate leading-none">
-                        # {tipItem.name}
-                      </span>
-                      <span className="text-[7px] font-black text-brand-accent uppercase tracking-wider shrink-0 leading-none">
+                      <span className="text-[9px] font-bold text-[#ff4500] uppercase tracking-wider shrink-0">
                         {tipSpec
                           ? tipSpec.medium
                           : tipVariant
-                            ? getArtifactVariantAvailabilityState(tipVariant, trackingMap, nowMs).badgeText
-                            : "ARTIFACT"}
+                            ? tipVariant.code || tipVariant.name
+                            : tipItem.artifactId}
                       </span>
-                    </div>
-
-                    {tipConcept && (
-                      <p className="mt-1 text-[7px] font-bold text-brand-text/75 uppercase tracking-wide line-clamp-1 leading-tight border-l-[1.5px] border-brand-accent pl-1.5">
-                        {tipConcept}
-                      </p>
-                    )}
-
-                    <div className="mt-1 pt-0.5 border-t border-brand-text/15 flex items-center justify-between gap-1.5 text-[6.5px] font-black uppercase tracking-wider">
-                      <span className="text-brand-text/80 flex items-center gap-1 truncate">
-                        <span className="truncate">
-                          {tipSpec ? `CLICK FOR ${tipSpec.medium}` : "CLICK TO EXPLORE"}
-                        </span>
-                        <MoveRight size={8} className="shrink-0 text-brand-accent" />
-                      </span>
-                      {tipSetCalc.hasDiscount && tipSetCalc.setPrice > 0 && (
-                        <span className="text-brand-accent flex items-center gap-0.5 shrink-0">
-                          <Box size={7.5} />
-                          <span>SET</span>
-                        </span>
-                      )}
                     </div>
                   </motion.div>
                 );

@@ -248,32 +248,6 @@ export default function StudioBackground({
       style={{ ...spaceGroteskStyle, contain: "strict" }}
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu"
     >
-      {/* ─── Architectural Registration Crosshairs in Space Grotesk ─── */}
-      <div
-        style={spaceGroteskStyle}
-        className="absolute top-6 left-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
-      >
-        {theme.cornerTopLeft}
-      </div>
-      <div
-        style={spaceGroteskStyle}
-        className="absolute top-6 right-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
-      >
-        {theme.cornerTopRight}
-      </div>
-      <div
-        style={spaceGroteskStyle}
-        className="absolute bottom-6 left-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
-      >
-        {theme.cornerBottomLeft}
-      </div>
-      <div
-        style={spaceGroteskStyle}
-        className="absolute bottom-6 right-6 text-[11px] tracking-widest font-bold text-brand-text/18 select-none font-space-grotesk z-10"
-      >
-        {theme.cornerBottomRight}
-      </div>
-
       {/* ─── Mobile Lightweight Static Backdrop vs Desktop GPU CSS Ribbons ─── */}
       {isMobile ? (
         <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none select-none">
