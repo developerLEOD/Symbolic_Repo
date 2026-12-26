@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "backdrop",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/8.png",
   "avatarAlt": "8",
   "posX": 37,
@@ -85,7 +85,8 @@
         "mobileSize": 280,
         "mobileStickToBottom": false,
         "stickToBottom": true,
-        "stickToBottomOffset": 500
+        "stickToBottomOffset": 500,
+        "deviceTarget": "desktop"
       },
       {
         "id": "gfx_bg_2_layer5",
@@ -106,7 +107,8 @@
         "shadow": false,
         "border": false,
         "stickToBottom": true,
-        "stickToBottomOffset": 296
+        "stickToBottomOffset": 296,
+        "deviceTarget": "desktop"
       }
     ],
     "textObjects": [
@@ -405,7 +407,7 @@
   "showCanvasBoundingBox": true,
   "canvasOverflowVisible": true,
   "backdrop": {
-    "isEnabled": true,
+    "isEnabled": false,
     "imageUrl": "/assets/hero/backdrop/Layer 2.webp",
     "opacity": 1
   },
@@ -424,7 +426,7 @@
   },
   "gridOpacity": 0.18,
   "version": "1.0",
-  "updatedAt": 1798280257802,
+  "updatedAt": 1798296196823,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
