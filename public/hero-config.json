@@ -424,9 +424,9 @@
     "mobilePosX": 46,
     "mobilePosY": 85
   },
-  "gridOpacity": 0.18,
+  "gridOpacity": 0,
   "version": "1.0",
-  "updatedAt": 1798296210445,
+  "updatedAt": 1798296507248,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
