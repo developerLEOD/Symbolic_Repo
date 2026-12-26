@@ -9,6 +9,8 @@ export interface BusinessDetails {
   whatsappDisplay: string;
   whatsappDigits: string;
   whatsappUrl: string;
+  instagramHandle: string;
+  instagramUrl: string;
   // Owner-required formal fields (kept transparent until updated by business owner)
   legalEntityName: string;
   registeredAddress: string;
@@ -25,9 +27,11 @@ export const BUSINESS_DETAILS: BusinessDetails = {
   whatsappDisplay: "+92 334 2764183",
   whatsappDigits: "923342764183",
   whatsappUrl: "https://wa.me/923342764183",
+  instagramHandle: "@symbolic_muslims",
+  instagramUrl: "https://www.instagram.com/symbolic_muslims",
   legalEntityName: "[LEGAL ENTITY OR SOLE PROPRIETOR NAME — OWNER TO COMPLETE]",
   registeredAddress: "[FULL BUSINESS & RETURN STREET ADDRESS, ISLAMABAD, PAKISTAN — OWNER TO COMPLETE]",
-  supportEmail: "[OFFICIAL SUPPORT EMAIL — OWNER TO COMPLETE]",
+  supportEmail: "symbolicmuslims@gmail.com",
   registrationNumber: "[SECP / NTN TAX REGISTRATION NUMBER IF APPLICABLE — OWNER TO COMPLETE]",
 };
 
