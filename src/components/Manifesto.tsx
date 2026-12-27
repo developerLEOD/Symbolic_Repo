@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
+import { usePerformanceMode } from "../lib/performanceMode";
+
+const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 interface ManifestoProps {
   onBack: () => void;
@@ -42,6 +45,8 @@ const observations = [
 ];
 
 export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
+  const { isOptimizedMode } = usePerformanceMode();
+
   useEffect(() => {
     document.title = "SYMBOLIC // Foundational Manifesto & Doctrine";
   }, []);
@@ -68,13 +73,23 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
         {/* Full-Width Horizontal Folio Header */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end border-b-2 border-brand-text pb-10 sm:pb-12">
-          <div className="lg:col-span-7 space-y-4">
+          <motion.div
+            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
+            className="lg:col-span-7 space-y-4"
+          >
             <h1 className="font-display text-5xl sm:text-7xl xl:text-8xl font-extrabold uppercase text-brand-text leading-[0.9] tracking-[-0.04em]">
               Wear what you stand for.
             </h1>
-          </div>
+          </motion.div>
 
-          <div className="lg:col-span-5 space-y-4 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]">
+          <motion.div
+            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.48, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
+            className="lg:col-span-5 space-y-4 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]"
+          >
             <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
               <strong className="font-display font-extrabold uppercase tracking-tight">SYMBOLIC</strong>{" "}
               <span className="font-sans text-xs font-semibold italic uppercase text-brand-accent-ink mr-1">Muslims</span>
@@ -83,14 +98,17 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
             <p className="font-sans text-sm text-brand-text/75 leading-relaxed">
               What we choose to possess and wear should communicate what we stand for.
             </p>
-          </div>
+          </motion.div>
         </section>
 
         {/* Primary Axiom & Conviction Asymmetric Spread */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
           <motion.div
-            whileHover={{ y: -4 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            whileHover={isOptimizedMode ? undefined : { y: -4 }}
+            transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
             className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow flex flex-col justify-between space-y-6 cursor-default"
           >
             <div className="space-y-6">
@@ -109,8 +127,11 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </motion.div>
 
           <motion.div
-            whileHover={{ y: -4 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            whileHover={isOptimizedMode ? undefined : { y: -4 }}
+            transition={{ duration: 0.42, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
             className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow cursor-default"
           >
             <div className="space-y-4">
@@ -145,10 +166,15 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
             {observations.map((item, idx) => (
               <motion.div
                 key={item.code}
-                initial={{ opacity: 0, y: 12 }}
+                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.3, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                viewport={{ once: true, amount: 0.15 }}
+                whileHover={isOptimizedMode ? undefined : { y: -3 }}
+                transition={{
+                  duration: 0.35,
+                  delay: isOptimizedMode ? 0 : idx * 0.04,
+                  ease: EASE_EDITORIAL,
+                }}
                 className="bg-brand-surface-elevated border-2 border-brand-text p-6 sm:p-7 space-y-4 shadow-[4px_4px_0px_var(--color-ink)] flex flex-col justify-between"
               >
                 <div className="space-y-3">

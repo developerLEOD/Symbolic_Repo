@@ -30,8 +30,10 @@ import { useAuth } from "../lib/AuthContext";
 import {
   DEFAULT_ARTIFACT_DIMENSIONS,
   getExhibitionFrameSize,
+  getMiniStackFrameSize,
   useImageDimensions,
 } from "../lib/artifactFrameSizing";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 interface ArtifactOverlappingCollectionProps {
   artifacts?: Artifact[];
@@ -75,6 +77,15 @@ const SPECIMEN_OFFSETS = [
   { y: 12, rotate: 0.8 },
 ];
 
+const MINI_STACK_OFFSETS = [
+  { y: -3, rotate: -4.2 },
+  { y: 4, rotate: 3.1 },
+  { y: -2, rotate: -2.6 },
+  { y: 5, rotate: 4.4 },
+  { y: -4, rotate: -3.5 },
+  { y: 3, rotate: 2.4 },
+];
+
 function stripGenericArtifactPlaceholder(value?: string, artifactName?: string): string {
   const trimmed = (value || "").trim();
   if (!trimmed) return "";
@@ -98,6 +109,7 @@ export default function ArtifactOverlappingCollection({
   onAcquireClick,
 }: ArtifactOverlappingCollectionProps) {
   const { isOwner } = useAuth();
+  const { isOptimizedMode } = usePerformanceMode();
   const trackingMap = useSpecimenTrackingMap();
   const navigate = useNavigate();
 
@@ -272,7 +284,7 @@ export default function ArtifactOverlappingCollection({
 
   // Jointly load main artifact/variant previews along with orbiting satellite specimen images on scroll
   useEffect(() => {
-    if (!hasScrolledToCollection || displayItems.length === 0) return;
+    if (isOptimizedMode || !hasScrolledToCollection || displayItems.length === 0) return;
 
     const urlsToWarm: string[] = [];
     const queueUrl = (u?: string) => {
@@ -310,7 +322,7 @@ export default function ArtifactOverlappingCollection({
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, [hasScrolledToCollection, displayItems, isOwner]);
+  }, [isOptimizedMode, hasScrolledToCollection, displayItems, isOwner]);
 
   // Minimized cursor-following pointer tooltip state
   const [tooltipIdx, setTooltipIdx] = useState<number | null>(null);
@@ -421,7 +433,7 @@ export default function ArtifactOverlappingCollection({
 
   // Interval-driven auto-angle cycling on centered artifact (desktop only)
   useEffect(() => {
-    if (activeIdx === null || isMobile) {
+    if (isOptimizedMode || activeIdx === null || isMobile) {
       setDesktopHoverCycleIndex(0);
       return;
     }
@@ -450,7 +462,7 @@ export default function ArtifactOverlappingCollection({
     return () => {
       clearInterval(interval);
     };
-  }, [activeIdx, displayItems, isMobile, isOwner, getEffectivePreviewData]);
+  }, [isOptimizedMode, activeIdx, displayItems, isMobile, isOwner, getEffectivePreviewData]);
 
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
@@ -522,7 +534,7 @@ export default function ArtifactOverlappingCollection({
       const clampedTarget = Math.max(0, Math.min(maxScroll, targetScrollLeft));
       let current = desktopContainer.scrollLeft;
 
-      if (Math.abs(current - clampedTarget) < 0.8) {
+      if (isOptimizedMode || Math.abs(current - clampedTarget) < 0.8) {
         desktopContainer.scrollLeft = clampedTarget;
         updateScrollBounds();
         onFrame?.();
@@ -561,7 +573,7 @@ export default function ArtifactOverlappingCollection({
 
       rafIdRef.current = requestAnimationFrame(step);
     },
-    [cancelWheelAnimation, updateScrollBounds]
+    [cancelWheelAnimation, isOptimizedMode, updateScrollBounds]
   );
 
   useEffect(() => {
@@ -858,7 +870,7 @@ export default function ArtifactOverlappingCollection({
     const el = mobileCardRefs.current[idx];
     if (el && mobileContainerRef.current) {
       soundManager.playClick(0.08);
-      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      el.scrollIntoView({ behavior: isOptimizedMode ? "auto" : "smooth", inline: "center", block: "nearest" });
       setActiveMobileIdx(idx);
     }
   };
@@ -868,7 +880,8 @@ export default function ArtifactOverlappingCollection({
   }
 
   // =========================================================================
-  // MOBILE EXHIBITION LAYOUT (< 768px)
+  // MOBILE EXHIBITION LAYOUT (< 768px) — Overlapping Angled Exhibition +
+  // Overlapping Angled Big-Sized Variant & Specimen Previews
   // =========================================================================
   if (isMobile) {
     const activeMobileItem = displayItems[activeMobileIdx] || displayItems[0];
@@ -883,118 +896,215 @@ export default function ArtifactOverlappingCollection({
     const activeMobileSpecimen =
       mobileEffectiveSpecs.find((s) => s.id === mobileSelectedSpecId) || null;
 
+    const getMobileSlotSize = (it: DisplayArtifact) => {
+      const masked = Boolean(it.isComingSoon) && !isOwner;
+      const dims = masked ? DEFAULT_ARTIFACT_DIMENSIONS : getDimensions(it.graphic);
+      return getExhibitionFrameSize(dims, viewportWidth);
+    };
+
+    const firstMobileSlot = getMobileSlotSize(displayItems[0]);
+    const lastMobileSlot = getMobileSlotSize(displayItems[displayItems.length - 1]);
+    const mobileOverlapPx = Math.round(Math.min(88, Math.max(54, viewportWidth * 0.21)));
+    const mobileNeighborDisplacement = Math.round(Math.min(36, Math.max(20, viewportWidth * 0.08)));
+
     return (
-      <div ref={mobileRootRef} className="w-full select-none py-1 space-y-2.5">
-        {/* Minimal Mobile Counter Header */}
-        <div className="px-4 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-black">
-          <div className="flex items-center gap-2 tabular-nums">
-            <span className="text-[#ff4500]">
+      <div ref={mobileRootRef} className="w-full select-none py-1 space-y-2.5 overflow-x-clip">
+        {/* Minimal Mobile Counter & Step Navigation Header */}
+        <div className="px-4 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-black">
+          <div className="flex items-center gap-2 tabular-nums min-w-0">
+            <span className="text-[#ff4500] shrink-0">
               {String(activeMobileIdx + 1).padStart(2, "0")}/{String(displayItems.length).padStart(2, "0")}
             </span>
-            <span className="truncate max-w-[190px]">
+            <span className="truncate">
               {activeMobileItem.name}
             </span>
           </div>
-          <span className="text-[10px] font-medium text-black/60 shrink-0">
-            {activeMobileItem.artifactId}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleMobileSelectIdx(Math.max(0, activeMobileIdx - 1))}
+              disabled={activeMobileIdx <= 0}
+              aria-label="Previous artifact"
+              className="w-7 h-7 border border-black bg-white text-black disabled:opacity-30 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleMobileSelectIdx(Math.min(displayItems.length - 1, activeMobileIdx + 1))}
+              disabled={activeMobileIdx >= displayItems.length - 1}
+              aria-label="Next artifact"
+              className="w-7 h-7 border border-black bg-white text-black disabled:opacity-30 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
 
-        {/* Mobile Horizontal Carousel */}
+        {/* Mobile Horizontal Overlapping Angled Exhibition Carousel (Matches Desktop PC Fashion) */}
         <div
           ref={mobileContainerRef}
           onScroll={handleMobileScroll}
-          className="w-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-4 py-2"
+          className="w-full overflow-x-auto snap-x snap-mandatory hide-scrollbar pt-6 pb-12"
         >
-          {displayItems.map((item, idx) => {
-            const isCurrent = activeMobileIdx === idx;
-            const maskAsComingSoon = Boolean(item.isComingSoon) && !isOwner;
-            const {
-              activeVariant: cardVariant,
-              effectiveSpecimens: cardSpecs,
-              baseThumbnail: cardBaseThumb,
-            } = getEffectivePreviewData(item);
-            const itemSelectedSpecId = selectedSpecimenMap[item.id];
-            const itemActiveSpec = maskAsComingSoon
-              ? null
-              : cardSpecs.find((s) => s.id === itemSelectedSpecId) || null;
-            const cardImg =
-              itemActiveSpec?.images?.[0] || itemActiveSpec?.thumbnailImage || cardBaseThumb;
-            const artifactSequenceLabel = formatArtifactSequenceLabel(item.rawEntity, idx);
-            const mobileFrameDims = maskAsComingSoon
-              ? DEFAULT_ARTIFACT_DIMENSIONS
-              : getDimensions(cardImg);
-            const mobileFrameSize = getExhibitionFrameSize(mobileFrameDims, viewportWidth);
+          <div
+            className="flex items-center min-w-max w-max"
+            style={{
+              minHeight: `${Math.max(320, Math.round(viewportWidth * 0.88))}px`,
+              paddingLeft: `calc(50vw - ${Math.round(firstMobileSlot.width / 2)}px)`,
+              paddingRight: `calc(50vw - ${Math.round(lastMobileSlot.width / 2)}px)`,
+            }}
+          >
+            {displayItems.map((item, idx) => {
+              const isCurrent = activeMobileIdx === idx;
+              const baseOffset = SPECIMEN_OFFSETS[idx % SPECIMEN_OFFSETS.length];
+              const maskAsComingSoon = Boolean(item.isComingSoon) && !isOwner;
+              const {
+                activeVariant: cardVariant,
+                effectiveSpecimens: cardSpecs,
+                baseThumbnail: cardBaseThumb,
+              } = getEffectivePreviewData(item);
+              const itemSelectedSpecId = selectedSpecimenMap[item.id];
+              const itemActiveSpec = maskAsComingSoon
+                ? null
+                : cardSpecs.find((s) => s.id === itemSelectedSpecId) || null;
+              const cardImg =
+                itemActiveSpec?.images?.[0] || itemActiveSpec?.thumbnailImage || cardBaseThumb;
+              const artifactSequenceLabel = formatArtifactSequenceLabel(item.rawEntity, idx);
+              const slotSize = getMobileSlotSize(item);
+              const mobileFrameDims = maskAsComingSoon
+                ? DEFAULT_ARTIFACT_DIMENSIONS
+                : getDimensions(cardImg);
+              const mobileFrameSize = maskAsComingSoon
+                ? slotSize
+                : getExhibitionFrameSize(mobileFrameDims, viewportWidth);
 
-            return (
-              <div
-                key={item.id}
-                ref={(el) => {
-                  mobileCardRefs.current[idx] = el;
-                }}
-                onClick={() => handleMobileSelectIdx(idx)}
-                data-artifact-card="true"
-                data-product-card="true"
-                data-preview-element="true"
-                data-artifact-index={idx}
-                data-orientation={mobileFrameSize.orientation}
-                className={`product-card artifact-card shrink-0 snap-center relative cursor-pointer transition-transform duration-300 ${
-                  isCurrent ? "scale-100" : "opacity-85 scale-95"
-                }`}
-              >
-                {maskAsComingSoon ? (
-                  <div
-                    style={{
-                      width: `${mobileFrameSize.width}px`,
-                      height: `${mobileFrameSize.height}px`,
-                    }}
-                    className={`bg-white border-3 border-brand-text overflow-hidden ${
-                      isCurrent ? "shadow-[6px_6px_0px_#000000] ring-2 ring-brand-accent" : "shadow-[3px_3px_0px_#000000]"
-                    }`}
-                  >
-                    <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="exhibition" />
-                  </div>
-                ) : (
-                  <ArtifactVariantThumbnailStack
-                    artifact={item}
-                    variants={item.variants}
-                    activeVariantId={cardVariant?.id || null}
-                    onSelectVariant={(varId) => handleSelectVariant(item, varId)}
-                    trackingMap={trackingMap}
-                    frontImageUrl={cardImg}
-                    frontImageAlt={cardVariant ? `${item.name} — ${cardVariant.name}` : item.name}
-                    onFrontImageLoad={handleImageLoad(cardImg)}
-                    widthPx={mobileFrameSize.width}
-                    heightPx={mobileFrameSize.height}
-                    density="mobile"
-                    isFocused={isCurrent}
-                    revealOnlyOnHover
-                    eagerLoad={hasScrolledToCollection}
-                    frontOverlay={
-                      <>
-                        {(!itemActiveSpec || cardImg === cardBaseThumb) && (
-                          <ArtifactWatermark
-                            artifactName={item.name}
-                            artifactId={item.artifactId}
-                            collectionName={item.collectionName}
-                            variant="subtle"
-                          />
-                        )}
+              // PC-style overlapping neighbor displacement & angled depth
+              const distanceFromActive = Math.abs(idx - activeMobileIdx);
+              let displacementX = 0;
+              let targetScale = 0.9;
+              let targetY = Math.round(baseOffset.y * 0.55);
+              let targetRotate = Number((baseOffset.rotate * 2.4).toFixed(2));
+              let targetZ = Math.max(10, 42 - distanceFromActive * 4);
 
-                        {(itemActiveSpec || cardVariant) && (
-                          <div className="absolute top-2.5 left-2.5 z-10">
-                            <span className="text-[9px] font-bold uppercase tracking-[0.06em] bg-[#ff4500] text-white px-2 py-0.5 border border-black">
-                              {itemActiveSpec ? itemActiveSpec.medium : cardVariant?.code || cardVariant?.name}
-                            </span>
-                          </div>
-                        )}
-                      </>
+              if (isCurrent) {
+                displacementX = 0;
+                targetScale = 1;
+                targetY = -6;
+                targetRotate = 0;
+                targetZ = 50;
+              } else if (idx < activeMobileIdx) {
+                const distFactor = Math.max(0, activeMobileIdx - idx - 1);
+                displacementX = -(mobileNeighborDisplacement + distFactor * 14);
+              } else {
+                const distFactor = Math.max(0, idx - activeMobileIdx - 1);
+                displacementX = +(mobileNeighborDisplacement + distFactor * 14);
+              }
+
+              return (
+                <motion.div
+                  key={item.id}
+                  ref={(el) => {
+                    mobileCardRefs.current[idx] = el;
+                  }}
+                  onClick={() => {
+                    if (isCurrent && !maskAsComingSoon) {
+                      soundManager.playClick(0.14);
+                      onProductClick(
+                        item.rawEntity,
+                        itemSelectedSpecId || undefined,
+                        cardVariant?.id
+                      );
+                    } else {
+                      handleMobileSelectIdx(idx);
                     }
-                  />
-                )}
-              </div>
-            );
-          })}
+                  }}
+                  animate={{
+                    x: displacementX,
+                    y: targetY,
+                    rotate: targetRotate,
+                    scale: targetScale,
+                    zIndex: targetZ,
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 350,
+                    damping: 28,
+                    mass: 0.5,
+                  }}
+                  style={{
+                    width: `${slotSize.width}px`,
+                    height: `${slotSize.height}px`,
+                    marginLeft: idx === 0 ? "0px" : `-${mobileOverlapPx}px`,
+                    zIndex: targetZ,
+                  }}
+                  data-artifact-card="true"
+                  data-active-artifact={isCurrent ? "true" : undefined}
+                  data-product-card="true"
+                  data-preview-element="true"
+                  data-artifact-index={idx}
+                  data-orientation={mobileFrameSize.orientation}
+                  className="product-card artifact-card shrink-0 snap-center relative flex items-center justify-center cursor-pointer"
+                >
+                  {maskAsComingSoon ? (
+                    <div
+                      style={{
+                        width: `${mobileFrameSize.width}px`,
+                        height: `${mobileFrameSize.height}px`,
+                      }}
+                      className={`bg-white border-2 border-brand-text overflow-hidden ${
+                        isCurrent
+                          ? "shadow-[8px_8px_0px_#000000,0_0_0_1.5px_#ff4500]"
+                          : "shadow-[4px_4px_0px_#000000]"
+                      }`}
+                    >
+                      <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="exhibition" />
+                    </div>
+                  ) : (
+                    <ArtifactVariantThumbnailStack
+                      artifact={item}
+                      variants={item.variants}
+                      activeVariantId={cardVariant?.id || null}
+                      onSelectVariant={(varId) => {
+                        if (!isCurrent) handleMobileSelectIdx(idx);
+                        handleSelectVariant(item, varId);
+                      }}
+                      trackingMap={trackingMap}
+                      frontImageUrl={cardImg}
+                      frontImageAlt={cardVariant ? `${item.name} — ${cardVariant.name}` : item.name}
+                      onFrontImageLoad={handleImageLoad(cardImg)}
+                      widthPx={mobileFrameSize.width}
+                      heightPx={mobileFrameSize.height}
+                      density="mobile"
+                      isFocused={isCurrent}
+                      revealOnlyOnHover
+                      eagerLoad={hasScrolledToCollection}
+                      frontOverlay={
+                        <>
+                          {(!itemActiveSpec || cardImg === cardBaseThumb) && (
+                            <ArtifactWatermark
+                              artifactName={item.name}
+                              artifactId={item.artifactId}
+                              collectionName={item.collectionName}
+                              variant="subtle"
+                            />
+                          )}
+
+                          {(itemActiveSpec || cardVariant) && (
+                            <div className="absolute top-2.5 left-2.5 z-10">
+                              <span className="text-[9px] font-bold uppercase tracking-[0.06em] bg-[#ff4500] text-white px-2 py-0.5 border border-black">
+                                {itemActiveSpec ? itemActiveSpec.medium : cardVariant?.code || cardVariant?.name}
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      }
+                    />
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Clean Neo-Brutalist Mobile Specimen & Action Panel */}
@@ -1039,70 +1149,119 @@ export default function ArtifactOverlappingCollection({
               </div>
             ) : (
               <>
+                {/* Overlapping Angled Big-Sized Variant Previews */}
                 {!mobileMaskComingSoon && activeMobileItem.variants.length > 0 && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <span className="block text-[9px] font-bold uppercase tracking-[0.08em] text-black/55">
                       VARIANTS ({activeMobileItem.variants.length + 1})
                     </span>
 
-                    <div className="w-full flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundManager.playToggle(0.06);
-                          handleSelectVariant(activeMobileItem, null);
-                        }}
-                        className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
-                          !activeMobileVariant
-                            ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
-                            : "border-black bg-white text-black hover:bg-black/5"
-                        }`}
-                      >
-                        <img
-                          src={activeMobileItem.graphic}
-                          alt="Main"
-                          referrerPolicy="no-referrer"
-                          className="w-8 h-8 object-cover border border-black/20 shrink-0"
-                        />
-                        <span className="text-[10px] font-bold uppercase whitespace-nowrap">
-                          MAIN
-                        </span>
-                      </button>
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      <div className="mx-auto inline-flex items-center shrink-0">
+                        {(() => {
+                          const isMainActive = !activeMobileVariant;
+                          const mainThumbUrl = activeMobileItem.graphic || STUDIO_FALLBACK_IMAGE;
+                          const mainFrame = getMiniStackFrameSize(getDimensions(mainThumbUrl), "mobile");
+                          const mainOff = MINI_STACK_OFFSETS[0];
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playToggle(0.06);
+                                  handleSelectVariant(activeMobileItem, null);
+                                }}
+                                aria-pressed={isMainActive}
+                                style={{
+                                  transform: isMainActive
+                                    ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                    : `translateY(${mainOff.y}px) rotate(${mainOff.rotate}deg)`,
+                                  zIndex: isMainActive ? 40 : 10,
+                                }}
+                                className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0"
+                              >
+                                <img
+                                  src={mainThumbUrl}
+                                  alt="Main"
+                                  referrerPolicy="no-referrer"
+                                  onLoad={handleImageLoad(mainThumbUrl)}
+                                  style={{
+                                    width: `${mainFrame.width}px`,
+                                    height: `${mainFrame.height}px`,
+                                  }}
+                                  className={`block object-cover border-[1.5px] transition-all ${
+                                    isMainActive
+                                      ? "border-[#ff4500] shadow-[4px_4px_0px_#ff4500]"
+                                      : "border-black shadow-[3px_3px_0px_#000000]"
+                                  }`}
+                                />
+                                <span
+                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-black shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[84px] ${
+                                    isMainActive ? "bg-[#ff4500] text-white" : "bg-black text-white"
+                                  }`}
+                                >
+                                  MAIN
+                                </span>
+                              </button>
 
-                      {activeMobileItem.variants.map((variant, vIdx) => {
-                        const isSelectedVar = activeMobileVariant?.id === variant.id;
-                        const varImgUrl = variant.thumbnail || activeMobileItem.graphic;
-                        return (
-                          <button
-                            key={variant.id}
-                            type="button"
-                            onClick={() => {
-                              soundManager.playToggle(0.08);
-                              handleSelectVariant(activeMobileItem, variant.id);
-                            }}
-                            className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
-                              isSelectedVar
-                                ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
-                                : "border-black bg-white text-black hover:bg-black/5"
-                            }`}
-                          >
-                            <img
-                              src={varImgUrl}
-                              alt={variant.name}
-                              referrerPolicy="no-referrer"
-                              className="w-8 h-8 object-cover border border-black/20 shrink-0"
-                            />
-                            <span className="text-[10px] font-bold uppercase whitespace-nowrap">
-                              {variant.name || variant.code || `VAR ${vIdx + 1}`}
-                            </span>
-                          </button>
-                        );
-                      })}
+                              {activeMobileItem.variants.map((variant, vIdx) => {
+                                const isSelectedVar = activeMobileVariant?.id === variant.id;
+                                const varImgUrl = variant.thumbnail || activeMobileItem.graphic;
+                                const varFrame = getMiniStackFrameSize(getDimensions(varImgUrl), "mobile");
+                                const varOff = MINI_STACK_OFFSETS[(vIdx + 1) % MINI_STACK_OFFSETS.length];
+                                return (
+                                  <button
+                                    key={variant.id}
+                                    type="button"
+                                    onClick={() => {
+                                      soundManager.playToggle(0.08);
+                                      handleSelectVariant(activeMobileItem, variant.id);
+                                    }}
+                                    aria-pressed={isSelectedVar}
+                                    style={{
+                                      marginLeft: "-14px",
+                                      transform: isSelectedVar
+                                        ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                        : `translateY(${varOff.y}px) rotate(${varOff.rotate}deg)`,
+                                      zIndex: isSelectedVar ? 40 : 11 + vIdx,
+                                    }}
+                                    className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0"
+                                  >
+                                    <img
+                                      src={varImgUrl}
+                                      alt={variant.name}
+                                      referrerPolicy="no-referrer"
+                                      onLoad={handleImageLoad(varImgUrl)}
+                                      style={{
+                                        width: `${varFrame.width}px`,
+                                        height: `${varFrame.height}px`,
+                                      }}
+                                      className={`block object-cover border-[1.5px] transition-all ${
+                                        isSelectedVar
+                                          ? "border-[#ff4500] shadow-[4px_4px_0px_#ff4500]"
+                                          : "border-black shadow-[3px_3px_0px_#000000]"
+                                      }`}
+                                    />
+                                    <span
+                                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-black shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[84px] ${
+                                        isSelectedVar ? "bg-[#ff4500] text-white" : "bg-black text-white"
+                                      }`}
+                                    >
+                                      {variant.name || variant.code || `VAR ${vIdx + 1}`}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </>
+                          );
+                        })()}
+                      </div>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-1.5">
+                {/* Overlapping Angled Big-Sized Specimen Previews */}
+                <div className="space-y-1">
                   <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.08em] text-black/55">
                     <span>SPECIMENS</span>
                     {activeMobileSpecimen && (
@@ -1117,33 +1276,55 @@ export default function ArtifactOverlappingCollection({
                   </div>
 
                   {mobileGrantedEntries.length > 0 ? (
-                    <div className="w-full flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
-                      {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }) => {
-                        const isPinned = mobileSelectedSpecId === spec.id;
-                        const specImgUrl = specImgs[0] || mobileBaseThumb;
-                        return (
-                          <button
-                            key={spec.id}
-                            type="button"
-                            onClick={() => handleSelectSpecimen(activeMobileItem.id, spec.id)}
-                            className={`shrink-0 border text-left transition-all cursor-pointer flex items-center gap-2 p-1 pr-2.5 ${
-                              isPinned
-                                ? "border-[#ff4500] bg-black text-white shadow-[2px_2px_0px_#ff4500]"
-                                : "border-black bg-white text-black hover:bg-black/5"
-                            }`}
-                          >
-                            <img
-                              src={specImgUrl}
-                              alt={spec.medium}
-                              referrerPolicy="no-referrer"
-                              className="w-8 h-8 object-cover border border-black/20 shrink-0"
-                            />
-                            <span className="text-[10px] font-bold uppercase whitespace-nowrap">
-                              {spec.medium}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div className="w-full flex overflow-x-auto hide-scrollbar py-3.5 px-2 snap-x">
+                      <div className="mx-auto inline-flex items-center shrink-0">
+                        {mobileGrantedEntries.map(({ specimen: spec, images: specImgs }, sIdx) => {
+                          const isPinned = mobileSelectedSpecId === spec.id;
+                          const specImgUrl = specImgs[0] || mobileBaseThumb;
+                          const specFrame = getMiniStackFrameSize(getDimensions(specImgUrl), "mobile");
+                          const off = MINI_STACK_OFFSETS[sIdx % MINI_STACK_OFFSETS.length];
+                          return (
+                            <button
+                              key={spec.id}
+                              type="button"
+                              aria-label={`Preview ${spec.medium} specimen`}
+                              aria-pressed={isPinned}
+                              onClick={() => handleSelectSpecimen(activeMobileItem.id, spec.id)}
+                              style={{
+                                marginLeft: sIdx === 0 ? "0px" : "-14px",
+                                transform: isPinned
+                                  ? "translateY(-5px) rotate(0deg) scale(1.06)"
+                                  : `translateY(${off.y}px) rotate(${off.rotate}deg)`,
+                                zIndex: isPinned ? 40 : 10 + sIdx,
+                              }}
+                              className="relative shrink-0 snap-start flex flex-col items-center cursor-pointer transition-transform duration-200 bg-transparent border-0 p-0"
+                            >
+                              <img
+                                src={specImgUrl}
+                                alt={spec.medium}
+                                referrerPolicy="no-referrer"
+                                onLoad={handleImageLoad(specImgUrl)}
+                                style={{
+                                  width: `${specFrame.width}px`,
+                                  height: `${specFrame.height}px`,
+                                }}
+                                className={`block object-cover border-[1.5px] transition-all ${
+                                  isPinned
+                                    ? "border-[#ff4500] shadow-[4px_4px_0px_#ff4500]"
+                                    : "border-black shadow-[3px_3px_0px_#000000]"
+                                }`}
+                              />
+                              <span
+                                className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-black shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[84px] ${
+                                  isPinned ? "bg-[#ff4500] text-white" : "bg-black text-white"
+                                }`}
+                              >
+                                {spec.medium}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-[10px] font-medium uppercase text-black/50">
@@ -1202,9 +1383,9 @@ export default function ArtifactOverlappingCollection({
   // stacked Variant Artifact Thumbnail corners ONLY when variants exist.
   // =========================================================================
   const overlapPx = viewportWidth >= 1280 ? 110 : viewportWidth >= 1024 ? 96 : 80;
-  const satelliteCardWidthPx = viewportWidth >= 1280 ? 156 : viewportWidth >= 1024 ? 144 : 132;
-  const satelliteCardHeightPx = viewportWidth >= 1280 ? 184 : viewportWidth >= 1024 ? 172 : 158;
-  const satelliteRowStepPx = viewportWidth >= 1280 ? 196 : viewportWidth >= 1024 ? 182 : 168;
+  const satelliteCardWidthPx = viewportWidth >= 1280 ? 168 : viewportWidth >= 1024 ? 154 : 140;
+  const satelliteCardHeightPx = viewportWidth >= 1280 ? 198 : viewportWidth >= 1024 ? 184 : 168;
+  const satelliteRowStepPx = viewportWidth >= 1280 ? 174 : viewportWidth >= 1024 ? 162 : 148;
 
   const getItemSlotSize = (it: DisplayArtifact) => {
     const masked = Boolean(it.isComingSoon) && !isOwner;
@@ -1477,20 +1658,22 @@ export default function ArtifactOverlappingCollection({
                         const isSpecPinned = selectedSpecId === spec.id;
                         const isSpecCycled = !selectedSpecId && activeSpecimen?.id === spec.id;
                         const satImg = specImgs[0] || baseThumbnail;
+                        const satAngle = isSpecPinned ? 0 : colIdx % 2 === 0 ? -2.4 : 2.1;
 
                         return (
                           <motion.button
                             key={`sat-l-${spec.id}-${activeVariant?.id || "main"}`}
                             type="button"
-                            initial={{ opacity: 0, scale: 0.85, x: 0, y: centerRowOffset }}
+                            initial={{ opacity: 0, scale: 0.85, x: 0, y: centerRowOffset, rotate: 0 }}
                             animate={{
                               opacity: 1,
                               scale: isSpecPinned ? 1.04 : 1,
                               x: satelliteLeftX,
                               y: centerRowOffset,
+                              rotate: satAngle,
                             }}
-                            exit={{ opacity: 0, scale: 0.85, x: 0 }}
-                            whileHover={{ scale: 1.05, y: centerRowOffset - 4 }}
+                            exit={{ opacity: 0, scale: 0.85, x: 0, rotate: 0 }}
+                            whileHover={{ scale: 1.05, y: centerRowOffset - 4, rotate: 0 }}
                             transition={{
                               type: "spring",
                               stiffness: 360,
@@ -1510,7 +1693,7 @@ export default function ArtifactOverlappingCollection({
                               top: "50%",
                               marginLeft: `-${Math.round(satelliteCardWidthPx / 2)}px`,
                               marginTop: `-${Math.round(satelliteCardHeightPx / 2)}px`,
-                              zIndex: isSpecPinned ? 60 : 45,
+                              zIndex: isSpecPinned ? 60 : 45 + colIdx,
                             }}
                             className={`specimen-card absolute flex flex-col justify-between bg-white overflow-hidden text-left cursor-pointer transition-colors ${
                               isSpecPinned
@@ -1548,20 +1731,22 @@ export default function ArtifactOverlappingCollection({
                         const isSpecPinned = selectedSpecId === spec.id;
                         const isSpecCycled = !selectedSpecId && activeSpecimen?.id === spec.id;
                         const satImg = specImgs[0] || baseThumbnail;
+                        const satAngle = isSpecPinned ? 0 : colIdx % 2 === 0 ? 2.4 : -2.1;
 
                         return (
                           <motion.button
                             key={`sat-r-${spec.id}-${activeVariant?.id || "main"}`}
                             type="button"
-                            initial={{ opacity: 0, scale: 0.85, x: 0, y: centerRowOffset }}
+                            initial={{ opacity: 0, scale: 0.85, x: 0, y: centerRowOffset, rotate: 0 }}
                             animate={{
                               opacity: 1,
                               scale: isSpecPinned ? 1.04 : 1,
                               x: satelliteRightX,
                               y: centerRowOffset,
+                              rotate: satAngle,
                             }}
-                            exit={{ opacity: 0, scale: 0.85, x: 0 }}
-                            whileHover={{ scale: 1.05, y: centerRowOffset - 4 }}
+                            exit={{ opacity: 0, scale: 0.85, x: 0, rotate: 0 }}
+                            whileHover={{ scale: 1.05, y: centerRowOffset - 4, rotate: 0 }}
                             transition={{
                               type: "spring",
                               stiffness: 360,
@@ -1581,7 +1766,7 @@ export default function ArtifactOverlappingCollection({
                               top: "50%",
                               marginLeft: `-${Math.round(satelliteCardWidthPx / 2)}px`,
                               marginTop: `-${Math.round(satelliteCardHeightPx / 2)}px`,
-                              zIndex: isSpecPinned ? 60 : 45,
+                              zIndex: isSpecPinned ? 60 : 45 + colIdx,
                             }}
                             className={`specimen-card absolute flex flex-col justify-between bg-white overflow-hidden text-left cursor-pointer transition-colors ${
                               isSpecPinned
@@ -1652,12 +1837,12 @@ export default function ArtifactOverlappingCollection({
                     revealOnlyOnHover
                     eagerLoad={hasScrolledToCollection}
                     onFrontMouseEnter={(e) => {
-                      if (isDragging || isScrollingRef.current) return;
+                      if (isOptimizedMode || isDragging || isScrollingRef.current) return;
                       updatePointerTooltip(e.clientX, e.clientY, true);
                       setTooltipIdx(idx);
                     }}
                     onFrontMouseMove={(e) => {
-                      if (isDragging) return;
+                      if (isOptimizedMode || isDragging) return;
                       updatePointerTooltip(e.clientX, e.clientY, false);
                       if (tooltipIdx !== idx) setTooltipIdx(idx);
                     }}
@@ -1849,7 +2034,7 @@ export default function ArtifactOverlappingCollection({
       </div>
 
       {/* MINIMAL NEO-BRUTALIST POINTER TOOLTIP */}
-      {typeof document !== "undefined" &&
+      {!isOptimizedMode && typeof document !== "undefined" &&
         createPortal(
           <AnimatePresence>
             {!isDragging &&

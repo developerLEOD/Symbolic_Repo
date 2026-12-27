@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { getCachedArtifacts, getCachedSpecimens } from "../lib/artifactService";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 // Global pointer tracking supporting touch, pointerdown, and click on all devices
 let globalClick = { 
@@ -179,6 +180,7 @@ export function TileOverlay({
   onComplete?: () => void;
   destinationName: string;
 }) {
+  const { isOptimizedMode } = usePerformanceMode();
   const [grid, setGrid] = useState(getGridSetup);
   const [phase, setPhase] = useState<"idle" | "in" | "covered" | "out">("idle");
   const [tiles, setTiles] = useState<TileRect[]>([]);
@@ -218,6 +220,19 @@ export function TileOverlay({
   useEffect(() => {
     if (isActive) {
       clearAllTimers();
+
+      // In Slow-Web Optimized mode, perform an instant clean architectural cut without rendering ~96 DOM tiles
+      if (isOptimizedMode) {
+        setTiles([]);
+        setPhase("covered");
+        if (onCoverRef.current) onCoverRef.current();
+        const tFast = setTimeout(() => {
+          setPhase("idle");
+          if (onCompleteRef.current) onCompleteRef.current();
+        }, 120);
+        timersRef.current.push(tFast);
+        return;
+      }
 
       const { cols, rows } = grid;
       const screenW = typeof window !== "undefined" ? window.innerWidth : 1200;
@@ -267,9 +282,22 @@ export function TileOverlay({
       }, inDurationMs);
       timersRef.current.push(t1);
     }
-  }, [isActive, grid]);
+  }, [isActive, grid, isOptimizedMode]);
 
   if (phase === "idle") return null;
+
+  if (isOptimizedMode) {
+    return (
+      <div
+        className="fixed inset-0 pointer-events-none z-[9999] bg-brand-accent flex items-center justify-center px-4"
+        aria-hidden="true"
+      >
+        <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-white tracking-tighter uppercase text-center leading-none">
+          {destinationName}
+        </h1>
+      </div>
+    );
+  }
 
   const isEntering = phase === "in";
   const isCovered = phase === "covered";

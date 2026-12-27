@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Clock, AlertTriangle, RotateCcw, Layers } from "lucide-react";
 import { Artifact, ArtifactVariant } from "../types";
 import { soundManager } from "../lib/soundEffects";
+import { usePerformanceMode } from "../lib/performanceMode";
 import {
   getArtifactVariantAvailabilityState,
   getArtifactVariantDifferentiators,
@@ -92,6 +93,8 @@ export default function ArtifactVariantThumbnailStack({
   const [hoveredPeekId, setHoveredPeekId] = useState<string | null>(null);
   const [hasFanSettled, setHasFanSettled] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+  const { isOptimizedMode } = usePerformanceMode();
+  const disableMotion = Boolean(prefersReducedMotion || isOptimizedMode);
 
   const hasTimedVariant = useMemo(
     () =>
@@ -207,7 +210,7 @@ export default function ArtifactVariantThumbnailStack({
               const fanOutY = density === "card" ? 6 : 10;
               const shouldIdleFan =
                 hasFanSettled &&
-                !prefersReducedMotion &&
+                !disableMotion &&
                 !isHoveringThisCorner &&
                 hoveredPeekId === null;
 
@@ -240,7 +243,7 @@ export default function ArtifactVariantThumbnailStack({
                     onSelectVariant(entry.kind === "variant" ? entry.id : null);
                   }}
                   initial={
-                    revealOnlyOnHover && !prefersReducedMotion
+                    revealOnlyOnHover && !disableMotion
                       ? { x: 0, y: 0, rotate: 0, scale: 0.96, opacity: 0 }
                       : false
                   }
@@ -276,7 +279,7 @@ export default function ArtifactVariantThumbnailStack({
                           }
                   }
                   exit={
-                    revealOnlyOnHover && !prefersReducedMotion
+                    revealOnlyOnHover && !disableMotion
                       ? {
                           x: 0,
                           y: 0,
@@ -401,7 +404,7 @@ export default function ArtifactVariantThumbnailStack({
       <motion.div
         key={`front-card-${frontEntry?.id || "main"}`}
         initial={
-          variants.length > 0 && !prefersReducedMotion
+          variants.length > 0 && !disableMotion
             ? { y: 16, x: 22, rotate: 2.2, scale: 0.985, opacity: 0.95 }
             : false
         }

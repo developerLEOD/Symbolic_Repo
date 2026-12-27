@@ -25,6 +25,8 @@ import { resolveDirectSpecimenCartItem, resolveLegacyProductCartItem } from "./l
 import { soundManager } from "./lib/soundEffects";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
+import { PerformanceModeProvider, usePerformanceMode } from "./lib/performanceMode";
+import OptimizedModeNotice from "./components/OptimizedModeNotice";
 
 const ProductGrid = lazy(() => import("./components/ProductGrid"));
 const Philosophy = lazy(() => import("./components/Philosophy"));
@@ -343,8 +345,15 @@ function StudioSubUrlRouteView({
   );
 }
 
-function StorefrontApp() {
+function StorefrontApp({
+  isLoading,
+  setIsLoading,
+}: {
+  isLoading: boolean;
+  setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
   const { user, isOwner } = useAuth();
+  const { isOptimizedMode, notifyAppReady } = usePerformanceMode();
   const trackingMap = useSpecimenTrackingMap();
   const navigate = useNavigate();
   const location = useLocation();
@@ -352,7 +361,6 @@ function StorefrontApp() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [destinationName, setDestinationName] = useState("");
   const prevLocationRef = useRef<string | null>(null);
@@ -437,6 +445,7 @@ function StorefrontApp() {
       } catch (err) {
         console.error("Initialization failed:", err);
       } finally {
+        notifyAppReady();
         setIsLoading(false);
       }
     };
@@ -549,10 +558,16 @@ function StorefrontApp() {
     return () => window.removeEventListener("sym_hero_config_updated", handleConfigUpdate);
   }, []);
 
-  // Lazily initialize Lenis smooth scrolling after storefront becomes interactive / on first wheel or idle
+  // Lazily initialize Lenis smooth scrolling after storefront becomes interactive / on first wheel or idle (disabled in Optimized Mode)
   const lenisLoadedRef = useRef(false);
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isOptimizedMode) {
+      if (lenisLoadedRef.current) {
+        lenisLoadedRef.current = false;
+        import("./lib/smoothScroll").then((m) => m.destroySmoothScroll()).catch(() => {});
+      }
+      return;
+    }
     let cancelled = false;
     let timerId: number | null = null;
 
@@ -575,10 +590,11 @@ function StorefrontApp() {
       window.removeEventListener("wheel", onFirstWheel);
       if (timerId !== null) window.clearTimeout(timerId);
       if (lenisLoadedRef.current) {
+        lenisLoadedRef.current = false;
         import("./lib/smoothScroll").then((m) => m.destroySmoothScroll()).catch(() => {});
       }
     };
-  }, [isLoading]);
+  }, [isLoading, isOptimizedMode]);
 
   // Pause document smooth scrolling while fullscreen modals/overlays are active
   useEffect(() => {
@@ -845,6 +861,7 @@ function StorefrontApp() {
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative focus:outline-none">
+          {!isStudioRoute && <OptimizedModeNotice />}
           <Routes location={location}>
             {/* Dedicated Sub-URL Routes for Studio & Hero Canvas */}
             <Route
@@ -1251,14 +1268,35 @@ function StorefrontApp() {
     );
 }
 
-export default function App() {
+function MotionConfigBridge({
+  isLoading,
+  setIsLoading,
+}: {
+  isLoading: boolean;
+  setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  const { isOptimizedMode } = usePerformanceMode();
+
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={isOptimizedMode ? "always" : "user"}>
       <ErrorBoundary>
         <AuthProvider>
-          <StorefrontApp />
+          <StorefrontApp isLoading={isLoading} setIsLoading={setIsLoading} />
         </AuthProvider>
       </ErrorBoundary>
     </MotionConfig>
+  );
+}
+
+export default function App() {
+  const [isLoading, setIsLoading] = useState(true);
+
+  return (
+    <PerformanceModeProvider
+      isAppLoading={isLoading}
+      onForceSkipLoader={() => setIsLoading(false)}
+    >
+      <MotionConfigBridge isLoading={isLoading} setIsLoading={setIsLoading} />
+    </PerformanceModeProvider>
   );
 }

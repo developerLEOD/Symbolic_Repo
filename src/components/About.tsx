@@ -3,6 +3,9 @@ import { motion } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { soundManager } from "../lib/soundEffects";
+import { usePerformanceMode } from "../lib/performanceMode";
+
+const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 interface AboutProps {
   onBack: () => void;
@@ -10,6 +13,8 @@ interface AboutProps {
 }
 
 export default function About({ onBack, onWhyWeWear }: AboutProps) {
+  const { isOptimizedMode } = usePerformanceMode();
+
   useEffect(() => {
     document.title = "SYMBOLIC // About & Identity Dossier";
   }, []);
@@ -36,20 +41,30 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
         {/* Full-Width Horizontal Folio Header */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end border-b-2 border-brand-text pb-10 sm:pb-12">
-          <div className="lg:col-span-7 space-y-4">
+          <motion.div
+            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
+            className="lg:col-span-7 space-y-4"
+          >
             <h1 className="font-display text-4xl sm:text-6xl xl:text-7xl font-extrabold uppercase text-brand-text leading-[0.94] tracking-[-0.035em]">
               The Mark of the Distinct.
             </h1>
-          </div>
+          </motion.div>
 
-          <div className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]">
+          <motion.div
+            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.48, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
+            className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]"
+          >
             <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
               SYMBOLIC is a manifestation of conviction, deliberate possession, and unapologetic identity&mdash;rooted in the mission to establish our Deen through daily presence.
             </p>
             <p className="meta-label">
               Under the Let&rsquo;s Establish Our Deen (LEOD) Mission
             </p>
-          </div>
+          </motion.div>
         </section>
 
         {/* SECTION 1: THE LOGO */}
@@ -63,12 +78,18 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             {/* Visual Breakdown Artifact */}
-            <div className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8">
+            <motion.div
+              initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
+              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8"
+            >
               <div>
 
                 {/* Logo Display Canvas */}
                 <motion.div
-                  whileHover={{ scale: 1.02 }}
+                  whileHover={isOptimizedMode ? undefined : { scale: 1.02 }}
                   transition={{ type: "spring", stiffness: 350, damping: 25 }}
                   className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
                 >
@@ -104,10 +125,16 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                   <span className="font-bold text-brand-accent-ink">DISCRETE &amp; UNCOMPROMISING</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Explanatory Narrative for the Logo */}
-            <div className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8">
+            <motion.div
+              initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
+              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8"
+            >
               <div className="space-y-6">
                 <h3 className="text-2xl sm:text-3xl xl:text-4xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
                   &ldquo;THE LOGO REPRESENTS SOCIETY THROUGH ORANGE, WHICH SYMBOLIZES CONSUMERISM AND CONFORMITY, WHILE THE WHITE CIRCLE REPRESENTS THE SYMBOLIC MUSLIM WHO, DESPITE EXISTING WITHIN IT, REMAINS UNAPOLOGETICALLY DISTINCT.&rdquo;
@@ -148,7 +175,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                   </p>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -254,8 +281,11 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
             {/* Three Pillars Grid */}
             <div className="pt-8 border-t-2 border-brand-text grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 font-mono">
               <motion.div
-                whileHover={{ y: -4 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.02, ease: EASE_EDITORIAL }}
+                whileHover={isOptimizedMode ? undefined : { y: -4 }}
                 className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
@@ -267,8 +297,11 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </motion.div>
 
               <motion.div
-                whileHover={{ y: -4 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
+                whileHover={isOptimizedMode ? undefined : { y: -4 }}
                 className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
@@ -280,8 +313,11 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </motion.div>
 
               <motion.div
-                whileHover={{ y: -4 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.14, ease: EASE_EDITORIAL }}
+                whileHover={isOptimizedMode ? undefined : { y: -4 }}
                 className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">

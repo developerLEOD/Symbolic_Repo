@@ -13,6 +13,7 @@ import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
 import { getArtifactVariantAvailabilityState, getGrantedSpecimensForVariant } from "../lib/variantAvailability";
 import { useAuth } from "../lib/AuthContext";
 import { getGridCardFrameStyle, getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -47,6 +48,7 @@ export default function ArtifactCard({
   }, []);
 
   const { isOwner } = useAuth();
+  const { isOptimizedMode } = usePerformanceMode();
   const trackingMap = useSpecimenTrackingMap();
   const artifactNum = String(index + 1).padStart(2, "0");
   const isComingSoon = isArtifactComingSoon(artifact);
@@ -108,6 +110,7 @@ export default function ArtifactCard({
 
   useEffect(() => {
     if (
+      isOptimizedMode ||
       maskAsComingSoon ||
       !isHovered ||
       angleSequence.length === 0 ||
@@ -124,10 +127,10 @@ export default function ArtifactCard({
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [isHovered, angleSequence.length, selectedSpecimenId, maskAsComingSoon]);
+  }, [isOptimizedMode, isHovered, angleSequence.length, selectedSpecimenId, maskAsComingSoon]);
 
   useEffect(() => {
-    if (!maskAsComingSoon && isHovered && angleSequence.length > 0) {
+    if (!isOptimizedMode && !maskAsComingSoon && isHovered && angleSequence.length > 0) {
       angleSequence.forEach((item) => {
         if (item.image) {
           const img = new Image();
@@ -135,10 +138,10 @@ export default function ArtifactCard({
         }
       });
     }
-  }, [isHovered, angleSequence, maskAsComingSoon]);
+  }, [isOptimizedMode, isHovered, angleSequence, maskAsComingSoon]);
 
   const isAutoCycling =
-    !maskAsComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
+    !isOptimizedMode && !maskAsComingSoon && isHovered && angleSequence.length > 0 && selectedSpecimenId === null;
   const currentAngleItem: SpecimenAngleSequenceItem | null = isAutoCycling
     ? angleSequence[hoverCycleIndex % angleSequence.length]
     : null;
@@ -181,14 +184,18 @@ export default function ArtifactCard({
   if (maskAsComingSoon) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{
-          type: "spring",
-          stiffness: 240,
-          damping: 24,
-          delay: Math.min(index * 0.035, 0.22),
-        }}
+        transition={
+          isOptimizedMode
+            ? { duration: 0 }
+            : {
+                type: "spring",
+                stiffness: 240,
+                damping: 24,
+                delay: Math.min(index * 0.035, 0.22),
+              }
+        }
         ref={cardRef}
         className="rounded-none border-2 border-brand-text bg-brand-surface-elevated shadow-[4px_4px_0px_var(--color-ink)] relative flex items-stretch justify-center min-h-[340px] h-full"
         data-coming-soon-card="true"
@@ -202,24 +209,36 @@ export default function ArtifactCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{
-        type: "spring",
-        stiffness: 240,
-        damping: 24,
-        delay: Math.min(index * 0.035, 0.22),
-      }}
-      whileHover={{
-        y: -4,
-        scale: 1.012,
-        transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
-      }}
-      whileTap={{
-        scale: 0.985,
-        y: -1,
-        transition: { duration: 0.12, ease: "easeOut" },
-      }}
+      transition={
+        isOptimizedMode
+          ? { duration: 0 }
+          : {
+              type: "spring",
+              stiffness: 240,
+              damping: 24,
+              delay: Math.min(index * 0.035, 0.22),
+            }
+      }
+      whileHover={
+        isOptimizedMode
+          ? undefined
+          : {
+              y: -4,
+              scale: 1.012,
+              transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
+            }
+      }
+      whileTap={
+        isOptimizedMode
+          ? undefined
+          : {
+              scale: 0.985,
+              y: -1,
+              transition: { duration: 0.12, ease: "easeOut" },
+            }
+      }
       ref={cardRef}
       className={`group artifact-card cursor-pointer rounded-none border-2 transition-[background-color,box-shadow,transform] duration-150 flex flex-col justify-between relative p-3.5 sm:p-4 ${
         isHovered

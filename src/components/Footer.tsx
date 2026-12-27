@@ -5,6 +5,8 @@ import { useAuth } from "../lib/AuthContext";
 import { Category } from "../types";
 import { BUSINESS_DETAILS } from "../data/legalInfo";
 import { openCookiePreferences } from "../lib/consentService";
+import { usePerformanceMode } from "../lib/performanceMode";
+import { soundManager } from "../lib/soundEffects";
 
 interface FooterProps {
   categories?: Category[];
@@ -22,6 +24,8 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   const { isOwner } = useAuth();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
+  const { isOptimizedMode, manualOverride, setManualOverride } = usePerformanceMode();
+  const skipMotion = Boolean(prefersReducedMotion || isOptimizedMode);
 
   const handleRouteClick = (path: string, catId: string | null) => {
     if (onCategoryClick) onCategoryClick(catId);
@@ -32,14 +36,35 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
     ? BUSINESS_DETAILS.supportEmail.trim()
     : null;
 
-  const revealInitial = prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 };
+  const revealInitial = skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 };
   const revealVisible = { opacity: 1, y: 0 };
+
+  const nextDisplayMode =
+    manualOverride === "auto"
+      ? isOptimizedMode
+        ? "full"
+        : "optimized"
+      : manualOverride === "optimized"
+        ? "full"
+        : "auto";
+  const displayModeLabel =
+    manualOverride === "auto"
+      ? isOptimizedMode
+        ? "Display: Auto (Lite)"
+        : "Display: Full Motion"
+      : manualOverride === "optimized"
+        ? "Display: Lite Mode"
+        : "Display: Full Motion";
 
   return (
     <footer className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black">
       {/* Actual SYMBOLIC Logo Background: Orange Surface + Big White Dot (10px offset from top-right corner) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div
+        <motion.div
+          initial={skipMotion ? false : { scale: 0.72, opacity: 0 }}
+          whileInView={{ scale: 1, opacity: 1 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: skipMotion ? 0 : 0.7, ease: EASE_EDITORIAL }}
           className="absolute top-[10px] right-[10px] rounded-full bg-white w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 lg:w-44 lg:h-44 xl:w-52 xl:h-52"
         />
       </div>
@@ -49,15 +74,14 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
         {/* Top editorial grid & legal row */}
         <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 pt-14 sm:pt-16 lg:pt-20">
           {/* Three-Column Information Layout */}
-          <motion.div
-            initial={revealInitial}
-            whileInView={revealVisible}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: EASE_EDITORIAL }}
-            className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-8 lg:gap-14 sm:pr-36 md:pr-44 lg:pr-52 xl:pr-60 pb-12 sm:pb-14 border-b border-white/25"
-          >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-8 lg:gap-14 sm:pr-36 md:pr-44 lg:pr-52 xl:pr-60 pb-12 sm:pb-14 border-b border-white/25">
             {/* Column 01 — Navigation */}
-            <div>
+            <motion.div
+              initial={revealInitial}
+              whileInView={revealVisible}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: skipMotion ? 0 : 0.5, ease: EASE_EDITORIAL }}
+            >
               <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
                 <span className="tabular-nums text-white/60">01</span>
                 <span>Navigation</span>
@@ -150,10 +174,16 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
                   </li>
                 )}
               </ul>
-            </div>
+            </motion.div>
 
             {/* Column 02 — Contact */}
-            <div id="footer-contact">
+            <motion.div
+              id="footer-contact"
+              initial={revealInitial}
+              whileInView={revealVisible}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: skipMotion ? 0 : 0.5, delay: skipMotion ? 0 : 0.06, ease: EASE_EDITORIAL }}
+            >
               <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
                 <span className="tabular-nums text-white/60">02</span>
                 <span>Contact</span>
@@ -186,10 +216,15 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
                   <p>{BUSINESS_DETAILS.currency}</p>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Column 03 — Social */}
-            <div>
+            <motion.div
+              initial={revealInitial}
+              whileInView={revealVisible}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: skipMotion ? 0 : 0.5, delay: skipMotion ? 0 : 0.12, ease: EASE_EDITORIAL }}
+            >
               <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
                 <span className="tabular-nums text-white/60">03</span>
                 <span>Social</span>
@@ -238,8 +273,8 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
                   </a>
                 </li>
               </ul>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
 
           {/* Legal Information Row */}
           <motion.div
@@ -247,8 +282,8 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
             whileInView={revealVisible}
             viewport={{ once: true, amount: 0.2 }}
             transition={{
-              duration: prefersReducedMotion ? 0 : 0.6,
-              delay: prefersReducedMotion ? 0 : 0.08,
+              duration: skipMotion ? 0 : 0.55,
+              delay: skipMotion ? 0 : 0.08,
               ease: EASE_EDITORIAL,
             }}
             className="pt-6 pb-8 sm:pt-7 sm:pb-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 text-[11px] sm:text-xs font-medium text-white/85"
@@ -288,18 +323,29 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
               >
                 Cookie Preferences
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playToggle(0.06);
+                  setManualOverride(nextDisplayMode);
+                }}
+                className="border border-white/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white hover:bg-white hover:text-[#ff4500] transition-colors cursor-pointer focus-visible:outline-white whitespace-nowrap"
+                title="Switch between Auto, Lite Display, and Full Motion"
+              >
+                {displayModeLabel}
+              </button>
             </nav>
           </motion.div>
         </div>
 
         {/* Monumental Edge-to-Edge Wordmark */}
         <motion.div
-          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+          initial={skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.1 }}
           transition={{
-            duration: prefersReducedMotion ? 0 : 0.85,
-            delay: prefersReducedMotion ? 0 : 0.12,
+            duration: skipMotion ? 0 : 0.85,
+            delay: skipMotion ? 0 : 0.12,
             ease: EASE_EDITORIAL,
           }}
           className="w-full px-0 pt-2 pb-3 sm:pb-5 lg:pb-6 select-none"

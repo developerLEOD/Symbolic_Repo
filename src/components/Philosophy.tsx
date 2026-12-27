@@ -1,11 +1,17 @@
 import { motion } from "motion/react";
+import { usePerformanceMode } from "../lib/performanceMode";
+import { soundManager } from "../lib/soundEffects";
 
 interface PhilosophyProps {
   onReadManifesto?: () => void;
   onReadAbout?: () => void;
 }
 
+const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
+
 export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyProps) {
+  const { isOptimizedMode } = usePerformanceMode();
+
   const tenets = [
     {
       id: "01",
@@ -33,50 +39,93 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
   return (
     <section
       aria-labelledby="philosophy-heading"
-      className="w-full max-w-none py-14 sm:py-20 bg-white border-b-2 border-black"
+      className="w-full max-w-none py-14 sm:py-20 bg-white border-b-2 border-black overflow-hidden"
     >
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 space-y-8 sm:space-y-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 border-black pb-5 gap-5">
-          <h2
+        <div className="relative flex flex-col md:flex-row md:items-end justify-between pb-5 gap-5">
+          <motion.h2
             id="philosophy-heading"
+            initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: isOptimizedMode ? 0 : 0.5, ease: EASE_EDITORIAL }}
             className="text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em] text-black leading-[1.0]"
           >
             Why We Wear What We Wear
-          </h2>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          </motion.h2>
+          <motion.div
+            initial={isOptimizedMode ? false : { opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: isOptimizedMode ? 0 : 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
+            className="flex flex-wrap items-center gap-3 shrink-0"
+          >
             {onReadAbout && (
-              <button
+              <motion.button
                 type="button"
-                onClick={onReadAbout}
+                whileHover={isOptimizedMode ? undefined : { y: -2 }}
+                whileTap={isOptimizedMode ? undefined : { scale: 0.97 }}
+                transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
+                onClick={() => {
+                  soundManager.playClick(0.1);
+                  onReadAbout();
+                }}
                 className="px-5 py-2.5 bg-white hover:bg-black text-black hover:text-white border border-black shadow-[2px_2px_0px_#000000] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
               >
                 About the Mark
-              </button>
+              </motion.button>
             )}
             {onReadManifesto && (
-              <button
+              <motion.button
                 type="button"
-                onClick={onReadManifesto}
+                whileHover={isOptimizedMode ? undefined : { y: -2 }}
+                whileTap={isOptimizedMode ? undefined : { scale: 0.97 }}
+                transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
+                onClick={() => {
+                  soundManager.playClick(0.1);
+                  onReadManifesto();
+                }}
                 className="px-5 py-2.5 bg-black hover:bg-[#ff4500] text-white border border-black shadow-[2px_2px_0px_#ff4500] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
               >
                 Read Manifesto
-              </button>
+              </motion.button>
             )}
-          </div>
+          </motion.div>
+
+          {/* Animated Hairline Divider */}
+          <motion.div
+            aria-hidden="true"
+            initial={isOptimizedMode ? false : { scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: isOptimizedMode ? 0 : 0.65, ease: EASE_EDITORIAL }}
+            style={{ transformOrigin: "left" }}
+            className="absolute bottom-0 inset-x-0 h-[2px] bg-black"
+          />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black bg-white shadow-[4px_4px_0px_#000000]">
+        <motion.div
+          initial={isOptimizedMode ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: isOptimizedMode ? 0 : 0.45, ease: EASE_EDITORIAL }}
+          className="grid grid-cols-1 md:grid-cols-3 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black bg-white shadow-[4px_4px_0px_#000000]"
+        >
           {tenets.map((item, idx) => (
             <motion.article
               key={item.id}
-              initial={{ opacity: 0, y: 10 }}
+              initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.3, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
-              className="p-6 sm:p-8 flex flex-col justify-between space-y-6"
+              transition={{
+                duration: isOptimizedMode ? 0 : 0.45,
+                delay: isOptimizedMode ? 0 : idx * 0.08,
+                ease: EASE_EDITORIAL,
+              }}
+              className="group p-6 sm:p-8 flex flex-col justify-between space-y-6 transition-colors hover:bg-black/[0.015]"
             >
               <div className="space-y-3">
-                <span className="inline-block text-xs font-bold uppercase tracking-[0.12em] text-[#ff4500] tabular-nums">
+                <span className="inline-block text-xs font-bold uppercase tracking-[0.12em] text-[#ff4500] tabular-nums transition-transform duration-200 group-hover:translate-x-1">
                   {item.id}
                 </span>
                 <h3 className="text-xl sm:text-2xl font-bold uppercase tracking-[-0.02em] text-black leading-snug">
@@ -86,12 +135,12 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                   {item.description}
                 </p>
               </div>
-              <p className="pt-4 border-t border-black/15 text-[11px] font-bold uppercase tracking-[0.1em] text-black">
+              <p className="pt-4 border-t border-black/15 text-[11px] font-bold uppercase tracking-[0.1em] text-black group-hover:text-[#ff4500] transition-colors">
                 {item.mandate}
               </p>
             </motion.article>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   );

@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 export interface PageBackgroundTheme {
   cornerTopLeft: string;
@@ -38,6 +39,7 @@ export default function StudioBackground({
   selectedProductTitle?: string;
 }) {
   const location = useLocation();
+  const { isOptimizedMode } = usePerformanceMode();
 
   // Explicit Space Grotesk inline style
   const spaceGroteskStyle: React.CSSProperties = {
@@ -219,7 +221,10 @@ export default function StudioBackground({
   // Defer heavy desktop typographic marquee rows until browser idle after initial paint
   const [showDesktopTracks, setShowDesktopTracks] = useState(false);
   useEffect(() => {
-    if (isMobile) return;
+    if (isMobile || isOptimizedMode) {
+      setShowDesktopTracks(false);
+      return;
+    }
     let timerId: number | null = null;
     let idleId: number | null = null;
     const win = window as Window & {
@@ -237,7 +242,7 @@ export default function StudioBackground({
         win.cancelIdleCallback(idleId);
       }
     };
-  }, [isMobile]);
+  }, [isMobile, isOptimizedMode]);
 
   // 4 copies (2 symmetric pairs) loop seamlessly at -50% while cutting DOM node count by 50%
   const repeatLong = useMemo(() => Array.from({ length: 4 }), []);
@@ -248,14 +253,14 @@ export default function StudioBackground({
       style={{ ...spaceGroteskStyle, contain: "strict" }}
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu"
     >
-      {/* ─── Mobile Lightweight Static Backdrop vs Desktop GPU CSS Ribbons ─── */}
-      {isMobile ? (
+      {/* ─── Lightweight Static Backdrop (Mobile & Slow-Web Optimized) vs Desktop GPU CSS Ribbons ─── */}
+      {isMobile || isOptimizedMode ? (
         <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none select-none">
           <div className="text-center font-mono space-y-2">
-            <div className="text-5xl font-black tracking-tighter text-brand-text/10 lowercase">
+            <div className="text-5xl md:text-7xl font-black tracking-tighter text-brand-text/10 lowercase">
               {theme.primaryWord}
             </div>
-            <div className="text-[9px] tracking-[0.25em] font-bold text-brand-text/15 uppercase">
+            <div className="text-[9px] md:text-[10px] tracking-[0.25em] font-bold text-brand-text/15 uppercase">
               {theme.tagline}
             </div>
           </div>

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 // Tracks whether hero action tooltips have already run on this page load/reload
 let heroActionTooltipsShownThisReload = false;
@@ -186,8 +187,9 @@ function LayerGraphicItem({
   stickToBottomOffset,
   mobileStickToBottomOffset,
   isMobile,
-  isAvatarLayer
-}: LayerGraphicSlideProps) {
+  isAvatarLayer,
+  isOptimizedMode,
+}: LayerGraphicSlideProps & { isOptimizedMode?: boolean }) {
   // Check device target visibility
   const target = item.deviceTarget || "both";
   if (target === "desktop" && isMobile) return null;
@@ -209,17 +211,23 @@ function LayerGraphicItem({
 
   const slideSettings = isSlideshow ? getSlideshowTransitionSettings(slideshowTransition) : null;
   
-  const initialAnim = slideSettings 
-    ? slideSettings.initial 
-    : getEntranceInitial(item.transitionDirection || "bottom");
+  const initialAnim = isOptimizedMode
+    ? false
+    : slideSettings 
+      ? slideSettings.initial 
+      : getEntranceInitial(item.transitionDirection || "bottom");
 
   const exitAnim = slideSettings 
     ? slideSettings.exit 
     : getExitInitial(item.transitionDirection || "bottom");
 
-  const animTransition = slideSettings 
-    ? slideSettings.transition 
-    : getTransitionSettings(item.transitionSpeed || "spring", item.transitionDelay || 0.15);
+  const animTransition = isOptimizedMode
+    ? { duration: 0.05 }
+    : slideSettings 
+      ? slideSettings.transition 
+      : getTransitionSettings(item.transitionSpeed || "spring", item.transitionDelay || 0.15);
+
+  const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
 
   return (
     <motion.div
@@ -266,16 +274,16 @@ function LayerGraphicItem({
       <motion.div
         animate={{
           ...(
-            !isAvatarLayer && !item.disableIdleAnimation && item.hoverEffect === "float"
+            !disableContinuousLoop && item.hoverEffect === "float"
               ? { y: [0, -10, 0] }
-              : !isAvatarLayer && !item.disableIdleAnimation && item.hoverEffect === "pulse"
+              : !disableContinuousLoop && item.hoverEffect === "pulse"
               ? { scale: [1, 1.025, 1] }
               : {}
           ),
           ...(isMobileAvatarCentered && finalRotation ? { rotate: finalRotation } : {}),
         }}
         transition={
-          isAvatarLayer || item.disableIdleAnimation || !item.hoverEffect || item.hoverEffect === "none" || item.hoverEffect === "tilt"
+          disableContinuousLoop || !item.hoverEffect || item.hoverEffect === "none" || item.hoverEffect === "tilt"
             ? { duration: 0.2 }
             : {
                 repeat: Infinity,
@@ -284,7 +292,7 @@ function LayerGraphicItem({
               }
         }
         whileHover={
-          !isAvatarLayer && item.hoverEffect === "tilt"
+          !isOptimizedMode && !isAvatarLayer && item.hoverEffect === "tilt"
             ? { scale: 1.04, rotate: finalRotation + 5 }
             : undefined
         }
@@ -362,13 +370,15 @@ function SingleLayerRenderer({
   zIndex = 20, 
   showCoordinates,
   elementRef,
-  isMobile
+  isMobile,
+  isOptimizedMode = false,
 }: {
   layer?: HeroLayerConfig;
   zIndex?: number;
   showCoordinates?: boolean;
   elementRef?: React.Ref<HTMLDivElement>;
   isMobile?: boolean;
+  isOptimizedMode?: boolean;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
 
@@ -477,13 +487,15 @@ function SingleLayerRenderer({
     return true;
   });
 
-  const isSlideshowActive = Boolean(layer?.slideshowEnabled !== false && visibleGraphics.length > 1);
+  const isSlideshowActive = Boolean(
+    !isOptimizedMode && layer?.slideshowEnabled !== false && visibleGraphics.length > 1
+  );
   const intervalSeconds = Math.max(1, layer?.slideshowInterval || 4);
 
   const graphicsLenRef = useRef(visibleGraphics.length);
   graphicsLenRef.current = visibleGraphics.length;
 
-  // Auto-cycle through visible graphics if slideshow is enabled
+  // Auto-cycle through visible graphics if slideshow is enabled (paused when optimized to save CPU & bandwidth)
   useEffect(() => {
     if (!isSlideshowActive || graphicsLenRef.current <= 1) return;
     const timer = setInterval(() => {
@@ -493,11 +505,11 @@ function SingleLayerRenderer({
   }, [isSlideshowActive, intervalSeconds]);
 
   // Keep slideIndex within bounds
-  const safeSlideIndex = slideIndex % (visibleGraphics.length || 1);
+  const safeSlideIndex = isOptimizedMode ? 0 : slideIndex % (visibleGraphics.length || 1);
 
   // Lazy-prefetch only the next upcoming slideshow graphic after initial visible hero renders
   useEffect(() => {
-    if (!isSlideshowActive || visibleGraphics.length <= 1) return;
+    if (!isSlideshowActive || visibleGraphics.length <= 1 || isOptimizedMode) return;
     const nextIdx = (safeSlideIndex + 1) % visibleGraphics.length;
     const nextUrl = visibleGraphics[nextIdx]?.avatarUrl;
     if (!nextUrl) return;
@@ -516,7 +528,7 @@ function SingleLayerRenderer({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isSlideshowActive, safeSlideIndex, visibleGraphics]);
+  }, [isSlideshowActive, safeSlideIndex, visibleGraphics, isOptimizedMode]);
 
   // Filter text objects by screen visibility
   const visibleTextObjects = (layer?.textObjects || []).filter(textObj => {
@@ -549,6 +561,7 @@ function SingleLayerRenderer({
                 mobileStickToBottomOffset={visibleGraphics[safeSlideIndex].mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
                 isMobile={isMobile}
                 isAvatarLayer={layer.id === "mid"}
+                isOptimizedMode={isOptimizedMode}
               />
             )}
           </AnimatePresence>
@@ -556,7 +569,10 @@ function SingleLayerRenderer({
         </>
       ) : (
         <>
-          {visibleGraphics.map((item, idx) => (
+          {(isOptimizedMode && layer.slideshowEnabled !== false && visibleGraphics.length > 1
+            ? visibleGraphics.slice(0, 1)
+            : visibleGraphics
+          ).map((item, idx) => (
             <LayerGraphicItem
               key={item.id}
               item={item}
@@ -570,6 +586,7 @@ function SingleLayerRenderer({
               mobileStickToBottomOffset={item.mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
               isMobile={isMobile}
               isAvatarLayer={layer.id === "mid"}
+              isOptimizedMode={isOptimizedMode}
             />
           ))}
         </>
@@ -625,14 +642,14 @@ function SingleLayerRenderer({
           >
             <motion.div
               animate={
-                !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
+                !isOptimizedMode && !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
                   ? { y: [0, -8, 0] }
-                  : !textObj.disableIdleAnimation && textObj.hoverEffect === "pulse"
+                  : !isOptimizedMode && !textObj.disableIdleAnimation && textObj.hoverEffect === "pulse"
                   ? { scale: [1, 1.05, 1] }
                   : {}
               }
               transition={{
-                repeat: !textObj.disableIdleAnimation ? Infinity : 0,
+                repeat: !isOptimizedMode && !textObj.disableIdleAnimation ? Infinity : 0,
                 duration: textObj.hoverEffect === "float" ? 3.6 : 2.4,
                 ease: "easeInOut",
               }}
@@ -660,6 +677,7 @@ function SingleLayerRenderer({
 export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpenOwnerManager }: HeroProps) {
   const navigate = useNavigate();
   const { isOwner, user } = useAuth();
+  const { isOptimizedMode } = usePerformanceMode();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
   
   // Real-time responsive device detector (mobile vs desktop)
@@ -682,6 +700,33 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
   const [measuredLowestHeight, setMeasuredLowestHeight] = useState<number | null>(null);
   const [showActionTooltips, setShowActionTooltips] = useState(false);
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
+
+  // Subtle architectural pointer depth across hero layers (desktop + full motion only)
+  const pointerNormX = useMotionValue(0);
+  const pointerNormY = useMotionValue(0);
+  const smoothPX = useSpring(pointerNormX, { stiffness: 120, damping: 24, mass: 0.4 });
+  const smoothPY = useSpring(pointerNormY, { stiffness: 120, damping: 24, mass: 0.4 });
+  const bgParallaxX = useTransform(smoothPX, [-1, 1], [-8, 8]);
+  const bgParallaxY = useTransform(smoothPY, [-1, 1], [-6, 6]);
+  const midParallaxX = useTransform(smoothPX, [-1, 1], [-3, 3]);
+  const midParallaxY = useTransform(smoothPY, [-1, 1], [-2, 2]);
+  const fgParallaxX = useTransform(smoothPX, [-1, 1], [10, -10]);
+  const fgParallaxY = useTransform(smoothPY, [-1, 1], [7, -7]);
+
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isMobile || isOptimizedMode || !heroStageRef.current) return;
+    const rect = heroStageRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    pointerNormX.set(Math.max(-1, Math.min(1, nx)));
+    pointerNormY.set(Math.max(-1, Math.min(1, ny)));
+  };
+
+  const handleStageMouseLeave = () => {
+    pointerNormX.set(0);
+    pointerNormY.set(0);
+  };
 
   // Load artifacts to drive the Hero Launch Announcement Ribbon for upcoming releases
   useEffect(() => {
@@ -805,6 +850,8 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       {/* The Adaptive Hero Canvas Stage */}
       <div 
         ref={heroStageRef}
+        onMouseMove={handleStageMouseMove}
+        onMouseLeave={handleStageMouseLeave}
         className={`relative w-full transition-all duration-300 ${
           config.showCanvasBoundingBox !== false 
             ? "bg-white border-b-2 border-black shadow-[0_4px_0px_#000000]" 
@@ -865,33 +912,57 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
           </div>
         )}
 
-        {/* 3-Layer Hero System: Background, Middle, Foreground */}
+        {/* 3-Layer Hero System: Background, Middle, Foreground with subtle pointer depth parallax */}
         {config.isEnabled && (
           <>
             {/* Background Layer (Z-10) */}
-            <SingleLayerRenderer 
-              layer={config.bgLayer} 
-              zIndex={10} 
-              showCoordinates={config.showCoordinates} 
-              isMobile={isMobile}
-            />
+            <motion.div
+              style={isMobile || isOptimizedMode ? undefined : { x: bgParallaxX, y: bgParallaxY }}
+              className="absolute inset-0 pointer-events-none z-10"
+            >
+              <div className="relative w-full h-full pointer-events-auto">
+                <SingleLayerRenderer 
+                  layer={config.bgLayer} 
+                  zIndex={10} 
+                  showCoordinates={config.showCoordinates} 
+                  isMobile={isMobile}
+                  isOptimizedMode={isOptimizedMode}
+                />
+              </div>
+            </motion.div>
 
             {/* Avatar Layer (Z-20, Avatar Graphic Slideshow) */}
-            <SingleLayerRenderer 
-              layer={config.midLayer} 
-              zIndex={20} 
-              showCoordinates={config.showCoordinates} 
-              elementRef={mainGraphicRef} 
-              isMobile={isMobile}
-            />
+            <motion.div
+              style={isMobile || isOptimizedMode ? undefined : { x: midParallaxX, y: midParallaxY }}
+              className="absolute inset-0 pointer-events-none z-20"
+            >
+              <div className="relative w-full h-full pointer-events-auto">
+                <SingleLayerRenderer 
+                  layer={config.midLayer} 
+                  zIndex={20} 
+                  showCoordinates={config.showCoordinates} 
+                  elementRef={mainGraphicRef} 
+                  isMobile={isMobile}
+                  isOptimizedMode={isOptimizedMode}
+                />
+              </div>
+            </motion.div>
 
             {/* Foreground Layer (Z-30) */}
-            <SingleLayerRenderer 
-              layer={config.fgLayer} 
-              zIndex={30} 
-              showCoordinates={config.showCoordinates} 
-              isMobile={isMobile}
-            />
+            <motion.div
+              style={isMobile || isOptimizedMode ? undefined : { x: fgParallaxX, y: fgParallaxY }}
+              className="absolute inset-0 pointer-events-none z-30"
+            >
+              <div className="relative w-full h-full pointer-events-auto">
+                <SingleLayerRenderer 
+                  layer={config.fgLayer} 
+                  zIndex={30} 
+                  showCoordinates={config.showCoordinates} 
+                  isMobile={isMobile}
+                  isOptimizedMode={isOptimizedMode}
+                />
+              </div>
+            </motion.div>
           </>
         )}
 
@@ -907,7 +978,10 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
           const btnY = btnUseMobile ? (config.heroButtons?.mobilePosY ?? config.heroButtons?.posY ?? 85) : (config.heroButtons?.posY ?? 85);
 
           return (
-            <div 
+            <motion.div 
+              initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: isOptimizedMode ? 0 : 0.55, delay: isOptimizedMode ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="absolute z-40 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 max-w-[calc(100%-2rem)] pointer-events-auto select-none"
               style={{
                 left: `${btnX}%`,
@@ -1024,15 +1098,15 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                 <span>{config.heroButtons?.button2Label || "MANIFESTO"}</span>
               </motion.button>
             </div>
-          </div>
+          </motion.div>
         );
       })()}
 
         {/* Scroll Indicator */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center z-20 pointer-events-none opacity-65">
           <motion.div
-            animate={{ y: [0, 5, 0] }}
-            transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+            animate={isOptimizedMode ? undefined : { y: [0, 5, 0] }}
+            transition={isOptimizedMode ? undefined : { repeat: Infinity, duration: 2, ease: "easeInOut" }}
             className="text-brand-text/60"
           >
             <ChevronDown size={18} aria-hidden="true" />

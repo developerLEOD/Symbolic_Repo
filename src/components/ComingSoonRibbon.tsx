@@ -13,6 +13,7 @@ import {
   getCachedComingSoonCampaign,
 } from "../lib/comingSoonService";
 import { soundManager } from "../lib/soundEffects";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 interface ComingSoonRibbonProps {
   variant?: "hero-top" | "hero-bottom" | "global-top" | "collection-marquee" | "footer-banner";
@@ -126,6 +127,7 @@ export default function ComingSoonRibbon({
   onActionClick,
   className = "",
 }: ComingSoonRibbonProps) {
+  const { isOptimizedMode } = usePerformanceMode();
   const { campaign, artifacts, comingSoonArtifacts, isActive } = useComingSoonCampaignState();
 
   if (!isActive) return null;
@@ -219,15 +221,21 @@ export default function ComingSoonRibbon({
       type="button"
       onClick={handlePress}
       aria-label="Upcoming artifact launch announcement ribbon"
-      className={`${positionClass} w-full h-7 pointer-events-auto flex items-center overflow-hidden cursor-pointer transition-colors group ${surfaceClass} ${className}`}
+      className={`${positionClass} w-full h-7 pointer-events-auto flex items-center ${isOptimizedMode ? "justify-center" : ""} overflow-hidden cursor-pointer transition-colors group ${surfaceClass} ${className}`}
     >
-      <div className="animate-marquee flex items-center whitespace-nowrap">
-        {Array.from({ length: 6 }).map((_, copyIdx) => (
-          <div key={copyIdx} className="flex items-center shrink-0">
-            {marqueeChunk}
-          </div>
-        ))}
-      </div>
+      {isOptimizedMode ? (
+        <div className="flex items-center justify-center whitespace-nowrap overflow-hidden">
+          <div className="flex items-center shrink-0">{marqueeChunk}</div>
+        </div>
+      ) : (
+        <div className="animate-marquee flex items-center whitespace-nowrap">
+          {Array.from({ length: 6 }).map((_, copyIdx) => (
+            <div key={copyIdx} className="flex items-center shrink-0">
+              {marqueeChunk}
+            </div>
+          ))}
+        </div>
+      )}
     </button>
   );
 }

@@ -3,9 +3,11 @@ import Lenis from "lenis";
 let lenisInstance: Lenis | null = null;
 let isPaused = false;
 
-const prefersReducedMotion = (): boolean => {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const shouldBypassSmoothScroll = (): boolean => {
+  if (typeof window === "undefined") return true;
+  if (document.documentElement.classList.contains("sym-optimized-mode")) return true;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+  return false;
 };
 
 const isInsideScrollableOverlay = (node: HTMLElement | null): boolean => {
@@ -32,7 +34,7 @@ const isInsideScrollableOverlay = (node: HTMLElement | null): boolean => {
 
 export function initSmoothScroll(): Lenis | null {
   if (typeof window === "undefined") return null;
-  if (prefersReducedMotion()) return null;
+  if (shouldBypassSmoothScroll()) return null;
 
   if (lenisInstance) {
     return lenisInstance;

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useMotionValue } from "motion/react";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 interface ClickBurst {
   id: number;
@@ -17,6 +18,7 @@ interface BoundaryTarget {
 }
 
 export default function CustomCursor() {
+  const { isOptimizedMode } = usePerformanceMode();
   const dotX = useMotionValue(-100);
   const dotY = useMotionValue(-100);
   const [boundaryTarget, setBoundaryTarget] = useState<BoundaryTarget | null>(null);
@@ -394,13 +396,19 @@ export default function CustomCursor() {
           translateY: "-50%",
         }}
         animate={{
-          scale: isClicked ? 0.75 : boundaryTarget ? 0.9 : isIdle ? [0.85, 1.15, 0.85] : 1,
+          scale: isClicked
+            ? 0.75
+            : boundaryTarget
+              ? 0.9
+              : isIdle && !isOptimizedMode
+                ? [0.85, 1.15, 0.85]
+                : 1,
           borderRadius: isOverOrange ? "50%" : "0px",
           backgroundColor: isOverOrange ? "#ffffff" : "#ff4500",
           boxShadow: isOverOrange ? "0 0 0 1px #000000" : "none",
         }}
         transition={{
-          scale: isIdle && !boundaryTarget && !isClicked
+          scale: isIdle && !boundaryTarget && !isClicked && !isOptimizedMode
             ? { repeat: Infinity, duration: 2.2, ease: "easeInOut" }
             : { duration: 0.1 },
           borderRadius: { duration: 0.12 },

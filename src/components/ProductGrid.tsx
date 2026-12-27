@@ -32,6 +32,7 @@ import {
 } from "../lib/variantAvailability";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 interface ProductGridProps {
   activeCategoryId: string | null;
@@ -52,6 +53,7 @@ export default function ProductGrid({
   onCategoriesLoaded 
 }: ProductGridProps) {
   const { isOwner } = useAuth();
+  const { isOptimizedMode } = usePerformanceMode();
   const { enabled: comingSoonEnabled } = useComingSoonCampaignState();
   const trackingMap = useSpecimenTrackingMap();
   // Master Archival state
@@ -381,7 +383,7 @@ export default function ProductGrid({
             </button>
           </div>
 
-          {/* Desktop (>= 640px): Quiet inline medium links */}
+          {/* Desktop (>= 640px): Quiet inline medium links with animated sliding indicator */}
           <div className="hidden sm:flex items-center gap-5 overflow-x-auto hide-scrollbar min-w-0">
             {mediums.map((item) => {
               const isSelected = activeMedium === item.id;
@@ -401,7 +403,9 @@ export default function ProductGrid({
                 >
                   {item.label}
                   {isSelected && (
-                    <span
+                    <motion.span
+                      layoutId={isOptimizedMode ? undefined : "collectionMediumUnderline"}
+                      transition={{ type: "spring", stiffness: 500, damping: 36 }}
                       aria-hidden="true"
                       className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-[#ff4500]"
                     />
@@ -461,7 +465,7 @@ export default function ProductGrid({
               In Stock
             </button>
 
-            {/* Compact View Switcher */}
+            {/* Compact View Switcher with sliding active indicator */}
             <div className="inline-flex items-center border border-black/30 bg-white shrink-0">
               <button
                 id="view-mode-exhibition-btn"
@@ -470,16 +474,24 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("exhibition");
                 }}
-                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                className={`relative w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "exhibition"
-                    ? "bg-black text-white"
+                    ? "text-white"
                     : "bg-transparent text-black/65 hover:text-black"
                 }`}
                 title="Exhibition Showcase"
                 aria-label="Exhibition Showcase"
                 aria-pressed={viewMode === "exhibition"}
               >
-                <LayoutGrid size={13} aria-hidden="true" />
+                {viewMode === "exhibition" && (
+                  <motion.span
+                    layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
+                    transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-black z-0"
+                  />
+                )}
+                <LayoutGrid size={13} aria-hidden="true" className="relative z-10" />
               </button>
               <button
                 id="view-mode-cards-btn"
@@ -488,16 +500,24 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("grid");
                 }}
-                className={`w-7 h-7 flex items-center justify-center border-x border-black/15 transition-colors cursor-pointer select-none ${
+                className={`relative w-7 h-7 flex items-center justify-center border-x border-black/15 transition-colors cursor-pointer select-none ${
                   viewMode === "grid"
-                    ? "bg-black text-white"
+                    ? "text-white"
                     : "bg-transparent text-black/65 hover:text-black"
                 }`}
                 title="Grid View"
                 aria-label="Grid View"
                 aria-pressed={viewMode === "grid"}
               >
-                <Grid size={13} aria-hidden="true" />
+                {viewMode === "grid" && (
+                  <motion.span
+                    layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
+                    transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-black z-0"
+                  />
+                )}
+                <Grid size={13} aria-hidden="true" className="relative z-10" />
               </button>
               <button
                 id="view-mode-ledger-btn"
@@ -506,16 +526,24 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("ledger");
                 }}
-                className={`w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
+                className={`relative w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "ledger"
-                    ? "bg-black text-white"
+                    ? "text-white"
                     : "bg-transparent text-black/65 hover:text-black"
                 }`}
                 title="Table View"
                 aria-label="Table View"
                 aria-pressed={viewMode === "ledger"}
               >
-                <List size={13} aria-hidden="true" />
+                {viewMode === "ledger" && (
+                  <motion.span
+                    layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
+                    transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-black z-0"
+                  />
+                )}
+                <List size={13} aria-hidden="true" className="relative z-10" />
               </button>
             </div>
           </div>
