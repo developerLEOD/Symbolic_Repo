@@ -406,8 +406,6 @@
   "canvasHeight": 760,
   "showCanvasBoundingBox": true,
   "canvasOverflowVisible": true,
-  "heroUnderlyingScreen": false,
-  "sectionScreenOpacity": 0.4,
   "backdrop": {
     "isEnabled": false,
     "imageUrl": "/assets/hero/backdrop/Layer 2.webp",
@@ -428,7 +426,7 @@
   },
   "gridOpacity": 0,
   "version": "1.0",
-  "updatedAt": 1798455379663,
+  "updatedAt": 1798467369455,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -558,5 +556,7 @@
   "slideshowTransition": "slide-vertical",
   "updatedBy": "araizhasan00@gmail.com",
   "sourceApp": "google_ai_studio",
-  "stickToBottomOffset": 0
+  "stickToBottomOffset": 0,
+  "heroUnderlyingScreen": false,
+  "sectionScreenOpacity": 0.84
 }
