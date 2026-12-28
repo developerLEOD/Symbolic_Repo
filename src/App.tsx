@@ -264,6 +264,7 @@ function HomeView({
       <ManifestoBridge
         onAbout={() => navigate("/about")}
         onManifesto={() => navigate("/manifesto")}
+        onExploreArtifacts={() => scrollToCatalogSection("catalog-section")}
       />
 
       <Suspense fallback={<ProductGridSkeleton />}>

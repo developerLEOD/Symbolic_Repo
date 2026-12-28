@@ -85,16 +85,58 @@ export function smoothScrollToTop(immediate = false): void {
   }
 }
 
-export function smoothScrollToElement(id: string, offset = -16): void {
-  if (typeof document === "undefined") return;
+export interface SmoothScrollOptions {
+  duration?: number;
+  easing?: (t: number) => number;
+  lock?: boolean;
+  onComplete?: () => void;
+}
+
+const DEFAULT_GLIDE_EASING = (t: number): number => 1 - Math.pow(1 - t, 4);
+
+export function smoothScrollToElement(
+  id: string,
+  offset = -16,
+  options?: SmoothScrollOptions
+): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
   const target = document.getElementById(id);
   if (!target) return;
 
   if (lenisInstance && !isPaused) {
-    lenisInstance.scrollTo(target, { offset });
-  } else {
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    lenisInstance.scrollTo(target, {
+      offset,
+      duration: options?.duration,
+      easing: options?.easing ?? (options?.duration ? DEFAULT_GLIDE_EASING : undefined),
+      lock: options?.lock,
+      onComplete: options?.onComplete,
+    });
+    return;
   }
+
+  if (options?.duration && options.duration > 0) {
+    const startY = window.scrollY;
+    const targetY = Math.max(0, target.getBoundingClientRect().top + window.scrollY + offset);
+    const distance = targetY - startY;
+    const durationMs = options.duration * 1000;
+    const easing = options.easing ?? DEFAULT_GLIDE_EASING;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      window.scrollTo({ top: startY + distance * easing(progress), behavior: "instant" });
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        options.onComplete?.();
+      }
+    };
+    requestAnimationFrame(step);
+    return;
+  }
+
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 export function getLenisInstance(): Lenis | null {
