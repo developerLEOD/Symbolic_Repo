@@ -43,6 +43,12 @@ import {
   getCachedImageBounds,
   measureImageVisibleBounds,
 } from "../lib/heroVisualAlign";
+import {
+  getHeroEntranceAnimate,
+  getHeroEntranceInitial,
+  getHeroEntranceTransition,
+  getHeroIdleMotion,
+} from "../lib/heroAnimations";
 import { soundManager } from "../lib/soundEffects";
 import HeroObjectTooltip from "./HeroObjectTooltip";
 import HeroLayersMenu from "./HeroLayersMenu";
@@ -916,38 +922,7 @@ export default function OwnerHeroManager({
     showToast("Applied to all graphics in layer");
   };
 
-  // Motion helpers
-  const getPreviewInitialVariants = (dir: HeroTransitionDirection) => {
-    switch (dir) {
-      case "bottom":
-        return { y: 180, opacity: 0, scale: 0.96 };
-      case "top":
-        return { y: -180, opacity: 0, scale: 0.96 };
-      case "left":
-        return { x: -220, opacity: 0, scale: 0.96 };
-      case "right":
-        return { x: 220, opacity: 0, scale: 0.96 };
-      case "scale":
-        return { scale: 0.25, opacity: 0 };
-      case "fade":
-      default:
-        return { opacity: 0 };
-    }
-  };
-
-  const getTransitionSettings = (speed: HeroTransitionSpeed) => {
-    switch (speed) {
-      case "snappy":
-        return { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const };
-      case "smooth":
-        return { duration: 0.85, ease: [0.25, 0.1, 0.25, 1] as const };
-      case "dramatic":
-        return { duration: 1.3, ease: [0.16, 1, 0.3, 1] as const };
-      case "spring":
-      default:
-        return { type: "spring" as const, stiffness: 320, damping: 22 };
-    }
-  };
+  // Motion helpers powered by shared heroAnimations library (matches live Hero 1:1)
 
   const renderStudioBackdrop = (backdrop?: CustomHeroConfig["backdrop"]) => {
     if (!backdrop || !backdrop.isEnabled || !backdrop.imageUrl) return null;
@@ -1073,39 +1048,30 @@ export default function OwnerHeroManager({
               onClick={(e) => e.stopPropagation()}
             >
               <motion.div
-                initial={getPreviewInitialVariants(item.transitionDirection || "fade")}
-                animate={{ x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }}
-                transition={getTransitionSettings(item.transitionSpeed || "smooth")}
+                initial={getHeroEntranceInitial(item.transitionDirection || "fade")}
+                animate={getHeroEntranceAnimate(item.transitionDirection || "fade", item.opacity ?? 1)}
+                transition={getHeroEntranceTransition(
+                  item.transitionSpeed || "smooth",
+                  item.transitionDelay ?? 0,
+                  item.transitionDirection || "fade"
+                )}
                 className="flex flex-col items-center"
                 style={isMobileAvatarCentered ? { maxWidth: "100%" } : undefined}
               >
+              {(() => {
+                const idle = getHeroIdleMotion(
+                  item.hoverEffect,
+                  Boolean(layer.id === "mid" || item.disableIdleAnimation),
+                  isMobileAvatarCentered && effectiveRotation ? effectiveRotation : undefined
+                );
+                return (
               <motion.div
-                animate={{
-                  ...(layer.id !== "mid" &&
-                  !item.disableIdleAnimation &&
-                  item.hoverEffect === "float"
-                    ? { y: [0, -8, 0] }
-                    : layer.id !== "mid" &&
-                      !item.disableIdleAnimation &&
-                      item.hoverEffect === "pulse"
-                    ? { scale: [1, 1.025, 1] }
-                    : {}),
-                  ...(isMobileAvatarCentered && effectiveRotation
-                    ? { rotate: effectiveRotation }
-                    : {}),
-                }}
-                transition={
-                  layer.id === "mid" ||
-                  item.disableIdleAnimation ||
-                  !item.hoverEffect ||
-                  item.hoverEffect === "none" ||
-                  item.hoverEffect === "tilt"
-                    ? { duration: 0.2 }
-                    : {
-                        repeat: Infinity,
-                        duration: item.hoverEffect === "float" ? 3.2 : 2.4,
-                        ease: "easeInOut",
-                      }
+                animate={idle.animate}
+                transition={idle.transition}
+                whileHover={
+                  layer.id !== "mid" && item.hoverEffect === "tilt"
+                    ? { scale: 1.04, rotate: 5 }
+                    : undefined
                 }
                 className="flex flex-col items-center relative group"
                 style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
@@ -1161,6 +1127,8 @@ export default function OwnerHeroManager({
                   </div>
                 )}
               </motion.div>
+                );
+              })()}
               </motion.div>
             </div>
           );
@@ -1235,23 +1203,29 @@ export default function OwnerHeroManager({
                 onClick={(e) => e.stopPropagation()}
               >
                 <motion.div
-                  initial={getPreviewInitialVariants(textObj.transitionDirection || "fade")}
-                  animate={{ x: 0, y: 0, scale: 1, opacity: textObj.opacity ?? 1 }}
-                  transition={getTransitionSettings(textObj.transitionSpeed || "smooth")}
+                  initial={getHeroEntranceInitial(textObj.transitionDirection || "fade")}
+                  animate={getHeroEntranceAnimate(
+                    textObj.transitionDirection || "fade",
+                    textObj.opacity ?? 1
+                  )}
+                  transition={getHeroEntranceTransition(
+                    textObj.transitionSpeed || "smooth",
+                    textObj.transitionDelay ?? 0,
+                    textObj.transitionDirection || "fade"
+                  )}
                 >
+                {(() => {
+                  const textIdle = getHeroIdleMotion(
+                    textObj.hoverEffect,
+                    Boolean(textObj.disableIdleAnimation)
+                  );
+                  return (
                 <motion.div
-                  animate={
-                    !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
-                      ? { y: [0, -8, 0] }
-                      : !textObj.disableIdleAnimation && textObj.hoverEffect === "pulse"
-                      ? { scale: [1, 1.05, 1] }
-                      : {}
+                  animate={textIdle.animate}
+                  transition={textIdle.transition}
+                  whileHover={
+                    textObj.hoverEffect === "tilt" ? { scale: 1.04, rotate: 4 } : undefined
                   }
-                  transition={{
-                    repeat: Infinity,
-                    duration: textObj.hoverEffect === "float" ? 3.6 : 2.4,
-                    ease: "easeInOut",
-                  }}
                   className="whitespace-pre-line font-mono pointer-events-auto relative transition-colors duration-300"
                   style={{
                     fontSize: `${effectiveFontSize}px`,
@@ -1273,6 +1247,8 @@ export default function OwnerHeroManager({
                   />
                   {textObj.text}
                 </motion.div>
+                  );
+                })()}
                 </motion.div>
               </div>
             );

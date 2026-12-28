@@ -8,6 +8,13 @@ import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
 import { buildObjectPositionStyle } from "../lib/heroVisualAlign";
+import {
+  getHeroEntranceAnimate,
+  getHeroEntranceExit,
+  getHeroEntranceInitial,
+  getHeroEntranceTransition,
+  getHeroIdleMotion,
+} from "../lib/heroAnimations";
 
 export interface HeroProps {
   onExplore?: () => void;
@@ -15,46 +22,6 @@ export interface HeroProps {
   onWhy?: () => void;
   onProductClick?: (p: any) => void;
   onOpenOwnerManager?: () => void;
-}
-
-/**
- * Calculates initial entrance position for the avatar graphic
- * based on the admin's chosen transition direction.
- */
-function getEntranceInitial(dir: HeroTransitionDirection) {
-  switch (dir) {
-    case "bottom":
-      return { y: "40vh", opacity: 0, scale: 0.96 };
-    case "top":
-      return { y: "-40vh", opacity: 0, scale: 0.96 };
-    case "left":
-      return { x: "-40vw", opacity: 0, scale: 0.96 };
-    case "right":
-      return { x: "40vw", opacity: 0, scale: 0.96 };
-    case "scale":
-      return { scale: 0.8, opacity: 0 };
-    case "fade":
-    default:
-      return { opacity: 0, scale: 0.98 };
-  }
-}
-
-function getExitInitial(dir: HeroTransitionDirection) {
-  switch (dir) {
-    case "bottom":
-      return { y: "40vh", opacity: 0, scale: 0.96 };
-    case "top":
-      return { y: "-40vh", opacity: 0, scale: 0.96 };
-    case "left":
-      return { x: "40vw", opacity: 0, scale: 0.96 };
-    case "right":
-      return { x: "-40vw", opacity: 0, scale: 0.96 };
-    case "scale":
-      return { scale: 0.8, opacity: 0 };
-    case "fade":
-    default:
-      return { opacity: 0, scale: 0.98 };
-  }
 }
 
 function getSlideshowTransitionSettings(mode?: "fade" | "slide-horizontal" | "slide-vertical" | "zoom") {
@@ -84,23 +51,6 @@ function getSlideshowTransitionSettings(mode?: "fade" | "slide-horizontal" | "sl
         exit: { opacity: 0, scale: 0.98 },
         transition: { duration: 0.65, ease: "easeInOut" as const },
       };
-  }
-}
-
-/**
- * Calculates transition timing and easing based on the selected speed mode
- */
-function getTransitionSettings(speed: HeroTransitionSpeed, delay: number = 0.15) {
-  switch (speed) {
-    case "snappy":
-      return { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const, delay };
-    case "smooth":
-      return { duration: 0.95, ease: [0.25, 0.1, 0.25, 1] as const, delay };
-    case "dramatic":
-      return { duration: 1.45, ease: [0.16, 1, 0.3, 1] as const, delay };
-    case "spring":
-    default:
-      return { type: "spring" as const, stiffness: 300, damping: 22, delay };
   }
 }
 
@@ -212,21 +162,26 @@ function LayerGraphicItem({
 
   const slideSettings = isSlideshow ? getSlideshowTransitionSettings(slideshowTransition) : null;
   
+  const dir = item.transitionDirection || "bottom";
   const initialAnim = isOptimizedMode
     ? false
-    : slideSettings 
-      ? slideSettings.initial 
-      : getEntranceInitial(item.transitionDirection || "bottom");
+    : slideSettings
+    ? slideSettings.initial
+    : getHeroEntranceInitial(dir);
 
-  const exitAnim = slideSettings 
-    ? slideSettings.exit 
-    : getExitInitial(item.transitionDirection || "bottom");
+  const animateProps = isOptimizedMode
+    ? { opacity: item.opacity ?? 1 }
+    : slideSettings
+    ? { x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }
+    : getHeroEntranceAnimate(dir, item.opacity ?? 1);
+
+  const exitAnim = slideSettings ? slideSettings.exit : getHeroEntranceExit(dir);
 
   const animTransition = isOptimizedMode
     ? { duration: 0.05 }
-    : slideSettings 
-      ? slideSettings.transition 
-      : getTransitionSettings(item.transitionSpeed || "spring", item.transitionDelay || 0.15);
+    : slideSettings
+    ? slideSettings.transition
+    : getHeroEntranceTransition(item.transitionSpeed || "spring", item.transitionDelay ?? 0.15, dir);
 
   const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
 
@@ -263,37 +218,22 @@ function LayerGraphicItem({
     >
       <motion.div
         initial={initialAnim}
-        animate={{
-          x: 0,
-          y: 0,
-          scale: 1,
-          opacity: item.opacity ?? 1,
-        }}
+        animate={animateProps}
         exit={exitAnim}
         transition={animTransition}
         className="flex flex-col items-center"
         style={isMobileAvatarCentered ? { maxWidth: "100%" } : undefined}
       >
+      {(() => {
+        const idle = getHeroIdleMotion(
+          item.hoverEffect,
+          disableContinuousLoop,
+          isMobileAvatarCentered && finalRotation ? finalRotation : undefined
+        );
+        return (
       <motion.div
-        animate={{
-          ...(
-            !disableContinuousLoop && item.hoverEffect === "float"
-              ? { y: [0, -10, 0] }
-              : !disableContinuousLoop && item.hoverEffect === "pulse"
-              ? { scale: [1, 1.025, 1] }
-              : {}
-          ),
-          ...(isMobileAvatarCentered && finalRotation ? { rotate: finalRotation } : {}),
-        }}
-        transition={
-          disableContinuousLoop || !item.hoverEffect || item.hoverEffect === "none" || item.hoverEffect === "tilt"
-            ? { duration: 0.2 }
-            : {
-                repeat: Infinity,
-                duration: item.hoverEffect === "float" ? 3.5 : 2.5,
-                ease: "easeInOut",
-              }
-        }
+        animate={idle.animate}
+        transition={idle.transition}
         whileHover={
           !isOptimizedMode && !isAvatarLayer && item.hoverEffect === "tilt"
             ? { scale: 1.04, rotate: finalRotation + 5 }
@@ -359,6 +299,8 @@ function LayerGraphicItem({
           </div>
         )}
       </motion.div>
+        );
+      })()}
       </motion.div>
     </div>
   );
@@ -645,28 +587,43 @@ function SingleLayerRenderer({
             })}
           >
             <motion.div
-              initial={getEntranceInitial(textObj.transitionDirection || "fade")}
-              animate={{
-                x: 0,
-                y: 0,
-                scale: 1,
-                opacity: textObj.opacity ?? 1,
-              }}
-              transition={getTransitionSettings(textObj.transitionSpeed || "smooth", textObj.transitionDelay || 0.2)}
-            >
-            <motion.div
-              animate={
-                !isOptimizedMode && !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
-                  ? { y: [0, -8, 0] }
-                  : !isOptimizedMode && !textObj.disableIdleAnimation && textObj.hoverEffect === "pulse"
-                  ? { scale: [1, 1.05, 1] }
-                  : {}
+              initial={
+                isOptimizedMode
+                  ? false
+                  : getHeroEntranceInitial(textObj.transitionDirection || "fade")
               }
-              transition={{
-                repeat: !isOptimizedMode && !textObj.disableIdleAnimation ? Infinity : 0,
-                duration: textObj.hoverEffect === "float" ? 3.6 : 2.4,
-                ease: "easeInOut",
-              }}
+              animate={
+                isOptimizedMode
+                  ? { opacity: textObj.opacity ?? 1 }
+                  : getHeroEntranceAnimate(
+                      textObj.transitionDirection || "fade",
+                      textObj.opacity ?? 1
+                    )
+              }
+              transition={
+                isOptimizedMode
+                  ? { duration: 0.05 }
+                  : getHeroEntranceTransition(
+                      textObj.transitionSpeed || "smooth",
+                      textObj.transitionDelay ?? 0.2,
+                      textObj.transitionDirection || "fade"
+                    )
+              }
+            >
+            {(() => {
+              const textIdle = getHeroIdleMotion(
+                textObj.hoverEffect,
+                Boolean(isOptimizedMode || textObj.disableIdleAnimation)
+              );
+              return (
+            <motion.div
+              animate={textIdle.animate}
+              transition={textIdle.transition}
+              whileHover={
+                !isOptimizedMode && textObj.hoverEffect === "tilt"
+                  ? { scale: 1.04, rotate: 4 }
+                  : undefined
+              }
               className="whitespace-pre-line font-mono pointer-events-auto cursor-default transition-colors duration-300"
               style={{
                 fontSize: `${finalFontSize || (isMobile ? 36 : 64)}px`,
@@ -681,6 +638,8 @@ function SingleLayerRenderer({
             >
               {textObj.text}
             </motion.div>
+              );
+            })()}
             </motion.div>
           </div>
         );

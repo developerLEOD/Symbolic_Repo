@@ -38,31 +38,21 @@ import {
   ScannedHeroGraphic,
   handleHeroAssetImageError,
 } from "../lib/heroService";
+import {
+  DELAY_QUICK_OPTIONS,
+  ENTRANCE_PRESETS,
+  IDLE_PRESETS,
+  SPEED_PRESETS,
+} from "../lib/heroAnimations";
 import { soundManager } from "../lib/soundEffects";
 
 type InspectorTab = "position" | "style" | "motion";
 
-const DIRECTION_OPTIONS: { id: HeroTransitionDirection; label: string }[] = [
-  { id: "bottom", label: "Bottom" },
-  { id: "top", label: "Top" },
-  { id: "left", label: "Left" },
-  { id: "right", label: "Right" },
-  { id: "scale", label: "Scale" },
-  { id: "fade", label: "Fade" },
-];
-
-const SPEED_OPTIONS: { id: HeroTransitionSpeed; label: string }[] = [
-  { id: "spring", label: "Spring" },
-  { id: "snappy", label: "Snappy" },
-  { id: "smooth", label: "Smooth" },
-  { id: "dramatic", label: "Slow" },
-];
-
-const HOVER_OPTIONS: { id: HeroHoverEffect; label: string }[] = [
-  { id: "none", label: "Static" },
-  { id: "float", label: "Float" },
-  { id: "tilt", label: "Tilt" },
-  { id: "pulse", label: "Breathe" },
+const ENTRANCE_GROUPS: Array<"Slide" | "Tilt" | "Flicker" | "Reveal"> = [
+  "Slide",
+  "Tilt",
+  "Flicker",
+  "Reveal",
 ];
 
 export interface HeroObjectTooltipProps {
@@ -1060,48 +1050,116 @@ export default function HeroObjectTooltip({
         {/* TAB 3: MOTION */}
         {!isBackdrop && tab === "motion" && (
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65 block">
-                Entrance
-              </span>
-              <div className="grid grid-cols-3 gap-1">
-                {DIRECTION_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      soundManager.playClick(0.05);
-                      onUpdateObject({ transitionDirection: opt.id });
-                    }}
-                    className={`py-1.5 border font-mono text-[9.5px] font-bold uppercase cursor-pointer transition-colors ${
-                      getVal("transitionDirection", "fade") === opt.id
-                        ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-bg border-brand-text/30 text-brand-text/70 hover:text-brand-text"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
+            {/* Entrance Presets (Grouped) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65">
+                  Entrance ({ENTRANCE_PRESETS.length})
+                </span>
+                <span className="font-mono text-[9px] font-bold uppercase text-brand-accent-ink">
+                  {ENTRANCE_PRESETS.find(
+                    (p) => p.id === getVal("transitionDirection", "fade")
+                  )?.label || "Fade"}
+                </span>
+              </div>
+
+              <div className="space-y-2.5 max-h-[195px] overflow-y-auto pr-0.5">
+                {ENTRANCE_GROUPS.map((group) => (
+                  <div key={group} className="space-y-1">
+                    <span className="block font-mono text-[8.5px] uppercase tracking-widest text-brand-text/45">
+                      {group}
+                    </span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {ENTRANCE_PRESETS.filter((p) => p.group === group).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.05);
+                            onUpdateObject({ transitionDirection: opt.id });
+                            window.setTimeout(() => onReplay(), 20);
+                          }}
+                          className={`py-1.5 px-1 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors truncate ${
+                            getVal("transitionDirection", "fade") === opt.id
+                              ? "bg-brand-text text-brand-bg border-brand-text"
+                              : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text hover:border-brand-text"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            {/* Entry Delay */}
+            <div className="pt-2 border-t border-brand-text/15 space-y-2">
+              <div className="flex items-center justify-between font-mono text-[9.5px]">
+                <span className="font-bold uppercase tracking-wider text-brand-text/65">
+                  Entry Delay
+                </span>
+                <span className="tabular-nums font-bold text-brand-accent-ink">
+                  {Number(getVal("transitionDelay", 0)).toFixed(2)}s
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={4}
+                step={0.05}
+                value={Number(getVal("transitionDelay", 0))}
+                onChange={(e) =>
+                  onUpdateObject({ transitionDelay: Number(e.target.value) })
+                }
+                aria-label="Entry delay in seconds"
+                className="w-full accent-brand-accent cursor-pointer"
+              />
+              <div className="grid grid-cols-6 gap-1">
+                {DELAY_QUICK_OPTIONS.map((d) => {
+                  const active = Math.abs(Number(getVal("transitionDelay", 0)) - d) < 0.01;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        soundManager.playClick(0.04);
+                        onUpdateObject({ transitionDelay: d });
+                        window.setTimeout(() => onReplay(), 20);
+                      }}
+                      className={`py-1 border font-mono text-[8.5px] font-bold tabular-nums cursor-pointer transition-colors ${
+                        active
+                          ? "bg-brand-accent text-white border-brand-accent"
+                          : "bg-brand-bg border-brand-text/25 text-brand-text/65 hover:text-brand-text"
+                      }`}
+                    >
+                      {d}s
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Speed */}
+            <div className="pt-2 border-t border-brand-text/15 space-y-1.5">
               <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65 block">
                 Speed
               </span>
-              <div className="grid grid-cols-2 gap-1">
-                {SPEED_OPTIONS.map((spd) => (
+              <div className="grid grid-cols-3 gap-1">
+                {SPEED_PRESETS.map((spd) => (
                   <button
                     key={spd.id}
                     type="button"
                     onClick={() => {
                       soundManager.playClick(0.05);
                       onUpdateObject({ transitionSpeed: spd.id });
+                      window.setTimeout(() => onReplay(), 20);
                     }}
-                    className={`py-1.5 border font-mono text-[9.5px] font-bold uppercase cursor-pointer transition-colors ${
+                    className={`py-1.5 px-1 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors ${
                       getVal("transitionSpeed", "spring") === spd.id
                         ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-bg border-brand-text/30 text-brand-text/70 hover:text-brand-text"
+                        : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text"
                     }`}
                   >
                     {spd.label}
@@ -1110,11 +1168,12 @@ export default function HeroObjectTooltip({
               </div>
             </div>
 
+            {/* Idle / Ambient Motion */}
             {!(activeLayerId === "mid" && isGraphicSelected) && (
-              <div className="space-y-1.5">
+              <div className="pt-2 border-t border-brand-text/15 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65">
-                    Idle Motion
+                    Ambient Loop
                   </span>
                   <button
                     type="button"
@@ -1132,16 +1191,22 @@ export default function HeroObjectTooltip({
                     {getVal("disableIdleAnimation", false) ? "Paused" : "Active"}
                   </button>
                 </div>
-                <div className="grid grid-cols-4 gap-1">
-                  {HOVER_OPTIONS.map((hov) => (
+                <div className="grid grid-cols-3 gap-1">
+                  {IDLE_PRESETS.map((hov) => (
                     <button
                       key={hov.id}
                       type="button"
-                      onClick={() => onUpdateObject({ hoverEffect: hov.id })}
-                      className={`py-1.5 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors ${
+                      onClick={() => {
+                        soundManager.playClick(0.05);
+                        onUpdateObject({
+                          hoverEffect: hov.id,
+                          disableIdleAnimation: false,
+                        });
+                      }}
+                      className={`py-1.5 px-1 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors truncate ${
                         getVal("hoverEffect", "none") === hov.id
                           ? "bg-brand-text text-brand-bg border-brand-text"
-                          : "bg-brand-bg border-brand-text/30 text-brand-text/70 hover:text-brand-text"
+                          : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text"
                       }`}
                     >
                       {hov.label}

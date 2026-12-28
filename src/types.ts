@@ -525,9 +525,40 @@ export interface PrivilegePass {
   updatedBy?: string;
 }
 
-export type HeroTransitionDirection = "left" | "right" | "top" | "bottom" | "scale" | "fade";
-export type HeroTransitionSpeed = "snappy" | "smooth" | "spring" | "dramatic";
-export type HeroHoverEffect = "float" | "tilt" | "pulse" | "none";
+export type HeroTransitionDirection =
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "tilt-left"
+  | "tilt-right"
+  | "tilt-top-left"
+  | "tilt-top-right"
+  | "spin-in"
+  | "skew-slide"
+  | "flicker"
+  | "flicker-slide"
+  | "glitch"
+  | "flash"
+  | "blur-in"
+  | "wipe-up"
+  | "wipe-left"
+  | "scale"
+  | "slam"
+  | "fade";
+export type HeroTransitionSpeed = "instant" | "snappy" | "smooth" | "spring" | "dramatic" | "cinematic";
+export type HeroHoverEffect =
+  | "float"
+  | "tilt"
+  | "pulse"
+  | "flicker"
+  | "sway"
+  | "jitter"
+  | "bounce"
+  | "spin"
+  | "drift"
+  | "heartbeat"
+  | "none";
 
 export type HeroLayerId = "bg" | "mid" | "fg" | "backdrop";
 export type DeviceTarget = "both" | "desktop" | "mobile";
