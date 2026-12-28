@@ -48,7 +48,7 @@
         "hoverEffect": "none",
         "textAlign": "center",
         "lineHeight": 1.1,
-        "letterSpacing": -10,
+        "letterSpacing": -20,
         "fontWeight": 900,
         "textTransform": "none",
         "italic": false
@@ -67,7 +67,7 @@
         "hoverEffect": "none",
         "textAlign": "center",
         "lineHeight": 1.1,
-        "letterSpacing": -10,
+        "letterSpacing": -20,
         "fontWeight": 900,
         "textTransform": "uppercase",
         "italic": false
