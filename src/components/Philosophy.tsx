@@ -82,7 +82,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
     >
       <section
         aria-labelledby="philosophy-heading"
-        className="sticky top-14 sm:top-16 w-full h-[calc(100svh-3.5rem)] sm:h-[calc(100svh-4rem)] flex flex-col justify-between sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
+        className="sticky top-14 sm:top-16 w-full h-[calc(100svh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col justify-between sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
       >
         {/* Full-width solid brand orange top banner matching reference */}
         <motion.div
@@ -90,51 +90,50 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
           whileInView={{ y: 0, opacity: 1 }}
           viewport={{ once: true, amount: "some" }}
           transition={{ duration: 0.6, ease: EASE_SILK }}
-          className="w-full bg-brand-accent-ink py-3 sm:py-4 lg:py-5 px-4 text-center shrink-0 border-b border-brand-text/20"
+          className="w-full bg-brand-accent-ink py-2.5 sm:py-3 lg:py-3.5 px-4 text-center shrink-0 border-b border-brand-text/20"
         >
           <h2
             id="philosophy-heading"
-            className="font-display font-medium sm:font-semibold uppercase tracking-[-0.02em] text-white text-[clamp(1.35rem,4vw,3.35rem)] leading-none"
+            className="font-display font-medium sm:font-semibold uppercase tracking-[-0.02em] text-white text-[clamp(1.2rem,min(3.6vw,5vh),3rem)] leading-none"
           >
             Why We Wear What We Wear
           </h2>
         </motion.div>
 
         {/* Three overlapping tilted editorial cards stage */}
-        <div className="relative flex-1 w-full overflow-hidden flex items-center justify-center px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
-          {/* Desktop overlapping poster composition (exact match to Artboard 2) */}
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden flex items-center justify-center px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4">
+          {/* Desktop overlapping poster composition (exact match to Artboard 2, vh-safe) */}
           <div className="hidden lg:block relative w-full h-full max-w-[1620px] mx-auto">
             {/* Card 1 — Upper-Left, tilted counter-clockwise */}
             <motion.article
               initial={{ opacity: 0, x: -160, y: 20, rotate: -9 }}
               animate={
                 card1Visible
-                  ? { opacity: 1, x: 0, y: 0, rotate: -6.2 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: -5.4 }
                   : { opacity: 0, x: -160, y: 20, rotate: -9 }
               }
-              whileHover={{ rotate: -3.2, y: -6, zIndex: 40 }}
+              whileHover={{ rotate: -2.6, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
-              className="absolute left-[2%] top-[7%] xl:top-[9%] w-[41%] z-10 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute left-[2%] top-[5%] w-[41%] z-10 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              {/* Small orange square corner accent */}
               {TENETS[0].hasCornerDot && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-3 left-3 w-2 h-2 bg-brand-accent-ink"
+                  className="absolute top-2.5 left-2.5 w-2 h-2 bg-brand-accent-ink"
                 />
               )}
-              <div className="flex items-center gap-3.5 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[0].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
                   {TENETS[0].title}
                 </h3>
               </div>
-              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
                 <ScrollBoldText text={TENETS[0].description} progress={card1WordProgress} />
               </p>
-              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
                 {TENETS[0].mandate}
               </p>
             </motion.article>
@@ -144,26 +143,26 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
               initial={{ opacity: 0, y: 120, rotate: 4 }}
               animate={
                 card2Visible
-                  ? { opacity: 1, y: 0, rotate: 1.4 }
+                  ? { opacity: 1, y: 0, rotate: 1.3 }
                   : { opacity: 0, y: 120, rotate: 4 }
               }
-              whileHover={{ rotate: 0, y: -6, zIndex: 40 }}
+              whileHover={{ rotate: 0, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
               style={{ pointerEvents: card2Visible ? "auto" : "none" }}
-              className="absolute left-[31%] bottom-[6%] xl:bottom-[8%] w-[40%] z-20 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute left-[31%] bottom-[3.5%] w-[40%] z-20 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              <div className="flex items-center gap-3.5 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[1].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
                   {TENETS[1].title}
                 </h3>
               </div>
-              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
                 <ScrollBoldText text={TENETS[1].description} progress={card2WordProgress} />
               </p>
-              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
                 {TENETS[1].mandate}
               </p>
             </motion.article>
@@ -173,33 +172,33 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
               initial={{ opacity: 0, x: 160, y: 12, rotate: 6.5 }}
               animate={
                 card3Visible
-                  ? { opacity: 1, x: 0, y: 0, rotate: 3.1 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: 2.9 }
                   : { opacity: 0, x: 160, y: 12, rotate: 6.5 }
               }
-              whileHover={{ rotate: 1.2, y: -6, zIndex: 40 }}
+              whileHover={{ rotate: 1.0, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
               style={{ pointerEvents: card3Visible ? "auto" : "none" }}
-              className="absolute right-[2%] top-[9%] xl:top-[11%] w-[40%] z-30 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute right-[2%] top-[6.5%] w-[40%] z-30 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              <div className="flex items-center gap-3.5 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[2].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
                   {TENETS[2].title}
                 </h3>
               </div>
-              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
                 <ScrollBoldText text={TENETS[2].description} progress={card3WordProgress} />
               </p>
-              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-text">
+              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-text">
                 {TENETS[2].mandate}
               </p>
             </motion.article>
           </div>
 
-          {/* Mobile / Tablet compact stacked deck (all 3 cards always readable with bolding on scroll) */}
-          <div className="lg:hidden w-full max-w-xl mx-auto flex flex-col gap-3 sm:gap-4">
+          {/* Mobile / Tablet compact stacked deck — sized to fit vertically inside one screen */}
+          <div className="lg:hidden w-full max-w-xl mx-auto flex flex-col justify-center gap-2 sm:gap-3">
             {TENETS.map((item, idx) => {
               const visible = idx === 0 ? card1Visible : idx === 1 ? card2Visible : card3Visible;
               const wp =
@@ -208,7 +207,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                   : idx === 1
                   ? card2WordProgress
                   : card3WordProgress;
-              const rot = idx === 0 ? -1.4 : idx === 1 ? 1.1 : -0.9;
+              const rot = idx === 0 ? -1.2 : idx === 1 ? 1.0 : -0.8;
               const enterX = idx === 0 ? -80 : idx === 2 ? 80 : 0;
               const enterY = idx === 1 ? 50 : 0;
 
@@ -222,21 +221,21 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                       : { opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }
                   }
                   transition={{ duration: 0.7, ease: EASE_SILK }}
-                  className="relative bg-brand-surface border-2 border-brand-text px-4 py-3.5 sm:px-6 sm:py-5 shadow-[3px_3px_0px_var(--color-ink)]"
+                  className="relative bg-brand-surface border-2 border-brand-text px-3.5 py-2.5 sm:px-5 sm:py-4 shadow-[3px_3px_0px_var(--color-ink)]"
                 >
-                  <div className="flex items-center gap-2.5 sm:gap-3.5">
-                    <span className="shrink-0 font-display text-3xl sm:text-5xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <span className="shrink-0 font-display text-2xl sm:text-4xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
                       {item.id}
                     </span>
-                    <h3 className="flex-1 min-w-0 font-display text-sm sm:text-xl font-extrabold uppercase tracking-[-0.02em] text-brand-text leading-tight">
+                    <h3 className="flex-1 min-w-0 font-display text-[13px] sm:text-lg font-extrabold uppercase tracking-[-0.02em] text-brand-text leading-tight">
                       {item.title}
                     </h3>
                   </div>
-                  <p className="mt-2 sm:mt-3 font-sans text-[12px] sm:text-[14px] leading-[1.42]">
+                  <p className="mt-1.5 sm:mt-2 font-sans text-[11px] sm:text-[13px] leading-[1.35]">
                     <ScrollBoldText text={item.description} progress={wp} />
                   </p>
                   <p
-                    className={`mt-2 sm:mt-3 pt-2 border-t border-brand-text/15 font-sans text-[9.5px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.06em] ${
+                    className={`mt-1.5 sm:mt-2 pt-1.5 border-t border-brand-text/15 font-sans text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.06em] ${
                       item.mandateAccent ? "text-brand-accent-ink" : "text-brand-text"
                     }`}
                   >
@@ -249,7 +248,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
         </div>
 
         {/* Bottom brand orange bar matching reference */}
-        <div className="w-full bg-brand-accent-ink px-4 sm:px-8 h-5 sm:h-6 lg:h-7 flex items-center justify-end gap-5 shrink-0">
+        <div className="w-full bg-brand-accent-ink px-4 sm:px-8 h-6 sm:h-7 flex items-center justify-end gap-5 shrink-0">
           {(onReadAbout || onReadManifesto) && (
             <>
               {onReadAbout && (

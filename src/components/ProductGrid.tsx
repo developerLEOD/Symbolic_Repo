@@ -301,7 +301,11 @@ export default function ProductGrid({
       aria-label="Artifacts" 
       data-collection-section="true" 
       style={{ y: sectionY, opacity: sectionOpacity }}
-      className="relative w-full max-w-none mt-0 mb-8 sm:mb-14 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform"
+      className={`relative w-full max-w-none mt-0 mb-0 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform flex flex-col justify-between ${
+        location.pathname === "/"
+          ? "min-h-[calc(100svh-3.5rem)] sm:min-h-[calc(100dvh-4rem)]"
+          : ""
+      }`}
     >
       {/* Anchor for Collection Section smooth scrolling */}
       <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
@@ -314,7 +318,7 @@ export default function ProductGrid({
 
       <motion.div
         style={{ y: innerY, scale: innerScale }}
-        className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6 origin-top will-change-transform"
+        className="flex-1 flex flex-col justify-center px-4 sm:px-8 lg:px-12 xl:px-16 py-3 sm:py-5 space-y-3 sm:space-y-4 origin-top will-change-transform"
       >
         {/* MINIMAL FILTER & VIEW TOOLBAR */}
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 border-b border-brand-text/20 pb-3 sm:pb-4">
