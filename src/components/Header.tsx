@@ -49,6 +49,7 @@ export default function Header({
   const [hiddenByFooter, setHiddenByFooter] = useState(false);
   const [isHeaderFocused, setIsHeaderFocused] = useState(false);
   const lastScrollYRef = useRef(0);
+  const glideHideUntilRef = useRef<number>(0);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const firstMenuLinkRef = useRef<HTMLAnchorElement | null>(null);
   const wasMenuOpenRef = useRef(false);
@@ -74,7 +75,9 @@ export default function Header({
         const nextScrolled = y > 24;
         setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
 
-        if (y <= 140) {
+        if (Date.now() < glideHideUntilRef.current) {
+          setHiddenOnScroll(true);
+        } else if (y <= 140) {
           setHiddenOnScroll(false);
         } else if (delta > 12 && y > 220) {
           setHiddenOnScroll(true);
@@ -125,8 +128,16 @@ export default function Header({
       const hovered = Boolean((e as CustomEvent<boolean>).detail);
       setHiddenByFooter(hovered);
     };
+    const onSectionGlide = () => {
+      glideHideUntilRef.current = Date.now() + 950;
+      setHiddenOnScroll(true);
+    };
     window.addEventListener("sym_footer_hover", onFooterHover);
-    return () => window.removeEventListener("sym_footer_hover", onFooterHover);
+    window.addEventListener("sym_section_glide", onSectionGlide);
+    return () => {
+      window.removeEventListener("sym_footer_hover", onFooterHover);
+      window.removeEventListener("sym_section_glide", onSectionGlide);
+    };
   }, []);
 
   // Studio owners only: check Firestore (cached / quota-safe) for pending new orders
@@ -168,6 +179,21 @@ export default function Header({
   }, [isOwner, user?.uid]);
 
   const isHidden = (hiddenByFooter || hiddenOnScroll) && !isMenuOpen && !isHeaderFocused;
+
+  // Keep global CSS variable synced with header visibility so sections fill top: 0 seamlessly when minimized
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const applyOffset = () => {
+      const isMobileViewport = window.innerWidth < 640;
+      const basePx = isMobileViewport ? 56 : 64;
+      const offsetPx = isHidden || isStudioRoute ? 0 : basePx + (showTopOffset ? 28 : 0);
+      document.documentElement.style.setProperty("--sym-header-offset", `${offsetPx}px`);
+      document.documentElement.dataset.headerHidden = isHidden ? "true" : "false";
+    };
+    applyOffset();
+    window.addEventListener("resize", applyOffset);
+    return () => window.removeEventListener("resize", applyOffset);
+  }, [isHidden, isStudioRoute, showTopOffset]);
 
   return (
     <motion.header

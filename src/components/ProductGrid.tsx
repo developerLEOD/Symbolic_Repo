@@ -300,15 +300,17 @@ export default function ProductGrid({
     <motion.section 
       aria-label="Artifacts" 
       data-collection-section="true" 
-      style={{ y: sectionY, opacity: sectionOpacity }}
-      className={`relative w-full max-w-none mt-0 mb-0 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform flex flex-col justify-between ${
-        location.pathname === "/"
-          ? "min-h-[calc(100svh-3.5rem)] sm:min-h-[calc(100dvh-4rem)]"
-          : ""
-      }`}
+      style={{
+        y: sectionY,
+        opacity: sectionOpacity,
+        ...(location.pathname === "/"
+          ? { minHeight: "calc(100dvh - var(--sym-header-offset, 0px))" }
+          : {}),
+      }}
+      className="relative w-full max-w-none mt-0 mb-0 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform flex flex-col justify-between transition-[min-height] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
     >
       {/* Anchor for Collection Section smooth scrolling */}
-      <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
+      <div id="collection-section" className="absolute top-0 left-0 w-full pointer-events-none" aria-hidden="true" />
       {/* TOP ORANGE BOUNDARY STRIP (SOLE HEADING) */}
       <OrangeTriangleBoundary 
         position="top" 

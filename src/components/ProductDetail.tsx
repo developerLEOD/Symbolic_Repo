@@ -351,7 +351,10 @@ export default function ProductDetail({
       className="w-full min-h-screen bg-transparent text-brand-text"
     >
       {/* 1. TOP ARCHIVAL DOSSIER NAVIGATION BAR */}
-      <header className="sticky top-14 sm:top-16 z-30 bg-brand-bg/95 backdrop-blur-md border-b-2 border-brand-text shadow-sm">
+      <header
+        style={{ top: "var(--sym-header-offset, 0px)" }}
+        className="sticky z-30 bg-brand-bg/95 backdrop-blur-md border-b-2 border-brand-text shadow-sm transition-[top] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+      >
         <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-4">
           
           {/* Left: Return action & Specimen Reference */}

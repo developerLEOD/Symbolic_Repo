@@ -4,7 +4,11 @@ import { smoothScrollToElement } from "./smoothScroll";
 export const EASE_GLIDE = (t: number): number => 1 - Math.pow(1 - t, 4.2);
 
 export function getHeaderOffsetPx(): number {
-  if (typeof window === "undefined") return 64;
+  if (typeof document === "undefined" || typeof window === "undefined") return 0;
+  if (document.documentElement.dataset.headerHidden === "true") return 0;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--sym-header-offset");
+  const parsed = parseFloat(raw);
+  if (Number.isFinite(parsed)) return parsed;
   return window.innerWidth >= 640 ? 64 : 56;
 }
 
@@ -60,7 +64,6 @@ export function useSectionGlideDock({
 
     const canTriggerNow = (): boolean => {
       if (hasDockedRef.current || isGlidingRef.current) return false;
-      const headerOffset = getHeaderOffsetPx();
 
       if (mode === "from-top") {
         if (window.scrollY > 56) {
@@ -74,13 +77,13 @@ export function useSectionGlideDock({
       if (!target) return false;
       const rect = target.getBoundingClientRect();
 
-      if (rect.top <= headerOffset + 12) {
+      if (rect.top <= 12) {
         hasDockedRef.current = true;
         return false;
       }
 
       // Fire when the section's top edge enters the lower viewport
-      return rect.top > headerOffset + 40 && rect.top < window.innerHeight * 0.94;
+      return rect.top > 40 && rect.top < window.innerHeight * 0.94;
     };
 
     const triggerGlide = () => {
@@ -89,7 +92,10 @@ export function useSectionGlideDock({
       isGlidingRef.current = true;
       onGlideStartRef.current?.();
 
-      smoothScrollToElement(targetId, -getHeaderOffsetPx(), {
+      // Hide header cleanly in sync so docked section sits flush at top: 0
+      window.dispatchEvent(new CustomEvent("sym_section_glide"));
+
+      smoothScrollToElement(targetId, 0, {
         duration,
         easing: EASE_GLIDE,
         lock: true,

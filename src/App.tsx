@@ -59,8 +59,9 @@ const CookieConsentBanner = lazy(() => import("./components/legal/CookieConsentB
 import { CONSENT_UPDATED_EVENT, hasReferralConsent } from "./lib/consentService";
 
 function scrollToCatalogSection(id: string = "catalog-section") {
+  window.dispatchEvent(new CustomEvent("sym_section_glide"));
   import("./lib/smoothScroll")
-    .then((m) => m.smoothScrollToElement(id))
+    .then((m) => m.smoothScrollToElement(id, 0, { duration: 0.9 }))
     .catch(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });

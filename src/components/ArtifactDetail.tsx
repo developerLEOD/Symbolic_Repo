@@ -684,7 +684,10 @@ export default function ArtifactDetail({
   return (
     <div className="w-full min-h-screen sym-frosted-screen text-brand-text selection:bg-brand-accent selection:text-white pb-24">
       {/* Compact Sticky Exhibition Utility Bar */}
-      <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5">
+      <div
+        style={{ top: "var(--sym-header-offset, 0px)" }}
+        className="sticky z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5 transition-[top] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+      >
         <div className="w-full max-w-none flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button

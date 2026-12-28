@@ -82,7 +82,11 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
     >
       <section
         aria-labelledby="philosophy-heading"
-        className="sticky top-14 sm:top-16 w-full h-[calc(100svh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col justify-between sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
+        style={{
+          top: "var(--sym-header-offset, 0px)",
+          height: "calc(100dvh - var(--sym-header-offset, 0px))",
+        }}
+        className="sticky w-full flex flex-col justify-between sym-frosted-screen border-b-2 border-brand-text overflow-hidden transition-[top,height] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
       >
         {/* Full-width solid brand orange top banner matching reference */}
         <motion.div

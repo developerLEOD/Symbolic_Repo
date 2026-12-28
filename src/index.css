@@ -88,6 +88,16 @@
   --bg-ribbon-border: rgba(244, 244, 242, 0.08);
 }
 
+:root {
+  --sym-header-offset: 4rem;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --sym-header-offset: 3.5rem;
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: auto;
