@@ -126,7 +126,8 @@ export const RefundPolicyPage: React.FC = () => {
       title="Refund & Return Policy"
       subtitle="Clear 7-day return and exchange rules for unworn, defective, or incorrectly dispatched orders, plus a direct request and policy consent form."
     >
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      <section className="lg:col-span-5 space-y-3 border-b lg:border-b-0 lg:border-r border-brand-text/25 pb-6 lg:pb-0 lg:pr-8">
         <h2 className="text-lg font-bold uppercase tracking-wide">1. 7-Day Return &amp; Exchange Eligibility</h2>
         <ul className="list-disc pl-6 space-y-2 text-brand-text/85">
           <li>
@@ -158,7 +159,7 @@ export const RefundPolicyPage: React.FC = () => {
 
       <section
         aria-labelledby="refund-form-heading"
-        className="bg-brand-surface border-2 border-brand-text p-6 sm:p-8 neo-shadow"
+        className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-6 sm:p-8 neo-shadow"
       >
         <div className="mb-6 border-b-2 border-brand-text pb-4">
           <h2 id="refund-form-heading" className="text-xl sm:text-2xl font-bold uppercase">
@@ -396,6 +397,7 @@ export const RefundPolicyPage: React.FC = () => {
           </form>
         )}
       </section>
+      </div>
     </LegalPageLayout>
   );
 };

@@ -41,7 +41,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
       aria-labelledby="philosophy-heading"
       className="w-full max-w-none py-14 sm:py-20 bg-white border-b-2 border-black overflow-hidden"
     >
-      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 space-y-8 sm:space-y-10">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8 sm:space-y-10">
         <div className="relative flex flex-col md:flex-row md:items-end justify-between pb-5 gap-5">
           <motion.h2
             id="philosophy-heading"

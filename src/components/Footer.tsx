@@ -54,7 +54,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
       {/* Foreground Content */}
       <div className="relative z-10 w-full">
         {/* Top editorial grid & legal row */}
-        <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 pt-14 sm:pt-16 lg:pt-20">
+        <div className="w-full px-5 sm:px-8 lg:px-10 xl:px-12 pt-14 sm:pt-16 lg:pt-20">
           {/* Three-Column Information Layout */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-8 lg:gap-14 sm:pr-36 md:pr-44 lg:pr-52 xl:pr-60 pb-12 sm:pb-14 border-b border-white/25">
             {/* Column 01 — Navigation */}

@@ -13,7 +13,8 @@ export const PrivacyPolicyPage: React.FC = () => {
       title="Privacy Policy"
       subtitle="How SYMBOLIC handles customer personal data with data minimization, clear purpose limitation, zero third-party ad tracking, and practical user controls."
     >
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-8">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:order-1">
         <h2 className="text-lg font-bold uppercase tracking-wide">1. Who Controls Your Information</h2>
         <p className="text-brand-text/85">
           This storefront is operated under <strong>{BUSINESS_DETAILS.brandName}</strong> ({" "}
@@ -23,12 +24,12 @@ export const PrivacyPolicyPage: React.FC = () => {
         </p>
       </section>
 
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:col-span-2 lg:order-3">
         <h2 className="text-lg font-bold uppercase tracking-wide">2. Data Minimization — What We Collect &amp; Why</h2>
         <p className="text-brand-text/85">
           We collect only information needed to display the store, authenticate your account when you choose to sign in, fulfill orders, and process return or refund requests:
         </p>
-        <ul className="list-disc pl-6 space-y-2 text-brand-text/85">
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-3 list-disc pl-6 text-brand-text/85">
           <li>
             <strong>Required Checkout Delivery Fields:</strong> Email address (for order records),
             recipient first name, street delivery address, city, country, and phone number (for courier
@@ -53,7 +54,7 @@ export const PrivacyPolicyPage: React.FC = () => {
         </ul>
       </section>
 
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:order-2">
         <h2 className="text-lg font-bold uppercase tracking-wide">3. No Behavioral Analytics or Ad Tracking</h2>
         <p className="text-brand-text/85">
           SYMBOLIC does <strong>not</strong> embed Google Analytics, Meta Pixel, TikTok Pixel, session
@@ -63,7 +64,7 @@ export const PrivacyPolicyPage: React.FC = () => {
         </p>
       </section>
 
-      <section className="space-y-4 border-b border-brand-text/25 pb-6">
+      <section className="space-y-4 border-b border-brand-text/25 pb-6 lg:col-span-2 lg:order-4">
         <h2 className="text-lg font-bold uppercase tracking-wide">4. Third-Party Infrastructure &amp; External Links</h2>
         <p className="text-brand-text/85">
           Only essential infrastructure and user-initiated channels interact with customer data:
@@ -90,7 +91,7 @@ export const PrivacyPolicyPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:order-5">
         <h2 className="text-lg font-bold uppercase tracking-wide">5. Access Restrictions, Retention &amp; Security</h2>
         <p className="text-brand-text/85">
           Customer account documents, personal orders, and refund requests are restricted in Google
@@ -101,7 +102,7 @@ export const PrivacyPolicyPage: React.FC = () => {
         </p>
       </section>
 
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:order-6">
         <h2 className="text-lg font-bold uppercase tracking-wide">6. Your Rights &amp; Applicable Frameworks</h2>
         <p className="text-brand-text/85">
           You can inspect and update saved profile details inside your Profile drawer, decline or revoke
@@ -109,7 +110,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           deletion of your order/profile record by contacting WhatsApp{" "}
           <strong>{BUSINESS_DETAILS.whatsappDisplay}</strong> or {BUSINESS_DETAILS.supportEmail}.
         </p>
-        <div className="space-y-2 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
           {APPLICABLE_LAWS.map((law) => (
             <div key={law.title} className="p-3 bg-brand-surface border border-brand-text/40 text-xs">
               <strong className="block uppercase text-brand-text">{law.title}</strong>
@@ -118,6 +119,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           ))}
         </div>
       </section>
+      </div>
     </LegalPageLayout>
   );
 };

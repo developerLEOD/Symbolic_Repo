@@ -10,6 +10,7 @@ export const TermsConditionsPage: React.FC = () => {
       title="Terms & Conditions"
       subtitle="Clear commercial terms governing orders placed through SYMBOLIC in PKR, delivery timelines, intellectual property rights, and statutory consumer protections."
     >
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-8">
       <section className="space-y-3 border-b border-brand-text/25 pb-6">
         <h2 className="text-lg font-bold uppercase tracking-wide">1. Acceptance &amp; Eligibility</h2>
         <p className="text-brand-text/85">
@@ -104,6 +105,7 @@ export const TermsConditionsPage: React.FC = () => {
           mandatory local consumer protection jurisdiction.
         </p>
       </section>
+      </div>
     </LegalPageLayout>
   );
 };

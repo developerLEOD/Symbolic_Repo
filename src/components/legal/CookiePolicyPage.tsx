@@ -39,6 +39,7 @@ export const CookiePolicyPage: React.FC = () => {
       title="Cookie & Browser Storage Policy"
       subtitle="Transparent breakdown of strictly necessary browser storage vs optional referral attribution—and why no ad or analytics cookies are used."
     >
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-8">
       <section className="space-y-3 border-b border-brand-text/25 pb-6">
         <h2 className="text-lg font-bold uppercase tracking-wide">1. Do You Need a Cookie Consent Banner Here?</h2>
         <p className="text-brand-text/85">
@@ -74,7 +75,7 @@ export const CookiePolicyPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="space-y-3 border-b border-brand-text/25 pb-6">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:col-span-2 lg:order-3">
         <h2 className="text-lg font-bold uppercase tracking-wide">2. Complete Inventory of Browser Storage &amp; Cookies</h2>
         <div className="overflow-x-auto border-2 border-brand-text bg-brand-surface">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -100,7 +101,7 @@ export const CookiePolicyPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 border-b border-brand-text/25 pb-6 lg:order-2">
         <h2 className="text-lg font-bold uppercase tracking-wide">3. Third-Party Cookies &amp; Analytics Check</h2>
         <p className="text-brand-text/85">
           This application contains <strong>zero</strong> third-party analytics trackers (no Google
@@ -109,6 +110,7 @@ export const CookiePolicyPage: React.FC = () => {
           be set by Google Sign-In (`accounts.google.com`) when you actively choose to authenticate.
         </p>
       </section>
+      </div>
     </LegalPageLayout>
   );
 };
