@@ -1,16 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
+import { Sliders, Sparkles, Move, Compass, ChevronDown } from "lucide-react";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
-
-// Tracks whether hero action tooltips have already run on this page load/reload
-let heroActionTooltipsShownThisReload = false;
 
 export interface HeroProps {
   onExplore?: () => void;
@@ -674,8 +670,7 @@ function SingleLayerRenderer({
   );
 }
 
-export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpenOwnerManager }: HeroProps) {
-  const navigate = useNavigate();
+export default function Hero({ onOpenOwnerManager }: HeroProps) {
   const { isOwner, user } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
@@ -698,7 +693,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
   const heroStageRef = useRef<HTMLDivElement>(null);
   const mainGraphicRef = useRef<HTMLDivElement>(null);
   const [measuredLowestHeight, setMeasuredLowestHeight] = useState<number | null>(null);
-  const [showActionTooltips, setShowActionTooltips] = useState(false);
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
 
   // Load artifacts to drive the Hero Launch Announcement Ribbon for upcoming releases
@@ -726,31 +720,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       window.removeEventListener("sym_artifacts_updated", handleArtifactsUpdated);
     };
   }, []);
-
-  // Show explanatory tooltips attached to the two action buttons 2.5s after a page reload
-  useEffect(() => {
-    if (config.heroButtons?.showButtons === false || heroActionTooltipsShownThisReload) {
-      return;
-    }
-
-    const showTimer = setTimeout(() => {
-      heroActionTooltipsShownThisReload = true;
-      setShowActionTooltips(true);
-    }, 2500);
-
-    return () => clearTimeout(showTimer);
-  }, [config.heroButtons?.showButtons]);
-
-  // Vanish automatically after 7 seconds
-  useEffect(() => {
-    if (!showActionTooltips) return;
-
-    const hideTimer = setTimeout(() => {
-      setShowActionTooltips(false);
-    }, 7000);
-
-    return () => clearTimeout(hideTimer);
-  }, [showActionTooltips]);
 
   // Load hero metadata once on mount from the canonical JSON configuration file
   // and listen for manual studio update events without polling or Firestore leakage
@@ -927,142 +896,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
             </div>
           </>
         )}
-
-        {/* Hero Navigation Action Buttons (with deviceTarget and mobile transforms) */}
-        {(() => {
-          if (config.heroButtons?.showButtons === false) return null;
-          const btnTarget = config.heroButtons?.deviceTarget || "both";
-          if (btnTarget === "desktop" && isMobile) return null;
-          if (btnTarget === "mobile" && !isMobile) return null;
-
-          const btnUseMobile = Boolean(isMobile && config.heroButtons?.mobileEnabled);
-          const btnX = btnUseMobile ? (config.heroButtons?.mobilePosX ?? config.heroButtons?.posX ?? 50) : (config.heroButtons?.posX ?? 50);
-          const btnY = btnUseMobile ? (config.heroButtons?.mobilePosY ?? config.heroButtons?.posY ?? 85) : (config.heroButtons?.posY ?? 85);
-
-          return (
-            <motion.div 
-              initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: isOptimizedMode ? 0 : 0.55, delay: isOptimizedMode ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute z-40 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 max-w-[calc(100%-2rem)] pointer-events-auto select-none"
-              style={{
-                left: `${btnX}%`,
-                top: `${btnY}%`,
-                transform: "translate(-50%, -50%)"
-              }}
-            >
-            <div className="relative flex flex-col items-center">
-              <AnimatePresence>
-                {showActionTooltips && (
-                  <motion.div
-                    role="tooltip"
-                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface-elevated text-brand-text border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] px-3.5 py-3 text-left pointer-events-auto"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-sans text-xs leading-snug text-brand-text/85">
-                        Explore the studio&apos;s mission, identity, and the meaning behind our mark.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowActionTooltips(false);
-                        }}
-                        aria-label="Dismiss tooltip"
-                        className="text-brand-text/60 hover:text-brand-text transition-colors cursor-pointer p-0.5 shrink-0"
-                      >
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 sm:left-auto sm:right-14 sm:translate-x-0 w-3 h-3 bg-brand-surface-elevated border-r-2 border-b-2 border-brand-text rotate-45"
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => {
-                  soundManager.playClick(0.14);
-                  setShowActionTooltips(false);
-                  if (onAbout) {
-                    onAbout();
-                  } else {
-                    navigate(config.heroButtons?.button1Link || "/about");
-                  }
-                }}
-                className="px-6 sm:px-8 py-3 bg-brand-accent-ink hover:bg-brand-text text-white font-sans text-xs sm:text-[13px] font-bold uppercase tracking-[0.1em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[4px_4px_0px_var(--color-ink)] transition-[background-color,box-shadow,transform] flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
-              >
-                <span>{config.heroButtons?.button1Label || "ABOUT THE MARK"}</span>
-                <ArrowRight size={15} aria-hidden="true" className="group-hover:translate-x-0.5 transition-transform" />
-              </motion.button>
-            </div>
-
-            <div className="relative flex flex-col items-center">
-              <AnimatePresence>
-                {showActionTooltips && (
-                  <motion.div
-                    role="tooltip"
-                    initial={{ opacity: 0, y: isMobile ? -8 : 8, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: isMobile ? -6 : 6, scale: 0.97 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
-                    className="absolute top-full mt-3 left-1/2 -translate-x-1/2 sm:top-auto sm:mt-0 sm:bottom-full sm:mb-3 sm:left-0 sm:translate-x-0 z-50 w-56 sm:w-64 bg-brand-surface-elevated text-brand-text border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] px-3.5 py-3 text-left pointer-events-auto"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-[7px] left-1/2 -translate-x-1/2 sm:top-auto sm:-bottom-[7px] sm:left-12 sm:translate-x-0 w-3 h-3 bg-brand-surface-elevated border-l-2 border-t-2 sm:border-l-0 sm:border-t-0 sm:border-r-2 sm:border-b-2 border-brand-text rotate-45"
-                    />
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-sans text-xs leading-snug text-brand-text/85">
-                        Read our doctrine: conviction garments built for identity, never corporate logos.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowActionTooltips(false);
-                        }}
-                        aria-label="Dismiss tooltip"
-                        className="text-brand-text/60 hover:text-brand-text transition-colors cursor-pointer p-0.5 shrink-0"
-                      >
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => {
-                  soundManager.playClick(0.12);
-                  setShowActionTooltips(false);
-                  if (onWhy) {
-                    onWhy();
-                  } else {
-                    navigate(config.heroButtons?.button2Link || "/manifesto");
-                  }
-                }}
-                className="px-6 sm:px-8 py-3 bg-brand-surface-elevated text-brand-text hover:bg-brand-text hover:text-brand-bg font-sans text-xs sm:text-[13px] font-bold uppercase tracking-[0.1em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[4px_4px_0px_var(--color-ink)] transition-[background-color,color,box-shadow,transform] flex items-center gap-2.5 cursor-pointer group whitespace-nowrap"
-              >
-                <BookOpen size={15} aria-hidden="true" className="text-brand-accent-ink group-hover:text-brand-bg transition-colors" />
-                <span>{config.heroButtons?.button2Label || "MANIFESTO"}</span>
-              </motion.button>
-            </div>
-          </motion.div>
-        );
-      })()}
 
         {/* Scroll Indicator */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center z-20 pointer-events-none opacity-65">

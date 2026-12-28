@@ -10,6 +10,7 @@ import { ArrowLeft } from "lucide-react";
 import { Product, CartItem, Category } from "./types";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
+import ManifestoBridge from "./components/ManifestoBridge";
 import ErrorBoundary from "./components/ErrorBoundary";
 import LoadingScreen from "./components/LoadingScreen";
 import ScrollToTop from "./components/ScrollToTop";
@@ -248,10 +249,13 @@ function HomeView({
         onExplore={() => {
           scrollToCatalogSection("catalog-section");
         }}
-        onAbout={() => navigate("/about")}
-        onWhy={() => navigate("/manifesto")}
         onProductClick={onProductClick}
         onOpenOwnerManager={onOpenOwnerManager}
+      />
+
+      <ManifestoBridge
+        onAbout={() => navigate("/about")}
+        onManifesto={() => navigate("/manifesto")}
       />
 
       <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
