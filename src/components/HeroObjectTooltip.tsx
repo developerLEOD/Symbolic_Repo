@@ -48,7 +48,8 @@ import { soundManager } from "../lib/soundEffects";
 
 type InspectorTab = "position" | "style" | "motion";
 
-const ENTRANCE_GROUPS: Array<"Slide" | "Tilt" | "Flicker" | "Reveal"> = [
+const ENTRANCE_GROUPS: Array<"Kinetic" | "Slide" | "Tilt" | "Flicker" | "Reveal"> = [
+  "Kinetic",
   "Slide",
   "Tilt",
   "Flicker",
@@ -1063,7 +1064,7 @@ export default function HeroObjectTooltip({
                 </span>
               </div>
 
-              <div className="space-y-2.5 max-h-[195px] overflow-y-auto pr-0.5">
+              <div className="space-y-2.5 max-h-[245px] overflow-y-auto pr-0.5">
                 {ENTRANCE_GROUPS.map((group) => (
                   <div key={group} className="space-y-1">
                     <span className="block font-mono text-[8.5px] uppercase tracking-widest text-brand-text/45">

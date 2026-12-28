@@ -11,10 +11,19 @@ import type { HeroHoverEffect, HeroTransitionDirection, HeroTransitionSpeed } fr
 export interface EntrancePresetMeta {
   id: HeroTransitionDirection;
   label: string;
-  group: "Slide" | "Tilt" | "Flicker" | "Reveal";
+  group: "Kinetic" | "Slide" | "Tilt" | "Flicker" | "Reveal";
 }
 
 export const ENTRANCE_PRESETS: EntrancePresetMeta[] = [
+  // Kinetic Typography & Character FX
+  { id: "scramble", label: "Scramble", group: "Kinetic" },
+  { id: "scramble-reverse", label: "Decode R", group: "Kinetic" },
+  { id: "tracking-collapse", label: "Track In", group: "Kinetic" },
+  { id: "tracking-expand", label: "Track Out", group: "Kinetic" },
+  { id: "typewriter", label: "Type", group: "Kinetic" },
+  { id: "char-rise", label: "Glyph Up", group: "Kinetic" },
+  { id: "flip-in", label: "Split Flip", group: "Kinetic" },
+  { id: "slice-reveal", label: "Slice", group: "Kinetic" },
   // Slide
   { id: "bottom", label: "Up", group: "Slide" },
   { id: "top", label: "Down", group: "Slide" },
@@ -61,16 +70,48 @@ export const IDLE_PRESETS: { id: HeroHoverEffect; label: string }[] = [
   { id: "bounce", label: "Bounce" },
   { id: "drift", label: "Drift" },
   { id: "heartbeat", label: "Heartbeat" },
+  { id: "scramble-pulse", label: "Decode Loop" },
+  { id: "tracking-breathe", label: "Track Drift" },
   { id: "spin", label: "Spin" },
 ];
 
 export const DELAY_QUICK_OPTIONS = [0, 0.2, 0.5, 0.9, 1.4, 2.0];
+
+export function getHeroSpeedDurationSeconds(speed: HeroTransitionSpeed = "smooth"): number {
+  switch (speed) {
+    case "instant":
+      return 0.32;
+    case "snappy":
+      return 0.58;
+    case "spring":
+      return 0.85;
+    case "smooth":
+      return 1.05;
+    case "dramatic":
+      return 1.55;
+    case "cinematic":
+      return 2.3;
+    default:
+      return 1.0;
+  }
+}
 
 const KEYFRAMED_DIRECTIONS = new Set<HeroTransitionDirection>([
   "flicker",
   "flicker-slide",
   "glitch",
   "flash",
+  "slice-reveal",
+]);
+
+/** Entrance presets driven directly on the characters/spacing inside HeroAnimatedText */
+export const TEXT_KINETIC_DIRECTIONS = new Set<HeroTransitionDirection>([
+  "scramble",
+  "scramble-reverse",
+  "tracking-collapse",
+  "tracking-expand",
+  "typewriter",
+  "char-rise",
 ]);
 
 /**
@@ -106,6 +147,20 @@ export function getHeroEntranceInitial(dir: HeroTransitionDirection = "fade"): R
       return { x: -18, opacity: 0, skewX: -10 };
     case "flash":
       return { scale: 1.09, opacity: 0 };
+    case "scramble":
+    case "scramble-reverse":
+    case "typewriter":
+      return { opacity: 0.01 };
+    case "tracking-collapse":
+      return { opacity: 0, filter: "blur(6px)", scale: 1.03 };
+    case "tracking-expand":
+      return { opacity: 0, filter: "blur(4px)", scale: 0.95 };
+    case "char-rise":
+      return { opacity: 1 };
+    case "flip-in":
+      return { opacity: 0, rotateX: -88, y: 24, transformPerspective: 900 };
+    case "slice-reveal":
+      return { opacity: 0, clipPath: "inset(0% 0% 100% 0%)", x: -16 };
     case "blur-in":
       return { opacity: 0, scale: 1.04, filter: "blur(18px)" };
     case "wipe-up":
@@ -152,6 +207,28 @@ export function getHeroEntranceAnimate(
         scale: [1.09, 0.98, 1.03, 1],
         opacity: [0, o, o * 0.25, o],
       };
+    case "scramble":
+    case "scramble-reverse":
+    case "typewriter":
+      return { opacity: o };
+    case "tracking-collapse":
+    case "tracking-expand":
+      return { opacity: o, filter: "blur(0px)", scale: 1 };
+    case "char-rise":
+      return { opacity: o };
+    case "flip-in":
+      return { opacity: o, rotateX: 0, y: 0, transformPerspective: 900 };
+    case "slice-reveal":
+      return {
+        opacity: [0, o, o, o],
+        x: [-16, 12, -5, 0],
+        clipPath: [
+          "inset(42% 0% 42% 0%)",
+          "inset(18% 0% 18% 0%)",
+          "inset(5% 0% 5% 0%)",
+          "inset(0% 0% 0% 0%)",
+        ],
+      };
     case "blur-in":
       return { opacity: o, scale: 1, filter: "blur(0px)" };
     case "slam":
@@ -197,6 +274,13 @@ export function getHeroEntranceExit(dir: HeroTransitionDirection = "fade"): Reco
       return { rotate: 45, scale: 0.6, opacity: 0 };
     case "skew-slide":
       return { x: 140, skewX: 20, opacity: 0 };
+    case "flip-in":
+      return { opacity: 0, rotateX: 85, transformPerspective: 900 };
+    case "slice-reveal":
+      return { opacity: 0, clipPath: "inset(45% 0% 45% 0%)", x: 14 };
+    case "tracking-collapse":
+    case "tracking-expand":
+      return { opacity: 0, filter: "blur(6px)" };
     case "blur-in":
       return { opacity: 0, filter: "blur(14px)" };
     case "wipe-up":
@@ -206,6 +290,10 @@ export function getHeroEntranceExit(dir: HeroTransitionDirection = "fade"): Reco
     case "scale":
     case "slam":
       return { scale: 0.82, opacity: 0 };
+    case "scramble":
+    case "scramble-reverse":
+    case "typewriter":
+    case "char-rise":
     case "flicker":
     case "flicker-slide":
     case "glitch":
@@ -264,12 +352,32 @@ export function getHeroEntranceTransition(
         ease: "linear",
       };
     }
+    if (dir === "slice-reveal") {
+      return {
+        duration: Math.max(0.45, baseDur),
+        delay: safeDelay,
+        times: [0, 0.28, 0.62, 1],
+        ease: [0.16, 1, 0.3, 1] as const,
+      };
+    }
     return {
       duration: Math.max(0.35, baseDur * 0.85),
       delay: safeDelay,
       times: [0, 0.25, 0.55, 1],
       ease: [0.16, 1, 0.3, 1] as const,
     };
+  }
+
+  if (TEXT_KINETIC_DIRECTIONS.has(dir)) {
+    // Keep outer container fast & crisp while HeroAnimatedText handles the full kinetic sequence
+    if (dir === "tracking-collapse" || dir === "tracking-expand") {
+      return {
+        duration: Math.max(0.35, durationBySpeed[speed] ?? 0.88),
+        ease: [0.16, 1, 0.3, 1] as const,
+        delay: safeDelay,
+      };
+    }
+    return { duration: 0.12, ease: "linear", delay: safeDelay };
   }
 
   switch (speed) {
@@ -375,6 +483,22 @@ export function getHeroIdleMotion(
       return {
         animate: { rotate: [0, 360] },
         transition: { repeat: Infinity, duration: 18, ease: "linear" },
+      };
+    case "scramble-pulse":
+      // Character glitching handled directly inside HeroAnimatedText; subtle micro-shift for graphics
+      return {
+        animate: { opacity: [1, 1, 0.88, 1, 1], ...rotExtra },
+        transition: {
+          repeat: Infinity,
+          duration: 3.6,
+          times: [0, 0.72, 0.75, 0.8, 1],
+          ease: "linear",
+        },
+      };
+    case "tracking-breathe":
+      return {
+        animate: { scaleX: [1, 1.025, 1], ...rotExtra },
+        transition: { repeat: Infinity, duration: 4.5, ease: "easeInOut" },
       };
     default:
       return { animate: rotExtra, transition: { duration: 0.2 } };

@@ -15,6 +15,7 @@ import {
   getHeroEntranceTransition,
   getHeroIdleMotion,
 } from "../lib/heroAnimations";
+import HeroAnimatedText from "./HeroAnimatedText";
 
 export interface HeroProps {
   onExplore?: () => void;
@@ -636,7 +637,16 @@ function SingleLayerRenderer({
                 fontStyle: textObj.italic ? "italic" : "normal",
               }}
             >
-              {textObj.text}
+              <HeroAnimatedText
+                text={textObj.text}
+                direction={textObj.transitionDirection || "fade"}
+                speed={textObj.transitionSpeed || "smooth"}
+                delay={textObj.transitionDelay ?? 0.2}
+                hoverEffect={textObj.hoverEffect || "none"}
+                disableIdle={Boolean(isOptimizedMode || textObj.disableIdleAnimation)}
+                fontSize={finalFontSize || (isMobile ? 36 : 64)}
+                targetLetterSpacing={finalLetterSpacing}
+              />
             </motion.div>
               );
             })()}

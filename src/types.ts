@@ -540,6 +540,14 @@ export type HeroTransitionDirection =
   | "flicker-slide"
   | "glitch"
   | "flash"
+  | "scramble"
+  | "scramble-reverse"
+  | "tracking-collapse"
+  | "tracking-expand"
+  | "typewriter"
+  | "char-rise"
+  | "flip-in"
+  | "slice-reveal"
   | "blur-in"
   | "wipe-up"
   | "wipe-left"
@@ -558,6 +566,8 @@ export type HeroHoverEffect =
   | "spin"
   | "drift"
   | "heartbeat"
+  | "scramble-pulse"
+  | "tracking-breathe"
   | "none";
 
 export type HeroLayerId = "bg" | "mid" | "fg" | "backdrop";

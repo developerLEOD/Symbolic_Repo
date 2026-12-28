@@ -52,6 +52,7 @@ import {
 import { soundManager } from "../lib/soundEffects";
 import HeroObjectTooltip from "./HeroObjectTooltip";
 import HeroLayersMenu from "./HeroLayersMenu";
+import HeroAnimatedText from "./HeroAnimatedText";
 
 interface OwnerHeroManagerProps {
   onViewStorefront?: () => void;
@@ -1245,7 +1246,16 @@ export default function OwnerHeroManager({
                         : "border border-brand-text/0 group-hover:border-brand-accent/45 opacity-0 group-hover:opacity-100"
                     }`}
                   />
-                  {textObj.text}
+                  <HeroAnimatedText
+                    text={textObj.text}
+                    direction={textObj.transitionDirection || "fade"}
+                    speed={textObj.transitionSpeed || "smooth"}
+                    delay={textObj.transitionDelay ?? 0}
+                    hoverEffect={textObj.hoverEffect || "none"}
+                    disableIdle={Boolean(textObj.disableIdleAnimation)}
+                    fontSize={effectiveFontSize}
+                    targetLetterSpacing={effectiveLetterSpacing}
+                  />
                 </motion.div>
                   );
                 })()}
