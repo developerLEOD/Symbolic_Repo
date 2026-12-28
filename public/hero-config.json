@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "bg",
+  "activeEditingLayer": "backdrop",
   "avatarUrl": "/assets/hero/avatar/8.png",
   "avatarAlt": "8",
   "posX": 37,
@@ -407,7 +407,7 @@
   "showCanvasBoundingBox": true,
   "canvasOverflowVisible": true,
   "backdrop": {
-    "isEnabled": false,
+    "isEnabled": true,
     "imageUrl": "/assets/hero/backdrop/Layer 2.webp",
     "opacity": 1
   },
