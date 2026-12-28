@@ -1,7 +1,10 @@
 import React, { useEffect } from "react";
+import { motion } from "motion/react";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { BUSINESS_DETAILS, LEGAL_LAST_UPDATED } from "../../data/legalInfo";
+
+const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 interface LegalPageLayoutProps {
   docCode: string;
@@ -23,9 +26,18 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
   return (
     <article
       aria-labelledby="legal-page-title"
-      className="min-h-screen w-full sym-frosted-screen text-brand-text pt-10 sm:pt-14 pb-16 px-4 sm:px-6 lg:px-10 xl:px-12"
+      className="min-h-screen w-full sym-frosted-screen text-brand-text pb-20 overflow-x-clip border-b-2 border-brand-text"
     >
-      <div className="w-full">
+      {/* Top edge-to-edge brand orange stripe matching editorial poster pages */}
+      <motion.div
+        initial={{ scaleX: 0.94 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: 0.6, ease: EASE_EDITORIAL }}
+        className="w-full h-3.5 sm:h-4 lg:h-5 bg-brand-accent-ink origin-left mb-8 sm:mb-10"
+        aria-hidden="true"
+      />
+
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-brand-text/25 pb-4">
           <Link
             to="/"
@@ -35,7 +47,10 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
             <span>Back to Storefront</span>
           </Link>
 
-          <nav aria-label="Legal document navigation" className="flex flex-wrap gap-5 font-sans text-xs font-semibold uppercase tracking-[0.06em]">
+          <nav
+            aria-label="Legal document navigation"
+            className="flex flex-wrap gap-5 font-sans text-xs font-semibold uppercase tracking-[0.06em]"
+          >
             <Link to="/privacy-policy" className="hover:text-brand-accent-ink underline underline-offset-4">
               Privacy
             </Link>
@@ -51,7 +66,14 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
           </nav>
         </div>
 
-        <header className="mb-10 bg-brand-surface border-2 border-brand-text p-6 sm:p-8 neo-shadow flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+        {/* Tilted brutalist poster header */}
+        <motion.header
+          initial={{ opacity: 0, x: -48, rotate: -2.2 }}
+          animate={{ opacity: 1, x: 0, rotate: -0.9 }}
+          whileHover={{ rotate: 0 }}
+          transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
+          className="mb-10 bg-brand-surface border-2 border-brand-text p-6 sm:p-8 lg:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 will-change-transform"
+        >
           <div className="space-y-3">
             <h1
               id="legal-page-title"
@@ -59,22 +81,34 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
             >
               {title}
             </h1>
-            <p className="font-sans text-sm sm:text-base text-brand-text/80 leading-relaxed">
+            <p className="font-sans text-sm sm:text-base text-brand-text/80 leading-relaxed max-w-4xl">
               {subtitle}
             </p>
           </div>
-          <p className="font-sans text-xs text-brand-text/65 whitespace-nowrap shrink-0">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-brand-accent-ink whitespace-nowrap shrink-0">
             Updated {LEGAL_LAST_UPDATED}
           </p>
-        </header>
+        </motion.header>
 
-        <div className="w-full space-y-8 text-sm sm:text-base leading-relaxed">
+        {/* Main document surface card with crisp poster framing */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.08, ease: EASE_EDITORIAL }}
+          className="w-full bg-brand-surface/90 border-2 border-brand-text p-6 sm:p-8 lg:p-10 shadow-[5px_5px_0px_var(--color-ink)] space-y-8 text-sm sm:text-base leading-relaxed"
+        >
           {children}
-        </div>
+        </motion.div>
 
-        <aside
+        {/* Tilted operator record poster */}
+        <motion.aside
           aria-label="Business operator information"
-          className="mt-12 border-2 border-brand-text bg-brand-surface p-6 text-xs sm:text-sm space-y-4"
+          initial={{ opacity: 0, x: 40, rotate: 1.8 }}
+          whileInView={{ opacity: 1, x: 0, rotate: 0.7 }}
+          whileHover={{ rotate: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.6, ease: EASE_EDITORIAL }}
+          className="mt-12 border-2 border-brand-text bg-brand-surface p-6 sm:p-7 shadow-[5px_5px_0px_var(--color-ink)] text-xs sm:text-sm space-y-4 will-change-transform"
         >
           <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-brand-text border-b border-brand-text/20 pb-3">
             <ShieldCheck className="w-4 h-4 text-brand-accent-ink" aria-hidden="true" />
@@ -98,7 +132,7 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
               <strong>Email:</strong> {BUSINESS_DETAILS.supportEmail}
             </p>
           </div>
-        </aside>
+        </motion.aside>
       </div>
     </article>
   );

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import ScrollBoldText from "./ScrollBoldText";
 import { soundManager } from "../lib/soundEffects";
+import { useSectionGlideDock } from "../lib/sectionGlide";
 
 interface PhilosophyProps {
   onReadManifesto?: () => void;
@@ -51,6 +52,14 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
     setProgress(latest);
+  });
+
+  // Unified glide-dock into Why We Wear across wheel, touch swipe, and keyboard
+  useSectionGlideDock({
+    targetId: "why-we-wear",
+    enabled: true,
+    mode: "on-approach",
+    duration: 0.98,
   });
 
   // Choreography timeline across 0 -> 1 pinned scroll progress:

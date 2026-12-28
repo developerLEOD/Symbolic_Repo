@@ -8,6 +8,8 @@ import {
   Check,
   ExternalLink,
   RefreshCw,
+  Undo2,
+  Redo2,
 } from "lucide-react";
 import {
   CustomHeroConfig,
@@ -130,12 +132,136 @@ export default function OwnerHeroManager({
     };
   }, []);
 
+  // Undo / Redo history stack (snapshots coalesced smoothly across continuous drags/sliders)
+  const historyPastRef = useRef<string[]>([]);
+  const historyFutureRef = useRef<string[]>([]);
+  const lastCommittedRef = useRef<string>("");
+  const isRestoringHistoryRef = useRef<boolean>(false);
+  const historyTimerRef = useRef<number | null>(null);
+  const [historyMeta, setHistoryMeta] = useState<{ canUndo: boolean; canRedo: boolean }>({
+    canUndo: false,
+    canRedo: false,
+  });
+
+  const syncHistoryMeta = useCallback(() => {
+    setHistoryMeta({
+      canUndo: historyPastRef.current.length > 0,
+      canRedo: historyFutureRef.current.length > 0,
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (historyPastRef.current.length === 0) return;
+    if (historyTimerRef.current !== null) {
+      window.clearTimeout(historyTimerRef.current);
+      historyTimerRef.current = null;
+    }
+    const previous = historyPastRef.current.pop()!;
+    const currentJson = JSON.stringify(config);
+    historyFutureRef.current.push(currentJson);
+    if (historyFutureRef.current.length > 40) historyFutureRef.current.shift();
+    lastCommittedRef.current = previous;
+    isRestoringHistoryRef.current = true;
+    try {
+      setConfig(JSON.parse(previous));
+      soundManager.playClick(0.05);
+      showToast("Undid last change", 1200);
+    } catch {}
+    syncHistoryMeta();
+  }, [config, showToast, syncHistoryMeta]);
+
+  const handleRedo = useCallback(() => {
+    if (historyFutureRef.current.length === 0) return;
+    if (historyTimerRef.current !== null) {
+      window.clearTimeout(historyTimerRef.current);
+      historyTimerRef.current = null;
+    }
+    const next = historyFutureRef.current.pop()!;
+    const currentJson = JSON.stringify(config);
+    historyPastRef.current.push(currentJson);
+    if (historyPastRef.current.length > 40) historyPastRef.current.shift();
+    lastCommittedRef.current = next;
+    isRestoringHistoryRef.current = true;
+    try {
+      setConfig(JSON.parse(next));
+      soundManager.playClick(0.05);
+      showToast("Redid change", 1200);
+    } catch {}
+    syncHistoryMeta();
+  }, [config, showToast, syncHistoryMeta]);
+
+  // Coalesce config mutations into clean undo steps (one step per drag/scrub/edit burst)
+  useEffect(() => {
+    if (isLoading) return;
+    const serialized = JSON.stringify(config);
+    if (!lastCommittedRef.current) {
+      lastCommittedRef.current = serialized;
+      return;
+    }
+    if (isRestoringHistoryRef.current) {
+      isRestoringHistoryRef.current = false;
+      return;
+    }
+    if (serialized === lastCommittedRef.current) return;
+
+    if (historyTimerRef.current !== null) {
+      window.clearTimeout(historyTimerRef.current);
+    }
+    historyTimerRef.current = window.setTimeout(() => {
+      historyPastRef.current.push(lastCommittedRef.current);
+      if (historyPastRef.current.length > 40) historyPastRef.current.shift();
+      historyFutureRef.current = [];
+      lastCommittedRef.current = serialized;
+      syncHistoryMeta();
+      historyTimerRef.current = null;
+    }, 360);
+
+    return () => {
+      if (historyTimerRef.current !== null) {
+        window.clearTimeout(historyTimerRef.current);
+      }
+    };
+  }, [config, isLoading, syncHistoryMeta]);
+
+  // Keyboard shortcuts: Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y (Redo)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleUndo, handleRedo]);
+
   // Load hero config on mount
   useEffect(() => {
     let mounted = true;
     getHeroConfig().then((loaded) => {
       if (!mounted) return;
-      setConfig(normalizeHeroConfig(loaded));
+      const normalized = normalizeHeroConfig(loaded);
+      lastCommittedRef.current = JSON.stringify(normalized);
+      historyPastRef.current = [];
+      historyFutureRef.current = [];
+      syncHistoryMeta();
+      setConfig(normalized);
       if (loaded.activeEditingLayer) {
         setActiveLayerId(loaded.activeEditingLayer);
       }
@@ -144,7 +270,7 @@ export default function OwnerHeroManager({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [syncHistoryMeta]);
 
   // Scan repo graphics catalog
   const refreshCodeGraphics = useCallback(async () => {
@@ -1334,6 +1460,30 @@ export default function OwnerHeroManager({
             }`}
           >
             <Smartphone size={13} />
+          </button>
+        </div>
+
+        {/* Undo / Redo */}
+        <div className="flex items-center border border-brand-text/30">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={!historyMeta.canUndo}
+            aria-label="Undo (Ctrl+Z)"
+            title="Undo (Ctrl+Z)"
+            className="w-8 h-8 flex items-center justify-center text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-brand-text"
+          >
+            <Undo2 size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={!historyMeta.canRedo}
+            aria-label="Redo (Ctrl+Y)"
+            title="Redo (Ctrl+Y)"
+            className="w-8 h-8 flex items-center justify-center border-l border-brand-text/30 text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-brand-text"
+          >
+            <Redo2 size={13} />
           </button>
         </div>
 

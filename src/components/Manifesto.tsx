@@ -75,8 +75,16 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="w-full max-w-none min-h-screen sym-frosted-screen pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
+      className="w-full max-w-none min-h-screen sym-frosted-screen pb-20 border-b-2 border-brand-text overflow-x-clip"
     >
+      {/* Top edge-to-edge brand orange stripe matching Home editorial posters */}
+      <motion.div
+        initial={{ scaleX: 0.94 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
+        className="w-full h-3.5 sm:h-4 lg:h-5 bg-brand-accent-ink origin-left mb-8 sm:mb-10"
+        aria-hidden="true"
+      />
       <div className="editorial-container space-y-14 sm:space-y-20">
         {/* Top Utility Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -114,10 +122,11 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </motion.div>
 
           <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 space-y-4 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]"
+            initial={{ opacity: 0, x: 48, rotate: 2.4 }}
+            animate={{ opacity: 1, x: 0, rotate: 1.2 }}
+            whileHover={{ rotate: 0, y: -3 }}
+            transition={{ duration: 0.62, delay: 0.08, ease: EASE_EDITORIAL }}
+            className="lg:col-span-5 space-y-4 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[5px_5px_0px_var(--color-ink)] will-change-transform"
           >
             <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
               <strong className="font-display font-extrabold uppercase tracking-tight">SYMBOLIC</strong>{" "}
@@ -133,12 +142,12 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         {/* Primary Axiom & Conviction Asymmetric Spread */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
           <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, x: -56, rotate: -2.6 }}
+            whileInView={{ opacity: 1, x: 0, rotate: -1.3 }}
             viewport={{ once: true, amount: 0.12 }}
-            whileHover={isOptimizedMode ? undefined : { y: -4 }}
-            transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
-            className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default"
+            whileHover={{ rotate: 0, y: -4 }}
+            transition={{ duration: 0.6, ease: EASE_EDITORIAL }}
+            className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
           >
             <div className="space-y-6">
               <h2 className="font-mono text-2xl sm:text-3xl xl:text-4xl font-black uppercase text-brand-text tracking-tight leading-tight">
@@ -156,12 +165,12 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </motion.div>
 
           <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, x: 56, rotate: 2.6 }}
+            whileInView={{ opacity: 1, x: 0, rotate: 1.3 }}
             viewport={{ once: true, amount: 0.12 }}
-            whileHover={isOptimizedMode ? undefined : { y: -4 }}
-            transition={{ duration: 0.42, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default"
+            whileHover={{ rotate: 0, y: -4 }}
+            transition={{ duration: 0.6, delay: 0.08, ease: EASE_EDITORIAL }}
+            className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
           >
             <div className="space-y-4">
               <p className="font-mono text-xl sm:text-2xl xl:text-[26px] font-black uppercase leading-snug">
@@ -192,20 +201,26 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-            {observations.map((item, idx) => (
+            {observations.map((item, idx) => {
+              const tilt = idx % 3 === 0 ? -1.4 : idx % 3 === 1 ? 1.1 : -0.9;
+              const enterX = idx % 2 === 0 ? -30 : 30;
+              return (
               <motion.div
                 key={item.code}
-                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, x: enterX, y: 14, rotate: tilt * 1.9 }}
+                whileInView={{ opacity: 1, x: 0, y: 0, rotate: tilt }}
                 viewport={{ once: true, amount: 0.15 }}
-                whileHover={isOptimizedMode ? undefined : { y: -3 }}
+                whileHover={{ rotate: 0, y: -4 }}
                 transition={{
-                  duration: 0.35,
-                  delay: isOptimizedMode ? 0 : idx * 0.04,
+                  duration: 0.55,
+                  delay: idx * 0.05,
                   ease: EASE_EDITORIAL,
                 }}
-                className="bg-brand-surface-elevated border-2 border-brand-text p-6 sm:p-7 space-y-4 shadow-[4px_4px_0px_var(--color-ink)] flex flex-col justify-between"
+                className="relative bg-brand-surface-elevated border-2 border-brand-text p-6 sm:p-7 space-y-4 shadow-[5px_5px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between will-change-transform"
               >
+                <span className="font-display text-4xl font-black leading-none text-brand-accent-ink tabular-nums">
+                  {item.code}
+                </span>
                 <div className="space-y-3">
                   <h4 className="font-display text-lg font-bold uppercase tracking-[-0.015em] text-brand-text leading-snug">
                     {item.title}
@@ -215,12 +230,20 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
                   </p>
                 </div>
               </motion.div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
         {/* Full-Width Horizontal Bottom Action Strip */}
-        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-12 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <motion.section
+          initial={{ opacity: 0, y: 22, rotate: -1.1 }}
+          whileInView={{ opacity: 1, y: 0, rotate: -0.5 }}
+          whileHover={{ rotate: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+          className="bg-brand-surface border-2 border-brand-text p-8 sm:p-12 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-8 will-change-transform"
+        >
           <div className="space-y-2 max-w-2xl">
             <h3 className="font-mono text-3xl sm:text-4xl xl:text-5xl font-black uppercase tracking-tight text-brand-text leading-none">
               CHOOSE WHAT YOU REPRESENT
@@ -247,7 +270,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
               </LiquidCarveButton>
             )}
           </div>
-        </section>
+        </motion.section>
       </div>
     </motion.div>
   );

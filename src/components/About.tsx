@@ -42,8 +42,16 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="w-full max-w-none min-h-screen sym-frosted-screen pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
+      className="w-full max-w-none min-h-screen sym-frosted-screen pb-20 border-b-2 border-brand-text overflow-x-clip"
     >
+      {/* Top edge-to-edge brand orange stripe matching Home editorial posters */}
+      <motion.div
+        initial={{ scaleX: 0.94 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
+        className="w-full h-3.5 sm:h-4 lg:h-5 bg-brand-accent-ink origin-left mb-8 sm:mb-10"
+        aria-hidden="true"
+      />
       <div className="editorial-container space-y-14 sm:space-y-20">
         {/* Top Utility Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -81,10 +89,11 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
           </motion.div>
 
           <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[4px_4px_0px_var(--color-ink)]"
+            initial={{ opacity: 0, x: 48, rotate: 2.2 }}
+            animate={{ opacity: 1, x: 0, rotate: 1.1 }}
+            whileHover={{ rotate: 0, y: -3 }}
+            transition={{ duration: 0.62, delay: 0.08, ease: EASE_EDITORIAL }}
+            className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[5px_5px_0px_var(--color-ink)] will-change-transform"
           >
             <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
               SYMBOLIC is a manifestation of conviction, deliberate possession, and unapologetic identity&mdash;rooted in the mission to establish our Deen through daily presence.
@@ -107,11 +116,12 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             {/* Visual Breakdown Artifact */}
             <motion.div
-              initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, x: -56, rotate: -2.8 }}
+              whileInView={{ opacity: 1, x: 0, rotate: -1.4 }}
+              whileHover={{ rotate: 0, y: -4 }}
               viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col justify-between space-y-8"
+              transition={{ duration: 0.62, ease: EASE_EDITORIAL }}
+              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-8 will-change-transform"
             >
               <div>
 
@@ -157,11 +167,12 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
             {/* Explanatory Narrative for the Logo */}
             <motion.div
-              initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, x: 56, rotate: 2.2 }}
+              whileInView={{ opacity: 1, x: 0, rotate: 0.9 }}
+              whileHover={{ rotate: 0, y: -4 }}
               viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col justify-between space-y-8"
+              transition={{ duration: 0.65, delay: 0.08, ease: EASE_EDITORIAL }}
+              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-8 will-change-transform"
             >
               <div className="space-y-6">
                 <h3 className="text-2xl sm:text-3xl xl:text-4xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
@@ -309,12 +320,12 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
             {/* Three Pillars Grid */}
             <div className="pt-8 border-t-2 border-brand-text grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 font-mono">
               <motion.div
-                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, x: -32, rotate: -2.2 }}
+                whileInView={{ opacity: 1, x: 0, rotate: -1.1 }}
                 viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.02, ease: EASE_EDITORIAL }}
-                whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
+                transition={{ duration: 0.55, delay: 0.02, ease: EASE_EDITORIAL }}
+                whileHover={{ rotate: 0, y: -4 }}
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   DISTINCT APPEARANCE
@@ -325,12 +336,12 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </motion.div>
 
               <motion.div
-                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 26, rotate: 2.0 }}
+                whileInView={{ opacity: 1, y: 0, rotate: 0.9 }}
                 viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-                whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
+                transition={{ duration: 0.55, delay: 0.08, ease: EASE_EDITORIAL }}
+                whileHover={{ rotate: 0, y: -4 }}
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   NO BILLBOARD STATUS
@@ -341,12 +352,12 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </motion.div>
 
               <motion.div
-                initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, x: 32, rotate: -1.8 }}
+                whileInView={{ opacity: 1, x: 0, rotate: -0.8 }}
                 viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.14, ease: EASE_EDITORIAL }}
-                whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
+                transition={{ duration: 0.55, delay: 0.14, ease: EASE_EDITORIAL }}
+                whileHover={{ rotate: 0, y: -4 }}
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   ESTABLISHING OUR DEEN
@@ -360,7 +371,14 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
         </section>
 
         {/* Action Navigation Footer */}
-        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <motion.section
+          initial={{ opacity: 0, y: 24, rotate: 1.2 }}
+          whileInView={{ opacity: 1, y: 0, rotate: -0.5 }}
+          whileHover={{ rotate: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+          className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 will-change-transform"
+        >
           <div>
             <h3 className="font-mono text-2xl sm:text-3xl font-black uppercase text-brand-text">
               EXPERIENCE THE PHYSICAL ARTIFACTS
@@ -385,7 +403,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </LiquidCarveButton>
             )}
           </div>
-        </section>
+        </motion.section>
       </div>
     </motion.div>
   );

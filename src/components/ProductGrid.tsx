@@ -7,7 +7,7 @@ import OrangeTriangleBoundary from "./OrangeTriangleBoundary";
 import { LayoutGrid, Grid, List, ArrowUpRight, Compass, ShieldCheck, ChevronDown, ChevronRight, Layers } from "lucide-react";
 import { ProductGridSkeleton } from "./SkeletonLoaders";
 import { motion, AnimatePresence, useScroll, useTransform } from "motion/react";
-import { smoothScrollToElement } from "../lib/smoothScroll";
+import { useSectionGlideDock } from "../lib/sectionGlide";
 import { 
   normalizeProductCategory, 
   normalizeProductCollection, 
@@ -271,8 +271,6 @@ export default function ProductGrid({
   };
 
   const sectionRef = useRef<HTMLDivElement>(null);
-  const hasAutoDockedRef = useRef(false);
-  const isDockGlidingRef = useRef(false);
 
   const { scrollYProgress: entryProgress } = useScroll({
     target: sectionRef,
@@ -284,62 +282,13 @@ export default function ProductGrid({
   const innerY = useTransform(entryProgress, [0, 1], [44, 0]);
   const innerScale = useTransform(entryProgress, [0, 1], [0.975, 1]);
 
-  // Smooth glide-dock into Artifacts when scrolling down past the end of Section 2 (home page only)
-  useEffect(() => {
-    if (location.pathname !== "/") return;
-
-    const getHeaderOffset = () => (window.innerWidth >= 640 ? 64 : 56);
-    const easeGlide = (t: number) => 1 - Math.pow(1 - t, 4.2);
-    let releaseTimer: number | null = null;
-
-    const triggerDockGlide = () => {
-      if (hasAutoDockedRef.current || isDockGlidingRef.current) return;
-      hasAutoDockedRef.current = true;
-      isDockGlidingRef.current = true;
-
-      smoothScrollToElement("catalog-section", -getHeaderOffset(), {
-        duration: 0.95,
-        easing: easeGlide,
-        lock: true,
-        onComplete: () => {
-          isDockGlidingRef.current = false;
-        },
-      });
-
-      releaseTimer = window.setTimeout(() => {
-        isDockGlidingRef.current = false;
-      }, 1150);
-    };
-
-    const handleWheel = (e: WheelEvent) => {
-      if (isDockGlidingRef.current) {
-        e.preventDefault();
-        return;
-      }
-      if (hasAutoDockedRef.current) return;
-      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      if (e.deltaY <= 4) return;
-      if (document.body.style.overflow === "hidden") return;
-
-      const el = sectionRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const headerOffset = getHeaderOffset();
-      // Trigger once the top edge of Artifacts enters the lower half of the viewport
-      if (rect.top > headerOffset + 48 && rect.top < window.innerHeight * 0.92) {
-        e.preventDefault();
-        triggerDockGlide();
-      } else if (rect.top <= headerOffset + 12) {
-        hasAutoDockedRef.current = true;
-      }
-    };
-
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
-      window.removeEventListener("wheel", handleWheel);
-    };
-  }, [location.pathname]);
+  // Unified glide-dock into Artifacts across wheel, touch swipe, and keyboard
+  useSectionGlideDock({
+    targetId: "catalog-section",
+    enabled: location.pathname === "/",
+    mode: "on-approach",
+    duration: 0.95,
+  });
 
   // Only render bespoke skeleton state if there are zero artifacts loaded yet
   if (loading && artifacts.length === 0) {

@@ -3,10 +3,10 @@ import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/rea
 import { ArrowRight } from "lucide-react";
 import { soundManager } from "../lib/soundEffects";
 import { smoothScrollToElement } from "../lib/smoothScroll";
+import { EASE_GLIDE, getHeaderOffsetPx, useSectionGlideDock } from "../lib/sectionGlide";
 import ScrollBoldText from "./ScrollBoldText";
 
 const EASE_SILK = [0.16, 1, 0.3, 1] as const;
-const EASE_GLIDE = (t: number) => 1 - Math.pow(1 - t, 4.2);
 
 const CARD_1_BODY =
   "Modern fashion asks you to pay to advertise someone else’s logo. SYMBOLIC exists for those who refuse to be walking billboards—every piece puts your conviction, discipline, and identity first, while the mark itself stays quiet on the inside.";
@@ -20,24 +20,6 @@ interface ManifestoBridgeProps {
   onExploreArtifacts?: () => void;
 }
 
-function getHeaderOffsetPx(): number {
-  if (typeof window === "undefined") return 64;
-  return window.innerWidth >= 640 ? 64 : 56;
-}
-
-function isScrollBlockedByOverlay(target: EventTarget | null): boolean {
-  if (typeof document === "undefined") return true;
-  if (document.body.style.overflow === "hidden") return true;
-  if (target instanceof HTMLElement) {
-    if (target.closest("[data-lenis-prevent]")) return true;
-    const tag = target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export default function ManifestoBridge({
   onAbout,
   onManifesto,
@@ -48,8 +30,6 @@ export default function ManifestoBridge({
   const [card1WordProgress, setCard1WordProgress] = useState(0);
   const [card2WordProgress, setCard2WordProgress] = useState(0);
   const [showCard2, setShowCard2] = useState(false);
-  const hasAutoGlidedRef = useRef(false);
-  const isGlidingRef = useRef(false);
 
   // Track scroll progress across the pinned 2nd section stage
   const { scrollYProgress } = useScroll({
@@ -96,112 +76,14 @@ export default function ManifestoBridge({
     return () => observer.disconnect();
   }, []);
 
-  // First-scroll cinematic glide: smoothly moves down to Section 2 with Card 1 sliding in
-  useEffect(() => {
-    let touchStartY: number | null = null;
-    let releaseTimer: number | null = null;
-
-    const triggerFirstScrollGlide = () => {
-      if (hasAutoGlidedRef.current || isGlidingRef.current) return;
-      hasAutoGlidedRef.current = true;
-      isGlidingRef.current = true;
-      setHasCard1Entered(true);
-
-      smoothScrollToElement("manifesto-bridge", -getHeaderOffsetPx(), {
-        duration: 1.0,
-        easing: EASE_GLIDE,
-        lock: true,
-        onComplete: () => {
-          isGlidingRef.current = false;
-        },
-      });
-
-      releaseTimer = window.setTimeout(() => {
-        isGlidingRef.current = false;
-      }, 1200);
-    };
-
-    const handleWheel = (e: WheelEvent) => {
-      if (isGlidingRef.current) {
-        e.preventDefault();
-        return;
-      }
-      if (hasAutoGlidedRef.current) return;
-      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      if (e.deltaY <= 4) return;
-      if (window.scrollY > 56) {
-        hasAutoGlidedRef.current = true;
-        return;
-      }
-      if (isScrollBlockedByOverlay(e.target)) return;
-
-      e.preventDefault();
-      triggerFirstScrollGlide();
-    };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      if (hasAutoGlidedRef.current || window.scrollY > 56) return;
-      if (isScrollBlockedByOverlay(e.target)) {
-        touchStartY = null;
-        return;
-      }
-      touchStartY = e.touches[0]?.clientY ?? null;
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (isGlidingRef.current) {
-        e.preventDefault();
-        return;
-      }
-      if (hasAutoGlidedRef.current || touchStartY === null) return;
-      if (window.scrollY > 56) {
-        hasAutoGlidedRef.current = true;
-        touchStartY = null;
-        return;
-      }
-      const currentY = e.touches[0]?.clientY ?? touchStartY;
-      const deltaY = touchStartY - currentY;
-      if (deltaY > 18) {
-        e.preventDefault();
-        touchStartY = null;
-        triggerFirstScrollGlide();
-      }
-    };
-
-    const handleTouchEnd = () => {
-      touchStartY = null;
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (hasAutoGlidedRef.current || isGlidingRef.current) return;
-      if (window.scrollY > 56) {
-        hasAutoGlidedRef.current = true;
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (isScrollBlockedByOverlay(e.target)) return;
-
-      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
-        e.preventDefault();
-        triggerFirstScrollGlide();
-      }
-    };
-
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: false });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
-      window.removeEventListener("touchend", handleTouchEnd);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
+  // Unified first-scroll glide across wheel, touch swipe, and keyboard
+  useSectionGlideDock({
+    targetId: "manifesto-bridge",
+    enabled: true,
+    mode: "from-top",
+    duration: 1.0,
+    onGlideStart: () => setHasCard1Entered(true),
+  });
 
   const handleExploreClick = () => {
     soundManager.playClick(0.1);
