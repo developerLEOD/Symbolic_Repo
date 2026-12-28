@@ -188,7 +188,9 @@
 html.custom-cursor-active,
 html.custom-cursor-active *,
 body.custom-cursor-active,
-body.custom-cursor-active * {
+body.custom-cursor-active *,
+[data-site-footer="true"],
+[data-site-footer="true"] * {
   cursor: none !important;
 }
 

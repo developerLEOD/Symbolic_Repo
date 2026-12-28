@@ -28,6 +28,7 @@ export default function CustomCursor() {
   const [isIdle, setIsIdle] = useState(false);
   const [bursts, setBursts] = useState<ClickBurst[]>([]);
   const [isVisible, setIsVisible] = useState(false);
+  const [isOverFooter, setIsOverFooter] = useState(false);
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -198,6 +199,14 @@ export default function CustomCursor() {
         return;
       }
 
+      const overFooter = Boolean(target.closest("[data-site-footer='true']"));
+      setIsOverFooter((prev) => (prev === overFooter ? prev : overFooter));
+      if (overFooter) {
+        activeElementRef.current = null;
+        commitBoundary(null);
+        return;
+      }
+
       const overOrange = checkOrangeBackground(target);
       setIsOverOrange((prev) => (prev === overOrange ? prev : overOrange));
 
@@ -277,6 +286,7 @@ export default function CustomCursor() {
       setIsClicked(true);
       resetIdleTimer();
       const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-site-footer='true']")) return;
       const overOrange = checkOrangeBackground(target);
       const currentColor = overOrange ? "#ffffff" : "#ff4500";
       const newBurst: ClickBurst = {
@@ -312,11 +322,21 @@ export default function CustomCursor() {
       }
     };
 
+    const onFooterHover = (e: Event) => {
+      const hovered = Boolean((e as CustomEvent<boolean>).detail);
+      setIsOverFooter((prev) => (prev === hovered ? prev : hovered));
+      if (hovered) {
+        activeElementRef.current = null;
+        commitBoundary(null);
+      }
+    };
+
     window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("scroll", onScrollOrShift, { passive: true, capture: true });
     window.addEventListener("mousedown", onMouseDown);
     window.addEventListener("mouseup", onMouseUp);
     window.addEventListener("keydown", onKeyDown, { passive: true });
+    window.addEventListener("sym_footer_hover", onFooterHover);
     document.addEventListener("mouseleave", onMouseLeave);
     document.addEventListener("mouseenter", onMouseEnter);
 
@@ -330,6 +350,7 @@ export default function CustomCursor() {
       window.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mouseup", onMouseUp);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("sym_footer_hover", onFooterHover);
       document.removeEventListener("mouseleave", onMouseLeave);
       document.removeEventListener("mouseenter", onMouseEnter);
       if (hoverRafRef.current !== null) cancelAnimationFrame(hoverRafRef.current);
@@ -347,7 +368,7 @@ export default function CustomCursor() {
     return () => clearTimeout(timeout);
   }, [bursts]);
 
-  if (!isVisible) return null;
+  if (!isVisible || isOverFooter) return null;
 
   // Bounding corners are permanently brand orange (no white color shift)
   const cornerColorClass = "border-[#ff4500]";

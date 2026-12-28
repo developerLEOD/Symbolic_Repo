@@ -296,7 +296,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
         <button
           type="button"
           onClick={onClick}
-          className={`${linkClasses(key, extra)} text-left cursor-pointer`}
+          className={`${linkClasses(key, extra)} text-left cursor-none`}
           {...navItemProps(key)}
         >
           <span>{label}</span>
@@ -635,10 +635,11 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   return (
     <footer
       ref={footerRef}
+      data-site-footer="true"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black"
+      className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black cursor-none"
     >
       {/* Interactive White Circle: rests top-right, shrinks & lerps smoothly to cursor on hover */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-0">
