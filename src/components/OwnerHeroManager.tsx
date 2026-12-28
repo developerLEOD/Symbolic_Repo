@@ -410,29 +410,29 @@ export default function OwnerHeroManager({
           );
         }
       } else if (selectedTextObject) {
-        // For rotated or aligned text, measure exact rendered bounding rect center vs pivot
-        const stageRect = stageEl.getBoundingClientRect();
-        const textRect = objEl.getBoundingClientRect();
-        const curPosX = Number(
+        const w = objEl.offsetWidth;
+        const h = objEl.offsetHeight;
+        const letterSpacing = Number(
           isMobile
-            ? getActiveObjectValue("mobilePosX", getActiveObjectValue("posX", 50))
-            : getActiveObjectValue("posX", 50)
+            ? getActiveObjectValue(
+                "mobileLetterSpacing",
+                getActiveObjectValue("letterSpacing", 0)
+              )
+            : getActiveObjectValue("letterSpacing", 0)
         );
-        const curCentered = Boolean(
-          isMobile
-            ? getActiveObjectValue("mobileVisualCenterX", getActiveObjectValue("visualCenterX", false))
-            : getActiveObjectValue("visualCenterX", false)
-        );
-        const prevShift = Number(
-          isMobile
-            ? getActiveObjectValue("mobileVisualCenterOffsetPx", getActiveObjectValue("visualCenterOffsetPx", 0))
-            : getActiveObjectValue("visualCenterOffsetPx", 0)
-        );
-        const pivotScreenX = curCentered
-          ? stageRect.left + stageRect.width * 0.5
-          : stageRect.left + stageRect.width * (curPosX / 100);
-        const visualCenterScreenX = (textRect.left + textRect.right) / 2;
-        shiftPx = Math.round((pivotScreenX - visualCenterScreenX + (curCentered ? prevShift : 0)) * 10) / 10;
+        if (w > 0 && h > 0) {
+          // CSS applies letter-spacing after the final glyph too; adjust right edge
+          // so the actual visible glyph ink is centered optically from both edges.
+          const bounds = {
+            minX: 0,
+            minY: 0,
+            maxX: Math.max(0.05, (w - letterSpacing) / w),
+            maxY: 1,
+          };
+          shiftPx = computeRotatedImageShiftPx(w, h, bounds, rotation, stickBottom);
+        } else {
+          shiftPx = Math.round((letterSpacing / 2) * 10) / 10;
+        }
       }
 
       const stageWidth = stageEl.getBoundingClientRect().width || 1;
@@ -1058,16 +1058,13 @@ export default function OwnerHeroManager({
               });
 
           return (
-            <motion.div
+            <div
               key={`${layer.id}-${item.id}-${previewKey}`}
               ref={(el) => {
                 const key = `${layer.id}:${item.id}`;
                 if (el) elementRefs.current.set(key, el);
                 else elementRefs.current.delete(key);
               }}
-              initial={getPreviewInitialVariants(item.transitionDirection || "fade")}
-              animate={{ x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }}
-              transition={getTransitionSettings(item.transitionSpeed || "smooth")}
               className="absolute flex flex-col items-center cursor-grab active:cursor-grabbing"
               style={posStyle}
               onMouseDown={(e) =>
@@ -1075,6 +1072,13 @@ export default function OwnerHeroManager({
               }
               onClick={(e) => e.stopPropagation()}
             >
+              <motion.div
+                initial={getPreviewInitialVariants(item.transitionDirection || "fade")}
+                animate={{ x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }}
+                transition={getTransitionSettings(item.transitionSpeed || "smooth")}
+                className="flex flex-col items-center"
+                style={isMobileAvatarCentered ? { maxWidth: "100%" } : undefined}
+              >
               <motion.div
                 animate={{
                   ...(layer.id !== "mid" &&
@@ -1157,7 +1161,8 @@ export default function OwnerHeroManager({
                   </div>
                 )}
               </motion.div>
-            </motion.div>
+              </motion.div>
+            </div>
           );
         })}
 
@@ -1206,16 +1211,13 @@ export default function OwnerHeroManager({
               : Number(textObj.visualCenterOffsetPx ?? 0);
 
             return (
-              <motion.div
+              <div
                 key={`${layer.id}-text-${textObj.id}-${previewKey}`}
                 ref={(el) => {
                   const key = `${layer.id}:${textObj.id}`;
                   if (el) elementRefs.current.set(key, el);
                   else elementRefs.current.delete(key);
                 }}
-                initial={getPreviewInitialVariants(textObj.transitionDirection || "fade")}
-                animate={{ x: 0, y: 0, scale: 1, opacity: textObj.opacity ?? 1 }}
-                transition={getTransitionSettings(textObj.transitionSpeed || "smooth")}
                 className="absolute flex flex-col items-center cursor-grab active:cursor-grabbing group"
                 style={buildObjectPositionStyle({
                   posX: effectivePosX,
@@ -1232,6 +1234,11 @@ export default function OwnerHeroManager({
                 }
                 onClick={(e) => e.stopPropagation()}
               >
+                <motion.div
+                  initial={getPreviewInitialVariants(textObj.transitionDirection || "fade")}
+                  animate={{ x: 0, y: 0, scale: 1, opacity: textObj.opacity ?? 1 }}
+                  transition={getTransitionSettings(textObj.transitionSpeed || "smooth")}
+                >
                 <motion.div
                   animate={
                     !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
@@ -1266,7 +1273,8 @@ export default function OwnerHeroManager({
                   />
                   {textObj.text}
                 </motion.div>
-              </motion.div>
+                </motion.div>
+              </div>
             );
           })}
       </React.Fragment>

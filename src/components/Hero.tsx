@@ -231,18 +231,9 @@ function LayerGraphicItem({
   const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
 
   return (
-    <motion.div
+    <div
       ref={elementRef}
       key={item.id}
-      initial={initialAnim}
-      animate={{
-        x: 0,
-        y: 0,
-        scale: 1,
-        opacity: item.opacity ?? 1,
-      }}
-      exit={exitAnim}
-      transition={animTransition}
       className="absolute flex flex-col items-center select-none"
       style={
         isMobileAvatarCentered
@@ -270,6 +261,19 @@ function LayerGraphicItem({
             })
       }
     >
+      <motion.div
+        initial={initialAnim}
+        animate={{
+          x: 0,
+          y: 0,
+          scale: 1,
+          opacity: item.opacity ?? 1,
+        }}
+        exit={exitAnim}
+        transition={animTransition}
+        className="flex flex-col items-center"
+        style={isMobileAvatarCentered ? { maxWidth: "100%" } : undefined}
+      >
       <motion.div
         animate={{
           ...(
@@ -355,7 +359,8 @@ function LayerGraphicItem({
           </div>
         )}
       </motion.div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }
 
@@ -621,16 +626,8 @@ function SingleLayerRenderer({
           : (textObj.stickToBottomOffset ?? 0);
 
         return (
-          <motion.div
+          <div
             key={textObj.id}
-            initial={getEntranceInitial(textObj.transitionDirection || "fade")}
-            animate={{
-              x: 0,
-              y: 0,
-              scale: 1,
-              opacity: textObj.opacity ?? 1,
-            }}
-            transition={getTransitionSettings(textObj.transitionSpeed || "smooth", textObj.transitionDelay || 0.2)}
             className="absolute flex flex-col items-center select-none"
             style={buildObjectPositionStyle({
               posX: finalPosX,
@@ -647,6 +644,16 @@ function SingleLayerRenderer({
               zIndex: zIndex + 1,
             })}
           >
+            <motion.div
+              initial={getEntranceInitial(textObj.transitionDirection || "fade")}
+              animate={{
+                x: 0,
+                y: 0,
+                scale: 1,
+                opacity: textObj.opacity ?? 1,
+              }}
+              transition={getTransitionSettings(textObj.transitionSpeed || "smooth", textObj.transitionDelay || 0.2)}
+            >
             <motion.div
               animate={
                 !isOptimizedMode && !textObj.disableIdleAnimation && textObj.hoverEffect === "float"
@@ -674,7 +681,8 @@ function SingleLayerRenderer({
             >
               {textObj.text}
             </motion.div>
-          </motion.div>
+            </motion.div>
+          </div>
         );
       })}
     </React.Fragment>
