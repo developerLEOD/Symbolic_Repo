@@ -129,38 +129,12 @@ export default function Header({
             : "bg-transparent"
       }`}
     >
-      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-        {/* Left: Three-Line Menu Button */}
-        <div className="flex items-center justify-start">
-          <motion.button
-            type="button"
-            whileHover={isOptimizedMode ? undefined : { scale: 1.05 }}
-            whileTap={isOptimizedMode ? undefined : { scale: 0.94 }}
-            transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
-            onClick={() => {
-              soundManager.playClick(0.08);
-              setIsMenuOpen((prev) => !prev);
-            }}
-            aria-expanded={isMenuOpen}
-            aria-controls="site-nav-menu"
-            aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="relative h-10 w-10 -ml-2 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
-          >
-            {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
-            {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute top-2 right-2 w-2 h-2 bg-[#ff4500]"
-              />
-            )}
-          </motion.button>
-        </div>
-
-        {/* Center: Large Brand Lockup with Logo */}
+      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[1fr_auto_1fr] md:flex md:items-center md:justify-between items-center gap-4">
+        {/* Brand Lockup with Logo (Center on mobile, Left on PC) */}
         <Link
           to="/"
           aria-label="SYMBOLIC Muslims homepage"
-          className="group inline-flex items-center gap-2 sm:gap-3 shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
+          className="group order-2 md:order-1 inline-flex items-center gap-2 sm:gap-3 shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
         >
           <motion.img
             src="/Logo_NoName.webp"
@@ -175,44 +149,73 @@ export default function Header({
             <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-xl sm:text-2xl md:text-[28px] leading-[0.8] group-hover:text-[#ff4500] transition-colors duration-200">
               SYMBOLIC
             </span>
-            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[10px] sm:text-[11px] leading-[0.9] -mt-0.5">
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[10px] sm:text-[11px] leading-[0.9] mt-0">
               Muslims
             </span>
           </span>
         </Link>
 
-        {/* Right: Cart Action */}
-        <div className="flex items-center justify-end">
-          <motion.button
-            type="button"
-            whileHover={isOptimizedMode ? undefined : { y: -1 }}
-            whileTap={isOptimizedMode ? undefined : { scale: 0.96 }}
-            transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
-            onClick={() => {
-              soundManager.playClick(0.14);
-              onCartClick();
-            }}
-            className="h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
-            title="Open Shopping Cart"
-            aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
-          >
-            <ShoppingBag size={15} aria-hidden="true" className="shrink-0" />
-            <span className="hidden sm:inline">Cart</span>
-            <AnimatePresence mode="popLayout" initial={false}>
-              {cartCount > 0 && (
-                <motion.span
-                  key={cartCount}
-                  initial={isOptimizedMode ? false : { scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={isOptimizedMode ? undefined : { scale: 0.6, opacity: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 24 }}
-                  className="font-bold tabular-nums text-[11px] leading-none inline-block"
-                >
-                  {cartCount}
-                </motion.span>
+        {/* Controls: Split Left/Right on mobile, grouped Right (Menu + Cart) on PC */}
+        <div className="contents md:flex md:items-center md:gap-3 md:order-2">
+          {/* Three-Line Menu Button */}
+          <div className="order-1 md:order-1 flex items-center justify-start">
+            <motion.button
+              type="button"
+              whileHover={isOptimizedMode ? undefined : { scale: 1.05 }}
+              whileTap={isOptimizedMode ? undefined : { scale: 0.94 }}
+              transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
+              onClick={() => {
+                soundManager.playClick(0.08);
+                setIsMenuOpen((prev) => !prev);
+              }}
+              aria-expanded={isMenuOpen}
+              aria-controls="site-nav-menu"
+              aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="relative h-10 w-10 -ml-2 md:ml-0 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+            >
+              {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+              {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 w-2 h-2 bg-[#ff4500]"
+                />
               )}
-            </AnimatePresence>
-          </motion.button>
+            </motion.button>
+          </div>
+
+          {/* Cart Action */}
+          <div className="order-3 md:order-2 flex items-center justify-end">
+            <motion.button
+              type="button"
+              whileHover={isOptimizedMode ? undefined : { y: -1 }}
+              whileTap={isOptimizedMode ? undefined : { scale: 0.96 }}
+              transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
+              onClick={() => {
+                soundManager.playClick(0.14);
+                onCartClick();
+              }}
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+              title="Open Shopping Cart"
+              aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
+            >
+              <ShoppingBag size={15} aria-hidden="true" className="shrink-0" />
+              <span className="hidden sm:inline">Cart</span>
+              <AnimatePresence mode="popLayout" initial={false}>
+                {cartCount > 0 && (
+                  <motion.span
+                    key={cartCount}
+                    initial={isOptimizedMode ? false : { scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={isOptimizedMode ? undefined : { scale: 0.6, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                    className="font-bold tabular-nums text-[11px] leading-none inline-block"
+                  >
+                    {cartCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          </div>
         </div>
       </div>
 

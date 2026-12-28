@@ -14,21 +14,21 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
 
   const tenets = [
     {
-      id: "01",
+      id: "1",
       title: "Refusal of Billboard Culture",
       description:
         "When you wear an oversized corporate logo, you pay to advertise another company. What you wear should communicate your own convictions, not someone else's brand equity.",
       mandate: "You are not a billboard",
     },
     {
-      id: "02",
+      id: "2",
       title: "The Symbol Belongs to You",
       description:
         "Every motif represents an idea: conviction, patience, discipline, and clarity. SYMBOLIC remains secondary on interior labels so your identity stays primary.",
       mandate: "Wearer over brand",
     },
     {
-      id: "03",
+      id: "3",
       title: "Objects of Weight & Intention",
       description:
         "Disposable fashion produces disposable habits. We build dense combed cotton textiles and high-fire ceramic stoneware meant for years of disciplined daily use.",
@@ -122,20 +122,24 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                 delay: isOptimizedMode ? 0 : idx * 0.08,
                 ease: EASE_EDITORIAL,
               }}
-              className="group p-6 sm:p-8 flex flex-col justify-between space-y-6 transition-colors hover:bg-black/[0.015]"
+              className="group p-5 sm:p-7 md:p-5 lg:p-7 xl:p-8 flex flex-col justify-between gap-5 sm:gap-6 transition-colors hover:bg-black/[0.015]"
             >
-              <div className="space-y-3">
-                <span className="inline-block text-xs font-bold uppercase tracking-[0.12em] text-[#ff4500] tabular-nums transition-transform duration-200 group-hover:translate-x-1">
-                  {item.id}
-                </span>
-                <h3 className="text-xl sm:text-2xl font-bold uppercase tracking-[-0.02em] text-black leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-black/75 leading-relaxed">
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex items-center gap-3 sm:gap-4 md:gap-3 lg:gap-4">
+                  <span className="shrink-0 select-none font-display text-[68px] sm:text-[78px] md:text-[58px] lg:text-[72px] xl:text-[84px] font-black leading-[0.76] tracking-[-0.05em] text-[#ff4500] tabular-nums transition-transform duration-200 group-hover:translate-x-0.5">
+                    {item.id}
+                  </span>
+                  <h3 className="flex-1 min-w-0 text-2xl sm:text-[28px] md:text-lg lg:text-2xl xl:text-[28px] font-extrabold uppercase tracking-[-0.025em] text-black leading-[1.06]">
+                    {item.title}
+                  </h3>
+                </div>
+
+                <p className="w-full text-[15px] sm:text-base md:text-sm lg:text-[15px] xl:text-base text-black/75 leading-relaxed">
                   {item.description}
                 </p>
               </div>
-              <p className="pt-4 border-t border-black/15 text-[11px] font-bold uppercase tracking-[0.1em] text-black group-hover:text-[#ff4500] transition-colors">
+
+              <p className="w-full pt-4 border-t border-black/15 text-[11px] font-bold uppercase tracking-[0.1em] text-black group-hover:text-[#ff4500] transition-colors">
                 {item.mandate}
               </p>
             </motion.article>
