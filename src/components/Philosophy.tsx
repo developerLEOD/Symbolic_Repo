@@ -1,5 +1,6 @@
-import { motion } from "motion/react";
-import { usePerformanceMode } from "../lib/performanceMode";
+import { useRef, useState } from "react";
+import { motion, useMotionValueEvent, useScroll } from "motion/react";
+import ScrollBoldText from "./ScrollBoldText";
 import { soundManager } from "../lib/soundEffects";
 
 interface PhilosophyProps {
@@ -7,145 +8,269 @@ interface PhilosophyProps {
   onReadAbout?: () => void;
 }
 
-const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
+const EASE_SILK = [0.16, 1, 0.3, 1] as const;
+
+const TENETS = [
+  {
+    id: "1",
+    title: "Refusal of Billboard Culture",
+    description:
+      "When you wear an oversized corporate logo, you pay to advertise another company. What you wear should communicate your own convictions, not someone else's brand equity.",
+    mandate: "You are not a billboard",
+    mandateAccent: true,
+    hasCornerDot: true,
+  },
+  {
+    id: "2",
+    title: "The Symbol Belongs to You",
+    description:
+      "Every motif represents an idea: conviction, patience, discipline, and clarity. SYMBOLIC remains secondary on interior labels so your identity stays primary.",
+    mandate: "Wearer over brand",
+    mandateAccent: true,
+    hasCornerDot: false,
+  },
+  {
+    id: "3",
+    title: "Objects of Weight & Intention",
+    description:
+      "Disposable fashion produces disposable habits. We build dense combed cotton textiles and high-fire ceramic stoneware meant for years of disciplined daily use.",
+    mandate: "Intentional possession",
+    mandateAccent: false,
+    hasCornerDot: false,
+  },
+] as const;
 
 export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyProps) {
-  const { isOptimizedMode } = usePerformanceMode();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [progress, setProgress] = useState(0);
 
-  const tenets = [
-    {
-      id: "1",
-      title: "Refusal of Billboard Culture",
-      description:
-        "When you wear an oversized corporate logo, you pay to advertise another company. What you wear should communicate your own convictions, not someone else's brand equity.",
-      mandate: "You are not a billboard",
-    },
-    {
-      id: "2",
-      title: "The Symbol Belongs to You",
-      description:
-        "Every motif represents an idea: conviction, patience, discipline, and clarity. SYMBOLIC remains secondary on interior labels so your identity stays primary.",
-      mandate: "Wearer over brand",
-    },
-    {
-      id: "3",
-      title: "Objects of Weight & Intention",
-      description:
-        "Disposable fashion produces disposable habits. We build dense combed cotton textiles and high-fire ceramic stoneware meant for years of disciplined daily use.",
-      mandate: "Intentional possession",
-    },
-  ];
+  const { scrollYProgress } = useScroll({
+    target: wrapperRef,
+    offset: ["start start", "end end"],
+  });
+
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    setProgress(latest);
+  });
+
+  // Choreography timeline across 0 -> 1 pinned scroll progress:
+  // Card 1: slides in (0.00 -> 0.08), bolds words (0.06 -> 0.34)
+  // Card 2: slides in (0.30 -> 0.40), bolds words (0.38 -> 0.66)
+  // Card 3: slides in (0.62 -> 0.72), bolds words (0.70 -> 0.96)
+  const card1Visible = progress >= 0.01;
+  const card2Visible = progress >= 0.3;
+  const card3Visible = progress >= 0.62;
+
+  const card1WordProgress = Math.max(0, Math.min(1, (progress - 0.05) / 0.28));
+  const card2WordProgress = Math.max(0, Math.min(1, (progress - 0.37) / 0.28));
+  const card3WordProgress = Math.max(0, Math.min(1, (progress - 0.69) / 0.26));
 
   return (
-    <section
-      aria-labelledby="philosophy-heading"
-      className="w-full max-w-none py-14 sm:py-20 sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
+    <div
+      id="why-we-wear"
+      ref={wrapperRef}
+      className="relative z-40 w-full h-[300svh] sm:h-[325svh] lg:h-[355svh]"
     >
-      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8 sm:space-y-10">
-        <div className="relative flex flex-col md:flex-row md:items-end justify-between pb-5 gap-5">
-          <motion.h2
+      <section
+        aria-labelledby="philosophy-heading"
+        className="sticky top-14 sm:top-16 w-full h-[calc(100svh-3.5rem)] sm:h-[calc(100svh-4rem)] flex flex-col justify-between sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
+      >
+        {/* Full-width solid brand orange top banner matching reference */}
+        <motion.div
+          initial={{ y: -12, opacity: 0.9 }}
+          whileInView={{ y: 0, opacity: 1 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.6, ease: EASE_SILK }}
+          className="w-full bg-brand-accent-ink py-3 sm:py-4 lg:py-5 px-4 text-center shrink-0 border-b border-brand-text/20"
+        >
+          <h2
             id="philosophy-heading"
-            initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: "some" }}
-            transition={{ duration: isOptimizedMode ? 0 : 0.5, ease: EASE_EDITORIAL }}
-            className="text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em] text-brand-text leading-[1.0]"
+            className="font-display font-medium sm:font-semibold uppercase tracking-[-0.02em] text-white text-[clamp(1.35rem,4vw,3.35rem)] leading-none"
           >
             Why We Wear What We Wear
-          </motion.h2>
-          <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: "some" }}
-            transition={{ duration: isOptimizedMode ? 0 : 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-            className="flex flex-wrap items-center gap-3 shrink-0"
-          >
-            {onReadAbout && (
-              <motion.button
-                type="button"
-                whileHover={isOptimizedMode ? undefined : { y: -2 }}
-                whileTap={isOptimizedMode ? undefined : { scale: 0.97 }}
-                transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
-                onClick={() => {
-                  soundManager.playClick(0.1);
-                  onReadAbout();
-                }}
-                className="px-5 py-2.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text shadow-[2px_2px_0px_var(--color-ink)] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
-              >
-                About the Mark
-              </motion.button>
-            )}
-            {onReadManifesto && (
-              <motion.button
-                type="button"
-                whileHover={isOptimizedMode ? undefined : { y: -2 }}
-                whileTap={isOptimizedMode ? undefined : { scale: 0.97 }}
-                transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
-                onClick={() => {
-                  soundManager.playClick(0.1);
-                  onReadManifesto();
-                }}
-                className="px-5 py-2.5 bg-brand-text hover:bg-brand-accent-ink text-brand-bg hover:text-white border border-brand-text shadow-[2px_2px_0px_var(--color-accent-ink)] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
-              >
-                Read Manifesto
-              </motion.button>
-            )}
-          </motion.div>
+          </h2>
+        </motion.div>
 
-          {/* Animated Hairline Divider */}
-          <motion.div
-            aria-hidden="true"
-            initial={isOptimizedMode ? false : { scaleX: 0 }}
-            whileInView={{ scaleX: 1 }}
-            viewport={{ once: true, amount: "some" }}
-            transition={{ duration: isOptimizedMode ? 0 : 0.65, ease: EASE_EDITORIAL }}
-            style={{ transformOrigin: "left" }}
-            className="absolute bottom-0 inset-x-0 h-[2px] bg-brand-text"
-          />
-        </div>
-
-        <motion.div
-          initial={isOptimizedMode ? false : { opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: "some" }}
-          transition={{ duration: isOptimizedMode ? 0 : 0.45, ease: EASE_EDITORIAL }}
-          className="grid grid-cols-1 md:grid-cols-3 border-2 border-brand-text divide-y-2 md:divide-y-0 md:divide-x-2 divide-brand-text bg-brand-surface shadow-[4px_4px_0px_var(--color-ink)]"
-        >
-          {tenets.map((item, idx) => (
+        {/* Three overlapping tilted editorial cards stage */}
+        <div className="relative flex-1 w-full overflow-hidden flex items-center justify-center px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+          {/* Desktop overlapping poster composition (exact match to Artboard 2) */}
+          <div className="hidden lg:block relative w-full h-full max-w-[1620px] mx-auto">
+            {/* Card 1 — Upper-Left, tilted counter-clockwise */}
             <motion.article
-              key={item.id}
-              initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: "some" }}
-              transition={{
-                duration: isOptimizedMode ? 0 : 0.45,
-                delay: isOptimizedMode ? 0 : idx * 0.08,
-                ease: EASE_EDITORIAL,
-              }}
-              className="group p-5 sm:p-7 md:p-5 lg:p-7 xl:p-8 flex flex-col justify-between gap-5 sm:gap-6 transition-colors hover:bg-brand-text/[0.03]"
+              initial={{ opacity: 0, x: -160, y: 20, rotate: -9 }}
+              animate={
+                card1Visible
+                  ? { opacity: 1, x: 0, y: 0, rotate: -6.2 }
+                  : { opacity: 0, x: -160, y: 20, rotate: -9 }
+              }
+              whileHover={{ rotate: -3.2, y: -6, zIndex: 40 }}
+              transition={{ duration: 0.85, ease: EASE_SILK }}
+              className="absolute left-[2%] top-[7%] xl:top-[9%] w-[41%] z-10 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              <div className="space-y-4 sm:space-y-5">
-                <div className="flex items-center gap-3 sm:gap-4 md:gap-3 lg:gap-4">
-                  <span className="shrink-0 select-none font-display text-[68px] sm:text-[78px] md:text-[58px] lg:text-[72px] xl:text-[84px] font-black leading-[0.76] tracking-[-0.05em] text-brand-accent-ink tabular-nums transition-transform duration-200 group-hover:translate-x-0.5">
-                    {item.id}
-                  </span>
-                  <h3 className="flex-1 min-w-0 text-2xl sm:text-[28px] md:text-lg lg:text-2xl xl:text-[28px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.06]">
-                    {item.title}
-                  </h3>
-                </div>
-
-                <p className="w-full text-[15px] sm:text-base md:text-sm lg:text-[15px] xl:text-base text-brand-text/75 leading-relaxed">
-                  {item.description}
-                </p>
+              {/* Small orange square corner accent */}
+              {TENETS[0].hasCornerDot && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-3 left-3 w-2 h-2 bg-brand-accent-ink"
+                />
+              )}
+              <div className="flex items-center gap-3.5 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+                  {TENETS[0].id}
+                </span>
+                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                  {TENETS[0].title}
+                </h3>
               </div>
-
-              <p className="w-full pt-4 border-t border-brand-text/15 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-text group-hover:text-brand-accent-ink transition-colors">
-                {item.mandate}
+              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+                <ScrollBoldText text={TENETS[0].description} progress={card1WordProgress} />
+              </p>
+              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+                {TENETS[0].mandate}
               </p>
             </motion.article>
-          ))}
-        </motion.div>
-      </div>
-    </section>
+
+            {/* Card 2 — Lower-Center, gently tilted clockwise */}
+            <motion.article
+              initial={{ opacity: 0, y: 120, rotate: 4 }}
+              animate={
+                card2Visible
+                  ? { opacity: 1, y: 0, rotate: 1.4 }
+                  : { opacity: 0, y: 120, rotate: 4 }
+              }
+              whileHover={{ rotate: 0, y: -6, zIndex: 40 }}
+              transition={{ duration: 0.85, ease: EASE_SILK }}
+              style={{ pointerEvents: card2Visible ? "auto" : "none" }}
+              className="absolute left-[31%] bottom-[6%] xl:bottom-[8%] w-[40%] z-20 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+            >
+              <div className="flex items-center gap-3.5 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+                  {TENETS[1].id}
+                </span>
+                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                  {TENETS[1].title}
+                </h3>
+              </div>
+              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+                <ScrollBoldText text={TENETS[1].description} progress={card2WordProgress} />
+              </p>
+              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+                {TENETS[1].mandate}
+              </p>
+            </motion.article>
+
+            {/* Card 3 — Upper-Right, tilted clockwise */}
+            <motion.article
+              initial={{ opacity: 0, x: 160, y: 12, rotate: 6.5 }}
+              animate={
+                card3Visible
+                  ? { opacity: 1, x: 0, y: 0, rotate: 3.1 }
+                  : { opacity: 0, x: 160, y: 12, rotate: 6.5 }
+              }
+              whileHover={{ rotate: 1.2, y: -6, zIndex: 40 }}
+              transition={{ duration: 0.85, ease: EASE_SILK }}
+              style={{ pointerEvents: card3Visible ? "auto" : "none" }}
+              className="absolute right-[2%] top-[9%] xl:top-[11%] w-[40%] z-30 bg-brand-surface border-2 border-brand-text px-7 py-6 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+            >
+              <div className="flex items-center gap-3.5 xl:gap-4">
+                <span className="shrink-0 select-none font-display text-[64px] xl:text-[78px] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+                  {TENETS[2].id}
+                </span>
+                <h3 className="flex-1 min-w-0 font-display text-[20px] xl:text-[26px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                  {TENETS[2].title}
+                </h3>
+              </div>
+              <p className="mt-4 xl:mt-5 font-sans text-[14px] xl:text-[16px] leading-[1.5]">
+                <ScrollBoldText text={TENETS[2].description} progress={card3WordProgress} />
+              </p>
+              <p className="mt-5 xl:mt-6 pt-3 border-t border-brand-text/15 font-sans text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-text">
+                {TENETS[2].mandate}
+              </p>
+            </motion.article>
+          </div>
+
+          {/* Mobile / Tablet compact stacked deck (all 3 cards always readable with bolding on scroll) */}
+          <div className="lg:hidden w-full max-w-xl mx-auto flex flex-col gap-3 sm:gap-4">
+            {TENETS.map((item, idx) => {
+              const visible = idx === 0 ? card1Visible : idx === 1 ? card2Visible : card3Visible;
+              const wp =
+                idx === 0
+                  ? card1WordProgress
+                  : idx === 1
+                  ? card2WordProgress
+                  : card3WordProgress;
+              const rot = idx === 0 ? -1.4 : idx === 1 ? 1.1 : -0.9;
+              const enterX = idx === 0 ? -80 : idx === 2 ? 80 : 0;
+              const enterY = idx === 1 ? 50 : 0;
+
+              return (
+                <motion.article
+                  key={item.id}
+                  initial={{ opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }}
+                  animate={
+                    visible
+                      ? { opacity: 1, x: 0, y: 0, rotate: rot }
+                      : { opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }
+                  }
+                  transition={{ duration: 0.7, ease: EASE_SILK }}
+                  className="relative bg-brand-surface border-2 border-brand-text px-4 py-3.5 sm:px-6 sm:py-5 shadow-[3px_3px_0px_var(--color-ink)]"
+                >
+                  <div className="flex items-center gap-2.5 sm:gap-3.5">
+                    <span className="shrink-0 font-display text-3xl sm:text-5xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
+                      {item.id}
+                    </span>
+                    <h3 className="flex-1 min-w-0 font-display text-sm sm:text-xl font-extrabold uppercase tracking-[-0.02em] text-brand-text leading-tight">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="mt-2 sm:mt-3 font-sans text-[12px] sm:text-[14px] leading-[1.42]">
+                    <ScrollBoldText text={item.description} progress={wp} />
+                  </p>
+                  <p
+                    className={`mt-2 sm:mt-3 pt-2 border-t border-brand-text/15 font-sans text-[9.5px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.06em] ${
+                      item.mandateAccent ? "text-brand-accent-ink" : "text-brand-text"
+                    }`}
+                  >
+                    {item.mandate}
+                  </p>
+                </motion.article>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bottom brand orange bar matching reference */}
+        <div className="w-full bg-brand-accent-ink px-4 sm:px-8 h-5 sm:h-6 lg:h-7 flex items-center justify-end gap-5 shrink-0">
+          {(onReadAbout || onReadManifesto) && (
+            <>
+              {onReadAbout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick(0.1);
+                    onReadAbout();
+                  }}
+                  className="font-mono text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-white/90 hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  About the Mark
+                </button>
+              )}
+              {onReadManifesto && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick(0.1);
+                    onReadManifesto();
+                  }}
+                  className="font-mono text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-white hover:text-black underline underline-offset-2 cursor-pointer"
+                >
+                  Manifesto
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

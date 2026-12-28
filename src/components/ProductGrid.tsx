@@ -275,11 +275,15 @@ export default function ProductGrid({
   }
 
   return (
-    <section 
+    <motion.section 
       id="catalog-section" 
       aria-label="Artifacts" 
       data-collection-section="true" 
-      className="w-full max-w-none mt-0 mb-8 sm:mb-14 relative sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none"
+      initial={{ opacity: 0.72, y: 38 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.06 }}
+      transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+      className="relative z-40 w-full max-w-none mt-0 mb-8 sm:mb-14 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform"
     >
       {/* Anchor for Collection Section smooth scrolling */}
       <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
@@ -290,7 +294,13 @@ export default function ProductGrid({
         sublabel={`${totalArtifactsCount < 10 ? `0${totalArtifactsCount}` : totalArtifactsCount} ${totalArtifactsCount === 1 ? "Artifact" : "Artifacts"}`}
       />
 
-      <div className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: 26 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.05 }}
+        transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+        className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6"
+      >
         {/* MINIMAL FILTER & VIEW TOOLBAR */}
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 border-b border-brand-text/20 pb-3 sm:pb-4">
           {/* Mobile (< 640px): Compact non-truncating selects + toggle */}
@@ -926,13 +936,13 @@ export default function ProductGrid({
       )}
     </AnimatePresence>
   )}
-      </div>
+      </motion.div>
 
       {/* BOTTOM ORANGE TRIANGLE BOUNDARY STRIP */}
       <OrangeTriangleBoundary
         position="bottom"
         label="End of Collection Catalogue"
       />
-    </section>
+    </motion.section>
   );
 }
