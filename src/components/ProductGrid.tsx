@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Product, Category, Artifact, Specimen } from "../types";
 import ArtifactOverlappingCollection from "./ArtifactOverlappingCollection";
@@ -6,7 +6,8 @@ import ArtifactCard from "./ArtifactCard";
 import OrangeTriangleBoundary from "./OrangeTriangleBoundary";
 import { LayoutGrid, Grid, List, ArrowUpRight, Compass, ShieldCheck, ChevronDown, ChevronRight, Layers } from "lucide-react";
 import { ProductGridSkeleton } from "./SkeletonLoaders";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useScroll, useTransform } from "motion/react";
+import { smoothScrollToElement } from "../lib/smoothScroll";
 import { 
   normalizeProductCategory, 
   normalizeProductCollection, 
@@ -269,21 +270,89 @@ export default function ProductGrid({
     }));
   };
 
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const hasAutoDockedRef = useRef(false);
+  const isDockGlidingRef = useRef(false);
+
+  const { scrollYProgress: entryProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "start 72px"],
+  });
+
+  const sectionY = useTransform(entryProgress, [0, 1], [68, 0]);
+  const sectionOpacity = useTransform(entryProgress, [0, 0.45, 1], [0.55, 0.92, 1]);
+  const innerY = useTransform(entryProgress, [0, 1], [44, 0]);
+  const innerScale = useTransform(entryProgress, [0, 1], [0.975, 1]);
+
+  // Smooth glide-dock into Artifacts when scrolling down past the end of Section 2 (home page only)
+  useEffect(() => {
+    if (location.pathname !== "/") return;
+
+    const getHeaderOffset = () => (window.innerWidth >= 640 ? 64 : 56);
+    const easeGlide = (t: number) => 1 - Math.pow(1 - t, 4.2);
+    let releaseTimer: number | null = null;
+
+    const triggerDockGlide = () => {
+      if (hasAutoDockedRef.current || isDockGlidingRef.current) return;
+      hasAutoDockedRef.current = true;
+      isDockGlidingRef.current = true;
+
+      smoothScrollToElement("catalog-section", -getHeaderOffset(), {
+        duration: 0.95,
+        easing: easeGlide,
+        lock: true,
+        onComplete: () => {
+          isDockGlidingRef.current = false;
+        },
+      });
+
+      releaseTimer = window.setTimeout(() => {
+        isDockGlidingRef.current = false;
+      }, 1150);
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (isDockGlidingRef.current) {
+        e.preventDefault();
+        return;
+      }
+      if (hasAutoDockedRef.current) return;
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (e.deltaY <= 4) return;
+      if (document.body.style.overflow === "hidden") return;
+
+      const el = sectionRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const headerOffset = getHeaderOffset();
+      // Trigger once the top edge of Artifacts enters the lower half of the viewport
+      if (rect.top > headerOffset + 48 && rect.top < window.innerHeight * 0.92) {
+        e.preventDefault();
+        triggerDockGlide();
+      } else if (rect.top <= headerOffset + 12) {
+        hasAutoDockedRef.current = true;
+      }
+    };
+
+    window.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
+      window.removeEventListener("wheel", handleWheel);
+    };
+  }, [location.pathname]);
+
   // Only render bespoke skeleton state if there are zero artifacts loaded yet
   if (loading && artifacts.length === 0) {
     return <ProductGridSkeleton />;
   }
 
   return (
+    <div ref={sectionRef} id="catalog-section" className="relative z-40 w-full max-w-none">
     <motion.section 
-      id="catalog-section" 
       aria-label="Artifacts" 
       data-collection-section="true" 
-      initial={{ opacity: 0.72, y: 38 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.06 }}
-      transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-      className="relative z-40 w-full max-w-none mt-0 mb-8 sm:mb-14 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform"
+      style={{ y: sectionY, opacity: sectionOpacity }}
+      className="relative w-full max-w-none mt-0 mb-8 sm:mb-14 sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none will-change-transform"
     >
       {/* Anchor for Collection Section smooth scrolling */}
       <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
@@ -295,11 +364,8 @@ export default function ProductGrid({
       />
 
       <motion.div
-        initial={{ opacity: 0, y: 26 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.05 }}
-        transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6"
+        style={{ y: innerY, scale: innerScale }}
+        className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6 origin-top will-change-transform"
       >
         {/* MINIMAL FILTER & VIEW TOOLBAR */}
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 border-b border-brand-text/20 pb-3 sm:pb-4">
@@ -944,5 +1010,6 @@ export default function ProductGrid({
         label="End of Collection Catalogue"
       />
     </motion.section>
+    </div>
   );
 }

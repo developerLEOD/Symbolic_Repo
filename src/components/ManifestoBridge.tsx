@@ -11,6 +11,9 @@ const EASE_GLIDE = (t: number) => 1 - Math.pow(1 - t, 4.2);
 const CARD_1_BODY =
   "Modern fashion asks you to pay to advertise someone else’s logo. SYMBOLIC exists for those who refuse to be walking billboards—every piece puts your conviction, discipline, and identity first, while the mark itself stays quiet on the inside.";
 
+const CARD_2_BODY =
+  "Explore the meaning behind our mark and read the doctrine shaping every heavyweight garment, vessel, and object before browsing the collection.";
+
 interface ManifestoBridgeProps {
   onAbout: () => void;
   onManifesto: () => void;
@@ -42,7 +45,8 @@ export default function ManifestoBridge({
 }: ManifestoBridgeProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [hasCard1Entered, setHasCard1Entered] = useState(false);
-  const [wordProgress, setWordProgress] = useState(0);
+  const [card1WordProgress, setCard1WordProgress] = useState(0);
+  const [card2WordProgress, setCard2WordProgress] = useState(0);
   const [showCard2, setShowCard2] = useState(false);
   const hasAutoGlidedRef = useRef(false);
   const isGlidingRef = useRef(false);
@@ -54,18 +58,22 @@ export default function ManifestoBridge({
   });
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    // Words bold smoothly across 0.04 -> 0.64 of the pinned scroll distance
-    const wp = Math.max(0, Math.min(1, (latest - 0.04) / 0.6));
-    setWordProgress(wp);
+    // Card 1 words bold smoothly across 0.03 -> 0.44
+    const wp1 = Math.max(0, Math.min(1, (latest - 0.03) / 0.41));
+    setCard1WordProgress(wp1);
 
-    // Card 2 slides in cleanly right after Card 1 finishes bolding (no word bolding on Card 2)
-    setShowCard2(latest >= 0.64);
+    // Card 2 slides in cleanly right as Card 1 finishes bolding
+    setShowCard2(latest >= 0.42);
+
+    // Card 2 words bold smoothly across 0.50 -> 0.90
+    const wp2 = Math.max(0, Math.min(1, (latest - 0.5) / 0.4));
+    setCard2WordProgress(wp2);
   });
 
-  // Subtle vertical drift for Card 1 while Card 2 lands on top of it
-  const card1Scale = useTransform(scrollYProgress, [0.64, 0.92], [1, 0.985]);
-  const promptOpacity = useTransform(scrollYProgress, [0.76, 0.95], [0, 1]);
-  const promptY = useTransform(scrollYProgress, [0.76, 0.95], [14, 0]);
+  // Subtle vertical scale settle for Card 1 while Card 2 lands on top of it
+  const card1Scale = useTransform(scrollYProgress, [0.42, 0.72], [1, 0.985]);
+  const promptOpacity = useTransform(scrollYProgress, [0.82, 0.97], [0, 1]);
+  const promptY = useTransform(scrollYProgress, [0.82, 0.97], [14, 0]);
 
   // Trigger Card 1 entrance as soon as section enters viewport
   useEffect(() => {
@@ -211,7 +219,7 @@ export default function ManifestoBridge({
     <div
       id="manifesto-bridge"
       ref={wrapperRef}
-      className="relative z-30 w-full h-[250svh] sm:h-[275svh] lg:h-[295svh]"
+      className="relative z-30 w-full h-[300svh] sm:h-[325svh] lg:h-[355svh]"
     >
       <section
         aria-labelledby="manifesto-bridge-heading"
@@ -251,7 +259,7 @@ export default function ManifestoBridge({
               </h2>
 
               <p className="mt-4 sm:mt-6 font-sans text-[14px] sm:text-[17px] lg:text-[20px] leading-[1.45] max-w-[40ch] lg:max-w-[44ch]">
-                <ScrollBoldText text={CARD_1_BODY} progress={wordProgress} />
+                <ScrollBoldText text={CARD_1_BODY} progress={card1WordProgress} />
               </p>
 
               {/* Editorial sequence line */}
@@ -289,8 +297,8 @@ export default function ManifestoBridge({
                 Identity, made physical
               </h3>
 
-              <p className="mt-3 sm:mt-5 font-sans text-[14px] sm:text-[16px] lg:text-[19px] text-brand-text/80 leading-[1.45] max-w-[42ch] lg:max-w-[46ch]">
-                Explore the meaning behind our mark and read the doctrine shaping every heavyweight garment, vessel, and object before browsing the collection.
+              <p className="mt-3 sm:mt-5 font-sans text-[14px] sm:text-[16px] lg:text-[19px] leading-[1.45] max-w-[42ch] lg:max-w-[46ch]">
+                <ScrollBoldText text={CARD_2_BODY} progress={card2WordProgress} />
               </p>
 
               <div className="mt-5 sm:mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6">
