@@ -482,47 +482,6 @@ body.custom-cursor-active * {
   will-change: transform;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-marquee,
-  .sym-circle-pulse,
-  .sym-logo-pulse,
-  .sym-progress-slide,
-  .sym-bg-scroll-left,
-  .sym-bg-scroll-right,
-  .sym-bg-track-enter {
-    animation: none !important;
-  }
-
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
-}
-
-/* Slow-Web / Lite Optimized Mode Overrides */
-html.sym-optimized-mode .animate-marquee,
-html.sym-optimized-mode .sym-circle-pulse,
-html.sym-optimized-mode .sym-logo-pulse,
-html.sym-optimized-mode .sym-progress-slide,
-html.sym-optimized-mode .sym-bg-scroll-left,
-html.sym-optimized-mode .sym-bg-scroll-right,
-html.sym-optimized-mode .sym-bg-track-enter,
-html.sym-optimized-mode .animate-pulse {
-  animation: none !important;
-  will-change: auto !important;
-}
-
-html.sym-optimized-mode .backdrop-blur-md,
-html.sym-optimized-mode .backdrop-blur-sm,
-html.sym-optimized-mode .backdrop-blur-lg,
-html.sym-optimized-mode .backdrop-blur-xl,
-html.sym-optimized-mode .backdrop-blur-xs,
-html.sym-optimized-mode .backdrop-blur {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
 .sym-frosted-screen {
   background-color: color-mix(
     in srgb,
@@ -539,20 +498,4 @@ html.sym-optimized-mode .backdrop-blur {
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
   }
-}
-
-html.sym-optimized-mode .sym-frosted-screen {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: color-mix(
-    in srgb,
-    var(--color-canvas) calc(max(var(--section-screen-opacity, 0.72), 0.85) * 100%),
-    transparent
-  );
-}
-
-html.sym-optimized-mode *,
-html.sym-optimized-mode *::before,
-html.sym-optimized-mode *::after {
-  scroll-behavior: auto !important;
 }

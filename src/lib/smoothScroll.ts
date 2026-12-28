@@ -4,10 +4,7 @@ let lenisInstance: Lenis | null = null;
 let isPaused = false;
 
 const shouldBypassSmoothScroll = (): boolean => {
-  if (typeof window === "undefined") return true;
-  if (document.documentElement.classList.contains("sym-optimized-mode")) return true;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
-  return false;
+  return typeof window === "undefined";
 };
 
 const isInsideScrollableOverlay = (node: HTMLElement | null): boolean => {

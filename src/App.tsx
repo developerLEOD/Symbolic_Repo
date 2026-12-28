@@ -1369,10 +1369,8 @@ function MotionConfigBridge({
   isLoading: boolean;
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
-  const { isOptimizedMode } = usePerformanceMode();
-
   return (
-    <MotionConfig reducedMotion={isOptimizedMode ? "always" : "user"}>
+    <MotionConfig reducedMotion="never">
       <ErrorBoundary>
         <ThemeProvider>
           <ToastProvider>
