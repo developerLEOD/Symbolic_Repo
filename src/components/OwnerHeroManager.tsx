@@ -59,7 +59,8 @@ import {
   resetHeroConfig,
   downloadHeroConfigJson,
   summonRepoGraphics,
-  handleHeroAssetImageError
+  handleHeroAssetImageError,
+  resolveThemeAdaptiveTextColor
 } from "../lib/heroService";
 import { processFileToCompressedDataUrl } from "../lib/imageOptimization";
 import { soundManager } from "../lib/soundEffects";
@@ -926,10 +927,10 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
                     duration: textObj.hoverEffect === "float" ? 3.6 : 2.4,
                     ease: "easeInOut",
                   }}
-                  className="whitespace-pre-line font-mono pointer-events-auto relative"
+                  className="whitespace-pre-line font-mono pointer-events-auto relative transition-colors duration-300"
                   style={{
                     fontSize: `${effectiveFontSize}px`,
-                    color: textObj.color || "#000000",
+                    color: resolveThemeAdaptiveTextColor(textObj.color),
                     textAlign: textObj.textAlign || "center",
                     lineHeight: effectiveLineHeight,
                     letterSpacing: `${effectiveLetterSpacing}px`,
@@ -1183,18 +1184,39 @@ export default function OwnerHeroManager({ onViewStorefront, userEmail, onTabCha
             onMouseMove={handleCanvasMouseMove}
             onMouseUp={handleCanvasMouseUp}
             className={`relative w-full h-full flex-1 transition-all duration-300 ${
+              config.heroUnderlyingScreen !== false ? "bg-brand-bg" : "bg-transparent"
+            } ${
               config.showCanvasBoundingBox !== false 
-                ? "bg-brand-surface/90 border-brand-text shadow-[0_6px_0px_#000000]" 
-                : "bg-transparent border-0 shadow-none"
-            } ${previewDeviceMode === "mobile" ? "border-x-4 border-b-4 border-brand-text rounded-b-3xl shadow-[6px_6px_0px_#000000]" : "border-0"} ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"} select-none cursor-crosshair group`}
+                ? "border-brand-text shadow-[0_6px_0px_var(--color-ink)]" 
+                : "border-0 shadow-none"
+            } ${previewDeviceMode === "mobile" ? "border-x-4 border-b-4 border-brand-text rounded-b-3xl shadow-[6px_6px_0px_var(--color-ink)]" : "border-0"} ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"} select-none cursor-crosshair group`}
             style={{
-              ...(config.showCanvasBoundingBox !== false ? {
-                backgroundImage: `radial-gradient(rgba(5, 5, 5, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
+              ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false ? {
+                backgroundImage: `radial-gradient(rgba(var(--grid-dot-color), ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
                 backgroundSize: "24px 24px",
                 backgroundPosition: "center center",
               } : {})
             }}
           >
+            {/* Preview of diagonal scrolling background showing through when Hero Underlying Screen is OFF */}
+            {config.heroUnderlyingScreen === false && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none overflow-hidden select-none z-0 flex items-center justify-center"
+              >
+                <div
+                  className="w-[240%] -rotate-[18deg] flex flex-col gap-6 whitespace-nowrap font-black text-6xl uppercase tracking-tighter text-center opacity-80"
+                  style={{ color: "var(--bg-ribbon-ink)" }}
+                >
+                  <div>SYMBOLIC /// ARCHIVAL /// SYMBOLIC /// CONVICTION ///</div>
+                  <div style={{ color: "var(--bg-ribbon-accent)" }}>
+                    BE SYMBOLIC /// MAKE IT WORTH SAYING /// BE SYMBOLIC ///
+                  </div>
+                  <div>WHAT YOU CARRY SAYS SOMETHING /// SYMBOLIC ///</div>
+                </div>
+              </div>
+            )}
+
             {/* Architectural Grid Markers */}
             <div className="absolute inset-0 pointer-events-none">
               <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 pointer-events-none opacity-25 flex items-center justify-center">

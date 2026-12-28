@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown } from "lucide-react";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
-import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError } from "../lib/heroService";
+import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError, resolveThemeAdaptiveTextColor } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -300,7 +300,7 @@ function LayerGraphicItem({
           className={`relative select-none transition-all duration-300 ${
             item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : "bg-transparent border-0"
           } ${
-            item.shadow ? "shadow-[8px_8px_0px_#000000] hover:shadow-[12px_12px_0px_#000000]" : "shadow-none"
+            item.shadow ? "shadow-[8px_8px_0px_var(--color-ink)] hover:shadow-[12px_12px_0px_var(--color-ink)]" : "shadow-none"
           }`}
           style={{
             width: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
@@ -327,10 +327,10 @@ function LayerGraphicItem({
 
           {showCoordinates && (
             <>
-              <div className="absolute top-1 left-1.5 font-mono text-[7px] sm:text-[8px] font-black text-black/70 bg-white/75 px-1 pointer-events-none">
+              <div className="absolute top-1 left-1.5 font-mono text-[7px] sm:text-[8px] font-black text-brand-text/75 bg-brand-bg/85 px-1 pointer-events-none">
                 {isMobileAvatarCentered ? "CENTER (M)" : `+${finalPosX}X`}
               </div>
-              <div className="absolute bottom-1 right-1.5 font-mono text-[7px] sm:text-[8px] font-black text-black/70 bg-white/75 px-1 pointer-events-none">
+              <div className="absolute bottom-1 right-1.5 font-mono text-[7px] sm:text-[8px] font-black text-brand-text/75 bg-brand-bg/85 px-1 pointer-events-none">
                 {isMobileAvatarCentered ? "BOT (M)" : `+${finalPosY}Y`}
               </div>
             </>
@@ -649,10 +649,10 @@ function SingleLayerRenderer({
                 duration: textObj.hoverEffect === "float" ? 3.6 : 2.4,
                 ease: "easeInOut",
               }}
-              className="whitespace-pre-line font-mono pointer-events-auto cursor-default"
+              className="whitespace-pre-line font-mono pointer-events-auto cursor-default transition-colors duration-300"
               style={{
                 fontSize: `${finalFontSize || (isMobile ? 36 : 64)}px`,
-                color: textObj.color || "#000000",
+                color: resolveThemeAdaptiveTextColor(textObj.color),
                 textAlign: textObj.textAlign || "center",
                 lineHeight: finalLineHeight,
                 letterSpacing: `${finalLetterSpacing}px`,
@@ -793,15 +793,17 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
       <div 
         ref={heroStageRef}
         className={`relative w-full transition-all duration-300 ${
+          config.heroUnderlyingScreen !== false ? "bg-brand-bg" : "bg-transparent"
+        } ${
           config.showCanvasBoundingBox !== false 
-            ? "bg-white border-b-2 border-black shadow-[0_4px_0px_#000000]" 
-            : "bg-transparent border-0 shadow-none"
+            ? "border-b-2 border-brand-text shadow-[0_4px_0px_var(--color-ink)]" 
+            : "border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
           minHeight: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
           height: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
-          ...(config.showCanvasBoundingBox !== false ? {
-            backgroundImage: `radial-gradient(rgba(0, 0, 0, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
+          ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false ? {
+            backgroundImage: `radial-gradient(rgba(var(--grid-dot-color), ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
             backgroundSize: "28px 28px",
             backgroundPosition: "center center",
           } : {})

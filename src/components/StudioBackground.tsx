@@ -251,22 +251,28 @@ export default function StudioBackground({
     <div
       aria-hidden="true"
       style={{ ...spaceGroteskStyle, contain: "strict" }}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none font-space-grotesk transform-gpu transition-colors duration-300"
     >
       {/* ─── Lightweight Static Backdrop (Mobile & Slow-Web Optimized) vs Desktop GPU CSS Ribbons ─── */}
       {isMobile || isOptimizedMode ? (
-        <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none select-none">
+        <div className="absolute inset-0 flex items-center justify-center opacity-70 pointer-events-none select-none">
           <div className="text-center font-mono space-y-2">
-            <div className="text-5xl md:text-7xl font-black tracking-tighter text-brand-text/10 lowercase">
+            <div
+              className="text-5xl md:text-7xl font-black tracking-tighter lowercase transition-colors duration-300"
+              style={{ color: "var(--bg-ribbon-ink-soft)" }}
+            >
               {theme.primaryWord}
             </div>
-            <div className="text-[9px] md:text-[10px] tracking-[0.25em] font-bold text-brand-text/15 uppercase">
+            <div
+              className="text-[9px] md:text-[10px] tracking-[0.25em] font-bold uppercase transition-colors duration-300"
+              style={{ color: "var(--bg-ribbon-ink)" }}
+            >
               {theme.tagline}
             </div>
           </div>
         </div>
       ) : showDesktopTracks ? (
-        <div className="hidden md:flex absolute inset-0 items-center justify-center opacity-70 pointer-events-none">
+        <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none">
           <div
             style={{ ...spaceGroteskStyle, contain: "layout style paint" }}
             className="relative w-[340vw] h-[340vh] -rotate-[18deg] flex flex-col justify-center gap-4 sm:gap-6 lg:gap-8 font-space-grotesk transform-gpu"
@@ -274,26 +280,26 @@ export default function StudioBackground({
             {/* ROW 1 */}
             <div
               key={`row-1-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.02s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] pb-1.5"
+              style={{ ["--enter-delay" as string]: "0.02s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b pb-1.5"
             >
               <div
-                style={{ ["--bg-dur" as string]: "240s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18`}
+                style={{ ["--bg-dur" as string]: "240s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.35em] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="tracking-[0.45em] lowercase text-brand-accent/35 font-bold">{theme.highlightWord}</span>
+                    <span className="tracking-[0.45em] lowercase font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>{theme.highlightWord}</span>
                     <span>•</span>
-                    <span className="text-brand-text/20">{theme.tagline}</span>
+                    <span>{theme.tagline}</span>
                     <span>•</span>
-                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.15)] font-bold lowercase tracking-widest">{theme.primaryWord}</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_var(--stroke-ghost)] font-bold lowercase tracking-widest">{theme.primaryWord}</span>
                     <span>•</span>
-                    <span className="text-brand-text/20">{theme.specimenDescriptor}</span>
+                    <span>{theme.specimenDescriptor}</span>
                     <span>•</span>
-                    <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
+                    <span className="font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>[ {theme.primaryWord} ]</span>
                     <span>•</span>
-                    <span className="text-brand-text/20">EST. 2024</span>
+                    <span>EST. 2024</span>
                     <span>•</span>
                   </React.Fragment>
                 ))}
@@ -303,27 +309,27 @@ export default function StudioBackground({
             {/* ROW 2 */}
             <div
               key={`row-2-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.04s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
+              style={{ ["--enter-delay" as string]: "0.04s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b"
             >
               <div
-                style={{ ["--bg-dur" as string]: "260s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl select-none`}
+                style={{ ["--bg-dur" as string]: "260s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black text-4xl sm:text-6xl md:text-7xl lg:text-8xl select-none transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_var(--stroke-ghost)]">
                       {theme.primaryWord}
                     </span>
-                    <span className="text-2xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
-                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
+                    <span className="text-2xl sm:text-3xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_var(--stroke-ghost)]">
                       {theme.secondaryWord}
                     </span>
-                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">+</span>
-                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.15)] text-3xl sm:text-5xl">
+                    <span className="text-xl sm:text-2xl font-light">+</span>
+                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_var(--stroke-ghost)] text-3xl sm:text-5xl">
                       {theme.highlightWord}
                     </span>
-                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">—</span>
+                    <span className="text-xl sm:text-2xl font-light">—</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -332,21 +338,21 @@ export default function StudioBackground({
             {/* ROW 3 */}
             <div
               key={`row-3-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.06s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1"
+              style={{ ["--enter-delay" as string]: "0.06s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b py-1"
             >
               <div
-                style={{ ["--bg-dur" as string]: "250s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18`}
+                style={{ ["--bg-dur" as string]: "250s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
                     <span>{theme.statementLine1}</span>
-                    <span className="text-brand-accent/35 font-bold lowercase tracking-widest text-sm sm:text-base">{theme.highlightWord}</span>
+                    <span className="font-bold lowercase tracking-widest text-sm sm:text-base" style={{ color: "var(--bg-ribbon-accent)" }}>{theme.highlightWord}</span>
                     <span>{theme.statementLine2}</span>
-                    <span className="text-brand-text/22 font-bold">[ {theme.secondaryWord} ]</span>
+                    <span className="font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>[ {theme.secondaryWord} ]</span>
                     <span>{theme.specimenDescriptor}</span>
-                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold text-sm sm:text-base">{theme.primaryWord}</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_var(--stroke-ghost)] lowercase font-bold text-sm sm:text-base">{theme.primaryWord}</span>
                     <span>—</span>
                   </React.Fragment>
                 ))}
@@ -356,27 +362,27 @@ export default function StudioBackground({
             {/* ROW 4 */}
             <div
               key={`row-4-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.08s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden py-1 border-y border-brand-text/[0.05]"
+              style={{ ["--enter-delay" as string]: "0.08s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-y"
             >
               <div
-                style={{ ["--bg-dur" as string]: "230s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black select-none text-brand-text/10 text-5xl sm:text-7xl md:text-8xl lg:text-[8vw]`}
+                style={{ ["--bg-dur" as string]: "230s", color: "var(--bg-ribbon-ink-soft)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-black select-none text-5xl sm:text-7xl md:text-8xl lg:text-[8vw] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
                     <span className="lowercase tracking-tighter leading-none">
                       {theme.primaryWord}
                     </span>
-                    <span className="text-3xl sm:text-5xl text-brand-accent/28 font-bold">///</span>
-                    <span className="uppercase tracking-tight leading-none text-brand-text/14">
+                    <span className="text-3xl sm:text-5xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
+                    <span className="uppercase tracking-tight leading-none" style={{ color: "var(--bg-ribbon-ink)" }}>
                       {theme.secondaryWord}
                     </span>
-                    <span className="text-2xl sm:text-4xl text-brand-text/18 font-light">+</span>
-                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.14)]">
+                    <span className="text-2xl sm:text-4xl font-light" style={{ color: "var(--bg-ribbon-ink)" }}>+</span>
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.5px_var(--stroke-ghost)]">
                       {theme.highlightWord}
                     </span>
-                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold tracking-widest">[ 01 ]</span>
+                    <span className="text-xl sm:text-3xl font-bold tracking-widest" style={{ color: "var(--bg-ribbon-accent)" }}>[ 01 ]</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -385,21 +391,21 @@ export default function StudioBackground({
             {/* ROW 5 */}
             <div
               key={`row-5-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.1s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
+              style={{ ["--enter-delay" as string]: "0.1s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b py-1.5"
             >
               <div
-                style={{ ["--bg-dur" as string]: "270s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-2xl sm:text-4xl lg:text-5xl lowercase select-none text-brand-text/12`}
+                style={{ ["--bg-dur" as string]: "270s", color: "var(--bg-ribbon-ink-soft)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-2xl sm:text-4xl lg:text-5xl lowercase select-none transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="tracking-[0.35em] text-brand-text/16">{theme.highlightWord}</span>
-                    <span className="text-xl sm:text-2xl text-brand-accent/28">—</span>
-                    <span className="tracking-[0.35em] text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)]">{theme.primaryWord}</span>
-                    <span className="text-xl sm:text-2xl text-brand-text/18 font-light">•</span>
-                    <span className="tracking-[0.2em] uppercase text-xl sm:text-3xl text-brand-text/18">[ {theme.systemTag} ]</span>
-                    <span className="text-xl sm:text-2xl text-brand-accent/28 font-bold">///</span>
+                    <span className="tracking-[0.35em]" style={{ color: "var(--bg-ribbon-ink)" }}>{theme.highlightWord}</span>
+                    <span className="text-xl sm:text-2xl" style={{ color: "var(--bg-ribbon-accent)" }}>—</span>
+                    <span className="tracking-[0.35em] text-transparent [-webkit-text-stroke:1.2px_var(--stroke-ghost)]">{theme.primaryWord}</span>
+                    <span className="text-xl sm:text-2xl font-light" style={{ color: "var(--bg-ribbon-ink)" }}>•</span>
+                    <span className="tracking-[0.2em] uppercase text-xl sm:text-3xl" style={{ color: "var(--bg-ribbon-ink)" }}>[ {theme.systemTag} ]</span>
+                    <span className="text-xl sm:text-2xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -408,39 +414,39 @@ export default function StudioBackground({
             {/* ROW 6: Monumental Focal Centerpiece Ribbon */}
             <div
               key={`row-6-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.12s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden py-2 sm:py-3 border-y border-brand-text/[0.07]"
+              style={{ ["--enter-delay" as string]: "0.12s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-2 sm:py-3 border-y"
             >
               <div
-                style={{ ["--bg-dur" as string]: "220s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 sm:gap-16 whitespace-nowrap font-black select-none text-brand-text/14 text-6xl sm:text-8xl md:text-9xl lg:text-[10vw] xl:text-[11.5vw]`}
+                style={{ ["--bg-dur" as string]: "220s", color: "var(--bg-ribbon-ink-soft)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 sm:gap-16 whitespace-nowrap font-black select-none text-6xl sm:text-8xl md:text-9xl lg:text-[10vw] xl:text-[11.5vw] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
                     <span className="lowercase tracking-tighter leading-none">
                       {theme.primaryWord}
                     </span>
-                    <span className="text-3xl sm:text-5xl lg:text-6xl text-brand-accent/28 font-bold">///</span>
-                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.18)]">
+                    <span className="text-3xl sm:text-5xl lg:text-6xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
+                    <span className="lowercase tracking-tighter leading-none text-transparent [-webkit-text-stroke:1.8px_var(--stroke-ghost)]">
                       {theme.highlightWord}
                     </span>
-                    <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-light">+</span>
-                    <span className="uppercase tracking-tight leading-none text-brand-text/18">
+                    <span className="text-2xl sm:text-4xl lg:text-5xl font-light" style={{ color: "var(--bg-ribbon-ink)" }}>+</span>
+                    <span className="uppercase tracking-tight leading-none" style={{ color: "var(--bg-ribbon-ink)" }}>
                       {theme.secondaryWord}
                     </span>
-                    <span className="text-xl sm:text-3xl text-brand-accent/30 font-bold tracking-widest">[ 01 ]</span>
-                    <span className="lowercase tracking-[0.3em] leading-none text-brand-text/10 text-5xl sm:text-7xl lg:text-[8.5vw]">
+                    <span className="text-xl sm:text-3xl font-bold tracking-widest" style={{ color: "var(--bg-ribbon-accent)" }}>[ 01 ]</span>
+                    <span className="lowercase tracking-[0.3em] leading-none text-5xl sm:text-7xl lg:text-[8.5vw]">
                       {theme.highlightWord}
                     </span>
-                    <span className="text-3xl sm:text-5xl text-brand-text/22 font-bold">—</span>
-                    <span className="lowercase tracking-tighter leading-none text-brand-accent/28">
+                    <span className="text-3xl sm:text-5xl font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>—</span>
+                    <span className="lowercase tracking-tighter leading-none" style={{ color: "var(--bg-ribbon-accent)" }}>
                       {theme.primaryWord}
                     </span>
-                    <span className="text-2xl sm:text-4xl lg:text-5xl text-brand-text/18 font-bold">///</span>
-                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(5,5,5,0.16)]">
+                    <span className="text-2xl sm:text-4xl lg:text-5xl font-bold" style={{ color: "var(--bg-ribbon-ink)" }}>///</span>
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.8px_var(--stroke-ghost)]">
                       {theme.secondaryWord}
                     </span>
-                    <span className="text-2xl sm:text-4xl text-brand-text/22 font-bold">+</span>
+                    <span className="text-2xl sm:text-4xl font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>+</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -449,21 +455,21 @@ export default function StudioBackground({
             {/* ROW 7 */}
             <div
               key={`row-7-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.14s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-b border-brand-text/[0.05] py-1.5"
+              style={{ ["--enter-delay" as string]: "0.14s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-b py-1.5"
             >
               <div
-                style={{ ["--bg-dur" as string]: "280s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-3xl sm:text-5xl lg:text-6xl select-none`}
+                style={{ ["--bg-dur" as string]: "280s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap font-bold text-3xl sm:text-5xl lg:text-6xl select-none transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="lowercase tracking-tight text-brand-accent/25">{theme.primaryWord}</span>
-                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
-                    <span className="lowercase tracking-tight text-brand-text/14">{theme.highlightWord}</span>
-                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">///</span>
-                    <span className="uppercase tracking-tight text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)]">{theme.secondaryWord}</span>
-                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">—</span>
+                    <span className="lowercase tracking-tight" style={{ color: "var(--bg-ribbon-accent)" }}>{theme.primaryWord}</span>
+                    <span className="text-xl sm:text-3xl font-light">+</span>
+                    <span className="lowercase tracking-tight" style={{ color: "var(--bg-ribbon-ink-soft)" }}>{theme.highlightWord}</span>
+                    <span className="text-xl sm:text-3xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
+                    <span className="uppercase tracking-tight text-transparent [-webkit-text-stroke:1.4px_var(--stroke-ghost)]">{theme.secondaryWord}</span>
+                    <span className="text-xl sm:text-3xl font-light">—</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -472,27 +478,27 @@ export default function StudioBackground({
             {/* ROW 8 */}
             <div
               key={`row-8-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.16s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b border-brand-text/[0.05]"
+              style={{ ["--enter-delay" as string]: "0.16s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden py-1 border-b"
             >
               <div
-                style={{ ["--bg-dur" as string]: "260s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-bold select-none text-4xl sm:text-6xl md:text-7xl lg:text-8xl`}
+                style={{ ["--bg-dur" as string]: "260s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-8 sm:gap-14 whitespace-nowrap font-bold select-none text-4xl sm:text-6xl md:text-7xl lg:text-8xl transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(5,5,5,0.16)]">
+                    <span className="uppercase tracking-tight leading-none text-transparent [-webkit-text-stroke:1.5px_var(--stroke-ghost)]">
                       {theme.secondaryWord}
                     </span>
-                    <span className="text-2xl sm:text-4xl text-brand-accent/28 font-bold">///</span>
-                    <span className="lowercase tracking-tighter leading-none text-brand-text/14">
+                    <span className="text-2xl sm:text-4xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>///</span>
+                    <span className="lowercase tracking-tighter leading-none" style={{ color: "var(--bg-ribbon-ink-soft)" }}>
                       {theme.primaryWord}
                     </span>
-                    <span className="text-xl sm:text-3xl text-brand-text/18 font-light">+</span>
-                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_rgba(5,5,5,0.14)] text-3xl sm:text-5xl">
+                    <span className="text-xl sm:text-3xl font-light">+</span>
+                    <span className="lowercase tracking-[0.25em] leading-none text-transparent [-webkit-text-stroke:1.4px_var(--stroke-ghost)] text-3xl sm:text-5xl">
                       {theme.highlightWord}
                     </span>
-                    <span className="text-xl sm:text-3xl text-brand-accent/28 font-bold">—</span>
+                    <span className="text-xl sm:text-3xl font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>—</span>
                   </React.Fragment>
                 ))}
               </div>
@@ -501,30 +507,30 @@ export default function StudioBackground({
             {/* ROW 9 */}
             <div
               key={`row-9-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.18s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
+              style={{ ["--enter-delay" as string]: "0.18s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-t pt-1.5"
             >
               <div
-                style={{ ["--bg-dur" as string]: "290s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-text/18`}
+                style={{ ["--bg-dur" as string]: "290s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-right"} flex items-center gap-10 whitespace-nowrap text-xs sm:text-sm font-bold uppercase tracking-[0.25em] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
                     <span>{theme.statementLine1}</span>
                     <span>—</span>
-                    <span className="text-brand-accent/32 font-bold lowercase tracking-widest text-sm sm:text-base">
+                    <span className="font-bold lowercase tracking-widest text-sm sm:text-base" style={{ color: "var(--bg-ribbon-accent)" }}>
                       {theme.highlightWord}
                     </span>
                     <span>—</span>
                     <span>{theme.statementLine2}</span>
                     <span>—</span>
-                    <span className="text-brand-text/25 font-bold">
+                    <span className="font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>
                       [ {theme.secondaryWord} ]
                     </span>
                     <span>—</span>
                     <span>{theme.tagline}</span>
                     <span>—</span>
-                    <span className="text-transparent [-webkit-text-stroke:1.3px_rgba(5,5,5,0.15)] lowercase font-bold text-sm sm:text-base">
+                    <span className="text-transparent [-webkit-text-stroke:1.3px_var(--stroke-ghost)] lowercase font-bold text-sm sm:text-base">
                       {theme.primaryWord}
                     </span>
                     <span>—</span>
@@ -536,24 +542,24 @@ export default function StudioBackground({
             {/* ROW 10 */}
             <div
               key={`row-10-${location.pathname}-${theme.primaryWord}`}
-              style={{ ["--enter-delay" as string]: "0.2s" } as React.CSSProperties}
-              className="sym-bg-track-enter w-full overflow-hidden border-t border-brand-text/[0.05] pt-1.5"
+              style={{ ["--enter-delay" as string]: "0.2s", borderColor: "var(--bg-ribbon-border)" } as React.CSSProperties}
+              className="sym-bg-track-enter w-full overflow-hidden border-t pt-1.5"
             >
               <div
-                style={{ ["--bg-dur" as string]: "300s" } as React.CSSProperties}
-                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-[10px] sm:text-xs font-bold uppercase tracking-[0.35em] text-brand-text/18`}
+                style={{ ["--bg-dur" as string]: "300s", color: "var(--bg-ribbon-ink)" } as React.CSSProperties}
+                className={`${prefersReducedMotion ? "" : "sym-bg-scroll-left"} flex items-center gap-10 whitespace-nowrap text-[10px] sm:text-xs font-bold uppercase tracking-[0.35em] transition-colors duration-300`}
               >
                 {repeatLong.map((_, i) => (
                   <React.Fragment key={i}>
-                    <span className="tracking-[0.4em] lowercase text-brand-accent/30 font-bold">{theme.highlightWord}</span>
+                    <span className="tracking-[0.4em] lowercase font-bold" style={{ color: "var(--bg-ribbon-accent)" }}>{theme.highlightWord}</span>
                     <span>•</span>
                     <span>{theme.systemTag}</span>
                     <span>•</span>
-                    <span className="text-transparent [-webkit-text-stroke:1.2px_rgba(5,5,5,0.14)] lowercase font-bold">{theme.primaryWord}</span>
+                    <span className="text-transparent [-webkit-text-stroke:1.2px_var(--stroke-ghost)] lowercase font-bold">{theme.primaryWord}</span>
                     <span>•</span>
                     <span>EST. 2024</span>
                     <span>•</span>
-                    <span className="text-brand-text/25 font-bold">[ {theme.primaryWord} ]</span>
+                    <span className="font-bold" style={{ color: "var(--bg-ribbon-ink-strong)" }}>[ {theme.primaryWord} ]</span>
                     <span>•</span>
                     <span>{theme.specimenDescriptor}</span>
                     <span>•</span>

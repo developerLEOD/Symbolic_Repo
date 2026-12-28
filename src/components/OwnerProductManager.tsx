@@ -43,6 +43,7 @@ import { Product, ProductVariant, Category, GarmentTypeConfig, ProductColorConfi
 import OwnerReferralManager from "./OwnerReferralManager";
 import OwnerTaxonomyManager from "./OwnerTaxonomyManager";
 import OwnerHeroManager from "./OwnerHeroManager";
+import StudioSurfaceControls from "./StudioSurfaceControls";
 import OwnerOrdersManager from "./OwnerOrdersManager";
 import OwnerPrivilegePassManager from "./OwnerPrivilegePassManager";
 import { fetchAllOrders, isOrderDueForQualityCheck } from "../lib/orderService";
@@ -1129,6 +1130,7 @@ export default function OwnerProductManager({
 
         {/* Right: Action Buttons */}
         <div className="flex items-center gap-2 shrink-0">
+          <StudioSurfaceControls userEmail={user?.email || undefined} />
           {activeTab === "upload" ? (
             <>
               {editingProductId && (

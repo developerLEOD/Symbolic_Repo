@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen } from "../types";
-import { ArrowUpRight, Layers, Box, Camera, ShoppingBag, Clock } from "lucide-react";
+import { ArrowUpRight, Layers, Box, Camera, ShoppingBag, Clock, Bookmark } from "lucide-react";
 import { calculateArtifactSetPrice, isArtifactComingSoon, formatArtifactSequenceLabel } from "../lib/artifactService";
 import { buildSpecimenAngleSequence, SpecimenAngleSequenceItem } from "../lib/specimenAngles";
 import { soundManager } from "../lib/soundEffects";
@@ -14,6 +14,7 @@ import { getArtifactVariantAvailabilityState, getGrantedSpecimensForVariant } fr
 import { useAuth } from "../lib/AuthContext";
 import { getGridCardFrameStyle, getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { useWishlist, buildWishlistKey } from "../lib/wishlistService";
 
 interface ArtifactCardProps {
   key?: React.Key;
@@ -49,6 +50,7 @@ export default function ArtifactCard({
 
   const { isOwner } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const trackingMap = useSpecimenTrackingMap();
   const artifactNum = String(index + 1).padStart(2, "0");
   const isComingSoon = isArtifactComingSoon(artifact);
@@ -342,16 +344,16 @@ export default function ArtifactCard({
                 )}
 
                 <div className="absolute top-2 left-2 z-10 flex items-center gap-1 flex-wrap">
-                  <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_#000000]">
+                  <span className="text-[8px] font-mono tracking-widest font-black bg-brand-surface/95 text-brand-text px-1.5 py-0.5 uppercase border border-brand-text shadow-[1px_1px_0px_var(--color-ink)]">
                     {artifact.artifactId || `ART-${artifactNum}`}
                   </span>
                   {activeVariant && (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent-ink text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-accent-ink text-white px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)]">
                       {activeVariant.code || activeVariant.name}
                     </span>
                   )}
                   {activeSpecimen && (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)]">
                       {activeSpecimen.medium}
                     </span>
                   )}
@@ -359,7 +361,7 @@ export default function ArtifactCard({
 
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
                   {currentAngleItem ? (
-                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
+                    <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)] flex items-center gap-1">
                       <Camera size={9} className="text-brand-accent-ink" />
                       <span>
                         {currentAngleItem.medium} (0{currentAngleItem.angleIndex + 1}/0
@@ -368,7 +370,7 @@ export default function ArtifactCard({
                     </span>
                   ) : (
                     <span
-                      className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_#000000] ${
+                      className={`text-[7.5px] font-mono font-black uppercase px-1.5 py-0.5 border shadow-[1px_1px_0px_var(--color-ink)] ${
                         activeSpecimen || activeVariant
                           ? "bg-brand-accent-ink text-white border-brand-text"
                           : variants.length > 0
@@ -389,7 +391,7 @@ export default function ArtifactCard({
 
                 {isAutoCycling && angleSequence.length > 1 && (
                   <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-center gap-1">
-                    <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
+                    <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_var(--color-ink)]">
                       {angleSequence.map((item, aIdx) => {
                         const isActiveDot = aIdx === (hoverCycleIndex % angleSequence.length);
                         return (
@@ -407,7 +409,7 @@ export default function ArtifactCard({
 
                 {!isAutoCycling && activeInscription && (
                   <div className="absolute bottom-2 left-2 z-10">
-                    <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_#000000] flex items-center">
+                    <div className="bg-brand-bg/95 border-2 border-brand-text px-2 py-0.5 shadow-[1.5px_1.5px_0px_var(--color-ink)] flex items-center">
                       <span className="font-serif text-base sm:text-lg font-black text-brand-accent leading-none" dir="rtl">
                         {activeInscription.startsWith("#") ? activeInscription : `# ${activeInscription}`}
                       </span>
@@ -422,7 +424,7 @@ export default function ArtifactCard({
                       e.stopPropagation();
                       setSelectedSpecimenId(null);
                     }}
-                    className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
+                    className="absolute bottom-2 right-2 z-10 text-[7.5px] font-mono font-black uppercase bg-brand-text text-brand-bg px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)] hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
                   >
                     VIEW {activeVariant ? "VARIANT" : "ARTWORK"}
                   </button>
@@ -538,11 +540,11 @@ export default function ArtifactCard({
                       className={`block object-cover border-[1.5px] transition-all ${
                         isPinned
                           ? "border-brand-accent shadow-[3px_3px_0px_#ff4500]"
-                          : "border-brand-text shadow-[2px_2px_0px_#000000]"
+                          : "border-brand-text shadow-[2px_2px_0px_var(--color-ink)]"
                       }`}
                     />
                     <span
-                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1px_1px_0px_#000000] truncate max-w-[68px] ${
+                      className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1px_1px_0px_var(--color-ink)] truncate max-w-[68px] ${
                         isPinned
                           ? "bg-brand-accent-ink text-white"
                           : "bg-brand-text text-brand-bg"
@@ -570,55 +572,98 @@ export default function ArtifactCard({
         )}
 
         {/* Action Buttons */}
-        <div className="border-t border-brand-text/20 pt-3 flex items-stretch gap-2">
-          <button
-            type="button"
-            data-action="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundManager.playClick();
-              onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
-            }}
-            className="flex-1 flex items-center justify-between gap-1.5 py-2 px-3 bg-brand-surface-elevated group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-sans text-[11px] font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap overflow-hidden"
-          >
-            <span className="truncate sm:hidden">
-              {activeSpecimen ? activeSpecimen.medium : "Explore"}
-            </span>
-            <span className="truncate hidden sm:inline">
-              {activeSpecimen
-                ? `Explore ${activeSpecimen.medium}`
-                : activeVariant
-                  ? `Explore ${activeVariant.name}`
-                  : "Explore Artifact"}
-            </span>
-            <ArrowUpRight size={13} aria-hidden="true" className="shrink-0 group-hover:text-brand-accent transition-colors" />
-          </button>
+        {(() => {
+          const wishlistLookup = {
+            artifactId: artifact.artifactId || artifact.id,
+            specimenId: selectedSpecimenId || activeSpecimen?.id || undefined,
+            variantId: activeVariant?.id,
+          };
+          const saved = isWishlisted(buildWishlistKey(wishlistLookup));
+          return (
+            <div className="border-t border-brand-text/20 pt-3 flex items-stretch gap-2">
+              <button
+                type="button"
+                data-action="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playClick();
+                  onClick(selectedSpecimenId || activeSpecimen?.id || undefined, activeVariant?.id);
+                }}
+                className="flex-1 flex items-center justify-between gap-1.5 py-2 px-3 bg-brand-surface-elevated group-hover:bg-brand-text text-brand-text group-hover:text-brand-bg border border-brand-text transition-colors font-sans text-[11px] font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap overflow-hidden"
+              >
+                <span className="truncate sm:hidden">
+                  {activeSpecimen ? activeSpecimen.medium : "Explore"}
+                </span>
+                <span className="truncate hidden sm:inline">
+                  {activeSpecimen
+                    ? `Explore ${activeSpecimen.medium}`
+                    : activeVariant
+                      ? `Explore ${activeVariant.name}`
+                      : "Explore Artifact"}
+                </span>
+                <ArrowUpRight size={13} aria-hidden="true" className="shrink-0 group-hover:text-brand-accent transition-colors" />
+              </button>
 
-          <button
-            type="button"
-            data-action="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundManager.playClick(0.14);
-              const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
-              const varId = activeVariant?.id;
-              if (onAcquireClick) {
-                onAcquireClick(specId, varId);
-              } else {
-                const identifier = artifact.artifactId || artifact.id;
-                const params = new URLSearchParams();
-                if (specId) params.set("specimen", specId);
-                if (varId) params.set("variant", varId);
-                const q = params.toString();
-                navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
-              }
-            }}
-            className="shrink-0 flex items-center justify-center gap-1.5 py-2 px-3 bg-brand-accent-ink hover:bg-brand-text text-white border border-brand-text transition-colors font-sans text-[11px] font-bold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
-          >
-            <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
-            <span>Acquire</span>
-          </button>
-        </div>
+              <button
+                type="button"
+                data-action="true"
+                aria-pressed={saved}
+                aria-label={saved ? `Remove ${artifact.name} from saved` : `Save ${artifact.name}`}
+                title={saved ? "Saved" : "Save Artifact"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playToggle(0.08);
+                  const fallbackSpec = activeSpecimen || effectiveSpecimens[0];
+                  toggleWishlist({
+                    artifactId: artifact.artifactId || artifact.id,
+                    id: artifact.id,
+                    name: artifact.name,
+                    inscription: activeInscription,
+                    image: displayImage,
+                    price: fallbackSpec?.price || setCalculation.setPrice || undefined,
+                    collectionName: artifact.collectionName,
+                    specimenId: wishlistLookup.specimenId,
+                    specimenMedium: fallbackSpec?.medium,
+                    variantId: activeVariant?.id,
+                    variantName: activeVariant?.name,
+                  });
+                }}
+                className={`shrink-0 w-9 flex items-center justify-center border border-brand-text transition-colors cursor-pointer ${
+                  saved
+                    ? "bg-brand-text text-brand-accent-ink"
+                    : "bg-brand-surface-elevated text-brand-text hover:border-brand-accent-ink hover:text-brand-accent-ink"
+                }`}
+              >
+                <Bookmark size={14} aria-hidden="true" className={saved ? "fill-current" : ""} />
+              </button>
+
+              <button
+                type="button"
+                data-action="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playClick(0.14);
+                  const specId = selectedSpecimenId || activeSpecimen?.id || undefined;
+                  const varId = activeVariant?.id;
+                  if (onAcquireClick) {
+                    onAcquireClick(specId, varId);
+                  } else {
+                    const identifier = artifact.artifactId || artifact.id;
+                    const params = new URLSearchParams();
+                    if (specId) params.set("specimen", specId);
+                    if (varId) params.set("variant", varId);
+                    const q = params.toString();
+                    navigate(q ? `/artifact/${identifier}?${q}` : `/artifact/${identifier}`);
+                  }
+                }}
+                className="shrink-0 flex items-center justify-center gap-1.5 py-2 px-3 bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg border border-brand-text transition-colors font-sans text-[11px] font-bold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
+              >
+                <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
+                <span>Acquire</span>
+              </button>
+            </div>
+          );
+        })()}
       </div>
     </motion.div>
   );

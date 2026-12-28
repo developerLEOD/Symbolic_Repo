@@ -44,6 +44,21 @@ export default function Cart({
   } | null>(null);
   const [sizeGuideState, setSizeGuideState] = useState<{ item: CartItem; medium: string } | null>(null);
   const cartContainerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
+      const timer = window.setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    } else if (previousFocusRef.current && document.body.contains(previousFocusRef.current)) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    }
+  }, [isOpen]);
 
   // Synced single-source-of-truth financial valuation
   const valuation = calculateFinancialValuation({
@@ -220,7 +235,7 @@ export default function Cart({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 280 }}
-            className="fixed inset-y-0 right-0 h-screen max-h-[100dvh] w-full max-w-xl bg-brand-bg/95 backdrop-blur-md z-[80] shadow-[0_0_50px_rgba(0,0,0,0.4)] flex flex-col border-l-2 border-brand-text text-brand-text font-mono selection:bg-brand-text selection:text-white overflow-hidden"
+            className="fixed inset-y-0 right-0 h-screen max-h-[100dvh] w-full max-w-xl bg-brand-bg/95 backdrop-blur-md z-[80] shadow-[0_0_50px_rgba(0,0,0,0.4)] flex flex-col border-l-2 border-brand-text text-brand-text font-mono selection:bg-brand-text selection:text-brand-bg overflow-hidden"
           >
             
             {/* 1. HEADER: YOUR POSSESSIONS DOSSIER */}
@@ -228,7 +243,7 @@ export default function Cart({
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[8.5px] font-black uppercase tracking-widest bg-brand-accent-ink text-white px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
+                    <span className="font-mono text-[8.5px] font-black uppercase tracking-widest bg-brand-accent-ink text-white px-2 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)]">
                       CUSTODY TRANSFER
                     </span>
                     <span className="text-[9.5px] font-mono font-bold text-brand-text/75 uppercase">
@@ -252,12 +267,13 @@ export default function Cart({
 
                 {/* Dismiss Button */}
                 <button 
+                  ref={closeButtonRef}
                   type="button"
                   onClick={() => {
                     soundManager.playToggle(0.05);
                     onClose();
                   }} 
-                  className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+                  className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-bg hover:bg-brand-text hover:text-brand-bg transition-colors shadow-[2px_2px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
                   title="Close Cart Drawer"
                   aria-label="Close shopping cart"
                 >
@@ -267,7 +283,7 @@ export default function Cart({
             </header>
 
             {/* 2. SELECTED SPECIMENS LIST (FLEX-1 MIN-H-0 OVERFLOW-Y-AUTO) */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+            <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
               {items.length === 0 ? (
                 /* Empty Possessions State */
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-5 border-2 border-dashed border-brand-text/30 p-6 sm:p-10 bg-brand-surface/30 my-auto">
@@ -290,7 +306,7 @@ export default function Cart({
                         catalog.scrollIntoView({ behavior: "smooth" });
                       }
                     }}
-                    className="px-5 py-3 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
+                    className="px-5 py-3 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-2"
                   >
                     <span>EXAMINE THE COLLECTION</span>
                     <ArrowRight size={14} />
@@ -298,7 +314,8 @@ export default function Cart({
                 </div>
               ) : (
                 /* Iterative Selected Artifact Dossiers */
-                items.map((item, idx) => {
+                <AnimatePresence mode="popLayout">
+                  {items.map((item, idx) => {
                   const artifactCode = getArtifactCode(item, idx);
                   const symbolInscription = getArtifactSymbol(item);
                   const isApparel = item.categoryLabel?.toUpperCase().includes("WEAR") || 
@@ -320,9 +337,14 @@ export default function Cart({
                   const isConfirmingRemove = itemToRemove === item.id;
 
                   return (
-                    <article 
+                    <motion.article 
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, x: 24 }}
+                      transition={{ duration: 0.2 }}
                       key={item.id} 
-                      className="border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_#000000] p-3.5 sm:p-4 space-y-3 relative group"
+                      className="border-2 border-brand-text bg-brand-surface shadow-[3px_3px_0px_var(--color-ink)] p-3.5 sm:p-4 space-y-3 relative group"
                     >
                       {/* Corner Registration Crosshairs */}
                       <span className="absolute -top-1.5 -left-1.5 font-mono text-[9px] font-black text-brand-text select-none pointer-events-none">+</span>
@@ -357,7 +379,7 @@ export default function Cart({
                             className={`px-1.5 py-0.5 text-[8.5px] font-black uppercase border transition-colors cursor-pointer ${
                               isConfirmingRemove
                                 ? "bg-[#ff4500] text-white border-[#ff4500]"
-                                : "bg-white text-black/75 hover:text-[#ff4500] hover:border-[#ff4500] border-black/40"
+                                : "bg-brand-bg text-brand-text/75 hover:text-brand-accent-ink hover:border-brand-accent border-brand-text/40"
                             }`}
                             title="Remove item from cart"
                           >
@@ -373,7 +395,7 @@ export default function Cart({
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: "auto" }}
                             exit={{ opacity: 0, height: 0 }}
-                            className="bg-white border-2 border-[#ff4500] p-2.5 space-y-1.5 text-black font-mono"
+                            className="bg-brand-bg border-2 border-[#ff4500] p-2.5 space-y-1.5 text-brand-text font-mono"
                           >
                             <div className="flex items-center justify-between text-[10.5px] font-black uppercase">
                               <span>CONFIRM RELEASE OF SPECIMEN?</span>
@@ -390,14 +412,14 @@ export default function Cart({
                                   onRemove(item.id);
                                   setItemToRemove(null);
                                 }}
-                                className="flex-1 py-1 bg-[#ff4500] hover:bg-black text-white font-black text-[9.5px] uppercase border border-black shadow-[1px_1px_0px_#000000] cursor-pointer"
+                                className="flex-1 py-1 bg-[#ff4500] hover:bg-brand-text hover:text-brand-bg text-white font-black text-[9.5px] uppercase border border-brand-text shadow-[1px_1px_0px_var(--color-ink)] transition-colors cursor-pointer"
                               >
                                 [ CONFIRM RELEASE ]
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setItemToRemove(null)}
-                                className="px-2.5 py-1 bg-white text-black font-bold text-[9.5px] uppercase border border-black cursor-pointer"
+                                className="px-2.5 py-1 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg font-bold text-[9.5px] uppercase border border-brand-text transition-colors cursor-pointer"
                               >
                                 CANCEL
                               </button>
@@ -486,10 +508,11 @@ export default function Cart({
                                       <button
                                         key={size}
                                         type="button"
+                                        aria-pressed={isSelected}
                                         onClick={() => handleSelectOption(item, "Size", size)}
                                         className={`px-1.5 py-0.5 text-[9px] font-mono font-black uppercase border transition-all cursor-pointer ${
                                           isSelected
-                                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#000000]"
+                                            ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_var(--color-ink)]"
                                             : "bg-brand-bg text-brand-text/80 border-brand-text/40 hover:border-brand-text hover:bg-brand-surface"
                                         }`}
                                       >
@@ -528,10 +551,11 @@ export default function Cart({
                                         <button
                                           key={fab}
                                           type="button"
+                                          aria-pressed={isSelected}
                                           onClick={() => handleSelectOption(item, "Fabric", fab)}
                                           className={`px-1.5 py-0.5 text-[9px] font-mono font-black uppercase border transition-all cursor-pointer ${
                                             isSelected
-                                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_#000000]"
+                                              ? "bg-brand-text text-brand-bg border-brand-text shadow-[1px_1px_0px_var(--color-ink)]"
                                               : "bg-brand-bg text-brand-text/80 border-brand-text/40 hover:border-brand-text hover:bg-brand-surface"
                                           }`}
                                         >
@@ -548,7 +572,7 @@ export default function Cart({
                           {/* Quantity Controls & Line Settlement */}
                           <div className="flex items-center justify-between gap-2 pt-2 border-t border-brand-text/20">
                             {/* Tactile Quantity Stepper with Spring Buttons */}
-                            <div className="flex items-center border-2 border-brand-text bg-brand-bg shadow-[1px_1px_0px_#000000]">
+                            <div className="flex items-center border-2 border-brand-text bg-brand-bg shadow-[1px_1px_0px_var(--color-ink)]">
                               <motion.button 
                                 type="button"
                                 whileTap={{ scale: 0.8 }}
@@ -561,7 +585,7 @@ export default function Cart({
                                   }
                                 }}
                                 aria-label={`Decrease quantity of ${item.name}`}
-                                className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-white transition-colors cursor-pointer select-none"
+                                className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer select-none"
                                 title="Decrease Quantity"
                               >
                                 <Minus size={10} />
@@ -585,7 +609,7 @@ export default function Cart({
                                   onUpdateQuantity(item.id, 1);
                                 }}
                                 aria-label={`Increase quantity of ${item.name}`}
-                                className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-white transition-colors cursor-pointer select-none"
+                                className="p-1 sm:p-1.5 hover:bg-brand-text hover:text-brand-bg transition-colors cursor-pointer select-none"
                                 title="Increase Quantity"
                               >
                                 <Plus size={10} />
@@ -606,9 +630,10 @@ export default function Cart({
                         </div>
 
                       </div>
-                    </article>
+                    </motion.article>
                   );
-                })
+                })}
+                </AnimatePresence>
               )}
             </div>
 
@@ -663,7 +688,7 @@ export default function Cart({
                   </div>
 
                   {valuation.totalSavings > 0 && (
-                    <div className="flex justify-between items-center text-[9px] text-black bg-white px-2 py-0.5 border border-[#ff4500]">
+                    <div className="flex justify-between items-center text-[9px] text-brand-text bg-brand-surface px-2 py-0.5 border border-[#ff4500]">
                       <span>TOTAL PRIVILEGE SAVINGS</span>
                       <span className="font-black">Rs. {valuation.totalSavings.toLocaleString()} PKR</span>
                     </div>
@@ -700,7 +725,7 @@ export default function Cart({
                       soundManager.playClick(0.18);
                       onCheckout();
                     }}
-                    className="w-full py-3 px-4 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs sm:text-sm font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:shadow-[1px_1px_0px_#000000] transition-colors cursor-pointer flex items-center justify-center gap-2 select-none group"
+                    className="w-full py-3 px-4 bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white font-mono text-xs sm:text-sm font-black uppercase tracking-widest border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] active:shadow-[1px_1px_0px_var(--color-ink)] transition-colors cursor-pointer flex items-center justify-center gap-2 select-none group"
                   >
                     <span>PROCEED TO CHECKOUT</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1.5 transition-transform" />

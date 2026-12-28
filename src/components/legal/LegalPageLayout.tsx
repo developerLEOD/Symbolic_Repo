@@ -23,7 +23,7 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
   return (
     <article
       aria-labelledby="legal-page-title"
-      className="min-h-screen w-full bg-brand-bg text-brand-text pt-10 sm:pt-14 pb-16 px-4 sm:px-6 lg:px-10 xl:px-12"
+      className="min-h-screen w-full sym-frosted-screen text-brand-text pt-10 sm:pt-14 pb-16 px-4 sm:px-6 lg:px-10 xl:px-12"
     >
       <div className="w-full">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-brand-text/25 pb-4">

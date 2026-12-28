@@ -40,7 +40,7 @@ export default function ComingSoonArtifactCover({
   if (variant === "compact") {
     return (
       <div
-        className={`relative overflow-hidden w-full h-full bg-white flex flex-col items-center justify-center p-1 text-center select-none ${className}`}
+        className={`relative overflow-hidden w-full h-full bg-brand-bg flex flex-col items-center justify-center p-1 text-center select-none ${className}`}
         data-coming-soon-cover="true"
       >
         {!shouldReduceMotion && (
@@ -59,7 +59,7 @@ export default function ComingSoonArtifactCover({
             />
           </>
         )}
-        <span className="relative z-10 font-mono text-[6px] font-bold text-black leading-none tracking-tight truncate max-w-full">
+        <span className="relative z-10 font-mono text-[6px] font-bold text-brand-text leading-none tracking-tight truncate max-w-full">
           {artifactCode}
         </span>
         <motion.span
@@ -95,7 +95,7 @@ export default function ComingSoonArtifactCover({
 
   return (
     <div
-      className={`relative overflow-hidden w-full h-full bg-white flex flex-col items-center justify-center p-5 sm:p-8 text-center select-none ${className}`}
+      className={`relative overflow-hidden w-full h-full bg-brand-bg flex flex-col items-center justify-center p-5 sm:p-8 text-center select-none ${className}`}
       data-coming-soon-cover="true"
     >
       {/* Constant Expanding & Closing Orange Dots Constellation */}
@@ -149,7 +149,7 @@ export default function ComingSoonArtifactCover({
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className={`font-mono ${labelSizeClass} font-bold text-black tracking-[0.14em] mb-2 sm:mb-2.5 inline-block`}
+          className={`font-mono ${labelSizeClass} font-bold text-brand-text tracking-[0.14em] mb-2 sm:mb-2.5 inline-block`}
         >
           {artifactCode}
         </motion.span>

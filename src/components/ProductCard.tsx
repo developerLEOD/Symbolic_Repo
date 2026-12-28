@@ -299,7 +299,7 @@ export default function ProductCard({
         {images.length > 1 && !isHovered && (
           <>
             <div className="absolute bottom-2 right-2 z-10">
-              <span className="text-[8px] font-mono font-black uppercase tracking-wider bg-brand-bg/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000]">
+              <span className="text-[8px] font-mono font-black uppercase tracking-wider bg-brand-bg/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)]">
                 0{activeImageIndex + 1}/0{images.length}
               </span>
             </div>
@@ -309,7 +309,7 @@ export default function ProductCard({
                 type="button"
                 onClick={handlePrevImage}
                 aria-label="Previous angle"
-                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000] cursor-pointer transition-colors"
+                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] cursor-pointer transition-colors"
               >
                 <ChevronLeft size={14} />
               </button>
@@ -317,7 +317,7 @@ export default function ProductCard({
                 type="button"
                 onClick={handleNextImage}
                 aria-label="Next angle"
-                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000] cursor-pointer transition-colors"
+                className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] cursor-pointer transition-colors"
               >
                 <ChevronRight size={14} />
               </button>

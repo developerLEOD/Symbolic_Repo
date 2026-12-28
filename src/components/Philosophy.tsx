@@ -39,7 +39,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
   return (
     <section
       aria-labelledby="philosophy-heading"
-      className="w-full max-w-none py-14 sm:py-20 bg-white border-b-2 border-black overflow-hidden"
+      className="w-full max-w-none py-14 sm:py-20 sym-frosted-screen border-b-2 border-brand-text overflow-hidden"
     >
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8 sm:space-y-10">
         <div className="relative flex flex-col md:flex-row md:items-end justify-between pb-5 gap-5">
@@ -47,16 +47,16 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
             id="philosophy-heading"
             initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
+            viewport={{ once: true, amount: "some" }}
             transition={{ duration: isOptimizedMode ? 0 : 0.5, ease: EASE_EDITORIAL }}
-            className="text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em] text-black leading-[1.0]"
+            className="text-3xl sm:text-5xl font-extrabold uppercase tracking-[-0.03em] text-brand-text leading-[1.0]"
           >
             Why We Wear What We Wear
           </motion.h2>
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
+            viewport={{ once: true, amount: "some" }}
             transition={{ duration: isOptimizedMode ? 0 : 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
             className="flex flex-wrap items-center gap-3 shrink-0"
           >
@@ -70,7 +70,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                   soundManager.playClick(0.1);
                   onReadAbout();
                 }}
-                className="px-5 py-2.5 bg-white hover:bg-black text-black hover:text-white border border-black shadow-[2px_2px_0px_#000000] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
+                className="px-5 py-2.5 bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border border-brand-text shadow-[2px_2px_0px_var(--color-ink)] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
               >
                 About the Mark
               </motion.button>
@@ -85,7 +85,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                   soundManager.playClick(0.1);
                   onReadManifesto();
                 }}
-                className="px-5 py-2.5 bg-black hover:bg-[#ff4500] text-white border border-black shadow-[2px_2px_0px_#ff4500] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
+                className="px-5 py-2.5 bg-brand-text hover:bg-brand-accent-ink text-brand-bg hover:text-white border border-brand-text shadow-[2px_2px_0px_var(--color-accent-ink)] text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
               >
                 Read Manifesto
               </motion.button>
@@ -97,49 +97,49 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
             aria-hidden="true"
             initial={isOptimizedMode ? false : { scaleX: 0 }}
             whileInView={{ scaleX: 1 }}
-            viewport={{ once: true, amount: 0.3 }}
+            viewport={{ once: true, amount: "some" }}
             transition={{ duration: isOptimizedMode ? 0 : 0.65, ease: EASE_EDITORIAL }}
             style={{ transformOrigin: "left" }}
-            className="absolute bottom-0 inset-x-0 h-[2px] bg-black"
+            className="absolute bottom-0 inset-x-0 h-[2px] bg-brand-text"
           />
         </div>
 
         <motion.div
           initial={isOptimizedMode ? false : { opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
+          viewport={{ once: true, amount: "some" }}
           transition={{ duration: isOptimizedMode ? 0 : 0.45, ease: EASE_EDITORIAL }}
-          className="grid grid-cols-1 md:grid-cols-3 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black bg-white shadow-[4px_4px_0px_#000000]"
+          className="grid grid-cols-1 md:grid-cols-3 border-2 border-brand-text divide-y-2 md:divide-y-0 md:divide-x-2 divide-brand-text bg-brand-surface shadow-[4px_4px_0px_var(--color-ink)]"
         >
           {tenets.map((item, idx) => (
             <motion.article
               key={item.id}
               initial={isOptimizedMode ? false : { opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{
                 duration: isOptimizedMode ? 0 : 0.45,
                 delay: isOptimizedMode ? 0 : idx * 0.08,
                 ease: EASE_EDITORIAL,
               }}
-              className="group p-5 sm:p-7 md:p-5 lg:p-7 xl:p-8 flex flex-col justify-between gap-5 sm:gap-6 transition-colors hover:bg-black/[0.015]"
+              className="group p-5 sm:p-7 md:p-5 lg:p-7 xl:p-8 flex flex-col justify-between gap-5 sm:gap-6 transition-colors hover:bg-brand-text/[0.03]"
             >
               <div className="space-y-4 sm:space-y-5">
                 <div className="flex items-center gap-3 sm:gap-4 md:gap-3 lg:gap-4">
-                  <span className="shrink-0 select-none font-display text-[68px] sm:text-[78px] md:text-[58px] lg:text-[72px] xl:text-[84px] font-black leading-[0.76] tracking-[-0.05em] text-[#ff4500] tabular-nums transition-transform duration-200 group-hover:translate-x-0.5">
+                  <span className="shrink-0 select-none font-display text-[68px] sm:text-[78px] md:text-[58px] lg:text-[72px] xl:text-[84px] font-black leading-[0.76] tracking-[-0.05em] text-brand-accent-ink tabular-nums transition-transform duration-200 group-hover:translate-x-0.5">
                     {item.id}
                   </span>
-                  <h3 className="flex-1 min-w-0 text-2xl sm:text-[28px] md:text-lg lg:text-2xl xl:text-[28px] font-extrabold uppercase tracking-[-0.025em] text-black leading-[1.06]">
+                  <h3 className="flex-1 min-w-0 text-2xl sm:text-[28px] md:text-lg lg:text-2xl xl:text-[28px] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.06]">
                     {item.title}
                   </h3>
                 </div>
 
-                <p className="w-full text-[15px] sm:text-base md:text-sm lg:text-[15px] xl:text-base text-black/75 leading-relaxed">
+                <p className="w-full text-[15px] sm:text-base md:text-sm lg:text-[15px] xl:text-base text-brand-text/75 leading-relaxed">
                   {item.description}
                 </p>
               </div>
 
-              <p className="w-full pt-4 border-t border-black/15 text-[11px] font-bold uppercase tracking-[0.1em] text-black group-hover:text-[#ff4500] transition-colors">
+              <p className="w-full pt-4 border-t border-brand-text/15 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-text group-hover:text-brand-accent-ink transition-colors">
                 {item.mandate}
               </p>
             </motion.article>

@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, ShoppingBag } from "lucide-react";
+import { Menu, X, ShoppingBag, Bookmark, Sun, Moon } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { useThemeMode } from "../lib/themeMode";
+import { useWishlist } from "../lib/wishlistService";
 
 const STUDIO_ORDERS_UPDATED_EVENT = "sym_studio_orders_updated";
 
@@ -13,6 +15,7 @@ const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 interface HeaderProps {
   onCartClick: () => void;
+  onWishlistClick?: () => void;
   cartCount: number;
   onCategoryClick?: (id: string | null) => void;
   onOwnerClick?: () => void;
@@ -30,16 +33,26 @@ const NAV_LINKS = [
 
 export default function Header({
   onCartClick,
+  onWishlistClick,
   cartCount,
   onOwnerClick,
   onAuthClick,
 }: HeaderProps) {
   const { user, userProfile, isOwner } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const { isDark, toggleTheme } = useThemeMode();
+  const { count: wishlistCount } = useWishlist();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
+  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const [hiddenByFooter, setHiddenByFooter] = useState(false);
+  const [isHeaderFocused, setIsHeaderFocused] = useState(false);
+  const lastScrollYRef = useRef(0);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const firstMenuLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const wasMenuOpenRef = useRef(false);
+
   const location = useLocation();
   const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const isStudioRoute =
@@ -54,10 +67,23 @@ export default function Header({
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
         rafId = null;
-        const next = window.scrollY > 24;
-        setScrolled((prev) => (prev === next ? prev : next));
+        const y = window.scrollY || 0;
+        const delta = y - lastScrollYRef.current;
+        lastScrollYRef.current = y;
+
+        const nextScrolled = y > 24;
+        setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
+        if (y <= 140) {
+          setHiddenOnScroll(false);
+        } else if (delta > 12 && y > 220) {
+          setHiddenOnScroll(true);
+        } else if (delta < -6) {
+          setHiddenOnScroll(false);
+        }
       });
     };
+    lastScrollYRef.current = typeof window !== "undefined" ? window.scrollY || 0 : 0;
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -68,15 +94,30 @@ export default function Header({
 
   useEffect(() => {
     setIsMenuOpen(false);
+    setHiddenOnScroll(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!isMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsMenuOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    if (isMenuOpen) {
+      wasMenuOpenRef.current = true;
+      const timer = window.setTimeout(() => {
+        firstMenuLinkRef.current?.focus();
+      }, 40);
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          soundManager.playClick(0.06);
+          setIsMenuOpen(false);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    } else if (wasMenuOpenRef.current) {
+      wasMenuOpenRef.current = false;
+      menuButtonRef.current?.focus();
+    }
   }, [isMenuOpen]);
 
   useEffect(() => {
@@ -126,24 +167,30 @@ export default function Header({
     };
   }, [isOwner, user?.uid]);
 
-  const isHidden = hiddenByFooter && !isMenuOpen;
+  const isHidden = (hiddenByFooter || hiddenOnScroll) && !isMenuOpen && !isHeaderFocused;
 
   return (
     <motion.header
       initial={isOptimizedMode ? false : { y: -10, opacity: 0 }}
       animate={{ y: isHidden ? "-100%" : 0, opacity: isHidden ? 0 : 1 }}
-      transition={{ duration: isOptimizedMode ? 0.12 : 0.3, ease: EASE_EDITORIAL }}
+      transition={{ duration: isOptimizedMode ? 0.12 : 0.26, ease: EASE_EDITORIAL }}
+      onFocus={() => setIsHeaderFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsHeaderFocused(false);
+        }
+      }}
       className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-colors duration-200 select-none ${
         isHidden ? "pointer-events-none" : ""
       } ${
         isMenuOpen
-          ? "bg-white"
+          ? "bg-brand-bg border-b border-brand-text/20"
           : scrolled
-            ? "bg-white/95 border-b border-black/10"
+            ? "bg-brand-bg/92 backdrop-blur-md border-b border-brand-text/15"
             : "bg-transparent"
       }`}
     >
-      <div className="w-full h-full px-2.5 sm:px-4 lg:px-5 xl:px-6 grid grid-cols-[1fr_auto_1fr] md:flex md:items-center md:justify-between items-center gap-3">
+      <div className="w-full h-full px-2.5 sm:px-4 lg:px-5 xl:px-6 grid grid-cols-[1fr_auto_1fr] md:flex md:items-center md:justify-between items-center gap-2 sm:gap-3">
         {/* Brand Lockup with Logo (Center on mobile, Left on PC) */}
         <Link
           to="/"
@@ -160,20 +207,21 @@ export default function Header({
             className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
           />
           <span className="inline-flex flex-col leading-none">
-            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-lg sm:text-xl md:text-[22px] leading-[0.8] group-hover:text-[#ff4500] transition-colors duration-200">
+            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-brand-text text-lg sm:text-xl md:text-[22px] leading-[0.8] group-hover:text-brand-accent-ink transition-colors duration-200">
               SYMBOLIC
             </span>
-            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[8.5px] sm:text-[9.5px] leading-[0.9] mt-0">
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-brand-accent-ink text-[8.5px] sm:text-[9.5px] leading-[0.9] mt-[2px]">
               Muslims
             </span>
           </span>
         </Link>
 
-        {/* Controls: Split Left/Right on mobile, grouped Right (Menu + Cart) on PC */}
+        {/* Controls: Split Left/Right on mobile, grouped Right on PC */}
         <div className="contents md:flex md:items-center md:gap-2 md:order-2">
           {/* Three-Line Menu Button */}
           <div className="order-1 md:order-1 flex items-center justify-start">
             <motion.button
+              ref={menuButtonRef}
               type="button"
               whileHover={isOptimizedMode ? undefined : { scale: 1.05 }}
               whileTap={isOptimizedMode ? undefined : { scale: 0.94 }}
@@ -185,20 +233,58 @@ export default function Header({
               aria-expanded={isMenuOpen}
               aria-controls="site-nav-menu"
               aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="relative h-8 w-8 sm:h-9 sm:w-9 -ml-1 md:ml-0 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+              className="relative h-8 w-8 sm:h-9 sm:w-9 -ml-1 md:ml-0 inline-flex items-center justify-center text-brand-text hover:text-brand-accent-ink transition-colors cursor-pointer shrink-0"
             >
               {isMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
               {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#ff4500]"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-accent-ink"
                 />
               )}
             </motion.button>
           </div>
 
-          {/* Cart Action */}
-          <div className="order-3 md:order-2 flex items-center justify-end">
+          {/* Right Utility Controls: Theme Toggle, Saved Wishlist, Cart */}
+          <div className="order-3 md:order-2 flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playToggle(0.08);
+                toggleTheme();
+              }}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={isDark}
+              className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center border border-brand-text/25 bg-brand-surface hover:border-brand-text hover:text-brand-accent-ink text-brand-text transition-colors cursor-pointer shrink-0"
+            >
+              {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+            </button>
+
+            {onWishlistClick && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playClick(0.1);
+                  onWishlistClick();
+                }}
+                aria-label={`Open saved artifacts, ${wishlistCount} ${wishlistCount === 1 ? "item" : "items"}`}
+                title="Saved Artifacts"
+                className="relative h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 border border-brand-text/25 bg-brand-surface hover:border-brand-text hover:text-brand-accent-ink text-brand-text transition-colors cursor-pointer shrink-0"
+              >
+                <Bookmark
+                  size={13}
+                  aria-hidden="true"
+                  className={wishlistCount > 0 ? "text-brand-accent-ink fill-brand-accent-ink" : ""}
+                />
+                {wishlistCount > 0 && (
+                  <span className="font-mono font-bold tabular-nums text-[10px] leading-none">
+                    {wishlistCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <motion.button
               type="button"
               whileHover={isOptimizedMode ? undefined : { y: -1 }}
@@ -208,7 +294,7 @@ export default function Header({
                 soundManager.playClick(0.14);
                 onCartClick();
               }}
-              className="h-8 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-[11px] font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+              className="h-8 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-[11px] font-semibold uppercase tracking-[0.08em] bg-brand-text text-brand-bg hover:bg-brand-accent-ink hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Open Shopping Cart"
               aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
             >
@@ -242,10 +328,10 @@ export default function Header({
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: isOptimizedMode ? 0.08 : 0.22, ease: EASE_EDITORIAL }}
-            className="w-full bg-white border-b-2 border-black shadow-[0_6px_0px_rgba(0,0,0,0.08)]"
+            transition={{ duration: isOptimizedMode ? 0 : 0.22, ease: EASE_EDITORIAL }}
+            className="w-full bg-brand-bg border-b-2 border-brand-text shadow-[0_6px_0px_var(--color-ink)]"
           >
-            <div className="max-w-md px-3 sm:px-4 lg:px-5 xl:px-6 py-4 flex flex-col divide-y divide-black/10">
+            <div className="max-w-md px-3 sm:px-4 lg:px-5 xl:px-6 py-4 flex flex-col divide-y divide-brand-text/15">
               {NAV_LINKS.map((item, idx) => {
                 const active = item.match(location.pathname);
                 return (
@@ -260,10 +346,11 @@ export default function Header({
                     }}
                   >
                     <Link
+                      ref={idx === 0 ? firstMenuLinkRef : undefined}
                       to={item.path}
                       onClick={() => setIsMenuOpen(false)}
-                      className={`block py-3.5 text-lg font-semibold tracking-tight uppercase transition-all duration-150 hover:translate-x-1 ${
-                        active ? "text-[#ff4500]" : "text-black hover:text-[#ff4500]"
+                      className={`py-3.5 text-lg font-semibold tracking-tight uppercase transition-all duration-150 hover:translate-x-1 sym-editorial-link ${
+                        active ? "text-brand-accent-ink" : "text-brand-text hover:text-brand-accent-ink"
                       }`}
                     >
                       {item.label}
@@ -272,6 +359,46 @@ export default function Header({
                 );
               })}
 
+              {onWishlistClick && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick(0.1);
+                    setIsMenuOpen(false);
+                    onWishlistClick();
+                  }}
+                  className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Bookmark size={14} aria-hidden="true" className={wishlistCount > 0 ? "text-brand-accent-ink fill-brand-accent-ink" : ""} />
+                    <span>Saved Artifacts</span>
+                  </span>
+                  {wishlistCount > 0 && (
+                    <span className="font-mono text-xs font-bold tabular-nums text-brand-accent-ink">
+                      {wishlistCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playToggle(0.08);
+                  toggleTheme();
+                }}
+                aria-pressed={isDark}
+                className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+                  <span>Appearance</span>
+                </span>
+                <span className="font-mono text-xs font-bold text-brand-accent-ink">
+                  {isDark ? "Dark" : "Light"}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -279,7 +406,7 @@ export default function Header({
                   setIsMenuOpen(false);
                   onAuthClick();
                 }}
-                className="py-3.5 text-left text-sm font-medium uppercase tracking-[0.08em] text-black/80 hover:text-[#ff4500] transition-colors cursor-pointer"
+                className="py-3.5 text-left text-sm font-medium uppercase tracking-[0.08em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
               >
                 {user ? userProfile?.displayName || "Account" : "Sign In"}
               </button>
@@ -292,11 +419,11 @@ export default function Header({
                     setIsMenuOpen(false);
                     onOwnerClick();
                   }}
-                  className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-black/80 hover:text-[#ff4500] transition-colors cursor-pointer"
+                  className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
                 >
                   <span>Studio</span>
                   {pendingOrdersCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 bg-[#ff4500] text-white text-[11px] font-bold tabular-nums leading-none">
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 bg-brand-accent-ink text-white text-[11px] font-bold tabular-nums leading-none">
                       {pendingOrdersCount}
                     </span>
                   )}

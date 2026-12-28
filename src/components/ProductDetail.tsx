@@ -20,7 +20,10 @@ import {
   Bell,
   Clock,
   Share2,
-  MessageCircle
+  MessageCircle,
+  Bookmark,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Product, ProductVariant, CartItem } from "../types";
@@ -29,6 +32,9 @@ import { fetchProductVariantsCached, normalizeProductCategory, normalizeProductC
 import { soundManager } from "../lib/soundEffects";
 import { PRESET_SYMBOL_KNOWLEDGE } from "../lib/symbolKnowledge";
 import { buildWhatsAppProductInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
+import { useToast } from "../lib/toastService";
+import { useWishlist } from "../lib/wishlistService";
+import { copyTextWithFallback } from "../lib/clipboard";
 import SizeGuideModal from "./SizeGuideModal";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -93,6 +99,8 @@ export default function ProductDetail({
   onDeleteProduct
 }: ProductDetailProps) {
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [selectedOptions, setSelectedOptions] = useState<{ [key: string]: string }>({});
   const [quantity, setQuantity] = useState(1);
@@ -102,6 +110,8 @@ export default function ProductDetail({
   const [added, setAdded] = useState(false);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [showFullscreenImage, setShowFullscreenImage] = useState(false);
+  const [isPlateZoomed, setIsPlateZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
   const [showStickyAcquire, setShowStickyAcquire] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState("");
@@ -248,6 +258,28 @@ export default function ProductDetail({
 
   const optionNames = Array.from(new Set(variants.flatMap(v => [v.option1Name, v.option2Name, v.option3Name].filter(Boolean) as string[])));
 
+  const productWishlistLookup = {
+    artifactId: product.productId || product.sku || product.id,
+    variantId: selectedVariant?.id,
+  };
+  const isProductSaved = isWishlisted(productWishlistLookup);
+
+  const handleToggleProductWishlist = () => {
+    soundManager.playToggle(0.08);
+    toggleWishlist({
+      artifactId: product.productId || product.sku || product.id,
+      id: product.id,
+      name: product.name,
+      inscription: product.inscription,
+      image: images[activeImageIndex] || STUDIO_FALLBACK_IMAGE,
+      price: selectedVariant?.price || product.price,
+      collectionName,
+      variantId: selectedVariant?.id,
+      variantName: selectedVariant?.option1Value || undefined,
+      selectedSize: selectedOptions.Size || undefined,
+    });
+  };
+
   const handlePossess = () => {
     soundManager.playAcquire(0.28);
     onAddToCart({
@@ -386,26 +418,42 @@ export default function ProductDetail({
               </button>
             </nav>
 
+            {/* Save to Wishlist */}
+            <button
+              type="button"
+              onClick={handleToggleProductWishlist}
+              aria-pressed={isProductSaved}
+              aria-label={isProductSaved ? "Remove artifact from wishlist" : "Save artifact to wishlist"}
+              title={isProductSaved ? "Saved to Wishlist" : "Save to Wishlist"}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-brand-text transition-colors cursor-pointer shadow-[2px_2px_0px_var(--color-ink)] text-[10px] font-mono font-black uppercase tracking-wider ${
+                isProductSaved
+                  ? "bg-brand-accent-ink text-white"
+                  : "bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text"
+              }`}
+            >
+              <Bookmark size={13} fill={isProductSaved ? "currentColor" : "none"} />
+              <span className="hidden sm:inline">{isProductSaved ? "SAVED" : "SAVE"}</span>
+            </button>
+
             {/* Copy Dossier Direct URL */}
             <button 
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 soundManager.playClick();
                 const identifier = product.productId || product.sku || product.id;
                 const canonicalUrl = `${window.location.origin}/artifact/${identifier}`;
-                navigator.clipboard?.writeText(canonicalUrl).then(() => {
+                const ok = await copyTextWithFallback(canonicalUrl);
+                if (ok) {
                   setCopiedLink(true);
+                  showToast({
+                    title: "Link Copied",
+                    description: artifactTitle,
+                    tone: "neutral",
+                  });
                   setTimeout(() => setCopiedLink(false), 2400);
-                }).catch(() => {
-                  // Fallback
-                  try {
-                    navigator.clipboard?.writeText(window.location.href);
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 2400);
-                  } catch (e) {}
-                });
+                }
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#000000] text-[10px] font-mono font-black uppercase tracking-wider"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text transition-colors cursor-pointer shadow-[2px_2px_0px_var(--color-ink)] text-[10px] font-mono font-black uppercase tracking-wider"
               title="Copy Artifact URL"
               aria-label={copiedLink ? "Artifact URL copied" : "Copy artifact URL"}
             >
@@ -426,7 +474,7 @@ export default function ProductDetail({
             <button 
               type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-white transition-colors cursor-pointer shadow-[2px_2px_0px_#000000]"
+              className="p-1.5 sm:p-2 border-2 border-brand-text bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text transition-colors cursor-pointer shadow-[2px_2px_0px_var(--color-ink)]"
               title="Dismiss Dossier"
               aria-label="Close product dossier"
             >
@@ -458,7 +506,7 @@ export default function ProductDetail({
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(true)}
-                  className="px-3 py-1 bg-[#ff4500] text-white font-mono text-[9px] font-black uppercase tracking-widest hover:bg-black flex items-center gap-1.5 transition-colors border border-black cursor-pointer"
+                  className="px-3 py-1 bg-[#ff4500] text-white font-mono text-[9px] font-black uppercase tracking-widest hover:bg-brand-text hover:text-brand-bg flex items-center gap-1.5 transition-colors border border-brand-text cursor-pointer"
                 >
                   <Trash2 size={11} /> EXPUNGE
                 </button>
@@ -483,7 +531,7 @@ export default function ProductDetail({
                 ARTIFACT / {artifactNumber}
               </span>
               {isSoldOut && (
-                <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-[#ff4500] text-white px-3 py-1 border-2 border-black shadow-[2px_2px_0px_#000000]">
+                <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-widest bg-[#ff4500] text-white px-3 py-1 border-2 border-brand-text shadow-[2px_2px_0px_var(--color-ink)]">
                   SOLD OUT
                 </span>
               )}
@@ -494,7 +542,7 @@ export default function ProductDetail({
 
             <div className="flex items-center gap-3 font-mono text-[10px] sm:text-xs uppercase font-bold text-brand-text/75">
               <span>STATUS:</span>
-              <span className={`font-black px-2 py-0.5 border border-black ${isSoldOut ? "bg-[#ff4500] text-white" : "text-black bg-white"}`}>
+              <span className={`font-black px-2 py-0.5 border border-brand-text ${isSoldOut ? "bg-[#ff4500] text-white" : "text-brand-text bg-brand-surface"}`}>
                 {isSoldOut ? "SOLD OUT" : "AVAILABLE"}
               </span>
             </div>
@@ -583,7 +631,29 @@ export default function ProductDetail({
                   data-specimen-card="true"
                   data-specimen-preview="true"
                   data-preview-canvas="true"
-                  className="w-full max-w-[480px] aspect-[3/4] max-h-[620px] relative bg-brand-bg border-2 border-brand-text overflow-hidden group shadow-[4px_4px_0px_#000000]"
+                  data-zoom-canvas="true"
+                  onMouseMove={(e) => {
+                    if (!isPlateZoomed) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                    setZoomOrigin({ x, y });
+                  }}
+                  onMouseLeave={() => {
+                    if (isPlateZoomed) setIsPlateZoomed(false);
+                  }}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("button")) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                    setZoomOrigin({ x, y });
+                    soundManager.playToggle(0.05);
+                    setIsPlateZoomed((prev) => !prev);
+                  }}
+                  className={`w-full max-w-[480px] aspect-[3/4] max-h-[620px] relative bg-brand-bg border-2 border-brand-text overflow-hidden group shadow-[4px_4px_0px_var(--color-ink)] ${
+                    isPlateZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                  }`}
                 >
                   <motion.img 
                     key={activeImageIndex}
@@ -598,7 +668,7 @@ export default function ProductDetail({
                     }}
                     initial={{ scale: 0.94, y: 5 }}
                     animate={{ 
-                      scale: 1, 
+                      scale: isPlateZoomed ? 1.85 : 1, 
                       y: 0,
                       transition: {
                         type: "spring",
@@ -607,7 +677,10 @@ export default function ProductDetail({
                         mass: 0.4
                       }
                     }}
-                    className="absolute inset-0 w-full h-full object-cover"
+                    style={{
+                      transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                    }}
+                    className="absolute inset-0 w-full h-full object-cover select-none"
                   />
 
                   {/* Perspective Badge */}
@@ -620,16 +693,35 @@ export default function ProductDetail({
                     </span>
                   </div>
 
-                  {/* Lightbox / Zoom Trigger */}
-                  <button
-                    type="button"
-                    onClick={() => setShowFullscreenImage(true)}
-                    className="absolute top-3 right-3 z-10 p-2 bg-brand-surface/90 hover:bg-brand-text hover:text-brand-bg border border-brand-text shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer"
-                    title="Inspect Fullscreen Artifact"
-                    aria-label="Inspect fullscreen image"
-                  >
-                    <Maximize2 size={16} />
-                  </button>
+                  {/* Lightbox / Zoom Triggers */}
+                  <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playToggle(0.05);
+                        setIsPlateZoomed((prev) => !prev);
+                      }}
+                      className={`p-2 border border-brand-text shadow-[2px_2px_0px_var(--color-ink)] transition-colors cursor-pointer ${
+                        isPlateZoomed
+                          ? "bg-brand-accent-ink text-white"
+                          : "bg-brand-surface/90 hover:bg-brand-text hover:text-brand-bg text-brand-text"
+                      }`}
+                      title={isPlateZoomed ? "Reset Zoom" : "Zoom Plate"}
+                      aria-pressed={isPlateZoomed}
+                      aria-label={isPlateZoomed ? "Reset image zoom" : "Zoom plate image"}
+                    >
+                      {isPlateZoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowFullscreenImage(true)}
+                      className="p-2 bg-brand-surface/90 hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[2px_2px_0px_var(--color-ink)] transition-colors cursor-pointer"
+                      title="Inspect Fullscreen Artifact"
+                      aria-label="Inspect fullscreen image"
+                    >
+                      <Maximize2 size={16} />
+                    </button>
+                  </div>
 
                   {/* Navigation Arrows */}
                   {images.length > 1 && (
@@ -640,7 +732,7 @@ export default function ProductDetail({
                           soundManager.playToggle(0.06);
                           setActiveImageIndex(prev => (prev === 0 ? images.length - 1 : prev - 1));
                         }}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer transition-colors"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] cursor-pointer transition-colors"
                         title="Previous Perspective"
                         aria-label="Previous perspective image"
                       >
@@ -652,7 +744,7 @@ export default function ProductDetail({
                           soundManager.playToggle(0.06);
                           setActiveImageIndex(prev => (prev === images.length - 1 ? 0 : prev + 1));
                         }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface hover:bg-brand-text hover:text-white border-2 border-brand-text shadow-[3px_3px_0px_#000000] cursor-pointer transition-colors"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] cursor-pointer transition-colors"
                         title="Next Perspective"
                         aria-label="Next perspective image"
                       >
@@ -1065,21 +1157,21 @@ export default function ProductDetail({
                 type="button"
                 onClick={handlePossess}
                 disabled={isSoldOut}
-                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text border-2 border-brand-text shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group disabled:opacity-45 disabled:cursor-not-allowed"
+                className="w-full py-6 sm:py-8 px-6 sm:px-10 font-mono text-base sm:text-xl font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] active:translate-x-[2px] active:translate-y-[2px] transition-all flex items-center justify-between gap-4 cursor-pointer group disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <div className="flex flex-col text-left">
-                  <span className="text-[10px] sm:text-xs font-bold text-white/90 uppercase tracking-widest">
+                  <span className="text-[10px] sm:text-xs font-bold opacity-90 uppercase tracking-widest">
                     ARCHIVAL PROTOCOL //
                   </span>
-                  <span className="text-base sm:text-2xl font-black text-white uppercase tracking-wider">
+                  <span className="text-base sm:text-2xl font-black uppercase tracking-wider">
                     {added ? "SECURED TO POSSESSION" : "ADD TO POSSESSION"}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 bg-brand-text/40 px-4 py-3 border border-white/20 shrink-0 group-hover:bg-brand-accent-ink transition-colors">
+                <div className="flex items-center gap-2.5 bg-black/25 px-4 py-3 border border-current/25 shrink-0 group-hover:bg-brand-accent-ink group-hover:text-white transition-colors">
                   <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">
                     {added ? "OPENING CART" : "ADD TO CART"}
                   </span>
-                  <ArrowRight size={22} className="group-hover:translate-x-1 transition-transform text-white" />
+                  <ArrowRight size={22} className="group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
 
@@ -1178,7 +1270,7 @@ export default function ProductDetail({
                   <button
                     type="button"
                     onClick={handlePossess}
-                    className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text border-2 border-brand-text shadow-[3px_3px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
+                    className="px-5 py-2.5 font-mono text-xs font-black uppercase tracking-wider bg-brand-accent-ink text-white hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
                   >
                     <span>{added ? "ADDED TO CART" : "ADD TO CART"}</span>
                     <ArrowRight size={14} />
@@ -1279,7 +1371,7 @@ export default function ProductDetail({
                     }
                   }
                 }}
-                className="px-5 py-2 text-xs font-black uppercase bg-[#ff4500] hover:bg-black text-white border-2 border-black cursor-pointer transition-colors shadow-[2px_2px_0px_#000000]"
+                className="px-5 py-2 text-xs font-black uppercase bg-[#ff4500] hover:bg-brand-text hover:text-brand-bg text-white border-2 border-brand-text cursor-pointer transition-colors shadow-[2px_2px_0px_var(--color-ink)]"
               >
                 {isDeleting ? "EXPUNGING..." : "CONFIRM PURGE"}
               </button>

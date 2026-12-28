@@ -145,6 +145,8 @@ export const DEFAULT_HERO_CONFIG: CustomHeroConfig = {
   canvasHeight: 700,
   showCanvasBoundingBox: true,
   canvasOverflowVisible: true,
+  heroUnderlyingScreen: true,
+  sectionScreenOpacity: 0.72,
   backdrop: DEFAULT_BACKDROP,
   heroButtons: DEFAULT_HERO_BUTTONS,
   gridOpacity: 0.12,
@@ -244,8 +246,70 @@ export function normalizeHeroConfig(input?: Partial<CustomHeroConfig>): CustomHe
     fgLayer: baseFg,
   backdrop: baseBackdrop,
   heroButtons: baseButtons,
+  heroUnderlyingScreen: input.heroUnderlyingScreen ?? true,
+  sectionScreenOpacity:
+    typeof input.sectionScreenOpacity === "number" && Number.isFinite(input.sectionScreenOpacity)
+      ? Math.max(0, Math.min(1, input.sectionScreenOpacity))
+      : DEFAULT_HERO_CONFIG.sectionScreenOpacity,
   gridOpacity: input.gridOpacity ?? DEFAULT_HERO_CONFIG.gridOpacity,
 };
+}
+
+/**
+ * Resolves a hero text object's configured color so neutral near-black or near-white
+ * ink colors automatically adapt to the active light/dark theme via var(--color-ink),
+ * while preserving intentional chromatic brand colors (e.g. Avant Orange #ff4500).
+ */
+export function resolveThemeAdaptiveTextColor(rawColor?: string): string {
+  if (!rawColor || typeof rawColor !== "string") return "var(--color-ink)";
+  const trimmed = rawColor.trim().toLowerCase();
+  if (!trimmed || trimmed === "inherit" || trimmed === "currentcolor" || trimmed === "var(--color-ink)") {
+    return "var(--color-ink)";
+  }
+
+  let hex = trimmed.startsWith("#") ? trimmed.slice(1) : "";
+  if (hex.length === 3) {
+    hex = hex
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  }
+
+  if (/^[0-9a-f]{6}$/.test(hex)) {
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const chroma = max - min;
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+
+    // Neutral/achromatic very dark (e.g. #000000, #050505, #111111) or very light (#ffffff, #f4f4f2)
+    if (chroma <= 24 && (luminance <= 0.16 || luminance >= 0.86)) {
+      return "var(--color-ink)";
+    }
+  }
+
+  if (trimmed === "black" || trimmed === "white") {
+    return "var(--color-ink)";
+  }
+
+  return rawColor;
+}
+
+/**
+ * Applies screen opacity and grid opacity CSS custom properties immediately to :root
+ */
+export function applySurfaceScreenVars(config?: Partial<CustomHeroConfig>): void {
+  if (typeof document === "undefined" || !config) return;
+  const root = document.documentElement;
+  if (config.gridOpacity !== undefined && Number.isFinite(config.gridOpacity)) {
+    root.style.setProperty("--grid-opacity", String(config.gridOpacity));
+  }
+  if (typeof config.sectionScreenOpacity === "number" && Number.isFinite(config.sectionScreenOpacity)) {
+    const clamped = Math.max(0, Math.min(1, config.sectionScreenOpacity));
+    root.style.setProperty("--section-screen-opacity", String(clamped));
+  }
 }
 
 function upgradeLegacyHeroAssetExtension(url?: string): string | undefined {

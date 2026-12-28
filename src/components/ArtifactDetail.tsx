@@ -15,6 +15,9 @@ import {
   Clock,
   Ruler,
   ShoppingBag,
+  Bookmark,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Artifact, Specimen, CartItem } from "../types";
@@ -30,7 +33,10 @@ import {
 } from "../lib/possessionHelper";
 import { soundManager } from "../lib/soundEffects";
 import { useAuth } from "../lib/AuthContext";
-import { motion } from "motion/react";
+import { useToast } from "../lib/toastService";
+import { useWishlist } from "../lib/wishlistService";
+import { copyTextWithFallback } from "../lib/clipboard";
+import { motion, AnimatePresence } from "motion/react";
 import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import SizeGuideModal from "./SizeGuideModal";
@@ -112,8 +118,11 @@ export default function ArtifactDetail({
   onAddSpecimen,
 }: ArtifactDetailProps) {
   const { isOwner } = useAuth();
+  const { showToast } = useToast();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const trackingMap = useSpecimenTrackingMap();
 
   const isComingSoon = isArtifactComingSoon(artifact);
@@ -225,6 +234,9 @@ export default function ArtifactDetail({
   const [addedSpecimen, setAddedSpecimen] = useState(false);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [showFullscreenImage, setShowFullscreenImage] = useState(false);
+  const [isStageZoomed, setIsStageZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [isLightboxZoomed, setIsLightboxZoomed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showAllSpecs, setShowAllSpecs] = useState(false);
   const [showRegistryLedger, setShowRegistryLedger] = useState(false);
@@ -285,19 +297,50 @@ export default function ArtifactDetail({
     useImageDimensions(observedStackUrls);
 
   useEffect(() => {
-    if (!showFullscreenImage) return;
+    setIsStageZoomed(false);
+    setIsLightboxZoomed(false);
+    const activeThumb = thumbnailRefs.current[activeImageIndex];
+    if (activeThumb) {
+      activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    }
+  }, [activeImageIndex, activeSpecimenId, activeVariantId]);
+
+  useEffect(() => {
+    if (!showFullscreenImage) {
+      setIsLightboxZoomed(false);
+    }
+  }, [showFullscreenImage]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTypingTarget =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isTypingTarget) return;
+
       if (e.key === "Escape") {
-        setShowFullscreenImage(false);
+        if (isLightboxZoomed) {
+          setIsLightboxZoomed(false);
+        } else if (showFullscreenImage) {
+          setShowFullscreenImage(false);
+        } else if (isStageZoomed) {
+          setIsStageZoomed(false);
+        }
       } else if (e.key === "ArrowLeft" && displayImages.length > 1) {
+        soundManager.playToggle(0.05);
         setActiveImageIndex((prev) => (prev === 0 ? displayImages.length - 1 : prev - 1));
       } else if (e.key === "ArrowRight" && displayImages.length > 1) {
+        soundManager.playToggle(0.05);
         setActiveImageIndex((prev) => (prev === displayImages.length - 1 ? 0 : prev + 1));
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showFullscreenImage, displayImages.length]);
+  }, [showFullscreenImage, isLightboxZoomed, isStageZoomed, displayImages.length]);
 
   const activeVariantAvailability = useMemo(
     () => (activeVariant ? getArtifactVariantAvailabilityState(activeVariant, trackingMap, nowMs) : null),
@@ -459,12 +502,26 @@ export default function ArtifactDetail({
     }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
     soundManager.playClick();
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
+    if (typeof window === "undefined") return;
+    const ok = await copyTextWithFallback(window.location.href);
+    if (ok) {
       setCopiedLink(true);
+      showToast({
+        title: "Link Copied",
+        description: activeSpecimen
+          ? `${artifact.name} — ${activeSpecimen.medium}`
+          : artifact.name,
+        tone: "neutral",
+      });
       setTimeout(() => setCopiedLink(false), 2000);
+    } else {
+      showToast({
+        title: "Copy Unavailable",
+        description: "Unable to copy artifact URL automatically.",
+        tone: "accent",
+      });
     }
   };
 
@@ -594,8 +651,38 @@ export default function ArtifactDetail({
     !maskAsComingSoon && (isViewingArtwork || currentImageUrl === artifact.graphic);
   const primaryInscription = cleanText(activeVariant?.inscription || artifact.inscription);
 
+  const wishlistLookup = useMemo(
+    () => ({
+      artifactId: artifact.artifactId || artifact.id,
+      specimenId: !isViewingArtwork && activeSpecimen ? activeSpecimen.id : undefined,
+      variantId: activeVariant?.id,
+    }),
+    [artifact.artifactId, artifact.id, isViewingArtwork, activeSpecimen, activeVariant?.id]
+  );
+  const isCurrentWishlisted = isWishlisted(wishlistLookup);
+
+  const handleToggleWishlist = () => {
+    soundManager.playToggle(0.08);
+    toggleWishlist({
+      artifactId: artifact.artifactId || artifact.id,
+      id: artifact.id,
+      name: artifact.name,
+      inscription: primaryInscription || artifact.inscription,
+      image: currentImageUrl,
+      price: activeSpecimen?.price ?? childSpecimens[0]?.price,
+      collectionName: artifact.collectionName,
+      specimenId: !isViewingArtwork && activeSpecimen ? activeSpecimen.id : undefined,
+      specimenMedium: !isViewingArtwork && activeSpecimen ? activeSpecimen.medium : undefined,
+      variantId: activeVariant?.id,
+      variantName: activeVariant?.name,
+      selectedSize: selectedSizePreview || undefined,
+      selectedFabric: selectedFabric || undefined,
+      selectedColor: activeColorObj?.name,
+    });
+  };
+
   return (
-    <div className="w-full min-h-screen bg-brand-bg text-brand-text selection:bg-brand-accent selection:text-white pb-24">
+    <div className="w-full min-h-screen sym-frosted-screen text-brand-text selection:bg-brand-accent selection:text-white pb-24">
       {/* Compact Sticky Exhibition Utility Bar */}
       <div className="sticky top-14 sm:top-16 z-40 bg-brand-bg/95 backdrop-blur-md border-b border-brand-text/20 px-4 sm:px-8 lg:px-12 xl:px-16 py-2.5">
         <div className="w-full max-w-none flex items-center justify-between gap-4">
@@ -658,7 +745,7 @@ export default function ArtifactDetail({
                   <button
                     type="button"
                     onClick={() => onAddSpecimen(artifact.id)}
-                    className="px-2.5 py-1.5 bg-brand-accent-ink hover:bg-brand-text text-white border border-brand-text text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg border border-brand-text text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus size={12} />
                     <span>Add Specimen</span>
@@ -666,6 +753,21 @@ export default function ArtifactDetail({
                 )}
               </>
             )}
+
+            <button
+              type="button"
+              onClick={handleToggleWishlist}
+              aria-pressed={isCurrentWishlisted}
+              aria-label={isCurrentWishlisted ? "Remove from saved wishlist" : "Save to wishlist"}
+              title={isCurrentWishlisted ? "Saved to Wishlist" : "Save to Wishlist"}
+              className={`p-2 border transition-colors cursor-pointer ${
+                isCurrentWishlisted
+                  ? "bg-brand-accent-ink text-white border-brand-text"
+                  : "bg-brand-surface hover:bg-brand-text text-brand-text hover:text-brand-bg border-brand-text/40"
+              }`}
+            >
+              <Bookmark size={14} fill={isCurrentWishlisted ? "currentColor" : "none"} />
+            </button>
 
             <button
               type="button"
@@ -711,34 +813,63 @@ export default function ArtifactDetail({
                 <div
                   data-preview-canvas="true"
                   data-specimen-preview="true"
+                  data-zoom-canvas={!maskAsComingSoon ? "true" : undefined}
+                  onMouseMove={(e) => {
+                    if (!isStageZoomed || maskAsComingSoon) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                    setZoomOrigin({ x, y });
+                  }}
+                  onMouseLeave={() => {
+                    if (isStageZoomed) setIsStageZoomed(false);
+                  }}
+                  onClick={(e) => {
+                    if (maskAsComingSoon) return;
+                    if ((e.target as HTMLElement).closest("button")) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                    setZoomOrigin({ x, y });
+                    soundManager.playToggle(0.05);
+                    setIsStageZoomed((prev) => !prev);
+                  }}
                   className={`relative aspect-square sm:aspect-[4/5] ${
-                    maskAsComingSoon ? "bg-white" : "bg-brand-surface neo-stripe-subtle"
-                  } border-2 border-brand-text shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] flex items-center justify-center overflow-hidden`}
+                    maskAsComingSoon ? "bg-brand-surface" : "bg-brand-surface neo-stripe-subtle"
+                  } border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] sm:shadow-[8px_8px_0px_var(--color-ink)] flex items-center justify-center overflow-hidden ${
+                    maskAsComingSoon ? "" : isStageZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                  }`}
                 >
                   {maskAsComingSoon ? (
                     <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="detail" />
                   ) : (
                     <>
-                      <motion.img
-                        key={
-                          isViewingArtwork
-                            ? `artwork_${activeVariant?.id || "main"}_${activeImageIndex}`
-                            : `${activeSpecimen?.id || "spec"}_${activeVariant?.id || "main"}_${activeImageIndex}`
-                        }
-                        src={currentImageUrl}
-                        alt={
-                          isViewingArtwork
-                            ? `${artifact.name} — ${activeVariant ? activeVariant.name : "Central Artwork"}`
-                            : `${artifact.name} ${activeSpecimen?.medium || ""}`
-                        }
-                        referrerPolicy="no-referrer"
-                        initial={{ opacity: 0.72, scale: 0.97 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.22 }}
-                        className="w-full h-full object-contain p-3.5 sm:p-8 relative z-[1]"
-                      />
+                      <AnimatePresence mode="wait">
+                        <motion.img
+                          key={
+                            isViewingArtwork
+                              ? `artwork_${activeVariant?.id || "main"}_${activeImageIndex}`
+                              : `${activeSpecimen?.id || "spec"}_${activeVariant?.id || "main"}_${activeImageIndex}`
+                          }
+                          src={currentImageUrl}
+                          alt={
+                            isViewingArtwork
+                              ? `${artifact.name} — ${activeVariant ? activeVariant.name : "Central Artwork"}`
+                              : `${artifact.name} ${activeSpecimen?.medium || ""}`
+                          }
+                          referrerPolicy="no-referrer"
+                          initial={{ opacity: 0.45, scale: 0.985 }}
+                          animate={{ opacity: 1, scale: isStageZoomed ? 1.85 : 1 }}
+                          exit={{ opacity: 0.45 }}
+                          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                          style={{
+                            transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                          }}
+                          className="w-full h-full object-contain p-3.5 sm:p-8 relative z-[1] select-none"
+                        />
+                      </AnimatePresence>
 
-                      {showCentralWatermark && (
+                      {showCentralWatermark && !isStageZoomed && (
                         <ArtifactWatermark
                           artifactName={artifact.name}
                           artifactId={artifact.artifactId}
@@ -763,7 +894,7 @@ export default function ArtifactDetail({
                               ).padStart(2, "0")}
                         </span>
                         <span aria-hidden="true" className="text-brand-bg/35">·</span>
-                        <span className="truncate max-w-[180px] sm:max-w-[240px]">
+                        <span className="truncate max-w-[160px] sm:max-w-[220px]">
                           {isViewingArtwork
                             ? activeVariant
                               ? activeVariant.name
@@ -780,6 +911,23 @@ export default function ArtifactDetail({
                         )}
                         <button
                           type="button"
+                          onClick={() => {
+                            soundManager.playToggle(0.05);
+                            setIsStageZoomed((prev) => !prev);
+                          }}
+                          className={`p-2 border border-brand-text transition-colors cursor-pointer ${
+                            isStageZoomed
+                              ? "bg-brand-accent-ink text-white"
+                              : "bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg"
+                          }`}
+                          title={isStageZoomed ? "Reset zoom" : "Zoom into texture"}
+                          aria-pressed={isStageZoomed}
+                          aria-label={isStageZoomed ? "Reset stage zoom" : "Zoom into image"}
+                        >
+                          {isStageZoomed ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setShowFullscreenImage(true)}
                           className="p-2 bg-brand-bg hover:bg-brand-accent-ink text-brand-text hover:text-white border border-brand-text transition-colors cursor-pointer"
                           title="Inspect full resolution"
@@ -789,7 +937,7 @@ export default function ArtifactDetail({
                         </button>
                       </div>
 
-                      {displayImages.length > 1 && (
+                      {displayImages.length > 1 && !isStageZoomed && (
                         <div className="absolute inset-x-3.5 top-1/2 -translate-y-1/2 flex items-center justify-between pointer-events-none z-20">
                           <button
                             type="button"
@@ -830,6 +978,9 @@ export default function ArtifactDetail({
                   {displayImages.map((img, i) => (
                     <button
                       key={`${img}-${i}`}
+                      ref={(el) => {
+                        thumbnailRefs.current[i] = el;
+                      }}
                       type="button"
                       onClick={() => {
                         soundManager.playClick(0.06);
@@ -1115,7 +1266,7 @@ export default function ArtifactDetail({
                                   ? "text-brand-warning"
                                   : activeVariantAvailability.isUrgent
                                   ? "text-brand-accent-ink"
-                                  : "text-black"
+                                  : "text-brand-text"
                               }`}
                             >
                               {activeVariantAvailability.headlineText}
@@ -1141,7 +1292,7 @@ export default function ArtifactDetail({
                         <div className="flex items-center justify-between gap-2 text-[10.5px]">
                           <span
                             className={`font-bold uppercase tracking-wider ${
-                              isManualSpecimenSoldOut ? "text-[#ff4500]" : "text-black"
+                              isManualSpecimenSoldOut ? "text-[#ff4500]" : "text-brand-text"
                             }`}
                           >
                             {isManualSpecimenSoldOut ? "Sold Out" : "Available"}
@@ -1274,49 +1425,85 @@ export default function ArtifactDetail({
                       );
                     })()}
 
+                    {/* Live Configuration Feedback Summary */}
+                    {(activeColorObj || selectedSizePreview || selectedFabric) && (
+                      <div
+                        aria-live="polite"
+                        className="text-[10.5px] font-mono uppercase tracking-wider text-brand-text/70 flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5"
+                      >
+                        <span className="text-brand-text font-bold">Configured:</span>
+                        <span>
+                          {[
+                            activeColorObj?.name,
+                            selectedSizePreview ? `Size ${selectedSizePreview}` : "",
+                            selectedFabric,
+                          ]
+                            .filter(Boolean)
+                            .join(" / ")}
+                        </span>
+                      </div>
+                    )}
+
                     {/* 4. PRIMARY DIRECT-TO-POSSESSION CTA */}
                     <div className="pt-0.5 space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => handleProceedToAcquire(activeSpecimen.id)}
-                        disabled={maskAsComingSoon || isSpecimenSoldOut}
-                        className={`w-full py-3.5 px-4 sm:px-5 border-2 border-brand-text transition-all flex items-center justify-between gap-3 group ${
-                          maskAsComingSoon || isSpecimenSoldOut
-                            ? "bg-brand-surface text-brand-text/60 cursor-not-allowed"
-                            : addedSpecimen
-                            ? "bg-black text-white shadow-[5px_5px_0px_#ff4500] cursor-pointer"
-                            : "bg-brand-accent-ink hover:bg-brand-text text-white shadow-[5px_5px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
-                        }`}
-                      >
-                        <span className="text-base sm:text-lg font-bold uppercase tracking-tight flex items-center gap-2 min-w-0">
-                          {addedSpecimen ? (
-                            <>
-                              <Check size={17} />
-                              <span>Added to Cart</span>
-                            </>
-                          ) : maskAsComingSoon || activeVariantAvailability?.isUpcoming ? (
-                            <span>Release Upcoming</span>
-                          ) : activeVariantAvailability?.isExpired ? (
-                            <span>Window Concluded</span>
-                          ) : activeVariant && activeVariantAvailability?.isSoldOut ? (
-                            <span>Variant Allotted</span>
-                          ) : isSpecimenSoldOut ? (
-                            <span>Sold Out</span>
-                          ) : (
-                            <>
-                              <ShoppingBag size={17} />
-                              <span>Add to Cart</span>
-                            </>
-                          )}
-                        </span>
-                        <div className="flex items-center gap-2 text-sm font-bold tabular-nums shrink-0">
-                          <span>PKR {activeSpecimen.price.toLocaleString()}</span>
-                          <ArrowRight
-                            size={17}
-                            className="group-hover:translate-x-1 transition-transform"
-                          />
-                        </div>
-                      </button>
+                      <div className="flex items-stretch gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleProceedToAcquire(activeSpecimen.id)}
+                          disabled={maskAsComingSoon || isSpecimenSoldOut}
+                          className={`flex-1 min-w-0 py-3.5 px-4 sm:px-5 border-2 border-brand-text transition-all flex items-center justify-between gap-3 group ${
+                            maskAsComingSoon || isSpecimenSoldOut
+                              ? "bg-brand-surface text-brand-text/60 cursor-not-allowed"
+                              : addedSpecimen
+                              ? "bg-brand-text text-brand-bg shadow-[5px_5px_0px_#ff4500] cursor-pointer"
+                              : "bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg shadow-[5px_5px_0px_var(--color-ink)] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer"
+                          }`}
+                        >
+                          <span className="text-base sm:text-lg font-bold uppercase tracking-tight flex items-center gap-2 min-w-0">
+                            {addedSpecimen ? (
+                              <>
+                                <Check size={17} />
+                                <span>Added to Cart</span>
+                              </>
+                            ) : maskAsComingSoon || activeVariantAvailability?.isUpcoming ? (
+                              <span>Release Upcoming</span>
+                            ) : activeVariantAvailability?.isExpired ? (
+                              <span>Window Concluded</span>
+                            ) : activeVariant && activeVariantAvailability?.isSoldOut ? (
+                              <span>Variant Allotted</span>
+                            ) : isSpecimenSoldOut ? (
+                              <span>Sold Out</span>
+                            ) : (
+                              <>
+                                <ShoppingBag size={17} />
+                                <span>Add to Cart</span>
+                              </>
+                            )}
+                          </span>
+                          <div className="flex items-center gap-2 text-sm font-bold tabular-nums shrink-0">
+                            <span>PKR {activeSpecimen.price.toLocaleString()}</span>
+                            <ArrowRight
+                              size={17}
+                              className="group-hover:translate-x-1 transition-transform"
+                            />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleToggleWishlist}
+                          aria-pressed={isCurrentWishlisted}
+                          aria-label={isCurrentWishlisted ? "Remove from saved list" : "Save specimen to wishlist"}
+                          title={isCurrentWishlisted ? "Saved to Wishlist" : "Save to Wishlist"}
+                          className={`w-12 sm:w-14 shrink-0 border-2 border-brand-text shadow-[5px_5px_0px_var(--color-ink)] flex items-center justify-center transition-colors cursor-pointer ${
+                            isCurrentWishlisted
+                              ? "bg-brand-accent-ink text-white"
+                              : "bg-brand-surface text-brand-text hover:bg-brand-text hover:text-brand-bg"
+                          }`}
+                        >
+                          <Bookmark size={18} fill={isCurrentWishlisted ? "currentColor" : "none"} />
+                        </button>
+                      </div>
 
                       {setCalculation.specimenCount > 1 && onAddToCart && (
                         <button
@@ -1327,7 +1514,7 @@ export default function ArtifactDetail({
                             !isSetPurchasable
                               ? "bg-brand-surface text-brand-text/45 cursor-not-allowed"
                               : addedSet
-                              ? "bg-black text-white cursor-pointer"
+                              ? "bg-brand-text text-brand-bg cursor-pointer"
                               : "bg-brand-bg hover:bg-brand-text text-brand-text hover:text-brand-bg cursor-pointer"
                           }`}
                         >
@@ -1498,12 +1685,12 @@ export default function ArtifactDetail({
                                   className={`block object-cover border-[1.5px] transition-all ${
                                     isViewingArtwork
                                       ? "border-brand-accent-ink shadow-[4px_4px_0px_#ff4500]"
-                                      : "border-brand-text shadow-[3px_3px_0px_#000000]"
+                                      : "border-brand-text shadow-[3px_3px_0px_var(--color-ink)]"
                                   }`}
                                   loading="lazy"
                                 />
                                 <span
-                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[84px] ${
+                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] truncate max-w-[84px] ${
                                     isViewingArtwork
                                       ? "bg-brand-accent-ink text-white"
                                       : "bg-brand-text text-brand-bg"
@@ -1550,12 +1737,12 @@ export default function ArtifactDetail({
                                     className={`block object-cover border-[1.5px] transition-all ${
                                       isSelected
                                         ? "border-brand-accent-ink shadow-[4px_4px_0px_#ff4500]"
-                                        : "border-brand-text shadow-[3px_3px_0px_#000000]"
+                                        : "border-brand-text shadow-[3px_3px_0px_var(--color-ink)]"
                                     }`}
                                     loading="lazy"
                                   />
                                   <span
-                                    className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[84px] ${
+                                    className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] truncate max-w-[84px] ${
                                       isSelected
                                         ? "bg-brand-accent-ink text-white"
                                         : "bg-brand-text text-brand-bg"
@@ -1739,11 +1926,11 @@ export default function ArtifactDetail({
                               className={`block object-cover border-[1.5px] transition-all ${
                                 isMainActive
                                   ? "border-brand-accent-ink shadow-[4px_4px_0px_#ff4500]"
-                                  : "border-brand-text shadow-[3px_3px_0px_#000000]"
+                                  : "border-brand-text shadow-[3px_3px_0px_var(--color-ink)]"
                               }`}
                             />
                             <span
-                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[82px] ${
+                              className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] truncate max-w-[82px] ${
                                 isMainActive
                                   ? "bg-brand-accent-ink text-white"
                                   : "bg-brand-text text-brand-bg"
@@ -1792,11 +1979,11 @@ export default function ArtifactDetail({
                                   className={`block object-cover border-[1.5px] transition-all ${
                                     isSelectedVar
                                       ? "border-brand-accent-ink shadow-[4px_4px_0px_#ff4500]"
-                                      : "border-brand-text shadow-[3px_3px_0px_#000000]"
+                                      : "border-brand-text shadow-[3px_3px_0px_var(--color-ink)]"
                                   }`}
                                 />
                                 <span
-                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_#000000] truncate max-w-[86px] ${
+                                  className={`-mt-2 relative z-10 px-1.5 py-0.5 text-[7.5px] font-mono font-black uppercase tracking-wider leading-none border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] truncate max-w-[86px] ${
                                     isSelectedVar
                                       ? "bg-brand-accent-ink text-white"
                                       : "bg-brand-text text-brand-bg"
@@ -1905,7 +2092,7 @@ export default function ArtifactDetail({
                                     ? "text-brand-warning"
                                     : vAvail.isUrgent || isSelectedVar
                                     ? "text-brand-accent"
-                                    : "text-black"
+                                    : "text-brand-text"
                                 }
                               >
                                 {vAvail.badgeText}
@@ -2033,7 +2220,7 @@ export default function ArtifactDetail({
                       !isSetPurchasable
                         ? "bg-brand-bg/15 text-brand-bg/60 cursor-not-allowed"
                         : addedSet
-                        ? "bg-black text-white cursor-pointer"
+                        ? "bg-brand-bg text-brand-text cursor-pointer"
                         : "bg-brand-accent-ink hover:bg-brand-bg text-white hover:text-brand-text cursor-pointer"
                     }`}
                   >
@@ -2225,7 +2412,7 @@ export default function ArtifactDetail({
                         )}
                         <td className="py-3 px-4 tabular-nums whitespace-nowrap">
                           <span
-                            className={sold ? "text-[#ff4500]" : "text-black"}
+                            className={sold ? "text-[#ff4500]" : "text-brand-text"}
                           >
                             {sold ? "Sold Out" : "Available"}
                           </span>
@@ -2253,14 +2440,33 @@ export default function ArtifactDetail({
           className="fixed inset-0 z-[100] bg-black/95 flex flex-col items-center justify-center p-4"
           onClick={() => setShowFullscreenImage(false)}
         >
-          <button
-            type="button"
-            onClick={() => setShowFullscreenImage(false)}
-            className="absolute top-4 right-4 p-2 text-white hover:text-brand-accent transition-colors z-30 cursor-pointer"
-            aria-label="Close fullscreen viewer"
-          >
-            <X size={24} />
-          </button>
+          <div className="absolute top-4 right-4 flex items-center gap-2 z-30">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundManager.playToggle(0.05);
+                setIsLightboxZoomed((prev) => !prev);
+              }}
+              aria-pressed={isLightboxZoomed}
+              aria-label={isLightboxZoomed ? "Zoom out" : "Zoom in"}
+              className={`p-2 border transition-colors cursor-pointer ${
+                isLightboxZoomed
+                  ? "bg-[#ff4500] text-white border-[#ff4500]"
+                  : "bg-black/60 text-white border-white/30 hover:border-white"
+              }`}
+            >
+              {isLightboxZoomed ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFullscreenImage(false)}
+              className="p-2 text-white hover:text-brand-accent transition-colors cursor-pointer"
+              aria-label="Close fullscreen viewer"
+            >
+              <X size={24} />
+            </button>
+          </div>
 
           {displayImages.length > 1 && (
             <>
@@ -2292,16 +2498,23 @@ export default function ArtifactDetail({
           )}
 
           <div
-            className="relative max-h-[85vh] max-w-[90vw] flex items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
+            className={`relative max-h-[85vh] max-w-[90vw] flex items-center justify-center overflow-hidden ${
+              isLightboxZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsLightboxZoomed((prev) => !prev);
+            }}
           >
             <img
               src={currentImageUrl}
               alt={artifact.name}
               referrerPolicy="no-referrer"
-              className="max-h-[85vh] max-w-[90vw] object-contain"
+              className={`max-h-[85vh] max-w-[90vw] object-contain transition-transform duration-300 ${
+                isLightboxZoomed ? "scale-150" : "scale-100"
+              }`}
             />
-            {showCentralWatermark && (
+            {showCentralWatermark && !isLightboxZoomed && (
               <ArtifactWatermark
                 artifactName={artifact.name}
                 artifactId={artifact.artifactId}

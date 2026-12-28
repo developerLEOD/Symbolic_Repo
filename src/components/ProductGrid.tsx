@@ -5,6 +5,7 @@ import ArtifactOverlappingCollection from "./ArtifactOverlappingCollection";
 import ArtifactCard from "./ArtifactCard";
 import OrangeTriangleBoundary from "./OrangeTriangleBoundary";
 import { LayoutGrid, Grid, List, ArrowUpRight, Compass, ShieldCheck, ChevronDown, ChevronRight, Layers } from "lucide-react";
+import { ProductGridSkeleton } from "./SkeletonLoaders";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   normalizeProductCategory, 
@@ -61,7 +62,7 @@ export default function ProductGrid({
   const [specimens, setSpecimens] = useState<Specimen[]>(() => getCachedSpecimens());
   const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
   const [categories, setCategories] = useState<Category[]>(CANONICAL_CATEGORIES);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => getCachedArtifacts().length === 0);
   const [reverifying, setReverifying] = useState(false);
   const [selectedCollection, setSelectedCollection] = useState<"all" | "be-symbolic" | "be-palestine">("all");
   const [viewMode, setViewMode] = useState<"exhibition" | "grid" | "ledger">("exhibition");
@@ -268,21 +269,9 @@ export default function ProductGrid({
     }));
   };
 
-  // Only render skeleton state if there are zero artifacts loaded
+  // Only render bespoke skeleton state if there are zero artifacts loaded yet
   if (loading && artifacts.length === 0) {
-    return (
-      <div className="w-full max-w-none px-4 sm:px-8 lg:px-12 xl:px-16 py-24 space-y-12 bg-transparent">
-        <div className="flex justify-between items-center border-b-2 border-brand-text pb-6">
-          <div className="w-64 h-10 bg-brand-surface animate-pulse" />
-          <div className="w-32 h-8 bg-brand-surface animate-pulse" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="aspect-[4/5] bg-brand-surface animate-pulse border-2 border-brand-text" />
-          ))}
-        </div>
-      </div>
-    );
+    return <ProductGridSkeleton />;
   }
 
   return (
@@ -290,7 +279,7 @@ export default function ProductGrid({
       id="catalog-section" 
       aria-label="Artifacts" 
       data-collection-section="true" 
-      className="w-full max-w-none mt-0 mb-8 sm:mb-14 relative bg-white border-x-0 border-b-2 border-black shadow-none"
+      className="w-full max-w-none mt-0 mb-8 sm:mb-14 relative sym-frosted-screen border-x-0 border-b-2 border-brand-text shadow-none"
     >
       {/* Anchor for Collection Section smooth scrolling */}
       <div id="collection-section" className="absolute -top-16 left-0 w-full pointer-events-none" aria-hidden="true" />
@@ -303,7 +292,7 @@ export default function ProductGrid({
 
       <div className="px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-6">
         {/* MINIMAL FILTER & VIEW TOOLBAR */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 border-b border-black/20 pb-3 sm:pb-4">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 border-b border-brand-text/20 pb-3 sm:pb-4">
           {/* Mobile (< 640px): Compact non-truncating selects + toggle */}
           <div className="sm:hidden flex flex-1 min-w-0 items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
@@ -317,12 +306,12 @@ export default function ProductGrid({
                 }}
                 className={`w-full h-7 appearance-none pl-2 pr-5 text-[10px] font-semibold uppercase tracking-[0.04em] border transition-colors cursor-pointer ${
                   activeMedium !== null
-                    ? "bg-black text-white border-black"
-                    : "bg-white text-black border-black/30"
+                    ? "bg-brand-text text-brand-bg border-brand-text"
+                    : "bg-brand-surface text-brand-text border-brand-text/30"
                 }`}
               >
                 {mediums.map((item) => (
-                  <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-white text-black">
+                  <option key={item.id ?? "all"} value={item.id ?? ""} className="bg-brand-bg text-brand-text">
                     {item.shortLabel}
                   </option>
                 ))}
@@ -331,7 +320,7 @@ export default function ProductGrid({
                 size={11}
                 aria-hidden="true"
                 className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 ${
-                  activeMedium !== null ? "text-white" : "text-black/60"
+                  activeMedium !== null ? "text-brand-bg" : "text-brand-text/60"
                 }`}
               />
             </div>
@@ -346,12 +335,12 @@ export default function ProductGrid({
                 }}
                 className={`w-full h-7 appearance-none pl-2 pr-5 text-[10px] font-semibold uppercase tracking-[0.04em] border transition-colors cursor-pointer ${
                   selectedCollection !== "all"
-                    ? "bg-black text-white border-black"
-                    : "bg-white text-black border-black/30"
+                    ? "bg-brand-text text-brand-bg border-brand-text"
+                    : "bg-brand-surface text-brand-text border-brand-text/30"
                 }`}
               >
                 {ethosCollections.map((col) => (
-                  <option key={col.id} value={col.id} className="bg-white text-black">
+                  <option key={col.id} value={col.id} className="bg-brand-bg text-brand-text">
                     {col.shortLabel}
                   </option>
                 ))}
@@ -360,7 +349,7 @@ export default function ProductGrid({
                 size={11}
                 aria-hidden="true"
                 className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 ${
-                  selectedCollection !== "all" ? "text-white" : "text-black/60"
+                  selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/60"
                 }`}
               />
             </div>
@@ -375,8 +364,8 @@ export default function ProductGrid({
               aria-label="Filter artifacts in stock only"
               className={`h-7 px-2 border text-[10px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center ${
                 inStockOnly
-                  ? "bg-[#ff4500] text-white border-[#ff4500]"
-                  : "bg-white text-black border-black/30"
+                  ? "bg-brand-accent-ink text-white border-brand-accent-ink"
+                  : "bg-brand-surface text-brand-text border-brand-text/30"
               }`}
             >
               In Stock
@@ -397,8 +386,8 @@ export default function ProductGrid({
                   }}
                   className={`relative py-1 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? "text-[#ff4500]"
-                      : "text-black/65 hover:text-black"
+                      ? "text-brand-accent-ink"
+                      : "text-brand-text/65 hover:text-brand-text"
                   }`}
                 >
                   {item.label}
@@ -407,7 +396,7 @@ export default function ProductGrid({
                       layoutId={isOptimizedMode ? undefined : "collectionMediumUnderline"}
                       transition={{ type: "spring", stiffness: 500, damping: 36 }}
                       aria-hidden="true"
-                      className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-[#ff4500]"
+                      className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-brand-accent-ink"
                     />
                   )}
                 </button>
@@ -427,12 +416,12 @@ export default function ProductGrid({
                 }}
                 className={`h-7 appearance-none pl-2.5 pr-6 text-[10px] font-semibold uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
                   selectedCollection !== "all"
-                    ? "bg-black text-white border-black"
-                    : "bg-white text-black border-black/30 hover:border-black"
+                    ? "bg-brand-text text-brand-bg border-brand-text"
+                    : "bg-brand-surface text-brand-text border-brand-text/30 hover:border-brand-text"
                 }`}
               >
                 {ethosCollections.map((col) => (
-                  <option key={col.id} value={col.id} className="bg-white text-black">
+                  <option key={col.id} value={col.id} className="bg-brand-bg text-brand-text">
                     {col.label}
                   </option>
                 ))}
@@ -441,7 +430,7 @@ export default function ProductGrid({
                 size={11}
                 aria-hidden="true"
                 className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${
-                  selectedCollection !== "all" ? "text-white" : "text-black/60"
+                  selectedCollection !== "all" ? "text-brand-bg" : "text-brand-text/60"
                 }`}
               />
             </div>
@@ -455,8 +444,8 @@ export default function ProductGrid({
               }}
               className={`hidden sm:inline-flex items-center h-7 px-2.5 border text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer whitespace-nowrap shrink-0 select-none ${
                 inStockOnly
-                  ? "bg-[#ff4500] text-white border-[#ff4500]"
-                  : "bg-white text-black border-black/30 hover:border-black"
+                  ? "bg-brand-accent-ink text-white border-brand-accent-ink"
+                  : "bg-brand-surface text-brand-text border-brand-text/30 hover:border-brand-text"
               }`}
               title="Toggle showing only artifacts currently in stock"
               aria-pressed={inStockOnly}
@@ -466,7 +455,7 @@ export default function ProductGrid({
             </button>
 
             {/* Compact View Switcher with sliding active indicator */}
-            <div className="inline-flex items-center border border-black/30 bg-white shrink-0">
+            <div className="inline-flex items-center border border-brand-text/30 bg-brand-surface shrink-0">
               <button
                 id="view-mode-exhibition-btn"
                 type="button"
@@ -476,8 +465,8 @@ export default function ProductGrid({
                 }}
                 className={`relative w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "exhibition"
-                    ? "text-white"
-                    : "bg-transparent text-black/65 hover:text-black"
+                    ? "text-brand-bg"
+                    : "bg-transparent text-brand-text/65 hover:text-brand-text"
                 }`}
                 title="Exhibition Showcase"
                 aria-label="Exhibition Showcase"
@@ -488,7 +477,7 @@ export default function ProductGrid({
                     layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
                     transition={{ type: "spring", stiffness: 520, damping: 36 }}
                     aria-hidden="true"
-                    className="absolute inset-0 bg-black z-0"
+                    className="absolute inset-0 bg-brand-text z-0"
                   />
                 )}
                 <LayoutGrid size={13} aria-hidden="true" className="relative z-10" />
@@ -500,10 +489,10 @@ export default function ProductGrid({
                   soundManager.playToggle(0.06);
                   setViewMode("grid");
                 }}
-                className={`relative w-7 h-7 flex items-center justify-center border-x border-black/15 transition-colors cursor-pointer select-none ${
+                className={`relative w-7 h-7 flex items-center justify-center border-x border-brand-text/15 transition-colors cursor-pointer select-none ${
                   viewMode === "grid"
-                    ? "text-white"
-                    : "bg-transparent text-black/65 hover:text-black"
+                    ? "text-brand-bg"
+                    : "bg-transparent text-brand-text/65 hover:text-brand-text"
                 }`}
                 title="Grid View"
                 aria-label="Grid View"
@@ -514,7 +503,7 @@ export default function ProductGrid({
                     layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
                     transition={{ type: "spring", stiffness: 520, damping: 36 }}
                     aria-hidden="true"
-                    className="absolute inset-0 bg-black z-0"
+                    className="absolute inset-0 bg-brand-text z-0"
                   />
                 )}
                 <Grid size={13} aria-hidden="true" className="relative z-10" />
@@ -528,8 +517,8 @@ export default function ProductGrid({
                 }}
                 className={`relative w-7 h-7 flex items-center justify-center transition-colors cursor-pointer select-none ${
                   viewMode === "ledger"
-                    ? "text-white"
-                    : "bg-transparent text-black/65 hover:text-black"
+                    ? "text-brand-bg"
+                    : "bg-transparent text-brand-text/65 hover:text-brand-text"
                 }`}
                 title="Table View"
                 aria-label="Table View"
@@ -540,7 +529,7 @@ export default function ProductGrid({
                     layoutId={isOptimizedMode ? undefined : "collectionViewModePill"}
                     transition={{ type: "spring", stiffness: 520, damping: 36 }}
                     aria-hidden="true"
-                    className="absolute inset-0 bg-black z-0"
+                    className="absolute inset-0 bg-brand-text z-0"
                   />
                 )}
                 <List size={13} aria-hidden="true" className="relative z-10" />
@@ -623,13 +612,13 @@ export default function ProductGrid({
 
                 if (maskAsComingSoon) {
                   return (
-                    <tr key={art.id} className="bg-white">
+                    <tr key={art.id} className="bg-brand-surface">
                       <td className="p-3.5" colSpan={5}>
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-white p-0.5 border border-brand-text flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 bg-brand-bg p-0.5 border border-brand-text flex items-center justify-center shrink-0">
                             <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
                           </div>
-                          <span className="font-mono text-xs font-black uppercase text-black tracking-wider">
+                          <span className="font-mono text-xs font-black uppercase text-brand-text tracking-wider">
                             {artifactSequenceLabel.toUpperCase()}
                           </span>
                           <span className="px-2 py-0.5 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold uppercase tracking-wider">
@@ -675,12 +664,12 @@ export default function ProductGrid({
                                 [{art.artifactId || `ART-${artifactNum}`}]
                               </span>
                               {isDraft && (
-                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-white text-black border border-black">
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-brand-bg text-brand-text border border-brand-text">
                                   DRAFT
                                 </span>
                               )}
                               {isComingSoon && (
-                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-[#ff4500] text-white border border-brand-text">
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.5 bg-brand-accent-ink text-white border border-brand-text">
                                   COMING SOON
                                 </span>
                               )}
@@ -724,7 +713,7 @@ export default function ProductGrid({
                               soundManager.playClick(0.12);
                               onProductClick(art);
                             }}
-                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_#000000] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 bg-brand-text text-brand-bg hover:bg-brand-bg hover:text-brand-text border border-brand-text transition-all shadow-[1px_1px_0px_var(--color-ink)] cursor-pointer whitespace-nowrap"
                           >
                             <span>EXPLORE</span>
                             <ArrowUpRight size={10} />
@@ -736,7 +725,7 @@ export default function ProductGrid({
                               soundManager.playClick(0.14);
                               handleAcquireEntity(art);
                             }}
-                            className="inline-flex items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-[0.06em] px-2.5 py-1.5 bg-brand-accent-ink text-white hover:bg-brand-text border border-brand-text transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-[0.06em] px-2.5 py-1.5 bg-brand-accent-ink text-white hover:bg-brand-text hover:text-brand-bg border border-brand-text transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <span>Acquire</span>
                           </button>
@@ -806,7 +795,7 @@ export default function ProductGrid({
                           <td className="py-2.5 px-3.5">
                             <span
                               className={`text-[9px] font-black uppercase tabular-nums ${
-                                isManualSoldOut ? "text-[#ff4500]" : "text-black"
+                                isManualSoldOut ? "text-brand-accent-ink" : "text-brand-text"
                               }`}
                             >
                               {isManualSoldOut ? "SOLD OUT" : "AVAILABLE"}
@@ -873,10 +862,10 @@ export default function ProductGrid({
                             <span
                               className={`text-[9px] font-black uppercase tabular-nums ${
                                 vAvail.isSoldOut || vAvail.isExpired
-                                  ? "text-[#ff4500]"
+                                  ? "text-brand-accent-ink"
                                   : vAvail.isUrgent
-                                    ? "text-[#ff4500]"
-                                    : "text-black"
+                                    ? "text-brand-accent-ink"
+                                    : "text-brand-text"
                               }`}
                             >
                               {vAvail.badgeText}

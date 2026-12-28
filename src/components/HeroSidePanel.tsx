@@ -2242,6 +2242,16 @@ export default function HeroSidePanel({
 
                   <button
                     type="button"
+                    onClick={() => updateTopProp("heroUnderlyingScreen", config.heroUnderlyingScreen === false ? true : false)}
+                    className={`col-span-2 py-1.5 px-2 border border-brand-text text-[8px] font-black uppercase text-center cursor-pointer transition-colors ${
+                      config.heroUnderlyingScreen !== false ? "bg-brand-text text-brand-bg" : "bg-brand-surface text-brand-text/60"
+                    }`}
+                  >
+                    HERO UNDERLYING SCREEN: {config.heroUnderlyingScreen !== false ? "ON (BLOCKS BG)" : "OFF (SHOWS BG)"}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => updateTopProp("showCoordinates", !config.showCoordinates)}
                     className={`col-span-2 py-1.5 px-2 border border-brand-text text-[8px] font-black uppercase text-center cursor-pointer ${
                       config.showCoordinates ? "bg-brand-text text-brand-bg" : "bg-brand-surface text-brand-text/50"
@@ -2260,6 +2270,23 @@ export default function HeroSidePanel({
                     type="range" min={380} max={1200} step={20}
                     value={config.canvasHeight || 700}
                     onChange={(e) => updateTopProp("canvasHeight", Number(e.target.value))}
+                    className="w-full accent-brand-accent cursor-pointer"
+                  />
+                </div>
+
+                <div className="space-y-1 pt-1.5 border-t border-brand-text/10">
+                  <div className="flex items-center justify-between text-[9px] font-black uppercase">
+                    <span>FROSTED SECTION OPACITY</span>
+                    <span className="text-brand-accent tabular-nums">{Math.round((config.sectionScreenOpacity ?? 0.72) * 100)}%</span>
+                  </div>
+                  <input 
+                    type="range" min={0} max={1} step={0.02}
+                    value={config.sectionScreenOpacity ?? 0.72}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      document.documentElement.style.setProperty("--section-screen-opacity", String(val));
+                      updateTopProp("sectionScreenOpacity", val);
+                    }}
                     className="w-full accent-brand-accent cursor-pointer"
                   />
                 </div>

@@ -1,8 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Share2, Check } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { copyTextWithFallback } from "../lib/clipboard";
+import { useToast } from "../lib/toastService";
+import { soundManager } from "../lib/soundEffects";
 
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
@@ -46,17 +49,33 @@ const observations = [
 
 export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
   const { isOptimizedMode } = usePerformanceMode();
+  const { showToast } = useToast();
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     document.title = "SYMBOLIC // Foundational Manifesto & Doctrine";
   }, []);
+
+  const handleCopyManifestoLink = async () => {
+    soundManager.playClick(0.08);
+    const ok = await copyTextWithFallback(window.location.href);
+    if (ok) {
+      setCopiedLink(true);
+      showToast({
+        title: "Link Copied",
+        description: "Manifesto URL copied to clipboard.",
+        tone: "accent",
+      });
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="w-full max-w-none min-h-screen bg-transparent pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
+      className="w-full max-w-none min-h-screen sym-frosted-screen pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
     >
       <div className="editorial-container space-y-14 sm:space-y-20">
         {/* Top Utility Strip */}
@@ -68,6 +87,16 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Back to Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyManifestoLink}
+            aria-label="Copy link to Manifesto"
+            className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors border border-brand-text bg-brand-surface-elevated px-4 py-2 cursor-pointer"
+          >
+            {copiedLink ? <Check size={14} className="text-brand-accent-ink" aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+            <span>{copiedLink ? "Link Copied" : "Share Manifesto"}</span>
           </button>
         </div>
 
@@ -109,7 +138,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
             viewport={{ once: true, amount: 0.12 }}
             whileHover={isOptimizedMode ? undefined : { y: -4 }}
             transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
-            className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow flex flex-col justify-between space-y-6 cursor-default"
+            className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default"
           >
             <div className="space-y-6">
               <h2 className="font-mono text-2xl sm:text-3xl xl:text-4xl font-black uppercase text-brand-text tracking-tight leading-tight">
@@ -132,19 +161,19 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
             viewport={{ once: true, amount: 0.12 }}
             whileHover={isOptimizedMode ? undefined : { y: -4 }}
             transition={{ duration: 0.42, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow cursor-default"
+            className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default"
           >
             <div className="space-y-4">
               <p className="font-mono text-xl sm:text-2xl xl:text-[26px] font-black uppercase leading-snug">
                 &ldquo;WE CHOOSE TO WEAR WHAT WE STAND FOR, RATHER THAN TURNING OURSELVES INTO WALKING BANNERS FOR OTHER BRANDS.&rdquo;
               </p>
             </div>
-            <div className="pt-6 border-t border-white/20 font-mono text-[10px] uppercase tracking-widest text-brand-accent font-bold flex items-center gap-2">
+            <div className="pt-6 border-t border-brand-bg/20 font-mono text-[10px] uppercase tracking-widest text-brand-accent font-bold flex items-center gap-2">
               <span className="inline-flex flex-col items-end">
-                <span className="text-white text-[11px] font-black leading-tight">SYMBOLIC</span>
+                <span className="text-brand-bg text-[11px] font-black leading-tight">SYMBOLIC</span>
                 <span className="text-[8.5px] font-bold italic text-brand-accent leading-none">MUSLIMS</span>
               </span>
-              <span className="text-white/60">// SERIES 01</span>
+              <span className="text-brand-bg/65">// SERIES 01</span>
             </div>
           </motion.div>
         </section>
@@ -191,7 +220,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         </section>
 
         {/* Full-Width Horizontal Bottom Action Strip */}
-        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-12 shadow-[6px_6px_0px_#000000] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-12 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
           <div className="space-y-2 max-w-2xl">
             <h3 className="font-mono text-3xl sm:text-4xl xl:text-5xl font-black uppercase tracking-tight text-brand-text leading-none">
               CHOOSE WHAT YOU REPRESENT

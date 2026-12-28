@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, AlertCircle, ShieldCheck, ArrowRight, Lock } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
@@ -17,15 +17,25 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setError(null);
       // Lock body scroll while modal is active
       document.body.style.overflow = "hidden";
+      const timer = window.setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 40);
       return () => {
+        window.clearTimeout(timer);
         document.body.style.overflow = "";
       };
+    } else if (previousFocusRef.current && document.body.contains(previousFocusRef.current)) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
     }
   }, [isOpen]);
 
@@ -77,23 +87,24 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.18 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_#000000] flex flex-col overflow-hidden"
+          className="relative w-full max-w-md max-h-[82dvh] sm:max-h-[88dvh] bg-brand-bg/95 backdrop-blur-md border-2 sm:border-3 border-brand-text shadow-[8px_8px_0px_var(--color-ink)] flex flex-col overflow-hidden"
         >
           {/* PINNED FIXED HEADER BAR: ALWAYS 100% VISIBLE AT THE TOP */}
           <div className="shrink-0 flex items-center justify-between border-b-2 border-brand-text px-4 py-3 sm:px-6 sm:py-3.5 bg-brand-bg select-none z-10 shadow-[0_2px_4px_rgba(0,0,0,0.06)]">
             <div className="flex items-center gap-2.5">
-              <div className="w-2.5 h-2.5 bg-brand-accent shadow-[1px_1px_0px_#000000]" />
+              <div className="w-2.5 h-2.5 bg-brand-accent shadow-[1px_1px_0px_var(--color-ink)]" />
               <span className="font-mono text-[11px] sm:text-xs font-black uppercase tracking-widest text-brand-text">
                 SYMBOLIC // IDENTITY ACCESS
               </span>
             </div>
             <button 
+              ref={closeButtonRef}
               type="button"
               onClick={() => {
                 soundManager.playClick(0.1);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_#000000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer group font-mono text-[10px] font-black uppercase select-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-brand-text hover:bg-brand-text hover:text-brand-bg border-2 border-brand-text shadow-[2px_2px_0px_var(--color-ink)] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer group font-mono text-[10px] font-black uppercase select-none"
               title="Close Dialogue Box (Esc)"
               aria-label="Close dialog"
             >
@@ -103,10 +114,10 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
           </div>
 
           {/* DIALOG CONTENT BODY */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
+          <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
             {/* Context Notice (e.g. Mandatory Registration for Checkout) */}
             {notice && (
-              <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent text-brand-text flex items-start gap-2.5 font-mono shadow-[2px_2px_0px_#000000]">
+              <div className="p-3 bg-brand-accent/10 border-2 border-brand-accent text-brand-text flex items-start gap-2.5 font-mono shadow-[2px_2px_0px_var(--color-ink)]">
                 <ShieldCheck size={16} className="text-brand-accent-ink shrink-0 mt-0.5" />
                 <div className="space-y-0.5 text-left">
                   <span className="font-black text-[10px] uppercase tracking-wider text-brand-accent-ink block">
@@ -135,7 +146,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
 
             {/* Error Display */}
             {error && (
-              <div className="p-3 bg-white border-2 border-[#ff4500] text-[#ff4500] flex items-start gap-2.5 font-mono text-xs font-bold">
+              <div className="p-3 bg-brand-surface border-2 border-[#ff4500] text-brand-accent-ink flex items-start gap-2.5 font-mono text-xs font-bold">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -147,7 +158,7 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
                 type="button"
                 onClick={handleGoogleAuth}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-3 py-3.5 px-5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-mono text-xs font-black uppercase tracking-wider transition-all shadow-[4px_4px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 select-none group"
+                className="w-full flex items-center justify-center gap-3 py-3.5 px-5 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border-2 border-brand-text font-mono text-xs font-black uppercase tracking-wider transition-all shadow-[4px_4px_0px_var(--color-ink)] active:translate-x-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 select-none group"
               >
                 <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                   <path

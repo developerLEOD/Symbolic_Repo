@@ -24,6 +24,7 @@ export default function CustomCursor() {
   const [boundaryTarget, setBoundaryTarget] = useState<BoundaryTarget | null>(null);
   const [isClicked, setIsClicked] = useState(false);
   const [isOverOrange, setIsOverOrange] = useState(false);
+  const [isZoomTarget, setIsZoomTarget] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
   const [bursts, setBursts] = useState<ClickBurst[]>([]);
   const [isVisible, setIsVisible] = useState(false);
@@ -200,6 +201,9 @@ export default function CustomCursor() {
       const overOrange = checkOrangeBackground(target);
       setIsOverOrange((prev) => (prev === overOrange ? prev : overOrange));
 
+      const zoomTarget = Boolean(target.closest("[data-zoom-canvas='true']"));
+      setIsZoomTarget((prev) => (prev === zoomTarget ? prev : zoomTarget));
+
       const buttonEl = target.closest("button, a, [role='button'], [data-cursor-expand='true']") as HTMLElement | null;
       const cardEl = target.closest(
         ".artifact-card, [data-artifact-card='true'], [data-product-card='true'], .specimen-card, .featured-product, [data-featured-object], [data-preview-canvas]"
@@ -227,6 +231,8 @@ export default function CustomCursor() {
     };
 
     const onMouseMove = (e: MouseEvent) => {
+      document.documentElement.classList.add("custom-cursor-active");
+      document.body.classList.add("custom-cursor-active");
       dotX.set(e.clientX);
       dotY.set(e.clientY);
       lastPointRef.current = { x: e.clientX, y: e.clientY };
@@ -298,10 +304,19 @@ export default function CustomCursor() {
       resetIdleTimer();
     };
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        setIsVisible(false);
+        document.documentElement.classList.remove("custom-cursor-active");
+        document.body.classList.remove("custom-cursor-active");
+      }
+    };
+
     window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("scroll", onScrollOrShift, { passive: true, capture: true });
     window.addEventListener("mousedown", onMouseDown);
     window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("keydown", onKeyDown, { passive: true });
     document.addEventListener("mouseleave", onMouseLeave);
     document.addEventListener("mouseenter", onMouseEnter);
 
@@ -314,6 +329,7 @@ export default function CustomCursor() {
       window.removeEventListener("scroll", onScrollOrShift, { capture: true } as EventListenerOptions);
       window.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mouseleave", onMouseLeave);
       document.removeEventListener("mouseenter", onMouseEnter);
       if (hoverRafRef.current !== null) cancelAnimationFrame(hoverRafRef.current);
@@ -398,14 +414,16 @@ export default function CustomCursor() {
         animate={{
           scale: isClicked
             ? 0.75
-            : boundaryTarget
-              ? 0.9
-              : isIdle && !isOptimizedMode
-                ? [0.85, 1.15, 0.85]
-                : 1,
-          borderRadius: isOverOrange ? "50%" : "0px",
+            : isZoomTarget
+              ? 1.45
+              : boundaryTarget
+                ? 0.9
+                : isIdle && !isOptimizedMode
+                  ? [0.85, 1.15, 0.85]
+                  : 1,
+          borderRadius: isOverOrange || isZoomTarget ? "50%" : "0px",
           backgroundColor: isOverOrange ? "#ffffff" : "#ff4500",
-          boxShadow: isOverOrange ? "0 0 0 1px #000000" : "none",
+          boxShadow: isOverOrange ? "0 0 0 1px var(--color-ink)" : "0 0 0 1px rgba(0,0,0,0.2)",
         }}
         transition={{
           scale: isIdle && !boundaryTarget && !isClicked && !isOptimizedMode

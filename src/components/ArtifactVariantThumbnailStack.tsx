@@ -315,7 +315,7 @@ export default function ArtifactVariantThumbnailStack({
                 className={`group/peek absolute top-0 left-0 border-2 bg-brand-bg overflow-hidden cursor-pointer text-left transition-colors duration-100 ${
                   isHoveringThisCorner
                     ? "border-brand-accent shadow-[6px_6px_0px_#ff4500]"
-                    : "border-brand-text shadow-[4px_4px_0px_#000000]"
+                    : "border-brand-text shadow-[4px_4px_0px_var(--color-ink)]"
                 }`}
               >
                 {/* Variant (or tucked Main) actual thumbnail clearly visible along the tucked-out edges */}
@@ -343,8 +343,8 @@ export default function ArtifactVariantThumbnailStack({
                 <div
                   className={`absolute top-1.5 right-1 flex flex-col items-center gap-0.5 px-1 py-1 border pointer-events-none font-mono transition-colors ${
                     isHoveringThisCorner
-                      ? "bg-brand-accent text-white border-brand-text shadow-[1px_1px_0px_#000000]"
-                      : "bg-brand-surface/95 text-brand-text border-brand-text shadow-[1px_1px_0px_#000000]"
+                      ? "bg-brand-accent text-white border-brand-text shadow-[1px_1px_0px_var(--color-ink)]"
+                      : "bg-brand-surface/95 text-brand-text border-brand-text shadow-[1px_1px_0px_var(--color-ink)]"
                   }`}
                 >
                   <span className="text-[7px] font-black uppercase tabular-nums leading-none">
@@ -430,8 +430,8 @@ export default function ArtifactVariantThumbnailStack({
           activeVariant
             ? "border-brand-accent shadow-[8px_8px_0px_#ff4500]"
             : isFocused
-              ? "border-brand-text shadow-[10px_10px_0px_#000000,0_0_0_1.5px_#ff4500]"
-              : "border-brand-text shadow-[5px_5px_0px_#000000]"
+              ? "border-brand-text shadow-[10px_10px_0px_var(--color-ink),0_0_0_1.5px_#ff4500]"
+              : "border-brand-text shadow-[5px_5px_0px_var(--color-ink)]"
         }`}
       >
         <motion.img
@@ -488,7 +488,7 @@ export function VariantAvailabilityBanner({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`border-2 border-brand-text bg-brand-surface shadow-[4px_4px_0px_#000000] font-mono ${
+      className={`border-2 border-brand-text bg-brand-surface shadow-[4px_4px_0px_var(--color-ink)] font-mono ${
         compact ? "p-2.5 space-y-1.5" : "p-3 space-y-2"
       }`}
     >
@@ -551,7 +551,7 @@ export function VariantAvailabilityBanner({
       <div
         className={`border border-brand-text/20 px-2.5 py-1.5 space-y-1 ${
           avail.isSoldOut || avail.isExpired
-            ? "bg-white"
+            ? "bg-brand-surface"
             : avail.isUrgent
               ? "bg-brand-accent/10"
               : "bg-brand-bg/90"

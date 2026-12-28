@@ -162,8 +162,8 @@ export default function SpecimenCard({
 
         <div className={`font-mono text-[9px] font-black uppercase px-2.5 py-0.5 rounded-none border ${
           isSoldOut 
-            ? "bg-white text-[#ff4500] border-[#ff4500]" 
-            : "bg-black text-white border-black"
+            ? "bg-brand-bg text-[#ff4500] border-[#ff4500]" 
+            : "bg-brand-text text-brand-bg border-brand-text"
         }`}>
           {isSoldOut ? "ALLOTTED" : "AVAILABLE"}
         </div>
@@ -201,7 +201,7 @@ export default function SpecimenCard({
 
         {/* Parent Artifact Ribbon */}
         <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">
-          <span className="text-[8.5px] font-mono tracking-widest font-black bg-brand-surface text-brand-text px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_#000000]">
+          <span className="text-[8.5px] font-mono tracking-widest font-black bg-brand-surface text-brand-text px-2 py-0.5 uppercase border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)]">
             ARTIFACT: {artifactName}
           </span>
         </div>
@@ -209,7 +209,7 @@ export default function SpecimenCard({
         {/* Top Right Angle Tag */}
         {images.length > 1 && (
           <div className="absolute top-2 right-2 z-10 font-mono">
-            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_#000000] flex items-center gap-1">
+            <span className="text-[7.5px] font-mono font-black uppercase bg-brand-surface/95 text-brand-text px-1.5 py-0.5 border border-brand-text shadow-[1px_1px_0px_var(--color-ink)] flex items-center gap-1">
               <Camera size={9} className="text-brand-accent" />
               <span>ANG 0{activeImageIndex + 1}/0{images.length}</span>
             </span>
@@ -219,7 +219,7 @@ export default function SpecimenCard({
         {/* Clean segment dots on hover */}
         {isHovered && images.length > 1 && (
           <div className="absolute bottom-2.5 inset-x-3 z-20 flex items-center justify-center gap-1">
-            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_#000000]">
+            <div className="bg-brand-surface/90 border border-brand-text px-2 py-0.5 flex items-center gap-1.5 shadow-[1px_1px_0px_var(--color-ink)]">
               {images.map((_, i) => (
                 <div 
                   key={i} 
@@ -239,7 +239,7 @@ export default function SpecimenCard({
               type="button"
               onClick={handlePrevImage}
               aria-label="Previous angle"
-              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000]"
+              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] transition-colors cursor-pointer"
             >
               <ChevronLeft size={14} />
             </button>
@@ -247,7 +247,7 @@ export default function SpecimenCard({
               type="button"
               onClick={handleNextImage}
               aria-label="Next angle"
-              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-white text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_#000000]"
+              className="pointer-events-auto p-1 bg-brand-surface hover:bg-brand-text hover:text-brand-bg text-brand-text border border-brand-text shadow-[1.5px_1.5px_0px_var(--color-ink)] transition-colors cursor-pointer"
             >
               <ChevronRight size={14} />
             </button>

@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Share2, Check } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { copyTextWithFallback } from "../lib/clipboard";
+import { useToast } from "../lib/toastService";
 
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
@@ -14,17 +16,33 @@ interface AboutProps {
 
 export default function About({ onBack, onWhyWeWear }: AboutProps) {
   const { isOptimizedMode } = usePerformanceMode();
+  const { showToast } = useToast();
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     document.title = "SYMBOLIC // About & Identity Dossier";
   }, []);
+
+  const handleCopyDossierLink = async () => {
+    soundManager.playClick(0.08);
+    const ok = await copyTextWithFallback(window.location.href);
+    if (ok) {
+      setCopiedLink(true);
+      showToast({
+        title: "Link Copied",
+        description: "About dossier URL copied to clipboard.",
+        tone: "accent",
+      });
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="w-full max-w-none min-h-screen bg-transparent pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
+      className="w-full max-w-none min-h-screen sym-frosted-screen pt-8 sm:pt-12 pb-20 border-b-2 border-brand-text"
     >
       <div className="editorial-container space-y-14 sm:space-y-20">
         {/* Top Utility Strip */}
@@ -36,6 +54,16 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Back to Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyDossierLink}
+            aria-label="Copy link to About page"
+            className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors border border-brand-text bg-brand-surface-elevated px-4 py-2 cursor-pointer"
+          >
+            {copiedLink ? <Check size={14} className="text-brand-accent-ink" aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+            <span>{copiedLink ? "Link Copied" : "Share Dossier"}</span>
           </button>
         </div>
 
@@ -83,7 +111,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.12 }}
               transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8"
+              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col justify-between space-y-8"
             >
               <div>
 
@@ -91,10 +119,10 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 <motion.div
                   whileHover={isOptimizedMode ? undefined : { scale: 1.02 }}
                   transition={{ type: "spring", stiffness: 350, damping: 25 }}
-                  className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_#000000] hover:shadow-[8px_8px_0px_#000000] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
+                  className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
                 >
                   {/* Official logo */}
-                  <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_#000000] overflow-hidden bg-brand-surface">
+                  <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] overflow-hidden bg-brand-surface">
                     <img
                       src="/Logo_NoName.webp"
                       alt="SYMBOLIC Logo: A small white circle in an orange square"
@@ -133,7 +161,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.12 }}
               transition={{ duration: 0.45, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
-              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col justify-between space-y-8"
+              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col justify-between space-y-8"
             >
               <div className="space-y-6">
                 <h3 className="text-2xl sm:text-3xl xl:text-4xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
@@ -189,7 +217,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
           </div>
 
           {/* Main Card with Diamond Specimen on Top-Right Corner */}
-          <div className="relative mt-8 sm:mt-12 md:mt-14 bg-brand-surface border-2 border-brand-text p-6 sm:p-10 lg:p-12 shadow-[6px_6px_0px_#000000] space-y-8 sm:space-y-10">
+          <div className="relative mt-8 sm:mt-12 md:mt-14 bg-brand-surface border-2 border-brand-text p-6 sm:p-10 lg:p-12 shadow-[6px_6px_0px_var(--color-ink)] space-y-8 sm:space-y-10">
             {/* Overlapping Corner Specimen: 90-degree rotated square containing owner portrait */}
             <div
               className="absolute -top-8 -right-3 sm:-top-12 sm:-right-5 md:-top-14 md:-right-6 z-20 group"
@@ -199,7 +227,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               <div
                 onMouseEnter={() => soundManager.playHover()}
                 onClick={() => soundManager.playClick()}
-                className="relative w-26 h-26 sm:w-36 sm:h-36 md:w-44 md:h-44 bg-white group-hover:bg-brand-accent hover:bg-brand-accent border-2 sm:border-3 md:border-4 border-brand-text shadow-[5px_5px_0px_#000000] sm:shadow-[7px_7px_0px_#000000] rotate-45 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:shadow-[8px_8px_0px_#000000] cursor-pointer"
+                className="relative w-26 h-26 sm:w-36 sm:h-36 md:w-44 md:h-44 bg-brand-bg group-hover:bg-brand-accent hover:bg-brand-accent border-2 sm:border-3 md:border-4 border-brand-text shadow-[5px_5px_0px_var(--color-ink)] sm:shadow-[7px_7px_0px_var(--color-ink)] rotate-45 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:shadow-[8px_8px_0px_var(--color-ink)] cursor-pointer"
               >
                 {/* Counter-rotated image container so the owner picture remains upright and balanced */}
                 <div className="-rotate-45 w-[145%] h-[145%] flex items-center justify-center overflow-hidden">
@@ -213,7 +241,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
               </div>
 
               {/* Overlapping Brutalist Identifier Tag */}
-              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 sm:-bottom-3.5 md:-bottom-4 bg-brand-text text-brand-bg px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-mono text-[8px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000000] sm:shadow-[3px_3px_0px_#000000] border border-brand-surface whitespace-nowrap z-30">
+              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 sm:-bottom-3.5 md:-bottom-4 bg-brand-text text-brand-bg px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-mono text-[8px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_var(--color-ink)] sm:shadow-[3px_3px_0px_var(--color-ink)] border border-brand-surface whitespace-nowrap z-30">
                 [ ARCHITECT // OWNER ]
               </div>
             </div>
@@ -245,7 +273,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
 
               <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
                 {/* LEOD Mission Spec Card */}
-                <div className="bg-brand-bg border-2 border-brand-text p-6 shadow-[4px_4px_0px_#000000] space-y-4">
+                <div className="bg-brand-bg border-2 border-brand-text p-6 shadow-[4px_4px_0px_var(--color-ink)] space-y-4">
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-[11px] uppercase">
                     <div>
@@ -286,7 +314,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.02, ease: EASE_EDITORIAL }}
                 whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   DISTINCT APPEARANCE
@@ -302,7 +330,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.08, ease: EASE_EDITORIAL }}
                 whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   NO BILLBOARD STATUS
@@ -318,7 +346,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.38, delay: isOptimizedMode ? 0 : 0.14, ease: EASE_EDITORIAL }}
                 whileHover={isOptimizedMode ? undefined : { y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] transition-shadow space-y-2 cursor-default"
+                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[6px_6px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default"
               >
                 <h4 className="text-sm font-black uppercase text-brand-text">
                   ESTABLISHING OUR DEEN
@@ -332,7 +360,7 @@ export default function About({ onBack, onWhyWeWear }: AboutProps) {
         </section>
 
         {/* Action Navigation Footer */}
-        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_#000000] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <section className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div>
             <h3 className="font-mono text-2xl sm:text-3xl font-black uppercase text-brand-text">
               EXPERIENCE THE PHYSICAL ARTIFACTS

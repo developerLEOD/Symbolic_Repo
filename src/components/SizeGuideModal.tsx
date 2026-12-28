@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X, Ruler, Check } from "lucide-react";
 import { soundManager } from "../lib/soundEffects";
 
@@ -225,9 +225,12 @@ export default function SizeGuideModal({
   const [focusedSize, setFocusedSize] = useState<"S" | "M" | "L" | "XL" | "2XL">("M");
   const [fitPreference, setFitPreference] = useState<"tailored" | "standard" | "relaxed">("standard");
   const [userChestIn, setUserChestIn] = useState<number>(39);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setActiveKey(resolveSpecimenSizingKey(initialMedium));
       const cleanSelected = (selectedSize || "").toUpperCase().trim();
       if (["S", "M", "L", "XL", "2XL"].includes(cleanSelected)) {
@@ -235,6 +238,13 @@ export default function SizeGuideModal({
       } else {
         setFocusedSize("M");
       }
+      const timer = window.setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    } else if (previousFocusRef.current && document.body.contains(previousFocusRef.current)) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
     }
   }, [isOpen, initialMedium, selectedSize]);
 
@@ -298,7 +308,8 @@ export default function SizeGuideModal({
       onClick={onClose}
     >
       <div
-        className="bg-brand-bg border-2 border-brand-text w-full max-w-4xl max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_#000000] text-brand-text"
+        data-lenis-prevent
+        className="bg-brand-bg border-2 border-brand-text w-full max-w-4xl max-h-[88dvh] overflow-y-auto overscroll-contain shadow-[8px_8px_0px_var(--color-ink)] text-brand-text"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}
@@ -321,6 +332,7 @@ export default function SizeGuideModal({
             >
               <button
                 type="button"
+                aria-pressed={unit === "in"}
                 onClick={() => {
                   soundManager.playClick(0.04);
                   setUnit("in");
@@ -335,6 +347,7 @@ export default function SizeGuideModal({
               </button>
               <button
                 type="button"
+                aria-pressed={unit === "cm"}
                 onClick={() => {
                   soundManager.playClick(0.04);
                   setUnit("cm");
@@ -350,6 +363,7 @@ export default function SizeGuideModal({
             </div>
 
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={() => {
                 soundManager.playClick(0.04);
@@ -364,7 +378,7 @@ export default function SizeGuideModal({
         </div>
 
         {/* Specimen Type Selector Tabs */}
-        <div className="border-b border-brand-text/20 bg-brand-surface/50 px-5 sm:px-7 py-3 flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+        <div role="tablist" aria-label="Garment and accessory sizing profiles" className="border-b border-brand-text/20 bg-brand-surface/50 px-5 sm:px-7 py-3 flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
           {(Object.keys(SPECIMEN_SIZING_PROFILES) as SpecimenSizingKey[]).map((key) => {
             const p = SPECIMEN_SIZING_PROFILES[key];
             const isActive = activeKey === key;
@@ -372,6 +386,8 @@ export default function SizeGuideModal({
               <button
                 key={key}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => {
                   soundManager.playClick(0.04);
                   setActiveKey(key);
@@ -489,8 +505,8 @@ export default function SizeGuideModal({
                     />
                     <circle cx="76" cy="108" r="2.5" fill="#ff4500" />
                     <circle cx="184" cy="108" r="2.5" fill="#ff4500" />
-                    <rect x="86" y="96" width="88" height="16" fill="#ffffff" />
-                    <text x="130" y="107" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#000000">
+                    <rect x="86" y="96" width="88" height="16" fill="var(--color-canvas)" />
+                    <text x="130" y="107" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--color-ink)">
                       CHEST · {formatMeasure(activeRow.chestIn)}
                     </text>
 
@@ -500,11 +516,11 @@ export default function SizeGuideModal({
                       y1="34"
                       x2="150"
                       y2="206"
-                      stroke="#000000"
+                      stroke="currentColor"
                       strokeWidth="1.3"
                       strokeDasharray="4 3"
                     />
-                    <text x="130" y="222" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#000000">
+                    <text x="130" y="222" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--color-ink)">
                       LENGTH · {formatMeasure(activeRow.lengthIn)} · SLEEVE · {formatMeasure(activeRow.sleeveIn)}
                     </text>
                   </svg>
@@ -657,6 +673,7 @@ export default function SizeGuideModal({
                           <button
                             key={pref}
                             type="button"
+                            aria-pressed={fitPreference === pref}
                             onClick={() => {
                               soundManager.playClick(0.04);
                               setFitPreference(pref);
@@ -700,7 +717,7 @@ export default function SizeGuideModal({
                         onSelectSize(focusedSize);
                         onClose();
                       }}
-                      className="px-5 py-2.5 bg-brand-accent-ink hover:bg-brand-text text-white text-xs font-bold uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_#000000] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                      className="px-5 py-2.5 bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg text-xs font-bold uppercase tracking-wider border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] inline-flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <Check size={14} />
                       <span>Apply Size {focusedSize}</span>

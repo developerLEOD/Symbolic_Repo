@@ -144,11 +144,11 @@ export default function ComingSoonRibbon({
 
   const surfaceClass =
     variant === "footer-banner"
-      ? "bg-brand-text text-brand-bg border-t-2 border-brand-accent-ink border-b-0 hover:bg-[#1c1915]"
+      ? "bg-brand-text text-brand-bg border-t-2 border-brand-accent-ink border-b-0 hover:opacity-90"
       : isDarkVariant
-      ? "bg-brand-text text-brand-bg border-y-2 border-brand-accent-ink hover:bg-[#1c1915]"
+      ? "bg-brand-text text-brand-bg border-y-2 border-brand-accent-ink hover:opacity-90"
       : variant === "hero-bottom"
-      ? "bg-brand-text text-brand-bg border-t-2 border-brand-text hover:bg-[#1c1915]"
+      ? "bg-brand-text text-brand-bg border-t-2 border-brand-text hover:opacity-90"
       : "bg-brand-surface-elevated text-brand-text border-b border-brand-text hover:bg-brand-surface";
 
   const customBannerText = (campaign.bannerText || "").trim();

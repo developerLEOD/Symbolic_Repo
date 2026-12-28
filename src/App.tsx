@@ -27,6 +27,14 @@ import { soundManager } from "./lib/soundEffects";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import { PerformanceModeProvider, usePerformanceMode } from "./lib/performanceMode";
+import { ThemeProvider } from "./lib/themeMode";
+import { ToastProvider, useToast } from "./lib/toastService";
+import { WishlistProvider, WishlistItem } from "./lib/wishlistService";
+import ToastViewport from "./components/ToastViewport";
+import WishlistDrawer from "./components/WishlistDrawer";
+import ReadingProgressBar from "./components/ReadingProgressBar";
+import BackToTopButton from "./components/BackToTopButton";
+import { ProductGridSkeleton, ArtifactDetailSkeleton, PageSkeleton } from "./components/SkeletonLoaders";
 
 const ProductGrid = lazy(() => import("./components/ProductGrid"));
 const Philosophy = lazy(() => import("./components/Philosophy"));
@@ -118,7 +126,7 @@ function ArtifactsDirectoryView({
         </div>
       </div>
 
-      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+      <Suspense fallback={<ProductGridSkeleton />}>
         <ProductGrid
           activeCategoryId={categoryId || null}
           onCategoryChange={(catId) => {
@@ -195,7 +203,7 @@ function CollectionDirectoryView({
         </div>
       </div>
 
-      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+      <Suspense fallback={<ProductGridSkeleton />}>
         <ProductGrid
           activeCategoryId={collectionId || null}
           onCategoryChange={(catId) => {
@@ -258,7 +266,7 @@ function HomeView({
         onManifesto={() => navigate("/manifesto")}
       />
 
-      <Suspense fallback={<div id="catalog-section" className="min-h-[640px]" />}>
+      <Suspense fallback={<ProductGridSkeleton />}>
         <ProductGrid
           activeCategoryId={null}
           onCategoryChange={(catId) => {
@@ -357,6 +365,7 @@ function StorefrontApp({
 }) {
   const { user, isOwner } = useAuth();
   const { isOptimizedMode, notifyAppReady } = usePerformanceMode();
+  const { showToast } = useToast();
   const trackingMap = useSpecimenTrackingMap();
   const navigate = useNavigate();
   const location = useLocation();
@@ -364,6 +373,7 @@ function StorefrontApp({
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [destinationName, setDestinationName] = useState("");
   const prevLocationRef = useRef<string | null>(null);
@@ -539,21 +549,24 @@ function StorefrontApp({
     };
   }, [user?.uid, user?.email]);
 
-  // Sync global grid opacity with hero configuration
+  // Sync global grid opacity and frosted section screen opacity with hero configuration
   useEffect(() => {
-    const syncGridOpacity = async () => {
-      const { getHeroConfig } = await import("./lib/heroService");
+    const syncSurfaceVars = async () => {
+      const { getHeroConfig, applySurfaceScreenVars } = await import("./lib/heroService");
       const config = await getHeroConfig();
-      if (config.gridOpacity !== undefined) {
-        document.documentElement.style.setProperty("--grid-opacity", config.gridOpacity.toString());
-      }
+      applySurfaceScreenVars(config);
     };
-    syncGridOpacity();
+    syncSurfaceVars();
 
     const handleConfigUpdate = (e: any) => {
       const newConfig = e.detail;
-      if (newConfig?.gridOpacity !== undefined) {
-        document.documentElement.style.setProperty("--grid-opacity", newConfig.gridOpacity.toString());
+      if (!newConfig) return;
+      if (newConfig.gridOpacity !== undefined) {
+        document.documentElement.style.setProperty("--grid-opacity", String(newConfig.gridOpacity));
+      }
+      if (typeof newConfig.sectionScreenOpacity === "number" && Number.isFinite(newConfig.sectionScreenOpacity)) {
+        const clamped = Math.max(0, Math.min(1, newConfig.sectionScreenOpacity));
+        document.documentElement.style.setProperty("--section-screen-opacity", String(clamped));
       }
     };
 
@@ -606,6 +619,7 @@ function StorefrontApp({
       isLoading ||
       isTransitioning ||
       isCartOpen ||
+      isWishlistOpen ||
       isCheckoutOpen ||
       isAuthOpen ||
       isProfileOpen ||
@@ -617,6 +631,7 @@ function StorefrontApp({
     isLoading,
     isTransitioning,
     isCartOpen,
+    isWishlistOpen,
     isCheckoutOpen,
     isAuthOpen,
     isProfileOpen,
@@ -632,6 +647,12 @@ function StorefrontApp({
       return [...prev, item];
     });
     setIsCartOpen(true);
+    const sizeLabel = item.options?.Size || item.options?.size;
+    showToast({
+      title: "Added to Cart",
+      description: `${item.name}${sizeLabel ? ` · Size ${sizeLabel}` : ""}`,
+      tone: "accent",
+    });
   };
 
   const handleUpdateCartQuantity = (id: string, delta: number) => {
@@ -660,7 +681,19 @@ function StorefrontApp({
   };
 
   const handleRemoveFromCart = (id: string) => {
+    const removedItem = cart.find(item => item.id === id);
     setCart(prev => prev.filter(item => item.id !== id));
+    if (removedItem) {
+      showToast({
+        title: "Removed from Cart",
+        description: removedItem.name,
+        tone: "neutral",
+        actionLabel: "Undo",
+        onAction: () => {
+          setCart(prev => (prev.some(i => i.id === removedItem.id) ? prev : [...prev, removedItem]));
+        },
+      });
+    }
   };
 
   const handleProductPublished = () => {
@@ -844,7 +877,8 @@ function StorefrontApp({
 
       {!isStudioRoute && (
         <Header 
-          onCartClick={() => setIsCartOpen(true)} 
+          onCartClick={() => setIsCartOpen(true)}
+          onWishlistClick={() => setIsWishlistOpen(true)}
           cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
           onOwnerClick={isOwner ? () => navigate("/studio/artifacts") : undefined}
           onAuthClick={() => {
@@ -859,6 +893,11 @@ function StorefrontApp({
           onReferralClick={handleOpenReferral}
         />
       )}
+
+      <ReadingProgressBar
+        hidden={isStudioRoute}
+        topOffsetPx={isComingSoonActive && !isStudioRoute ? 28 : 0}
+      />
 
       <div className={`${isStudioRoute ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative z-10`}>
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
@@ -1006,7 +1045,7 @@ function StorefrontApp({
             <Route
               path="/artifact/:id"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<ArtifactDetailSkeleton />}>
                   <ProductRouteHandler
                     onAddToCart={handleAddToCart}
                     onOpenLedger={() => setIsCartOpen(true)}
@@ -1019,7 +1058,7 @@ function StorefrontApp({
             <Route
               path="/artifact/:id/inspect"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<ArtifactDetailSkeleton />}>
                   <ProductRouteHandler
                     onAddToCart={handleAddToCart}
                     onOpenLedger={() => setIsCartOpen(true)}
@@ -1034,7 +1073,7 @@ function StorefrontApp({
             <Route 
               path="/about" 
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <About 
                     onBack={() => navigate("/")} 
                     onWhyWeWear={() => navigate("/manifesto")} 
@@ -1047,7 +1086,7 @@ function StorefrontApp({
             <Route 
               path="/manifesto" 
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <Manifesto 
                     onBack={() => navigate("/")} 
                     onAbout={() => navigate("/about")} 
@@ -1060,7 +1099,7 @@ function StorefrontApp({
             <Route 
               path="/why-merchandise" 
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <Manifesto 
                     onBack={() => navigate("/")} 
                     onAbout={() => navigate("/about")} 
@@ -1073,7 +1112,7 @@ function StorefrontApp({
             <Route
               path="/privacy-policy"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <PrivacyPolicyPage />
                 </Suspense>
               }
@@ -1081,7 +1120,7 @@ function StorefrontApp({
             <Route
               path="/terms-and-conditions"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <TermsConditionsPage />
                 </Suspense>
               }
@@ -1089,7 +1128,7 @@ function StorefrontApp({
             <Route
               path="/cookie-policy"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <CookiePolicyPage />
                 </Suspense>
               }
@@ -1097,7 +1136,7 @@ function StorefrontApp({
             <Route
               path="/refund-policy"
               element={
-                <Suspense fallback={<LoadingScreen />}>
+                <Suspense fallback={<PageSkeleton />}>
                   <RefundPolicyPage />
                 </Suspense>
               }
@@ -1264,6 +1303,59 @@ function StorefrontApp({
             <CookieConsentBanner />
           </Suspense>
         )}
+
+        {/* Saved Artifacts / Wishlist Drawer */}
+        <WishlistDrawer
+          isOpen={isWishlistOpen}
+          onClose={() => setIsWishlistOpen(false)}
+          onInspectItem={(item: WishlistItem) => {
+            const params = new URLSearchParams();
+            if (item.specimenId) params.set("specimen", item.specimenId);
+            if (item.variantId) params.set("variant", item.variantId);
+            const q = params.toString();
+            navigate(q ? `/artifact/${item.artifactId}?${q}` : `/artifact/${item.artifactId}`);
+          }}
+          onQuickAcquire={(item: WishlistItem) => {
+            const sizeVal = item.selectedSize || "M";
+            const fabricVal = item.selectedFabric || "Heavyweight";
+            handleAddToCart({
+              id: `${item.specimenId || item.id}-${item.variantId || "base"}-${sizeVal}-${fabricVal}`,
+              productId: item.specimenId || item.artifactId,
+              artifactId: item.artifactId,
+              specimenId: item.specimenId,
+              medium: item.specimenMedium || "Specimen",
+              categoryLabel: item.specimenMedium || "SPECIMEN",
+              variantId: item.variantId,
+              variantName: item.variantName,
+              name: item.name,
+              price: item.price || 0,
+              image: item.image,
+              options: {
+                Size: sizeVal,
+                Fabric: fabricVal,
+                ...(item.selectedColor ? { Color: item.selectedColor } : {}),
+              },
+              quantity: 1,
+            });
+            setIsWishlistOpen(false);
+          }}
+        />
+
+        {/* Back to Top Button */}
+        <BackToTopButton
+          hidden={
+            isStudioRoute ||
+            isCartOpen ||
+            isWishlistOpen ||
+            isCheckoutOpen ||
+            isAuthOpen ||
+            isProfileOpen ||
+            Boolean(selectedProduct)
+          }
+        />
+
+        {/* Storefront Editorial Notifications */}
+        <ToastViewport />
           </div>
         )}
       </>
@@ -1282,9 +1374,15 @@ function MotionConfigBridge({
   return (
     <MotionConfig reducedMotion={isOptimizedMode ? "always" : "user"}>
       <ErrorBoundary>
-        <AuthProvider>
-          <StorefrontApp isLoading={isLoading} setIsLoading={setIsLoading} />
-        </AuthProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <WishlistProvider>
+              <AuthProvider>
+                <StorefrontApp isLoading={isLoading} setIsLoading={setIsLoading} />
+              </AuthProvider>
+            </WishlistProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </ErrorBoundary>
     </MotionConfig>
   );
