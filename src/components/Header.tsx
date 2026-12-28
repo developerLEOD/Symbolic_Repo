@@ -39,6 +39,7 @@ export default function Header({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
+  const [hiddenByFooter, setHiddenByFooter] = useState(false);
   const location = useLocation();
   const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const isStudioRoute =
@@ -78,6 +79,15 @@ export default function Header({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    const onFooterHover = (e: Event) => {
+      const hovered = Boolean((e as CustomEvent<boolean>).detail);
+      setHiddenByFooter(hovered);
+    };
+    window.addEventListener("sym_footer_hover", onFooterHover);
+    return () => window.removeEventListener("sym_footer_hover", onFooterHover);
+  }, []);
+
   // Studio owners only: check Firestore (cached / quota-safe) for pending new orders
   useEffect(() => {
     if (!isOwner || !user) {
@@ -116,12 +126,16 @@ export default function Header({
     };
   }, [isOwner, user?.uid]);
 
+  const isHidden = hiddenByFooter && !isMenuOpen;
+
   return (
     <motion.header
       initial={isOptimizedMode ? false : { y: -10, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: isOptimizedMode ? 0 : 0.45, ease: EASE_EDITORIAL }}
+      animate={{ y: isHidden ? "-100%" : 0, opacity: isHidden ? 0 : 1 }}
+      transition={{ duration: isOptimizedMode ? 0.12 : 0.3, ease: EASE_EDITORIAL }}
       className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-colors duration-200 select-none ${
+        isHidden ? "pointer-events-none" : ""
+      } ${
         isMenuOpen
           ? "bg-white"
           : scrolled

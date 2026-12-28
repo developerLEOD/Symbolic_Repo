@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Instagram, MessageCircle } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -15,9 +16,21 @@ interface FooterProps {
 }
 
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
+const CORNER_OFFSET = 10;
+const HOVER_SCALE = 0.68;
+const LERP_FACTOR = 0.12;
+const SETTLE_EPS = 0.15;
 
 const hasVerifiedEmail = (email: string) =>
   email.includes("@") && !email.trim().startsWith("[");
+
+function getRestDiameter(viewportWidth: number): number {
+  if (viewportWidth >= 1280) return 208; // xl:w-52
+  if (viewportWidth >= 1024) return 176; // lg:w-44
+  if (viewportWidth >= 768) return 144; // md:w-36
+  if (viewportWidth >= 640) return 128; // sm:w-32
+  return 96; // w-24
+}
 
 export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: FooterProps) {
   const { isOwner } = useAuth();
@@ -26,7 +39,196 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   const { isOptimizedMode } = usePerformanceMode();
   const skipMotion = Boolean(prefersReducedMotion || isOptimizedMode);
 
+  const footerRef = useRef<HTMLElement>(null);
+  const circleRef = useRef<HTMLDivElement>(null);
+  const darkOverlayRef = useRef<HTMLDivElement>(null);
+
+  const animRef = useRef<{
+    cx: number;
+    cy: number;
+    cr: number;
+    tx: number;
+    ty: number;
+    tr: number;
+    hovered: boolean;
+    initialized: boolean;
+    rafId: number | null;
+  }>({
+    cx: 0,
+    cy: 0,
+    cr: 104,
+    tx: 0,
+    ty: 0,
+    tr: 104,
+    hovered: false,
+    initialized: false,
+    rafId: null,
+  });
+
+  // Shared hover key keeps white base & black clipped overlay pixel-aligned on link hover
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+
+  const emitFooterHover = useCallback((hovered: boolean) => {
+    window.dispatchEvent(new CustomEvent<boolean>("sym_footer_hover", { detail: hovered }));
+  }, []);
+
+  const applyCircleVisuals = useCallback((cx: number, cy: number, cr: number) => {
+    if (circleRef.current) {
+      const size = cr * 2;
+      circleRef.current.style.width = `${size}px`;
+      circleRef.current.style.height = `${size}px`;
+      circleRef.current.style.transform = `translate3d(${(cx - cr).toFixed(2)}px, ${(cy - cr).toFixed(2)}px, 0)`;
+    }
+    if (darkOverlayRef.current) {
+      darkOverlayRef.current.style.clipPath = `circle(${cr.toFixed(2)}px at ${cx.toFixed(2)}px ${cy.toFixed(2)}px)`;
+    }
+  }, []);
+
+  const getRestState = useCallback(() => {
+    const el = footerRef.current;
+    const width = el ? el.clientWidth : window.innerWidth;
+    const restR = getRestDiameter(window.innerWidth) / 2;
+    return {
+      x: width - CORNER_OFFSET - restR,
+      y: CORNER_OFFSET + restR,
+      r: restR,
+    };
+  }, []);
+
+  const stepLerp = useCallback(() => {
+    const s = animRef.current;
+    const dx = s.tx - s.cx;
+    const dy = s.ty - s.cy;
+    const dr = s.tr - s.cr;
+
+    if (
+      Math.abs(dx) < SETTLE_EPS &&
+      Math.abs(dy) < SETTLE_EPS &&
+      Math.abs(dr) < SETTLE_EPS
+    ) {
+      s.cx = s.tx;
+      s.cy = s.ty;
+      s.cr = s.tr;
+      applyCircleVisuals(s.cx, s.cy, s.cr);
+      s.rafId = null;
+      return;
+    }
+
+    s.cx += dx * LERP_FACTOR;
+    s.cy += dy * LERP_FACTOR;
+    s.cr += dr * LERP_FACTOR;
+    applyCircleVisuals(s.cx, s.cy, s.cr);
+    s.rafId = requestAnimationFrame(stepLerp);
+  }, [applyCircleVisuals]);
+
+  const scheduleLerp = useCallback(() => {
+    const s = animRef.current;
+    if (s.rafId === null) {
+      s.rafId = requestAnimationFrame(stepLerp);
+    }
+  }, [stepLerp]);
+
+  useEffect(() => {
+    const syncRest = () => {
+      const rest = getRestState();
+      const s = animRef.current;
+      if (!s.initialized) {
+        s.cx = rest.x;
+        s.cy = rest.y;
+        s.cr = rest.r;
+        s.tx = rest.x;
+        s.ty = rest.y;
+        s.tr = rest.r;
+        s.initialized = true;
+        applyCircleVisuals(s.cx, s.cy, s.cr);
+      } else if (!s.hovered) {
+        s.tx = rest.x;
+        s.ty = rest.y;
+        s.tr = rest.r;
+        scheduleLerp();
+      } else {
+        s.tr = rest.r * HOVER_SCALE;
+        scheduleLerp();
+      }
+    };
+
+    syncRest();
+    window.addEventListener("resize", syncRest);
+    const el = footerRef.current;
+    let ro: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(syncRest);
+      ro.observe(el);
+    }
+
+    return () => {
+      window.removeEventListener("resize", syncRest);
+      if (ro) ro.disconnect();
+      if (animRef.current.rafId !== null) {
+        cancelAnimationFrame(animRef.current.rafId);
+        animRef.current.rafId = null;
+      }
+      // Ensure header always returns if user navigates away while hovering footer
+      emitFooterHover(false);
+    };
+  }, [getRestState, applyCircleVisuals, scheduleLerp, emitFooterHover]);
+
+  const handlePointerEnter = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "touch") return;
+      const el = footerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const rest = getRestState();
+      const s = animRef.current;
+      s.hovered = true;
+      s.tx = e.clientX - rect.left;
+      s.ty = e.clientY - rect.top;
+      s.tr = rest.r * HOVER_SCALE;
+      emitFooterHover(true);
+      scheduleLerp();
+    },
+    [getRestState, emitFooterHover, scheduleLerp]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "touch") return;
+      const el = footerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const rest = getRestState();
+      const s = animRef.current;
+      if (!s.hovered) {
+        s.hovered = true;
+        emitFooterHover(true);
+      }
+      s.tx = e.clientX - rect.left;
+      s.ty = e.clientY - rect.top;
+      s.tr = rest.r * HOVER_SCALE;
+      scheduleLerp();
+    },
+    [getRestState, emitFooterHover, scheduleLerp]
+  );
+
+  const handlePointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "touch") return;
+      const rest = getRestState();
+      const s = animRef.current;
+      s.hovered = false;
+      s.tx = rest.x;
+      s.ty = rest.y;
+      s.tr = rest.r;
+      setHoveredKey(null);
+      emitFooterHover(false);
+      scheduleLerp();
+    },
+    [getRestState, emitFooterHover, scheduleLerp]
+  );
+
   const handleRouteClick = (path: string, catId: string | null) => {
+    emitFooterHover(false);
     if (onCategoryClick) onCategoryClick(catId);
     navigate(path);
   };
@@ -38,121 +240,108 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   const revealInitial = skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 };
   const revealVisible = { opacity: 1, y: 0 };
 
-  return (
-    <footer className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black">
-      {/* Actual SYMBOLIC Logo Background: Orange Surface + Big White Dot (10px offset from top-right corner) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <motion.div
-          initial={skipMotion ? false : { scale: 0.72, opacity: 0 }}
-          whileInView={{ scale: 1, opacity: 1 }}
-          viewport={{ once: true, amount: 0.1 }}
-          transition={{ duration: skipMotion ? 0 : 0.7, ease: EASE_EDITORIAL }}
-          className="absolute top-[10px] right-[10px] rounded-full bg-white w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 lg:w-44 lg:h-44 xl:w-52 xl:h-52"
-        />
-      </div>
+  const renderFooterContent = (isDark: boolean) => {
+    const textMain = isDark ? "text-black" : "text-white";
+    const textSoft = isDark ? "text-black/80" : "text-white/80";
+    const textMuted = isDark ? "text-black/75" : "text-white/75";
+    const textIndex = isDark ? "text-black/60" : "text-white/60";
+    const divider = isDark ? "border-black/25" : "border-white/25";
+    const svgFill = isDark ? "#000000" : "#FFFFFF";
 
-      {/* Foreground Content */}
-      <div className="relative z-10 w-full">
-        {/* Top editorial grid & legal row */}
+    const linkClasses = (key: string, extra = "") =>
+      `inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 underline-offset-4 decoration-2 focus-visible:outline-white ${
+        hoveredKey === key ? "underline translate-x-1" : ""
+      } ${extra}`;
+
+    const navItemProps = (key: string) =>
+      isDark
+        ? {}
+        : {
+            onMouseEnter: () => setHoveredKey(key),
+            onMouseLeave: () => setHoveredKey((prev) => (prev === key ? null : prev)),
+          };
+
+    const renderLinkItem = (
+      key: string,
+      label: string,
+      to: string,
+      catId: string | null,
+      extra = ""
+    ) => {
+      if (isDark) {
+        return <span className={linkClasses(key, extra)}>{label}</span>;
+      }
+      return (
+        <Link
+          to={to}
+          onClick={() => handleRouteClick(to, catId)}
+          className={linkClasses(key, extra)}
+          {...navItemProps(key)}
+        >
+          <span>{label}</span>
+        </Link>
+      );
+    };
+
+    const renderActionItem = (
+      key: string,
+      label: string,
+      onClick: () => void,
+      extra = ""
+    ) => {
+      if (isDark) {
+        return <span className={linkClasses(key, extra)}>{label}</span>;
+      }
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          className={`${linkClasses(key, extra)} text-left cursor-pointer`}
+          {...navItemProps(key)}
+        >
+          <span>{label}</span>
+        </button>
+      );
+    };
+
+    return (
+      <div className="w-full">
+        {/* Top editorial grid & copyright row */}
         <div className="w-full px-5 sm:px-8 lg:px-10 xl:px-12 pt-14 sm:pt-16 lg:pt-20">
-          {/* Three-Column Information Layout */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-8 lg:gap-14 sm:pr-36 md:pr-44 lg:pr-52 xl:pr-60 pb-12 sm:pb-14 border-b border-white/25">
+          {/* Four-Column Information Layout */}
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 sm:gap-8 lg:gap-12 sm:pr-36 md:pr-44 lg:pr-52 xl:pr-60 pb-12 sm:pb-14 border-b ${divider}`}
+          >
             {/* Column 01 — Navigation */}
             <motion.div
-              initial={revealInitial}
-              whileInView={revealVisible}
+              initial={isDark ? false : revealInitial}
+              whileInView={isDark ? undefined : revealVisible}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: skipMotion ? 0 : 0.5, ease: EASE_EDITORIAL }}
             >
-              <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
-                <span className="tabular-nums text-white/60">01</span>
+              <h3 className={`flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] ${textMuted} mb-5`}>
+                <span className={`tabular-nums ${textIndex}`}>01</span>
                 <span>Navigation</span>
               </h3>
-              <ul className="space-y-2.5 text-sm sm:text-[15px] font-medium text-white">
-                <li>
-                  <Link
-                    to="/"
-                    onClick={() => handleRouteClick("/", null)}
-                    className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Home</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/artifacts"
-                    onClick={() => handleRouteClick("/artifacts", null)}
-                    className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Collection</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/collection/be-symbolic"
-                    onClick={() => handleRouteClick("/collection/be-symbolic", "be-symbolic")}
-                    className="inline-flex items-center gap-1.5 py-0.5 text-white/85 transition-all duration-200 hover:text-white hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Be Symbolic</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/collection/be-palestine"
-                    onClick={() => handleRouteClick("/collection/be-palestine", "be-palestine")}
-                    className="inline-flex items-center gap-1.5 py-0.5 text-white/85 transition-all duration-200 hover:text-white hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Be Palestine</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/about"
-                    onClick={() => handleRouteClick("/about", "about")}
-                    className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>About</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/manifesto"
-                    onClick={() => handleRouteClick("/manifesto", "manifesto")}
-                    className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Manifesto</span>
-                  </Link>
-                </li>
-                <li>
-                  <a
-                    href={BUSINESS_DETAILS.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 focus-visible:outline-white"
-                  >
-                    <span>Contact</span>
-                  </a>
-                </li>
+              <ul className={`space-y-2.5 text-sm sm:text-[15px] font-medium ${textMain}`}>
+                <li>{renderLinkItem("nav-home", "Home", "/", null)}</li>
+                <li>{renderLinkItem("nav-collection", "Collection", "/artifacts", null)}</li>
+                <li>{renderLinkItem("nav-about", "About", "/about", "about")}</li>
+                <li>{renderLinkItem("nav-manifesto", "Manifesto", "/manifesto", "manifesto")}</li>
                 {onCartClick && (
                   <li>
-                    <button
-                      type="button"
-                      onClick={onCartClick}
-                      className="inline-flex items-center gap-1.5 py-0.5 text-left transition-all duration-200 hover:underline underline-offset-4 decoration-2 hover:translate-x-1 cursor-pointer focus-visible:outline-white"
-                    >
-                      <span>Shopping Cart</span>
-                    </button>
+                    {renderActionItem("nav-cart", "Shopping Cart", () => {
+                      emitFooterHover(false);
+                      onCartClick();
+                    })}
                   </li>
                 )}
                 {isOwner && onOwnerClick && (
                   <li>
-                    <button
-                      type="button"
-                      onClick={onOwnerClick}
-                      className="inline-flex items-center gap-1.5 py-0.5 text-left text-white/85 transition-all duration-200 hover:text-white hover:underline underline-offset-4 decoration-2 hover:translate-x-1 cursor-pointer focus-visible:outline-white"
-                    >
-                      <span>Studio Manager</span>
-                    </button>
+                    {renderActionItem("nav-studio", "Studio Manager", () => {
+                      emitFooterHover(false);
+                      onOwnerClick();
+                    })}
                   </li>
                 )}
               </ul>
@@ -160,39 +349,66 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
 
             {/* Column 02 — Contact */}
             <motion.div
-              id="footer-contact"
-              initial={revealInitial}
-              whileInView={revealVisible}
+              id={isDark ? undefined : "footer-contact"}
+              initial={isDark ? false : revealInitial}
+              whileInView={isDark ? undefined : revealVisible}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: skipMotion ? 0 : 0.5, delay: skipMotion ? 0 : 0.06, ease: EASE_EDITORIAL }}
             >
-              <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
-                <span className="tabular-nums text-white/60">02</span>
+              <h3 className={`flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] ${textMuted} mb-5`}>
+                <span className={`tabular-nums ${textIndex}`}>02</span>
                 <span>Contact</span>
               </h3>
-              <div className="space-y-3 text-sm sm:text-[15px] font-medium text-white">
+              <div className={`space-y-3 text-sm sm:text-[15px] font-medium ${textMain}`}>
                 {verifiedEmail && (
                   <p>
-                    <a
-                      href={`mailto:${verifiedEmail}`}
-                      className="inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 hover:underline underline-offset-4 decoration-2 focus-visible:outline-white"
-                    >
-                      {verifiedEmail}
-                    </a>
+                    {isDark ? (
+                      <span
+                        className={`inline-flex items-center gap-1.5 py-0.5 underline-offset-4 decoration-2 ${
+                          hoveredKey === "contact-email" ? "underline" : ""
+                        }`}
+                      >
+                        {verifiedEmail}
+                      </span>
+                    ) : (
+                      <a
+                        href={`mailto:${verifiedEmail}`}
+                        className={`inline-flex items-center gap-1.5 py-0.5 transition-all duration-200 underline-offset-4 decoration-2 focus-visible:outline-white ${
+                          hoveredKey === "contact-email" ? "underline" : ""
+                        }`}
+                        {...navItemProps("contact-email")}
+                      >
+                        {verifiedEmail}
+                      </a>
+                    )}
                   </p>
                 )}
                 <p>
-                  <a
-                    href={BUSINESS_DETAILS.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 py-0.5 tabular-nums transition-all duration-200 hover:underline underline-offset-4 decoration-2 focus-visible:outline-white"
-                  >
-                    <span>{BUSINESS_DETAILS.whatsappDisplay}</span>
-                    <ArrowUpRight size={14} className="text-white/80" aria-hidden="true" />
-                  </a>
+                  {isDark ? (
+                    <span
+                      className={`inline-flex items-center gap-1.5 py-0.5 tabular-nums underline-offset-4 decoration-2 ${
+                        hoveredKey === "contact-phone" ? "underline" : ""
+                      }`}
+                    >
+                      <span>{BUSINESS_DETAILS.whatsappDisplay}</span>
+                      <ArrowUpRight size={14} className={textSoft} aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <a
+                      href={BUSINESS_DETAILS.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1.5 py-0.5 tabular-nums transition-all duration-200 underline-offset-4 decoration-2 focus-visible:outline-white ${
+                        hoveredKey === "contact-phone" ? "underline" : ""
+                      }`}
+                      {...navItemProps("contact-phone")}
+                    >
+                      <span>{BUSINESS_DETAILS.whatsappDisplay}</span>
+                      <ArrowUpRight size={14} className={textSoft} aria-hidden="true" />
+                    </a>
+                  )}
                 </p>
-                <div className="pt-1 space-y-1 text-xs sm:text-[13px] leading-relaxed font-medium text-white/80">
+                <div className={`pt-1 space-y-1 text-xs sm:text-[13px] leading-relaxed font-medium ${textSoft}`}>
                   <p>{BUSINESS_DETAILS.cityCountry}</p>
                   <p>{BUSINESS_DETAILS.parentInitiative}</p>
                   <p>{BUSINESS_DETAILS.currency}</p>
@@ -202,117 +418,176 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
 
             {/* Column 03 — Social */}
             <motion.div
-              initial={revealInitial}
-              whileInView={revealVisible}
+              initial={isDark ? false : revealInitial}
+              whileInView={isDark ? undefined : revealVisible}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: skipMotion ? 0 : 0.5, delay: skipMotion ? 0 : 0.12, ease: EASE_EDITORIAL }}
             >
-              <h3 className="flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75 mb-5">
-                <span className="tabular-nums text-white/60">03</span>
+              <h3 className={`flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] ${textMuted} mb-5`}>
+                <span className={`tabular-nums ${textIndex}`}>03</span>
                 <span>Social</span>
               </h3>
-              <ul className="space-y-4 text-sm sm:text-[15px] font-medium text-white">
+              <ul className={`space-y-4 text-sm sm:text-[15px] font-medium ${textMain}`}>
                 <li>
-                  <a
-                    href={BUSINESS_DETAILS.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group inline-flex flex-col gap-0.5 py-0.5 transition-all duration-200 focus-visible:outline-white"
-                  >
-                    <span className="inline-flex items-center gap-2 group-hover:underline underline-offset-4 decoration-2">
-                      <Instagram size={15} className="text-white" aria-hidden="true" />
-                      <span>Instagram</span>
-                      <ArrowUpRight
-                        size={14}
-                        className="text-white/80 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white"
-                        aria-hidden="true"
-                      />
+                  {isDark ? (
+                    <span className="inline-flex flex-col gap-0.5 py-0.5">
+                      <span
+                        className={`inline-flex items-center gap-2 underline-offset-4 decoration-2 ${
+                          hoveredKey === "social-ig" ? "underline" : ""
+                        }`}
+                      >
+                        <Instagram size={15} className={textMain} aria-hidden="true" />
+                        <span>Instagram</span>
+                        <ArrowUpRight
+                          size={14}
+                          className={`${textSoft} transition-transform duration-200 ${
+                            hoveredKey === "social-ig" ? "translate-x-0.5 -translate-y-0.5" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className={`text-xs ${textSoft}`}>
+                        {BUSINESS_DETAILS.instagramHandle}
+                      </span>
                     </span>
-                    <span className="text-xs text-white/80 group-hover:text-white transition-colors">
-                      {BUSINESS_DETAILS.instagramHandle}
-                    </span>
-                  </a>
+                  ) : (
+                    <a
+                      href={BUSINESS_DETAILS.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-col gap-0.5 py-0.5 transition-all duration-200 focus-visible:outline-white"
+                      {...navItemProps("social-ig")}
+                    >
+                      <span
+                        className={`inline-flex items-center gap-2 underline-offset-4 decoration-2 ${
+                          hoveredKey === "social-ig" ? "underline" : ""
+                        }`}
+                      >
+                        <Instagram size={15} className={textMain} aria-hidden="true" />
+                        <span>Instagram</span>
+                        <ArrowUpRight
+                          size={14}
+                          className={`${textSoft} transition-transform duration-200 ${
+                            hoveredKey === "social-ig" ? "translate-x-0.5 -translate-y-0.5 text-white" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className={`text-xs ${textSoft} transition-colors`}>
+                        {BUSINESS_DETAILS.instagramHandle}
+                      </span>
+                    </a>
+                  )}
                 </li>
                 <li>
-                  <a
-                    href={BUSINESS_DETAILS.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group inline-flex flex-col gap-0.5 py-0.5 transition-all duration-200 focus-visible:outline-white"
-                  >
-                    <span className="inline-flex items-center gap-2 group-hover:underline underline-offset-4 decoration-2">
-                      <MessageCircle size={15} className="text-white" aria-hidden="true" />
-                      <span>WhatsApp</span>
-                      <ArrowUpRight
-                        size={14}
-                        className="text-white/80 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white"
-                        aria-hidden="true"
-                      />
+                  {isDark ? (
+                    <span className="inline-flex flex-col gap-0.5 py-0.5">
+                      <span
+                        className={`inline-flex items-center gap-2 underline-offset-4 decoration-2 ${
+                          hoveredKey === "social-wa" ? "underline" : ""
+                        }`}
+                      >
+                        <MessageCircle size={15} className={textMain} aria-hidden="true" />
+                        <span>WhatsApp</span>
+                        <ArrowUpRight
+                          size={14}
+                          className={`${textSoft} transition-transform duration-200 ${
+                            hoveredKey === "social-wa" ? "translate-x-0.5 -translate-y-0.5" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className={`text-xs ${textSoft}`}>
+                        Direct studio inquiries &amp; orders
+                      </span>
                     </span>
-                    <span className="text-xs text-white/80 group-hover:text-white transition-colors">
-                      Direct studio inquiries &amp; orders
-                    </span>
-                  </a>
+                  ) : (
+                    <a
+                      href={BUSINESS_DETAILS.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-col gap-0.5 py-0.5 transition-all duration-200 focus-visible:outline-white"
+                      {...navItemProps("social-wa")}
+                    >
+                      <span
+                        className={`inline-flex items-center gap-2 underline-offset-4 decoration-2 ${
+                          hoveredKey === "social-wa" ? "underline" : ""
+                        }`}
+                      >
+                        <MessageCircle size={15} className={textMain} aria-hidden="true" />
+                        <span>WhatsApp</span>
+                        <ArrowUpRight
+                          size={14}
+                          className={`${textSoft} transition-transform duration-200 ${
+                            hoveredKey === "social-wa" ? "translate-x-0.5 -translate-y-0.5 text-white" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className={`text-xs ${textSoft} transition-colors`}>
+                        Direct studio inquiries &amp; orders
+                      </span>
+                    </a>
+                  )}
                 </li>
               </ul>
             </motion.div>
+
+            {/* Column 04 — Legal */}
+            <motion.div
+              initial={isDark ? false : revealInitial}
+              whileInView={isDark ? undefined : revealVisible}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: skipMotion ? 0 : 0.5, delay: skipMotion ? 0 : 0.18, ease: EASE_EDITORIAL }}
+            >
+              <h3 className={`flex items-baseline gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] ${textMuted} mb-5`}>
+                <span className={`tabular-nums ${textIndex}`}>04</span>
+                <span>Legal</span>
+              </h3>
+              {isDark ? (
+                <ul className={`space-y-2.5 text-sm sm:text-[15px] font-medium ${textMain}`}>
+                  <li>{renderLinkItem("legal-privacy", "Privacy Policy", "/privacy-policy", null)}</li>
+                  <li>{renderLinkItem("legal-terms", "Terms & Conditions", "/terms-and-conditions", null)}</li>
+                  <li>{renderLinkItem("legal-cookie", "Cookie Policy", "/cookie-policy", null)}</li>
+                  <li>{renderLinkItem("legal-refund", "Refund & Return Form", "/refund-policy", null, "font-semibold")}</li>
+                  <li>{renderActionItem("legal-prefs", "Cookie Preferences", openCookiePreferences)}</li>
+                </ul>
+              ) : (
+                <nav aria-label="Legal links">
+                  <ul className={`space-y-2.5 text-sm sm:text-[15px] font-medium ${textMain}`}>
+                    <li>{renderLinkItem("legal-privacy", "Privacy Policy", "/privacy-policy", null)}</li>
+                    <li>{renderLinkItem("legal-terms", "Terms & Conditions", "/terms-and-conditions", null)}</li>
+                    <li>{renderLinkItem("legal-cookie", "Cookie Policy", "/cookie-policy", null)}</li>
+                    <li>{renderLinkItem("legal-refund", "Refund & Return Form", "/refund-policy", null, "font-semibold")}</li>
+                    <li>{renderActionItem("legal-prefs", "Cookie Preferences", openCookiePreferences)}</li>
+                  </ul>
+                </nav>
+              )}
+            </motion.div>
           </div>
 
-          {/* Legal Information Row */}
+          {/* Copyright Row */}
           <motion.div
-            initial={revealInitial}
-            whileInView={revealVisible}
+            initial={isDark ? false : revealInitial}
+            whileInView={isDark ? undefined : revealVisible}
             viewport={{ once: true, amount: 0.2 }}
             transition={{
               duration: skipMotion ? 0 : 0.55,
               delay: skipMotion ? 0 : 0.08,
               ease: EASE_EDITORIAL,
             }}
-            className="pt-6 pb-8 sm:pt-7 sm:pb-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 text-[11px] sm:text-xs font-medium text-white/85"
+            className={`pt-6 pb-8 sm:pt-7 sm:pb-10 flex items-center justify-between gap-4 text-[11px] sm:text-xs font-medium ${isDark ? "text-black/85" : "text-white/85"}`}
           >
             <p>
-              &copy; 2026 <span className="text-white font-bold">SYMBOLIC Muslims</span>. All original visual works protected.
+              &copy; 2026 <span className={`${textMain} font-bold`}>SYMBOLIC Muslims</span>. All original visual works protected.
             </p>
-            <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Link
-                to="/privacy-policy"
-                className="transition-colors duration-200 hover:text-white hover:underline underline-offset-4 focus-visible:outline-white whitespace-nowrap"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                to="/terms-and-conditions"
-                className="transition-colors duration-200 hover:text-white hover:underline underline-offset-4 focus-visible:outline-white whitespace-nowrap"
-              >
-                Terms &amp; Conditions
-              </Link>
-              <Link
-                to="/cookie-policy"
-                className="transition-colors duration-200 hover:text-white hover:underline underline-offset-4 focus-visible:outline-white whitespace-nowrap"
-              >
-                Cookie Policy
-              </Link>
-              <Link
-                to="/refund-policy"
-                className="font-semibold text-white transition-colors duration-200 hover:underline underline-offset-4 focus-visible:outline-white whitespace-nowrap"
-              >
-                Refund &amp; Return Form
-              </Link>
-              <button
-                type="button"
-                onClick={openCookiePreferences}
-                className="transition-colors duration-200 hover:text-white hover:underline underline-offset-4 cursor-pointer focus-visible:outline-white whitespace-nowrap"
-              >
-                Cookie Preferences
-              </button>
-            </nav>
           </motion.div>
         </div>
 
         {/* Monumental Edge-to-Edge Wordmark */}
         <motion.div
-          initial={skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          initial={isDark || skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+          whileInView={isDark ? undefined : { opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.1 }}
           transition={{
             duration: skipMotion ? 0 : 0.85,
@@ -321,7 +596,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
           }}
           className="w-full px-0 pt-2 pb-3 sm:pb-5 lg:pb-6 select-none"
         >
-          <span className="sr-only">SYMBOLIC Muslims</span>
+          {!isDark && <span className="sr-only">SYMBOLIC Muslims</span>}
           <div className="w-full flex flex-col">
             <svg
               viewBox="0 0 1000 170"
@@ -336,7 +611,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
                 textAnchor="middle"
                 textLength="1008"
                 lengthAdjust="spacing"
-                fill="#FFFFFF"
+                fill={svgFill}
                 style={{
                   fontFamily: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
                   fontSize: "226px",
@@ -347,12 +622,45 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
               </text>
             </svg>
             <div className="w-full px-3 sm:px-5 lg:px-6 pt-1 flex items-center justify-end">
-              <span className="font-sans font-bold italic uppercase tracking-[0.14em] text-white text-xs sm:text-sm lg:text-base leading-none">
+              <span className={`font-sans font-bold italic uppercase tracking-[0.14em] ${textMain} text-xs sm:text-sm lg:text-base leading-none`}>
                 Muslims
               </span>
             </div>
           </div>
         </motion.div>
+      </div>
+    );
+  };
+
+  return (
+    <footer
+      ref={footerRef}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black"
+    >
+      {/* Interactive White Circle: rests top-right, shrinks & lerps smoothly to cursor on hover */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+        <div
+          ref={circleRef}
+          className="absolute top-0 left-0 rounded-full bg-white will-change-transform"
+        />
+      </div>
+
+      {/* Base White Foreground Content */}
+      <div className="relative z-10 w-full">
+        {renderFooterContent(false)}
+      </div>
+
+      {/* Black Foreground Clone Clipped Exactly to the White Circle (per-character/sub-pixel inversion) */}
+      <div
+        ref={darkOverlayRef}
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-0 z-20 w-full"
+        style={{ clipPath: "circle(0px at 0px 0px)" }}
+      >
+        {renderFooterContent(true)}
       </div>
     </footer>
   );
