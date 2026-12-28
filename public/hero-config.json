@@ -426,7 +426,7 @@
   },
   "gridOpacity": 0,
   "version": "1.0",
-  "updatedAt": 1798446759840,
+  "updatedAt": 1798455379663,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -554,7 +554,9 @@
   "serialNumber": "SYM-AV-00",
   "stickToBottom": true,
   "slideshowTransition": "slide-vertical",
-  "updatedBy": "developertwl@gmail.com",
-  "sourceApp": "web",
-  "stickToBottomOffset": 0
+  "updatedBy": "araizhasan00@gmail.com",
+  "sourceApp": "google_ai_studio",
+  "stickToBottomOffset": 0,
+  "heroUnderlyingScreen": true,
+  "sectionScreenOpacity": 0.72
 }
