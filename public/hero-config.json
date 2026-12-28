@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "backdrop",
+  "activeEditingLayer": "bg",
   "avatarUrl": "/assets/hero/avatar/8.png",
   "avatarAlt": "8",
   "posX": 37,
@@ -21,8 +21,8 @@
     "isEnabled": true,
     "avatarUrl": "",
     "avatarAlt": "SYMBOLIC Background Watermark",
-    "posX": 84,
-    "posY": 73,
+    "posX": 79,
+    "posY": 90,
     "size": 380,
     "rotation": 0,
     "opacity": 0.12,
@@ -205,8 +205,8 @@
       {
         "id": "1797595609118",
         "text": "A MUSLIM\nIDENTITY STUDIO",
-        "posX": 69,
-        "posY": 73,
+        "posX": 68,
+        "posY": 72,
         "fontSize": 62,
         "color": "#050505",
         "rotation": 0,
@@ -409,7 +409,7 @@
   "backdrop": {
     "isEnabled": true,
     "imageUrl": "/assets/hero/backdrop/Layer 2.webp",
-    "opacity": 1
+    "opacity": 0.35
   },
   "heroButtons": {
     "showButtons": true,
@@ -426,7 +426,7 @@
   },
   "gridOpacity": 0,
   "version": "1.0",
-  "updatedAt": 1798296507248,
+  "updatedAt": 1798446759840,
   "slideshowInterval": 10,
   "graphicObjects": [
     {
@@ -555,6 +555,6 @@
   "stickToBottom": true,
   "slideshowTransition": "slide-vertical",
   "updatedBy": "developertwl@gmail.com",
-  "sourceApp": "google_ai_studio",
+  "sourceApp": "web",
   "stickToBottomOffset": 0
 }
