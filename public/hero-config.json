@@ -407,7 +407,7 @@
   "showCanvasBoundingBox": true,
   "canvasOverflowVisible": true,
   "backdrop": {
-    "isEnabled": true,
+    "isEnabled": false,
     "imageUrl": "/assets/hero/backdrop/Layer 2.webp",
     "opacity": 0.35
   },
@@ -417,7 +417,7 @@
     "button1Link": "/about",
     "button2Label": "MANIFESTO",
     "button2Link": "/manifesto",
-    "posX": 74,
+    "posX": 64,
     "posY": 87,
     "deviceTarget": "both",
     "mobileEnabled": true,
