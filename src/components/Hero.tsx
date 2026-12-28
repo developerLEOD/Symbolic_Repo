@@ -7,6 +7,7 @@ import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { buildObjectPositionStyle } from "../lib/heroVisualAlign";
 
 export interface HeroProps {
   onExplore?: () => void;
@@ -159,6 +160,10 @@ interface LayerGraphicSlideProps {
     stickToBottom?: boolean;
     stickToBottomOffset?: number;
     mobileStickToBottomOffset?: number;
+    visualCenterX?: boolean;
+    visualCenterOffsetPx?: number;
+    mobileVisualCenterX?: boolean;
+    mobileVisualCenterOffsetPx?: number;
   };
   zIndex: number;
   showCoordinates?: boolean;
@@ -249,22 +254,20 @@ function LayerGraphicItem({
               transformOrigin: "bottom center",
               zIndex: zIndex,
             }
-          : finalStickToBottom
-          ? {
-              left: `${finalPosX}%`,
-              bottom: isMobile ? `${5 + baseOffset}px` : `${baseOffset}px`,
-              top: "auto",
-              transform: `translateX(-50%) rotate(${finalRotation}deg)`,
-              transformOrigin: "bottom center",
-              zIndex: zIndex,
-            }
-          : {
-              left: `${finalPosX}%`,
-              top: `${finalPosY}%`,
-              transform: `translate(-50%, -50%) rotate(${finalRotation}deg)`,
-              transformOrigin: "center",
-              zIndex: zIndex,
-            }
+          : buildObjectPositionStyle({
+              posX: finalPosX,
+              posY: finalPosY,
+              rotation: finalRotation,
+              stickToBottom: finalStickToBottom,
+              bottomOffsetPx: isMobile ? 5 + baseOffset : baseOffset,
+              visualCenterX: isMobile
+                ? Boolean(item.mobileVisualCenterX ?? (useMobile ? false : item.visualCenterX))
+                : Boolean(item.visualCenterX),
+              visualCenterOffsetPx: isMobile
+                ? Number(item.mobileVisualCenterOffsetPx ?? (useMobile ? 0 : item.visualCenterOffsetPx ?? 0))
+                : Number(item.visualCenterOffsetPx ?? 0),
+              zIndex,
+            })
       }
     >
       <motion.div
@@ -407,6 +410,10 @@ function SingleLayerRenderer({
     stickToBottom?: boolean;
     stickToBottomOffset?: number;
     mobileStickToBottomOffset?: number;
+    visualCenterX?: boolean;
+    visualCenterOffsetPx?: number;
+    mobileVisualCenterX?: boolean;
+    mobileVisualCenterOffsetPx?: number;
   }> = [];
 
   if (layer?.avatarUrl) {
@@ -438,6 +445,10 @@ function SingleLayerRenderer({
       stickToBottom: layer.stickToBottom,
       stickToBottomOffset: layer.stickToBottomOffset,
       mobileStickToBottomOffset: layer.mobileStickToBottomOffset,
+      visualCenterX: layer.visualCenterX,
+      visualCenterOffsetPx: layer.visualCenterOffsetPx,
+      mobileVisualCenterX: layer.mobileVisualCenterX,
+      mobileVisualCenterOffsetPx: layer.mobileVisualCenterOffsetPx,
     });
   }
 
@@ -471,6 +482,10 @@ function SingleLayerRenderer({
         stickToBottom: g.stickToBottom,
         stickToBottomOffset: g.stickToBottomOffset,
         mobileStickToBottomOffset: g.mobileStickToBottomOffset,
+        visualCenterX: g.visualCenterX,
+        visualCenterOffsetPx: g.visualCenterOffsetPx,
+        mobileVisualCenterX: g.mobileVisualCenterX,
+        mobileVisualCenterOffsetPx: g.mobileVisualCenterOffsetPx,
       });
     });
   }
@@ -617,24 +632,20 @@ function SingleLayerRenderer({
             }}
             transition={getTransitionSettings(textObj.transitionSpeed || "smooth", textObj.transitionDelay || 0.2)}
             className="absolute flex flex-col items-center select-none"
-            style={
-              finalStickToBottom
-                ? {
-                    left: `${finalPosX}%`,
-                    bottom: isMobile ? `${5 + baseOffset}px` : `${baseOffset}px`,
-                    top: "auto",
-                    transform: `translateX(-50%) rotate(${finalRotation}deg)`,
-                    transformOrigin: "bottom center",
-                    zIndex: zIndex + 1,
-                  }
-                : {
-                    left: `${finalPosX}%`,
-                    top: `${finalPosY}%`,
-                    transform: `translate(-50%, -50%) rotate(${finalRotation}deg)`,
-                    transformOrigin: "center",
-                    zIndex: zIndex + 1,
-                  }
-            }
+            style={buildObjectPositionStyle({
+              posX: finalPosX,
+              posY: finalPosY,
+              rotation: finalRotation,
+              stickToBottom: finalStickToBottom,
+              bottomOffsetPx: isMobile ? 5 + baseOffset : baseOffset,
+              visualCenterX: isMobile
+                ? Boolean(textObj.mobileVisualCenterX ?? (useMobile ? false : textObj.visualCenterX))
+                : Boolean(textObj.visualCenterX),
+              visualCenterOffsetPx: isMobile
+                ? Number(textObj.mobileVisualCenterOffsetPx ?? (useMobile ? 0 : textObj.visualCenterOffsetPx ?? 0))
+                : Number(textObj.visualCenterOffsetPx ?? 0),
+              zIndex: zIndex + 1,
+            })}
           >
             <motion.div
               animate={

@@ -566,6 +566,10 @@ export interface TextObject {
   stickToBottom?: boolean;
   stickToBottomOffset?: number;
   mobileStickToBottomOffset?: number;
+  visualCenterX?: boolean;
+  visualCenterOffsetPx?: number;
+  mobileVisualCenterX?: boolean;
+  mobileVisualCenterOffsetPx?: number;
 }
 
 export interface GraphicObject {
@@ -600,6 +604,10 @@ export interface GraphicObject {
   stickToBottom?: boolean;
   stickToBottomOffset?: number;
   mobileStickToBottomOffset?: number;
+  visualCenterX?: boolean;
+  visualCenterOffsetPx?: number;
+  mobileVisualCenterX?: boolean;
+  mobileVisualCenterOffsetPx?: number;
 }
 
 export interface HeroLayerConfig {
@@ -644,6 +652,10 @@ export interface HeroLayerConfig {
   mobileRotation?: number;
   mobileStickToBottom?: boolean;
   mobileStickToBottomOffset?: number;
+  visualCenterX?: boolean;
+  visualCenterOffsetPx?: number;
+  mobileVisualCenterX?: boolean;
+  mobileVisualCenterOffsetPx?: number;
 }
 
 export interface AvatarGraphic {

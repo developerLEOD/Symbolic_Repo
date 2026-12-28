@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Sliders, X, Layers, RotateCcw, Check } from "lucide-react";
 import { CustomHeroConfig } from "../types";
 import {
@@ -24,7 +25,10 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
   );
   const [isSaving, setIsSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -55,12 +59,68 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
     };
   }, []);
 
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const margin = 12;
+    const gap = 8;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(320, Math.max(0, vw - margin * 2));
+
+    // Prefer right-aligning with trigger, then clamp within viewport margins (accounting for 6px offset shadow).
+    const maxLeft = Math.max(margin, vw - width - margin);
+    const left = Math.min(Math.max(margin, rect.right - width), maxLeft);
+
+    const spaceBelow = vh - (rect.bottom + gap) - margin;
+    const spaceAbove = rect.top - gap - margin;
+
+    if (spaceBelow >= 280 || spaceBelow >= spaceAbove) {
+      const top = Math.max(margin, rect.bottom + gap);
+      setPopoverStyle({
+        position: "fixed",
+        top,
+        left,
+        width,
+        maxHeight: Math.max(160, vh - top - margin),
+      });
+    } else {
+      setPopoverStyle({
+        position: "fixed",
+        bottom: Math.max(margin, vh - rect.top + gap),
+        left,
+        width,
+        maxHeight: Math.max(160, spaceAbove),
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setPopoverStyle(null);
+      return;
+    }
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [isOpen, updatePosition]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
+      const target = e.target as Node;
+      if (
+        (buttonRef.current && buttonRef.current.contains(target)) ||
+        (popoverRef.current && popoverRef.current.contains(target))
+      ) {
+        return;
       }
+      setIsOpen(false);
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsOpen(false);
@@ -126,6 +186,7 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
   return (
     <div ref={containerRef} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
           soundManager.playClick(0.08);
@@ -144,12 +205,17 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
         <span className="hidden sm:inline">Screens</span>
       </button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Screen & Frosted Backdrop Controls"
-          className="absolute right-0 mt-2 w-[300px] sm:w-[320px] bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] z-[80] p-4 space-y-4 font-mono text-brand-text"
-        >
+      {isOpen &&
+        popoverStyle &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label="Screen & Frosted Backdrop Controls"
+            style={popoverStyle}
+            className="box-border overflow-y-auto bg-brand-surface border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] z-[200] p-4 space-y-4 font-mono text-brand-text"
+          >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-brand-text/20 pb-2.5">
             <div className="flex items-center gap-2">
@@ -270,8 +336,9 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
               )}
             </span>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
