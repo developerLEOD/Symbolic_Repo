@@ -6,7 +6,6 @@ import { Category } from "../types";
 import { BUSINESS_DETAILS } from "../data/legalInfo";
 import { openCookiePreferences } from "../lib/consentService";
 import { usePerformanceMode } from "../lib/performanceMode";
-import { soundManager } from "../lib/soundEffects";
 
 interface FooterProps {
   categories?: Category[];
@@ -24,7 +23,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   const { isOwner } = useAuth();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
-  const { isOptimizedMode, manualOverride, setManualOverride } = usePerformanceMode();
+  const { isOptimizedMode } = usePerformanceMode();
   const skipMotion = Boolean(prefersReducedMotion || isOptimizedMode);
 
   const handleRouteClick = (path: string, catId: string | null) => {
@@ -38,23 +37,6 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
 
   const revealInitial = skipMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 };
   const revealVisible = { opacity: 1, y: 0 };
-
-  const nextDisplayMode =
-    manualOverride === "auto"
-      ? isOptimizedMode
-        ? "full"
-        : "optimized"
-      : manualOverride === "optimized"
-        ? "full"
-        : "auto";
-  const displayModeLabel =
-    manualOverride === "auto"
-      ? isOptimizedMode
-        ? "Display: Auto (Lite)"
-        : "Display: Full Motion"
-      : manualOverride === "optimized"
-        ? "Display: Lite Mode"
-        : "Display: Full Motion";
 
   return (
     <footer className="relative w-full max-w-none overflow-hidden bg-[#ff4500] text-white border-t-2 border-black">
@@ -322,17 +304,6 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
                 className="transition-colors duration-200 hover:text-white hover:underline underline-offset-4 cursor-pointer focus-visible:outline-white whitespace-nowrap"
               >
                 Cookie Preferences
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playToggle(0.06);
-                  setManualOverride(nextDisplayMode);
-                }}
-                className="border border-white/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white hover:bg-white hover:text-[#ff4500] transition-colors cursor-pointer focus-visible:outline-white whitespace-nowrap"
-                title="Switch between Auto, Lite Display, and Full Motion"
-              >
-                {displayModeLabel}
               </button>
             </nav>
           </motion.div>

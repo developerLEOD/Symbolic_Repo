@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, ShoppingBag, Zap, Sparkles } from "lucide-react";
+import { Menu, X, ShoppingBag } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
-import { usePerformanceMode, PerformanceOverride } from "../lib/performanceMode";
+import { usePerformanceMode } from "../lib/performanceMode";
 
 const STUDIO_ORDERS_UPDATED_EVENT = "sym_studio_orders_updated";
 
@@ -35,7 +35,7 @@ export default function Header({
   onAuthClick,
 }: HeaderProps) {
   const { user, userProfile, isOwner } = useAuth();
-  const { isOptimizedMode, manualOverride, setManualOverride } = usePerformanceMode();
+  const { isOptimizedMode } = usePerformanceMode();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
@@ -121,7 +121,7 @@ export default function Header({
       initial={isOptimizedMode ? false : { y: -10, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: isOptimizedMode ? 0 : 0.45, ease: EASE_EDITORIAL }}
-      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-16 sm:h-20 transition-colors duration-200 select-none ${
+      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-colors duration-200 select-none ${
         isMenuOpen
           ? "bg-white"
           : scrolled
@@ -129,12 +129,12 @@ export default function Header({
             : "bg-transparent"
       }`}
     >
-      <div className="w-full h-full px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[1fr_auto_1fr] md:flex md:items-center md:justify-between items-center gap-4">
+      <div className="w-full h-full px-2.5 sm:px-4 lg:px-5 xl:px-6 grid grid-cols-[1fr_auto_1fr] md:flex md:items-center md:justify-between items-center gap-3">
         {/* Brand Lockup with Logo (Center on mobile, Left on PC) */}
         <Link
           to="/"
           aria-label="SYMBOLIC Muslims homepage"
-          className="group order-2 md:order-1 inline-flex items-center gap-2 sm:gap-3 shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
+          className="group order-2 md:order-1 inline-flex items-center gap-1.5 sm:gap-2 shrink-0 justify-self-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4500]"
         >
           <motion.img
             src="/Logo_NoName.webp"
@@ -143,20 +143,20 @@ export default function Header({
             decoding="async"
             whileHover={isOptimizedMode ? undefined : { scale: 1.06, rotate: -2 }}
             transition={{ type: "spring", stiffness: 420, damping: 24 }}
-            className="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0"
+            className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
           />
           <span className="inline-flex flex-col leading-none">
-            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-xl sm:text-2xl md:text-[28px] leading-[0.8] group-hover:text-[#ff4500] transition-colors duration-200">
+            <span className="font-display font-extrabold tracking-[-0.03em] uppercase text-black text-lg sm:text-xl md:text-[22px] leading-[0.8] group-hover:text-[#ff4500] transition-colors duration-200">
               SYMBOLIC
             </span>
-            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[10px] sm:text-[11px] leading-[0.9] mt-0">
+            <span className="self-end font-sans font-semibold italic tracking-[0.06em] uppercase text-[#ff4500] text-[8.5px] sm:text-[9.5px] leading-[0.9] mt-0">
               Muslims
             </span>
           </span>
         </Link>
 
         {/* Controls: Split Left/Right on mobile, grouped Right (Menu + Cart) on PC */}
-        <div className="contents md:flex md:items-center md:gap-3 md:order-2">
+        <div className="contents md:flex md:items-center md:gap-2 md:order-2">
           {/* Three-Line Menu Button */}
           <div className="order-1 md:order-1 flex items-center justify-start">
             <motion.button
@@ -171,13 +171,13 @@ export default function Header({
               aria-expanded={isMenuOpen}
               aria-controls="site-nav-menu"
               aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="relative h-10 w-10 -ml-2 md:ml-0 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+              className="relative h-8 w-8 sm:h-9 sm:w-9 -ml-1 md:ml-0 inline-flex items-center justify-center text-black hover:text-[#ff4500] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
             >
-              {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+              {isMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
               {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-2 right-2 w-2 h-2 bg-[#ff4500]"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#ff4500]"
                 />
               )}
             </motion.button>
@@ -194,11 +194,11 @@ export default function Header({
                 soundManager.playClick(0.14);
                 onCartClick();
               }}
-              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
+              className="h-8 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-[11px] font-semibold uppercase tracking-[0.08em] bg-black text-white hover:bg-[#ff4500] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4500]"
               title="Open Shopping Cart"
               aria-label={`Open shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
             >
-              <ShoppingBag size={15} aria-hidden="true" className="shrink-0" />
+              <ShoppingBag size={13} aria-hidden="true" className="shrink-0" />
               <span className="hidden sm:inline">Cart</span>
               <AnimatePresence mode="popLayout" initial={false}>
                 {cartCount > 0 && (
@@ -208,7 +208,7 @@ export default function Header({
                     animate={{ scale: 1, opacity: 1 }}
                     exit={isOptimizedMode ? undefined : { scale: 0.6, opacity: 0 }}
                     transition={{ type: "spring", stiffness: 500, damping: 24 }}
-                    className="font-bold tabular-nums text-[11px] leading-none inline-block"
+                    className="font-bold tabular-nums text-[10px] leading-none inline-block"
                   >
                     {cartCount}
                   </motion.span>
@@ -231,7 +231,7 @@ export default function Header({
             transition={{ duration: isOptimizedMode ? 0.08 : 0.22, ease: EASE_EDITORIAL }}
             className="w-full bg-white border-b-2 border-black shadow-[0_6px_0px_rgba(0,0,0,0.08)]"
           >
-            <div className="max-w-md px-5 sm:px-8 lg:px-12 xl:px-16 py-4 flex flex-col divide-y divide-black/10">
+            <div className="max-w-md px-3 sm:px-4 lg:px-5 xl:px-6 py-4 flex flex-col divide-y divide-black/10">
               {NAV_LINKS.map((item, idx) => {
                 const active = item.match(location.pathname);
                 return (
@@ -288,42 +288,6 @@ export default function Header({
                   )}
                 </button>
               )}
-
-              {/* Subtle Display Mode Switcher for Slow-Web Lite vs Full Motion */}
-              <div className="pt-3.5 pb-1 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-black/65">
-                  {isOptimizedMode ? (
-                    <Zap size={12} className="text-[#ff4500]" aria-hidden="true" />
-                  ) : (
-                    <Sparkles size={12} className="text-[#ff4500]" aria-hidden="true" />
-                  )}
-                  <span>Display</span>
-                </span>
-                <div className="inline-flex items-center border border-black/30 bg-white">
-                  {(["auto", "optimized", "full"] as PerformanceOverride[]).map((opt) => {
-                    const active = manualOverride === opt;
-                    const label = opt === "auto" ? "Auto" : opt === "optimized" ? "Lite" : "Full";
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          soundManager.playToggle(0.06);
-                          setManualOverride(opt);
-                        }}
-                        aria-pressed={active}
-                        className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
-                          active
-                            ? "bg-black text-white"
-                            : "text-black/65 hover:text-black"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           </motion.nav>
         )}

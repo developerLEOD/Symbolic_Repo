@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { ArrowRight, Zap } from "lucide-react";
 import { usePerformanceMode } from "../lib/performanceMode";
 
 const STATUS_MESSAGES = [
@@ -67,7 +66,7 @@ const SCATTERED_ORANGE_CIRCLES = [
 ];
 
 export default function LoadingScreen() {
-  const { isOptimizedMode, isSlowLoading, enterLiteFromLoader } = usePerformanceMode();
+  const { isOptimizedMode, isSlowLoading } = usePerformanceMode();
   const [index, setIndex] = useState(() => Math.floor(Math.random() * STATUS_MESSAGES.length));
 
   const simplifyVisuals = isOptimizedMode || isSlowLoading;
@@ -161,45 +160,17 @@ export default function LoadingScreen() {
         </div>
 
         <div className="min-h-12 sm:min-h-14 flex flex-col items-center justify-center w-full px-2">
-          {isSlowLoading || isOptimizedMode ? (
-            <div className="flex flex-col items-center text-center space-y-2.5 w-full">
-              <div className="space-y-1">
-                <p className="text-[11px] sm:text-xs font-mono font-black tracking-[0.14em] uppercase text-brand-text leading-tight flex items-center justify-center gap-1.5">
-                  <Zap size={12} aria-hidden="true" className="text-brand-accent-ink shrink-0" />
-                  <span>
-                    {isSlowLoading
-                      ? "SLOW CONNECTION DETECTED"
-                      : "OPTIMIZED LITE MODE READY"}
-                  </span>
-                </p>
-                <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.14em] text-brand-accent-ink font-bold uppercase leading-tight">
-                  SWITCHING TO LIGHTWEIGHT DISPLAY FOR FASTER LOADING
-                </p>
-              </div>
-              {isSlowLoading && (
-                <button
-                  type="button"
-                  onClick={enterLiteFromLoader}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-brand-text text-brand-bg hover:bg-brand-accent-ink border-2 border-brand-text shadow-[3px_3px_0px_#ff4500] font-sans text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer"
-                >
-                  <span>Enter Lite View Now</span>
-                  <ArrowRight size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div
-              key={index}
-              className="sym-status-fade flex flex-col items-center text-center space-y-1 w-full"
-            >
-              <p className="text-[11px] sm:text-xs font-mono font-black tracking-[0.16em] uppercase text-brand-text leading-tight">
-                {current.primary}
-              </p>
-              <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.2em] text-brand-accent-ink font-bold uppercase leading-tight">
-                {current.secondary}
-              </p>
-            </div>
-          )}
+          <div
+            key={index}
+            className={`${simplifyVisuals ? "" : "sym-status-fade"} flex flex-col items-center text-center space-y-1 w-full`}
+          >
+            <p className="text-[11px] sm:text-xs font-mono font-black tracking-[0.16em] uppercase text-brand-text leading-tight">
+              {current.primary}
+            </p>
+            <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.2em] text-brand-accent-ink font-bold uppercase leading-tight">
+              {current.secondary}
+            </p>
+          </div>
         </div>
       </div>
     </div>

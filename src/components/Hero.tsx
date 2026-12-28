@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown, ArrowRight, BookOpen, X } from "lucide-react";
 import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError } from "../lib/heroService";
@@ -701,33 +701,6 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
   const [showActionTooltips, setShowActionTooltips] = useState(false);
   const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
 
-  // Subtle architectural pointer depth across hero layers (desktop + full motion only)
-  const pointerNormX = useMotionValue(0);
-  const pointerNormY = useMotionValue(0);
-  const smoothPX = useSpring(pointerNormX, { stiffness: 120, damping: 24, mass: 0.4 });
-  const smoothPY = useSpring(pointerNormY, { stiffness: 120, damping: 24, mass: 0.4 });
-  const bgParallaxX = useTransform(smoothPX, [-1, 1], [-8, 8]);
-  const bgParallaxY = useTransform(smoothPY, [-1, 1], [-6, 6]);
-  const midParallaxX = useTransform(smoothPX, [-1, 1], [-3, 3]);
-  const midParallaxY = useTransform(smoothPY, [-1, 1], [-2, 2]);
-  const fgParallaxX = useTransform(smoothPX, [-1, 1], [10, -10]);
-  const fgParallaxY = useTransform(smoothPY, [-1, 1], [7, -7]);
-
-  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isMobile || isOptimizedMode || !heroStageRef.current) return;
-    const rect = heroStageRef.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    pointerNormX.set(Math.max(-1, Math.min(1, nx)));
-    pointerNormY.set(Math.max(-1, Math.min(1, ny)));
-  };
-
-  const handleStageMouseLeave = () => {
-    pointerNormX.set(0);
-    pointerNormY.set(0);
-  };
-
   // Load artifacts to drive the Hero Launch Announcement Ribbon for upcoming releases
   useEffect(() => {
     let active = true;
@@ -850,16 +823,14 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
       {/* The Adaptive Hero Canvas Stage */}
       <div 
         ref={heroStageRef}
-        onMouseMove={handleStageMouseMove}
-        onMouseLeave={handleStageMouseLeave}
         className={`relative w-full transition-all duration-300 ${
           config.showCanvasBoundingBox !== false 
             ? "bg-white border-b-2 border-black shadow-[0_4px_0px_#000000]" 
             : "bg-transparent border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
-          minHeight: isMobile ? "calc(100svh - 4rem)" : "calc(100dvh - 5rem)",
-          height: isMobile ? "calc(100svh - 4rem)" : "calc(100dvh - 5rem)",
+          minHeight: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
+          height: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
           ...(config.showCanvasBoundingBox !== false ? {
             backgroundImage: `radial-gradient(rgba(0, 0, 0, ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
             backgroundSize: "28px 28px",
@@ -912,14 +883,11 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
           </div>
         )}
 
-        {/* 3-Layer Hero System: Background, Middle, Foreground with subtle pointer depth parallax */}
+        {/* 3-Layer Hero System: Background, Middle, Foreground */}
         {config.isEnabled && (
           <>
             {/* Background Layer (Z-10) */}
-            <motion.div
-              style={isMobile || isOptimizedMode ? undefined : { x: bgParallaxX, y: bgParallaxY }}
-              className="absolute inset-0 pointer-events-none z-10"
-            >
+            <div className="absolute inset-0 pointer-events-none z-10">
               <div className="relative w-full h-full pointer-events-auto">
                 <SingleLayerRenderer 
                   layer={config.bgLayer} 
@@ -929,13 +897,10 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
-            </motion.div>
+            </div>
 
             {/* Avatar Layer (Z-20, Avatar Graphic Slideshow) */}
-            <motion.div
-              style={isMobile || isOptimizedMode ? undefined : { x: midParallaxX, y: midParallaxY }}
-              className="absolute inset-0 pointer-events-none z-20"
-            >
+            <div className="absolute inset-0 pointer-events-none z-20">
               <div className="relative w-full h-full pointer-events-auto">
                 <SingleLayerRenderer 
                   layer={config.midLayer} 
@@ -946,13 +911,10 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
-            </motion.div>
+            </div>
 
             {/* Foreground Layer (Z-30) */}
-            <motion.div
-              style={isMobile || isOptimizedMode ? undefined : { x: fgParallaxX, y: fgParallaxY }}
-              className="absolute inset-0 pointer-events-none z-30"
-            >
+            <div className="absolute inset-0 pointer-events-none z-30">
               <div className="relative w-full h-full pointer-events-auto">
                 <SingleLayerRenderer 
                   layer={config.fgLayer} 
@@ -962,7 +924,7 @@ export default function Hero({ onExplore, onAbout, onWhy, onProductClick, onOpen
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
-            </motion.div>
+            </div>
           </>
         )}
 
