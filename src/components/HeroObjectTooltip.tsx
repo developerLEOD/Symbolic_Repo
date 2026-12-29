@@ -261,23 +261,47 @@ export default function HeroObjectTooltip({
     : getVal("rotation", 0);
   const curOpacity = getVal("opacity", 1);
   const curStickBottom = Boolean(
-    isMobileOverride
+    isMobileMode
       ? getVal("mobileStickToBottom", getVal("stickToBottom", false))
       : getVal("stickToBottom", false)
   );
   const curStickOffset = Number(
-    isMobileOverride
+    isMobileMode
       ? getVal("mobileStickToBottomOffset", getVal("stickToBottomOffset", 0))
       : getVal("stickToBottomOffset", 0)
   );
+  const curLineHeight = Number(
+    isMobileMode
+      ? getVal("mobileLineHeight", getVal("lineHeight", 1.1))
+      : getVal("lineHeight", 1.1)
+  );
+  const curLetterSpacing = Number(
+    isMobileMode
+      ? getVal("mobileLetterSpacing", getVal("letterSpacing", 0))
+      : getVal("letterSpacing", 0)
+  );
   const isVisuallyCentered = Boolean(
     isMobileMode
-      ? getVal("mobileVisualCenterX", getVal("visualCenterX", false))
+      ? getVal(
+          "mobileVisualCenterX",
+          activeLayerId === "mid" && isGraphicSelected
+            ? getVal("visualCenterX", false)
+            : isMobileOverride
+              ? false
+              : getVal("visualCenterX", false)
+        )
       : getVal("visualCenterX", false)
   );
   const visualOffsetPx = Number(
     isMobileMode
-      ? getVal("mobileVisualCenterOffsetPx", getVal("visualCenterOffsetPx", 0))
+      ? getVal(
+          "mobileVisualCenterOffsetPx",
+          activeLayerId === "mid" && isGraphicSelected
+            ? getVal("visualCenterOffsetPx", 0)
+            : isMobileOverride
+              ? 0
+              : getVal("visualCenterOffsetPx", 0)
+        )
       : getVal("visualCenterOffsetPx", 0)
   );
   const currentTarget: DeviceTarget = getVal("deviceTarget", "both") || "both";
@@ -302,7 +326,7 @@ export default function HeroObjectTooltip({
       : "Foreground";
 
   const isMobileAvatarAutoCentered = Boolean(
-    isMobileMode && activeLayerId === "mid" && isGraphicSelected
+    isMobileMode && activeLayerId === "mid" && isGraphicSelected && !isMobileOverride
   );
 
   const handleHeaderDragStart = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -450,6 +474,20 @@ export default function HeroObjectTooltip({
         {/* TAB 1: POSITION */}
         {!isBackdrop && tab === "position" && (
           <div className="space-y-4">
+            {/* Active Transform Device Scope Indicator */}
+            <div className="flex items-center justify-between px-2.5 py-1.5 border border-brand-text/20 bg-brand-bg font-mono text-[9.5px] uppercase tracking-wider">
+              <span className="text-brand-text/65 font-bold">Editing Transform</span>
+              <span
+                className={`font-black px-1.5 py-0.5 ${
+                  isMobileMode
+                    ? "bg-brand-accent text-white"
+                    : "bg-brand-text text-brand-bg"
+                }`}
+              >
+                {isMobileMode ? (isMobileOverride ? "Mobile (Custom)" : "Mobile") : "PC / Desktop"}
+              </span>
+            </div>
+
             {/* Hero Feature: Adaptive Visual Center Alignment */}
             <div className="space-y-1.5">
               <button
@@ -482,7 +520,7 @@ export default function HeroObjectTooltip({
               )}
               {isMobileAvatarAutoCentered && (
                 <p className="font-mono text-[9.5px] text-brand-accent-ink leading-snug">
-                  Mobile avatars auto-center at the bottom of the screen.
+                  Enable Separate Mobile Layout below (or drag/adjust) to unlock mobile positioning for the avatar.
                 </p>
               )}
             </div>
@@ -651,8 +689,11 @@ export default function HeroObjectTooltip({
                   aria-checked={curStickBottom}
                   onClick={() => {
                     soundManager.playToggle(0.08);
-                    if (isMobileOverride) {
-                      onUpdateObject({ mobileStickToBottom: !curStickBottom });
+                    if (isMobileMode) {
+                      onUpdateObject({
+                        mobileEnabled: true,
+                        mobileStickToBottom: !curStickBottom,
+                      });
                     } else {
                       onUpdateObject({ stickToBottom: !curStickBottom });
                     }
@@ -682,8 +723,8 @@ export default function HeroObjectTooltip({
                     onChange={(e) => {
                       const val = Number(e.target.value);
                       onUpdateObject(
-                        isMobileOverride
-                          ? { mobileStickToBottomOffset: val }
+                        isMobileMode
+                          ? { mobileEnabled: true, mobileStickToBottomOffset: val }
                           : { stickToBottomOffset: val }
                       );
                     }}
@@ -763,16 +804,37 @@ export default function HeroObjectTooltip({
                       if (!isMobileOverride) {
                         onUpdateObject({
                           mobileEnabled: true,
-                          mobilePosX: getVal("posX", 50),
-                          mobilePosY: getVal("posY", 50),
-                          mobileRotation: getVal("rotation", 0),
+                          mobilePosX: getVal("mobilePosX", getVal("posX", 50)),
+                          mobilePosY: getVal("mobilePosY", getVal("posY", 50)),
+                          mobileRotation: getVal("mobileRotation", getVal("rotation", 0)),
+                          mobileStickToBottom: getVal(
+                            "mobileStickToBottom",
+                            getVal("stickToBottom", false)
+                          ),
+                          mobileStickToBottomOffset: getVal(
+                            "mobileStickToBottomOffset",
+                            getVal("stickToBottomOffset", 0)
+                          ),
                           ...(isGraphicSelected
                             ? {
-                                mobileSize: Math.min(getVal("size", 180), 300),
-                                mobileStickToBottom: getVal("stickToBottom", false),
+                                mobileSize: getVal(
+                                  "mobileSize",
+                                  Math.min(getVal("size", 180), 300)
+                                ),
                               }
                             : {
-                                mobileFontSize: Math.min(getVal("fontSize", 64), 40),
+                                mobileFontSize: getVal(
+                                  "mobileFontSize",
+                                  Math.min(getVal("fontSize", 64), 40)
+                                ),
+                                mobileLineHeight: getVal(
+                                  "mobileLineHeight",
+                                  getVal("lineHeight", 1.1)
+                                ),
+                                mobileLetterSpacing: getVal(
+                                  "mobileLetterSpacing",
+                                  getVal("letterSpacing", 0)
+                                ),
                               }),
                         });
                       } else {
@@ -1031,9 +1093,11 @@ export default function HeroObjectTooltip({
             <div className="space-y-2">
               <div className="space-y-1">
                 <div className="flex items-center justify-between font-mono text-[9.5px]">
-                  <span className="text-brand-text/65 uppercase">Line Height</span>
+                  <span className="text-brand-text/65 uppercase">
+                    Line Height {isMobileMode ? "(M)" : "(PC)"}
+                  </span>
                   <span className="tabular-nums text-brand-accent-ink">
-                    {selectedTextObject.lineHeight || 1.1}
+                    {curLineHeight}
                   </span>
                 </div>
                 <input
@@ -1041,17 +1105,26 @@ export default function HeroObjectTooltip({
                   min={0.6}
                   max={2.6}
                   step={0.05}
-                  value={selectedTextObject.lineHeight || 1.1}
-                  onChange={(e) => onUpdateObject({ lineHeight: Number(e.target.value) })}
+                  value={curLineHeight}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    onUpdateObject(
+                      isMobileMode
+                        ? { mobileEnabled: true, mobileLineHeight: val }
+                        : { lineHeight: val }
+                    );
+                  }}
                   className="w-full accent-brand-accent cursor-pointer"
                 />
               </div>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between font-mono text-[9.5px]">
-                  <span className="text-brand-text/65 uppercase">Tracking</span>
+                  <span className="text-brand-text/65 uppercase">
+                    Tracking {isMobileMode ? "(M)" : "(PC)"}
+                  </span>
                   <span className="tabular-nums text-brand-accent-ink">
-                    {selectedTextObject.letterSpacing || 0}px
+                    {curLetterSpacing}px
                   </span>
                 </div>
                 <input
@@ -1059,8 +1132,15 @@ export default function HeroObjectTooltip({
                   min={-50}
                   max={36}
                   step={1}
-                  value={selectedTextObject.letterSpacing || 0}
-                  onChange={(e) => onUpdateObject({ letterSpacing: Number(e.target.value) })}
+                  value={curLetterSpacing}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    onUpdateObject(
+                      isMobileMode
+                        ? { mobileEnabled: true, mobileLetterSpacing: val }
+                        : { letterSpacing: val }
+                    );
+                  }}
                   className="w-full accent-brand-accent cursor-pointer"
                 />
               </div>
@@ -1395,17 +1475,28 @@ export default function HeroObjectTooltip({
               type="button"
               onClick={() => {
                 soundManager.playClick(0.05);
-                onUpdateObject({
-                  posX: 50,
-                  posY: 50,
-                  rotation: 0,
-                  visualCenterX: false,
-                  visualCenterOffsetPx: 0,
-                });
+                if (isMobileMode) {
+                  onUpdateObject({
+                    mobileEnabled: true,
+                    mobilePosX: 50,
+                    mobilePosY: 50,
+                    mobileRotation: 0,
+                    mobileVisualCenterX: false,
+                    mobileVisualCenterOffsetPx: 0,
+                  });
+                } else {
+                  onUpdateObject({
+                    posX: 50,
+                    posY: 50,
+                    rotation: 0,
+                    visualCenterX: false,
+                    visualCenterOffsetPx: 0,
+                  });
+                }
               }}
               className="p-1 border border-brand-text/25 hover:border-brand-text text-brand-text/60 hover:text-brand-text cursor-pointer"
-              title="Reset position & rotation"
-              aria-label="Reset position and rotation"
+              title={`Reset ${isMobileMode ? "mobile" : "PC"} position & rotation`}
+              aria-label={`Reset ${isMobileMode ? "mobile" : "PC"} position and rotation`}
             >
               <RotateCcw size={11} />
             </button>

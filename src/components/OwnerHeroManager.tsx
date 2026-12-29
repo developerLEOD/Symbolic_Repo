@@ -512,14 +512,13 @@ export default function OwnerHeroManager({
 
     try {
       const isMobile = previewDeviceMode === "mobile";
-      const isMobileOverride = Boolean(isMobile && getActiveObjectValue("mobileEnabled", false));
       const rotation = Number(
         isMobile
           ? getActiveObjectValue("mobileRotation", getActiveObjectValue("rotation", 0))
           : getActiveObjectValue("rotation", 0)
       );
       const stickBottom = Boolean(
-        isMobileOverride
+        isMobile
           ? getActiveObjectValue("mobileStickToBottom", getActiveObjectValue("stickToBottom", false))
           : getActiveObjectValue("stickToBottom", false)
       );
@@ -1020,12 +1019,14 @@ export default function OwnerHeroManager({
       shadow: clipboard.shadow,
       border: clipboard.border,
       stickToBottom: clipboard.stickToBottom,
+      stickToBottomOffset: clipboard.stickToBottomOffset,
       mobileEnabled: clipboard.mobileEnabled,
       mobilePosX: clipboard.mobilePosX,
       mobilePosY: clipboard.mobilePosY,
       mobileSize: clipboard.mobileSize,
       mobileRotation: clipboard.mobileRotation,
       mobileStickToBottom: clipboard.mobileStickToBottom,
+      mobileStickToBottomOffset: clipboard.mobileStickToBottomOffset,
       visualCenterX: clipboard.visualCenterX,
       visualCenterOffsetPx: clipboard.visualCenterOffsetPx,
       mobileVisualCenterX: clipboard.mobileVisualCenterX,
@@ -1131,13 +1132,23 @@ export default function OwnerHeroManager({
             : item.stickToBottomOffset ?? layer.stickToBottomOffset ?? 0;
 
           const effectiveVisualCenter = isMobileMode
-            ? Boolean(item.mobileVisualCenterX ?? (useMobile ? false : item.visualCenterX))
+            ? Boolean(
+                item.mobileVisualCenterX ??
+                  (layer.id === "mid" ? item.visualCenterX : useMobile ? false : item.visualCenterX)
+              )
             : Boolean(item.visualCenterX);
           const effectiveVisualOffset = isMobileMode
-            ? Number(item.mobileVisualCenterOffsetPx ?? (useMobile ? 0 : item.visualCenterOffsetPx ?? 0))
+            ? Number(
+                item.mobileVisualCenterOffsetPx ??
+                  (layer.id === "mid"
+                    ? item.visualCenterOffsetPx ?? 0
+                    : useMobile
+                      ? 0
+                      : item.visualCenterOffsetPx ?? 0)
+              )
             : Number(item.visualCenterOffsetPx ?? 0);
 
-          const isMobileAvatarCentered = Boolean(isMobileMode && layer.id === "mid");
+          const isMobileAvatarCentered = Boolean(isMobileMode && layer.id === "mid" && !useMobile);
 
           const posStyle: React.CSSProperties = isMobileAvatarCentered
             ? {

@@ -150,8 +150,8 @@ function LayerGraphicItem({
   if (target === "mobile" && !isMobile) return null;
 
   // Resolve responsive coordinates & size
-  const isMobileAvatarCentered = Boolean(isMobile && isAvatarLayer);
   const useMobile = Boolean(isMobile && item.mobileEnabled);
+  const isMobileAvatarCentered = Boolean(isMobile && isAvatarLayer && !useMobile);
   const finalPosX = useMobile ? (item.mobilePosX ?? item.posX) : item.posX;
   const finalPosY = useMobile ? (item.mobilePosY ?? item.posY) : item.posY;
   const finalSize = useMobile ? (item.mobileSize ?? item.size) : item.size;
@@ -218,10 +218,20 @@ function LayerGraphicItem({
               stickToBottom: finalStickToBottom,
               bottomOffsetPx: isMobile ? 5 + baseOffset : baseOffset,
               visualCenterX: isMobile
-                ? Boolean(item.mobileVisualCenterX ?? (useMobile ? false : item.visualCenterX))
+                ? Boolean(
+                    item.mobileVisualCenterX ??
+                      (isAvatarLayer ? item.visualCenterX : useMobile ? false : item.visualCenterX)
+                  )
                 : Boolean(item.visualCenterX),
               visualCenterOffsetPx: isMobile
-                ? Number(item.mobileVisualCenterOffsetPx ?? (useMobile ? 0 : item.visualCenterOffsetPx ?? 0))
+                ? Number(
+                    item.mobileVisualCenterOffsetPx ??
+                      (isAvatarLayer
+                        ? item.visualCenterOffsetPx ?? 0
+                        : useMobile
+                          ? 0
+                          : item.visualCenterOffsetPx ?? 0)
+                  )
                 : Number(item.visualCenterOffsetPx ?? 0),
               zIndex,
             })
