@@ -1181,6 +1181,10 @@ export default function OwnerHeroManager({
               ? `clamp(30px, ${resolvedSizePx}px, 92cqw)`
               : `${resolvedSizePx}px`;
 
+          const studioAvatarMaxHeight = isAvatarLayer
+            ? `max(120px, calc(${isMobileMode ? "100svh - 44px" : "100dvh - 10px"} - ${effectiveStickBottom ? Math.max(0, baseOffset) : 0}px))`
+            : undefined;
+
           return (
             <div
               key={`${layer.id}-${item.id}-${previewKey}`}
@@ -1258,6 +1262,7 @@ export default function OwnerHeroManager({
                     width: item.border || item.shadow ? studioWidthExpr : "auto",
                     height: item.border || item.shadow ? studioWidthExpr : "auto",
                     maxWidth: isAvatarUnbounded ? "none" : isBoundingActive || isMobileAvatarCentered ? "100%" : undefined,
+                    maxHeight: item.border || item.shadow ? studioAvatarMaxHeight : undefined,
                     overflow: "visible",
                   }}
                 >
@@ -1276,10 +1281,15 @@ export default function OwnerHeroManager({
                           : isMobileAvatarCentered
                             ? "100%"
                             : undefined,
+                      maxHeight: studioAvatarMaxHeight,
                       height: "auto",
                     }}
                     className={`${
-                      item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"
+                      item.border || item.shadow
+                        ? "w-full h-full object-cover"
+                        : isAvatarLayer
+                          ? "object-contain object-bottom"
+                          : "object-contain"
                     } select-none pointer-events-none drop-shadow-md`}
                   />
                 </div>

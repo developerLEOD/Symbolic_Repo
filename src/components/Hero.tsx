@@ -16,6 +16,7 @@ import {
   getHeroIdleMotion,
 } from "../lib/heroAnimations";
 import HeroAnimatedText from "./HeroAnimatedText";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 export interface HeroProps {
   onExplore?: () => void;
@@ -127,6 +128,7 @@ interface LayerGraphicSlideProps {
   isMobile?: boolean;
   isAvatarLayer?: boolean;
   avatarInScreenBounding?: boolean;
+  stageTopPx?: number;
 }
 
 function LayerGraphicItem({ 
@@ -142,6 +144,7 @@ function LayerGraphicItem({
   isMobile,
   isAvatarLayer,
   avatarInScreenBounding = true,
+  stageTopPx = 64,
   isOptimizedMode,
 }: LayerGraphicSlideProps & { isOptimizedMode?: boolean }) {
   // Check device target visibility
@@ -195,6 +198,10 @@ function LayerGraphicItem({
     : !isAvatarLayer && isMobile
       ? `clamp(30px, ${finalSize}px, 92vw)`
       : `${Math.max(30, finalSize)}px`;
+  const avatarVerticalClearPx = stageTopPx + (finalStickToBottom ? Math.max(0, baseOffset) : 0) + 10;
+  const avatarMaxHeightExpr = isAvatarLayer
+    ? `max(120px, calc(${isMobile ? "100svh" : "100dvh"} - ${avatarVerticalClearPx}px))`
+    : undefined;
 
   return (
     <div
@@ -290,6 +297,7 @@ function LayerGraphicItem({
             width: item.border || item.shadow ? resolvedWidth : "auto",
             height: item.border || item.shadow ? resolvedWidth : "auto",
             maxWidth: isAvatarUnbounded ? "none" : isBoundingActive || isMobileAvatarCentered ? "100%" : undefined,
+            maxHeight: item.border || item.shadow ? avatarMaxHeightExpr : undefined,
             overflow: "visible",
           }}
         >
@@ -313,12 +321,15 @@ function LayerGraphicItem({
                   : isMobileAvatarCentered
                     ? "100%"
                     : undefined,
+              maxHeight: avatarMaxHeightExpr,
               height: "auto",
             }}
             className={`${
               item.border || item.shadow
                 ? "w-full h-full object-cover"
-                : "object-contain"
+                : isAvatarLayer
+                  ? "object-contain object-bottom"
+                  : "object-contain"
             } select-none pointer-events-none drop-shadow-lg`}
           />
 
@@ -368,6 +379,7 @@ function SingleLayerRenderer({
   elementRef,
   isMobile,
   avatarInScreenBounding = true,
+  stageTopPx = 64,
   isOptimizedMode = false,
 }: {
   layer?: HeroLayerConfig;
@@ -376,6 +388,7 @@ function SingleLayerRenderer({
   elementRef?: React.Ref<HTMLDivElement>;
   isMobile?: boolean;
   avatarInScreenBounding?: boolean;
+  stageTopPx?: number;
   isOptimizedMode?: boolean;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -572,6 +585,7 @@ function SingleLayerRenderer({
                 isMobile={isMobile}
                 isAvatarLayer={layer.id === "mid"}
                 avatarInScreenBounding={avatarInScreenBounding}
+                stageTopPx={stageTopPx}
                 isOptimizedMode={isOptimizedMode}
               />
             )}
@@ -598,6 +612,7 @@ function SingleLayerRenderer({
               isMobile={isMobile}
               isAvatarLayer={layer.id === "mid"}
               avatarInScreenBounding={avatarInScreenBounding}
+              stageTopPx={stageTopPx}
               isOptimizedMode={isOptimizedMode}
             />
           ))}
@@ -714,6 +729,7 @@ function SingleLayerRenderer({
 export default function Hero({ onOpenOwnerManager }: HeroProps) {
   const { isOwner, user } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
   
   // Real-time responsive device detector (mobile vs desktop)
@@ -822,6 +838,8 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
   // Final stage height adapts automatically to the lowest pixel of the MAIN graphic
   const finalCanvasHeight = measuredLowestHeight || calculatedHeight;
 
+  const stageTopPx = (isMobile ? 56 : 64) + (isComingSoonActive ? 28 : 0);
+
   return (
     <section 
       id="hero-canvas" 
@@ -841,8 +859,8 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
             : "border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
-          minHeight: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
-          height: isMobile ? "calc(100svh - 3.5rem)" : "calc(100dvh - 4rem)",
+          minHeight: `calc(${isMobile ? "100svh" : "100dvh"} - ${stageTopPx}px)`,
+          height: `calc(${isMobile ? "100svh" : "100dvh"} - ${stageTopPx}px)`,
           ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false ? {
             backgroundImage: `radial-gradient(rgba(var(--grid-dot-color), ${config.gridOpacity ?? 0.12}) 1px, transparent 1px)`,
             backgroundSize: "28px 28px",
@@ -921,6 +939,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
                   elementRef={mainGraphicRef} 
                   isMobile={isMobile}
                   avatarInScreenBounding={config.avatarInScreenBounding !== false}
+                  stageTopPx={stageTopPx}
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
