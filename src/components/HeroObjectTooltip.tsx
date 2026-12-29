@@ -1056,7 +1056,7 @@ export default function HeroObjectTooltip({
                 </div>
                 <input
                   type="range"
-                  min={-5}
+                  min={-50}
                   max={36}
                   step={1}
                   value={selectedTextObject.letterSpacing || 0}
