@@ -19,38 +19,166 @@ interface CalloutConfig {
   beatEnd: number;
 }
 
-// Strict sequential timeline: none of these start until Section 1 word bolding
-// AND the downward quint-elastic logo transition are both 100% finished.
+// Strict sequential timeline:
+// - Phase 1 (0.00 -> 0.10): Section 1 statement word-by-word bolding
+// - Phase 2 (0.10 -> 0.24): Sec 1 -> Sec 2 vertical reel + slow downward quint-elastic Logo glide
+// - Phase 3 (0.24 -> 0.43): Section 2 callouts strictly one after another, word-by-word
+// - Phase 4 (0.43 -> 0.51): Sec 2 -> Sec 3 vertical reel (Logo exits cleanly upward with Sec 2)
+// - Phase 5 (0.51 -> 0.98): Section 3's 5 text bodies appear in-place one after another, word-by-word
 const CALLOUTS: CalloutConfig[] = [
   {
     text: "At first glance, the mark is composed of an unmistakable orange square anchoring a singular, solid white circle.",
     tiltDeg: -6,
     fromX: -48,
-    beatStart: 0.56,
-    beatEnd: 0.665,
+    beatStart: 0.24,
+    beatEnd: 0.2875,
   },
   {
     text: "The orange square establishes the surrounding space—a vibrant, uniform field representing the world, the environment, and the conventional crowd that conforms to standard molds.",
     tiltDeg: 5,
     fromX: 48,
-    beatStart: 0.665,
-    beatEnd: 0.77,
+    beatStart: 0.2875,
+    beatEnd: 0.335,
   },
   {
     text: "Set within this plane is a small white circle: solitary, sharp, and resolute. It represents the one who stands apart—the individual whose visual presence, character, and appearance refuse to dissolve into the background.",
     tiltDeg: -5.5,
     fromX: -48,
-    beatStart: 0.77,
-    beatEnd: 0.875,
+    beatStart: 0.335,
+    beatEnd: 0.3825,
   },
   {
     text: "In a society dominated by homogeneous trends and corporate consumerism, being distinct through dignity, modesty, and righteous conviction is not a compromise—it is our strength.",
     tiltDeg: 5.5,
     fromX: 52,
-    beatStart: 0.875,
+    beatStart: 0.3825,
+    beatEnd: 0.43,
+  },
+];
+
+interface SlideSegment {
+  text: string;
+  accent?: boolean;
+}
+
+interface WordToken {
+  text: string;
+  accent: boolean;
+  noSpaceAfter?: boolean;
+}
+
+interface Sec3SlideConfig {
+  id: string;
+  isHeadline?: boolean;
+  lines: SlideSegment[][];
+  beatStart: number;
+  beatEnd: number;
+}
+
+const SEC3_SLIDES: Sec3SlideConfig[] = [
+  {
+    id: "leod-headline",
+    isHeadline: true,
+    lines: [
+      [{ text: "BORN AS A" }],
+      [{ text: "SUB-PROJECT" }],
+      [{ text: "UNDER THE" }, { text: "LEOD", accent: true }],
+      [{ text: "MISSION." }],
+    ],
+    beatStart: 0.51,
+    beatEnd: 0.60,
+  },
+  {
+    id: "leod-origin",
+    lines: [
+      [
+        { text: "Symbolic", accent: true },
+        { text: "is owned by a" },
+        { text: "Muslim", accent: true },
+        { text: "who initiated this studio as a sub-project under the" },
+        { text: "Let’s Establish Our Deen", accent: true },
+        { text: "(LEOD) mission." },
+      ],
+    ],
+    beatStart: 0.60,
+    beatEnd: 0.695,
+  },
+  {
+    id: "leod-aspiration",
+    lines: [
+      [
+        { text: "The" },
+        { text: "LEOD", accent: true },
+        {
+          text: "mission is grounded in a singular aspiration: reviving, establishing, and",
+        },
+        { text: "proudly upholding", accent: true },
+        { text: "our Deen (the" },
+        { text: "holistic Islamic System", accent: true },
+        {
+          text: ", principles, and comprehensive way of life) across every facet of modern daily experience.",
+        },
+      ],
+    ],
+    beatStart: 0.695,
+    beatEnd: 0.79,
+  },
+  {
+    id: "leod-contrast",
+    lines: [
+      [
+        { text: "For years," },
+        { text: "modern merchandise", accent: true },
+        { text: "and streetwear have forced youth to become" },
+        { text: "passive billboards", accent: true },
+        { text: "for foreign" },
+        { text: "secular corporations", accent: true },
+        { text: ", wearing symbols devoid of" },
+        { text: "spiritual depth", accent: true },
+        { text: "or personal resonance." },
+      ],
+    ],
+    beatStart: 0.79,
+    beatEnd: 0.885,
+  },
+  {
+    id: "leod-resolution",
+    lines: [
+      [
+        { text: "SYMBOLIC", accent: true },
+        {
+          text: "was initiated to provide an alternative: heavyweight, minimalist, and",
+        },
+        { text: "meticulously crafted", accent: true },
+        { text: "possessions that allow" },
+        { text: "believers", accent: true },
+        { text: "to embody their" },
+        { text: "convictions", accent: true },
+        { text: "with quiet strength and uncompromising" },
+        { text: "dignity.", accent: true },
+      ],
+    ],
+    beatStart: 0.885,
     beatEnd: 0.98,
   },
 ];
+
+function tokenizeSlideLines(lines: SlideSegment[][]): WordToken[][] {
+  return lines.map((segments) => {
+    const tokens: WordToken[] = [];
+    for (const seg of segments) {
+      const parts = seg.text.trim().split(/\s+/);
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^[.,;:!?)]/.test(part) && tokens.length > 0) {
+          tokens[tokens.length - 1].noSpaceAfter = true;
+        }
+        tokens.push({ text: part, accent: Boolean(seg.accent) });
+      }
+    }
+    return tokens;
+  });
+}
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -104,20 +232,27 @@ function applyWordBoldWave(
   nodes: Array<HTMLSpanElement | null>,
   progress: number,
   reduced: boolean,
-  maxStroke = 0.72,
+  maxStroke: number | string = 0.72,
   restShade = 158,
-  activeShade = 14
+  activeShade = 14,
+  accents?: boolean[]
 ) {
   const count = nodes.length;
   if (count === 0) return;
+
+  const isCssString = typeof maxStroke === "string";
+  const numericMax = isCssString ? parseFloat(maxStroke) || 0 : maxStroke;
+  const unit = isCssString ? maxStroke.replace(/^-?[\d.]+/, "") || "px" : "px";
 
   if (reduced) {
     for (let i = 0; i < count; i++) {
       const el = nodes[i];
       if (!el) continue;
-      el.style.color = `rgb(${activeShade}, ${activeShade}, ${activeShade})`;
+      el.style.color = accents?.[i]
+        ? "rgb(255, 69, 0)"
+        : `rgb(${activeShade}, ${activeShade}, ${activeShade})`;
       el.style.opacity = "1";
-      el.style.webkitTextStrokeWidth = `${maxStroke}px`;
+      el.style.webkitTextStrokeWidth = `${numericMax}${unit}`;
     }
     return;
   }
@@ -133,13 +268,22 @@ function applyWordBoldWave(
     const wStart = (i / denom) * spread;
     const raw = clamp((progress - wStart) / span, 0, 1);
     const wp = 1 - Math.pow(1 - raw, 3);
-    const ch = Math.round(lerp(restShade, activeShade, wp));
-    const op = lerp(0.32, 1, wp);
-    const stroke = lerp(0, maxStroke, wp);
 
-    el.style.color = `rgb(${ch}, ${ch}, ${ch})`;
+    if (accents?.[i]) {
+      const r = Math.round(lerp(244, 255, wp));
+      const g = Math.round(lerp(182, 69, wp));
+      const b = Math.round(lerp(160, 0, wp));
+      el.style.color = `rgb(${r}, ${g}, ${b})`;
+    } else {
+      const ch = Math.round(lerp(restShade, activeShade, wp));
+      el.style.color = `rgb(${ch}, ${ch}, ${ch})`;
+    }
+
+    const op = lerp(accents?.[i] ? 0.36 : 0.32, 1, wp);
+    const stroke = lerp(0, numericMax, wp);
+
     el.style.opacity = op.toFixed(3);
-    el.style.webkitTextStrokeWidth = `${stroke.toFixed(3)}px`;
+    el.style.webkitTextStrokeWidth = `${stroke.toFixed(4)}${unit}`;
   }
 }
 
@@ -150,6 +294,7 @@ export default function About(_props: AboutProps) {
   const reelRef = useRef<HTMLDivElement | null>(null);
   const sec1Ref = useRef<HTMLElement | null>(null);
   const sec2Ref = useRef<HTMLElement | null>(null);
+  const sec3Ref = useRef<HTMLElement | null>(null);
   const slot1Ref = useRef<HTMLDivElement | null>(null);
   const slot2Ref = useRef<HTMLDivElement | null>(null);
   const logoOuterRef = useRef<HTMLDivElement | null>(null);
@@ -159,10 +304,23 @@ export default function About(_props: AboutProps) {
   const calloutWordRefs = useRef<Array<Array<HTMLSpanElement | null>>>(
     CALLOUTS.map(() => [])
   );
+  const sec3SlideRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const sec3WordRefs = useRef<Array<Array<HTMLSpanElement | null>>>(
+    SEC3_SLIDES.map(() => [])
+  );
 
   const sec1Words = useMemo(() => SEC1_STATEMENT.split(" "), []);
   const calloutWordLists = useMemo(
     () => CALLOUTS.map((c) => c.text.split(" ")),
+    []
+  );
+  const sec3Tokenized = useMemo(
+    () =>
+      SEC3_SLIDES.map((s) => {
+        const lines = tokenizeSlideLines(s.lines);
+        const accents = lines.flat().map((t) => t.accent);
+        return { lines, accents };
+      }),
     []
   );
 
@@ -177,6 +335,7 @@ export default function About(_props: AboutProps) {
     const reel = reelRef.current;
     const sec1 = sec1Ref.current;
     const sec2 = sec2Ref.current;
+    const sec3 = sec3Ref.current;
     const slot1 = slot1Ref.current;
     const slot2 = slot2Ref.current;
     const logoOuter = logoOuterRef.current;
@@ -187,6 +346,7 @@ export default function About(_props: AboutProps) {
       !reel ||
       !sec1 ||
       !sec2 ||
+      !sec3 ||
       !slot1 ||
       !slot2 ||
       !logoOuter
@@ -199,6 +359,7 @@ export default function About(_props: AboutProps) {
 
     let stageH = 720;
     let sec2ScrollDist = 740;
+    let sec3ScrollDist = 1480;
     let a1: AnchorRect = { cx: 0, cy: 0, size: 320 };
     let a2: AnchorRect = { cx: 0, cy: 0, size: 320 };
 
@@ -213,6 +374,7 @@ export default function About(_props: AboutProps) {
       stageH = Math.max(240, viewport.clientHeight || window.innerHeight - 96);
       sec1.style.height = `${stageH}px`;
       sec2.style.height = `${stageH}px`;
+      sec3.style.height = `${stageH}px`;
 
       const prevReelT = reel.style.transform;
       reel.style.transform = "translate3d(0px, 0px, 0px)";
@@ -221,6 +383,7 @@ export default function About(_props: AboutProps) {
       const r1 = slot1.getBoundingClientRect();
       const r2 = slot2.getBoundingClientRect();
       sec2ScrollDist = Math.max(stageH, sec2.offsetTop);
+      sec3ScrollDist = Math.max(sec2ScrollDist + stageH, sec3.offsetTop);
 
       // Anchor coordinates in viewport space when each section is resting in view
       a1 = {
@@ -255,28 +418,35 @@ export default function About(_props: AboutProps) {
 
     const applyTimeline = (logoP: number, textP: number) => {
       // STRICT SEQUENTIAL MASTER TIMELINE:
-      // 1) 0.00 -> 0.24 : Section 1 statement snaps bold word-by-word on scroll
-      // 2) 0.24 -> 0.56 : Reel scrolls physically upward (ZERO text fade!) while Logo glides slowly DOWN
-      // 3) 0.56 -> 0.98 : Section 2 callouts pop in & snap bold strictly one after another, word-by-word
+      // 1) 0.00 -> 0.10 : Section 1 statement snaps bold word-by-word on scroll
+      // 2) 0.10 -> 0.24 : Sec 1 -> Sec 2 vertical reel + slow downward quint-elastic Logo glide
+      // 3) 0.24 -> 0.43 : Section 2 callouts pop in & snap bold strictly one after another, word-by-word
+      // 4) 0.43 -> 0.51 : Sec 2 -> Sec 3 vertical reel (Logo glides cleanly upward off screen with Sec 2)
+      // 5) 0.51 -> 0.98 : Section 3's 5 text bodies appear in-place one after another, word-by-word
 
       // --- PHASE 1: Section 1 snappy word-by-word bolding on scroll ---
-      const sec1WordP = reducedMotion ? 1 : clamp(textP / 0.24, 0, 1);
+      const sec1WordP = reducedMotion ? 1 : clamp(textP / 0.10, 0, 1);
       applyWordBoldWave(sec1WordRefs.current, sec1WordP, reducedMotion, 0.58, 166, 10);
 
       // --- PHASE 2: Physical vertical scroll + slow downward quint-elastic logo glide ---
-      const transP = clamp((logoP - 0.24) / 0.32, 0, 1);
+      const transP = clamp((logoP - 0.10) / 0.14, 0, 1);
       const qTrans = easeInOutQuint(transP);
       const elTrans = reducedMotion ? qTrans : easeInOutQuintElastic(transP);
 
-      // Section 1 physically scrolls up off screen at full crisp opacity (no fade out!)
-      const reelY = -qTrans * sec2ScrollDist;
+      // --- PHASE 4: Physical vertical scroll from Section 2 into Section 3 ---
+      const trans23P = clamp((logoP - 0.43) / 0.08, 0, 1);
+      const qTrans23 = easeInOutQuint(trans23P);
+      const sec2To3Delta = qTrans23 * (sec3ScrollDist - sec2ScrollDist);
+
+      // Combined reel displacement (ZERO text fade between sections!)
+      const reelY = -(qTrans * sec2ScrollDist + sec2To3Delta);
       reel.style.transform = `translate3d(0px, ${reelY.toFixed(2)}px, 0px)`;
 
       // Logo physically moves DOWN ahead of Section 2 into the viewport's lower half,
-      // then glides elastically back up into Section 2's dead-center landing slot
+      // settles elastically into Section 2's center slot, then rides upward with Section 2
       const cx = lerp(a1.cx, a2.cx, elTrans);
       const downwardDip = reducedMotion ? 0 : Math.sin(Math.PI * qTrans) * stageH * 0.16;
-      const cy = lerp(a1.cy, a2.cy, elTrans) + downwardDip;
+      const cy = lerp(a1.cy, a2.cy, elTrans) + downwardDip - sec2To3Delta;
       const arcBoost = Math.sin(Math.PI * qTrans);
       const scale =
         lerp(1, a2.size / a1.size, elTrans) * (1 + (reducedMotion ? 0 : arcBoost * 0.06));
@@ -320,6 +490,72 @@ export default function About(_props: AboutProps) {
           0.72,
           158,
           14
+        );
+      }
+
+      // --- PHASE 5: Section 3 in-place sequential slides, snappy word-by-word bolding ---
+      for (let i = 0; i < SEC3_SLIDES.length; i++) {
+        const el = sec3SlideRefs.current[i];
+        if (!el) continue;
+        const slide = SEC3_SLIDES[i];
+        const isLast = i === SEC3_SLIDES.length - 1;
+        const strokeSpec = slide.isHeadline ? "0.026em" : "0.024em";
+
+        if (reducedMotion) {
+          el.style.opacity = "1";
+          el.style.transform = "translate3d(0px, 0px, 0px)";
+          applyWordBoldWave(
+            sec3WordRefs.current[i],
+            1,
+            true,
+            strokeSpec,
+            166,
+            10,
+            sec3Tokenized[i].accents
+          );
+          continue;
+        }
+
+        const beatLen = Math.max(0.01, slide.beatEnd - slide.beatStart);
+        const rawLocal = (textP - slide.beatStart) / beatLen;
+
+        // Slide 0 rests visibly inside Section 3 as it scrolls into view (no blank white frame),
+        // while subsequent slides snap briskly up into the same fixed frame one after another
+        const enterP = i === 0 ? 1 : easeOutCubic(clamp(rawLocal / 0.09, 0, 1));
+        const exitP = isLast ? 0 : easeOutCubic(clamp((rawLocal - 0.90) / 0.10, 0, 1));
+
+        // Hide completely outside active window so hidden slides never bleed or intercept
+        const slideOpacity =
+          rawLocal <= 0
+            ? i === 0
+              ? 1
+              : 0
+            : !isLast && rawLocal >= 1
+              ? 0
+              : enterP * (1 - exitP);
+
+        const ty =
+          rawLocal <= 0
+            ? i === 0
+              ? 0
+              : 28
+            : !isLast && rawLocal >= 1
+              ? -28
+              : (i === 0 ? 0 : 28 * (1 - enterP)) - 28 * exitP;
+
+        el.style.opacity = slideOpacity.toFixed(4);
+        el.style.transform = `translate3d(0px, ${ty.toFixed(2)}px, 0px)`;
+
+        // Word-by-word bolding finishes at 0.78 so the bolded sentence holds cleanly before exit
+        const wordBoldP = clamp((rawLocal - (i === 0 ? 0 : 0.04)) / (i === 0 ? 0.78 : 0.74), 0, 1);
+        applyWordBoldWave(
+          sec3WordRefs.current[i],
+          wordBoldP,
+          false,
+          strokeSpec,
+          166,
+          10,
+          sec3Tokenized[i].accents
         );
       }
     };
@@ -413,9 +649,9 @@ export default function About(_props: AboutProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-      className="relative w-full h-[540svh] bg-white text-[#111111] overflow-x-clip"
+      className="relative w-full h-[1080svh] bg-white text-[#111111] overflow-x-clip"
     >
-      {/* Single pinned viewport frame — generous 540svh runway keeps every motion smooth & slow */}
+      {/* Single pinned viewport frame — 1080svh runway paces all three sections cleanly */}
       <div
         ref={frameRef}
         className="sticky top-[var(--sym-header-offset,4rem)] w-full h-[calc(100svh-var(--sym-header-offset,4rem))] bg-white overflow-hidden flex flex-col justify-between"
@@ -637,6 +873,86 @@ export default function About(_props: AboutProps) {
               </div>
 
               <div className="h-2 shrink-0" aria-hidden="true" />
+            </section>
+
+            {/* Full-bleed orange separator bar between Section 2 and Section 3 */}
+            <div
+              className="w-full h-3.5 sm:h-4 lg:h-5 bg-[#ff4500]"
+              aria-hidden="true"
+            />
+
+            {/* SECTION 3 — BORN UNDER THE LEOD MISSION (in-place sequential bolding slides) */}
+            <section
+              ref={sec3Ref}
+              aria-label="Born as a Sub-Project Under the LEOD Mission"
+              className="relative w-full flex items-center justify-center max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-16 overflow-hidden motion-reduce:flex-col motion-reduce:gap-6 motion-reduce:py-6 motion-reduce:overflow-y-auto"
+            >
+              {SEC3_SLIDES.map((slide, sIdx) => {
+                const tokenized = sec3Tokenized[sIdx];
+                let flatIdx = 0;
+
+                return (
+                  <div
+                    key={slide.id}
+                    ref={(el) => {
+                      sec3SlideRefs.current[sIdx] = el;
+                    }}
+                    className="absolute inset-0 flex items-center justify-center px-5 sm:px-10 lg:px-16 opacity-0 will-change-transform motion-reduce:relative motion-reduce:inset-auto motion-reduce:opacity-100"
+                  >
+                    {slide.isHeadline ? (
+                      <h2 className="font-display font-semibold uppercase text-center leading-[0.92] tracking-[-0.035em] text-[clamp(2.25rem,8.4vw,7.1rem)] select-none">
+                        {tokenized.lines.map((lineTokens, lIdx) => (
+                          <span key={lIdx} className="block">
+                            {lineTokens.map((tok) => {
+                              const currentIdx = flatIdx++;
+                              return (
+                                <span
+                                  key={`${slide.id}-${currentIdx}`}
+                                  ref={(el) => {
+                                    sec3WordRefs.current[sIdx][currentIdx] = el;
+                                  }}
+                                  className={`about-scroll-callout inline-block ${
+                                    tok.noSpaceAfter ? "mr-0" : "mr-[0.22em]"
+                                  } last:mr-0 ${
+                                    tok.accent ? "text-[#f4b6a0]" : "text-[#a6a6a6]"
+                                  }`}
+                                >
+                                  {tok.text}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        ))}
+                      </h2>
+                    ) : (
+                      <p className="font-display font-normal text-center leading-[1.18] tracking-[-0.02em] text-[clamp(1.25rem,3vw,2.75rem)] max-w-[30ch] sm:max-w-[34ch] lg:max-w-[960px] text-balance">
+                        {tokenized.lines.map((lineTokens, lIdx) => (
+                          <span key={lIdx} className="block">
+                            {lineTokens.map((tok) => {
+                              const currentIdx = flatIdx++;
+                              return (
+                                <span
+                                  key={`${slide.id}-${currentIdx}`}
+                                  ref={(el) => {
+                                    sec3WordRefs.current[sIdx][currentIdx] = el;
+                                  }}
+                                  className={`about-scroll-callout inline-block ${
+                                    tok.noSpaceAfter ? "mr-0" : "mr-[0.24em]"
+                                  } last:mr-0 ${
+                                    tok.accent ? "text-[#f4b6a0]" : "text-[#a6a6a6]"
+                                  }`}
+                                >
+                                  {tok.text}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </section>
           </div>
         </div>
