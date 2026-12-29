@@ -70,6 +70,7 @@ import {
 import { hasReferralConsent } from "../lib/consentService";
 import { copyTextWithFallback } from "../lib/clipboard";
 import { useToast } from "../lib/toastService";
+import { soundManager } from "../lib/soundEffects";
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -107,7 +108,18 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const prevOpenRef = useRef(isOpen);
+
   useEffect(() => {
+    if (prevOpenRef.current !== isOpen) {
+      if (isOpen) {
+        soundManager.playDrawerOpen(0.08);
+      } else {
+        soundManager.playDrawerClose(0.07);
+      }
+      prevOpenRef.current = isOpen;
+    }
+
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
       const timer = window.setTimeout(() => {
@@ -782,6 +794,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       setOrderNumber(randomOrderNo);
       setSavedOrderDocId(createdOrder.id);
       setSavedLocallyOnly(isLocalFallback);
+      soundManager.playSuccess(0.2);
       setStep("success");
       onClearCart();
     } catch (err: any) {
@@ -797,6 +810,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
         setOrderNumber(randomOrderNo);
         setSavedOrderDocId(fallbackId);
         setSavedLocallyOnly(true);
+        soundManager.playSuccess(0.2);
         setStep("success");
         onClearCart();
       } else {

@@ -20,7 +20,18 @@ export default function AuthModal({ isOpen, onClose, notice, onSuccess }: AuthMo
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const prevOpenRef = useRef(isOpen);
+
   useEffect(() => {
+    if (prevOpenRef.current !== isOpen) {
+      if (isOpen) {
+        soundManager.playDrawerOpen(0.08);
+      } else {
+        soundManager.playDrawerClose(0.07);
+      }
+      prevOpenRef.current = isOpen;
+    }
+
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
       setError(null);

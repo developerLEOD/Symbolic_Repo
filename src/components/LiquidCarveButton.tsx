@@ -65,6 +65,7 @@ export default function LiquidCarveButton({
       disabled={disabled}
       onClick={handleClick}
       onMouseEnter={handleMouseEnter}
+      data-sound={disableSound ? "none" : undefined}
       whileHover={disabled ? undefined : { y: -1, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
       whileTap={disabled ? undefined : { scale: 0.99, y: 1, transition: { duration: 0.08 } }}
       className={`relative px-6 py-3 font-sans text-xs uppercase tracking-[0.1em] font-bold transition-[background-color,color,border-color,box-shadow,transform] duration-150 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none whitespace-nowrap ${shapeStyles[shape]} ${variantStyles[variant]} ${className}`}

@@ -1,11 +1,11 @@
-// Industrial tactile synthesized audio engine using Web Audio API.
-// Engineered specifically for SYMBOLIC: Tactile Blue Clack + Kinetic Text & Architectural Motion Synth.
+// Architectural tactile acoustic synthesizer using Web Audio API.
+// Engineered for SYMBOLIC: organic micro-noise transients, damped physical thuds,
+// heavy archival paper friction, and restrained hardware detents. Zero arcade synths.
 
 class TactileSoundManager {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
   private masterVolume: number = 1.0;
-  private pitchMultiplier: number = 1.1;
   private lastHoverTime: number = 0;
   private lastWordTickTime: number = 0;
   private lastTypeTickTime: number = 0;
@@ -14,8 +14,16 @@ class TactileSoundManager {
   private lastCardSlideTime: number = 0;
   private lastObsRevealTime: number = 0;
   private lastFocusSnapTime: number = 0;
-  private impulseNoiseBuffer: AudioBuffer | null = null;
+  private lastHapticTriggerTime: number = 0;
+  private lastCartAddTime: number = 0;
+
+  private pinkNoiseBuffer: AudioBuffer | null = null;
+  private pinkNoiseRate: number = 0;
+  private whiteNoiseBuffer: AudioBuffer | null = null;
+  private whiteNoiseRate: number = 0;
+
   private gestureUnlockBound: boolean = false;
+  private buttonHapticsBound: boolean = false;
 
   private listeners: Set<(sound: string) => void> = new Set();
 
@@ -26,6 +34,7 @@ class TactileSoundManager {
         this.isMuted = savedMute === "true";
       }
       this.bindGestureUnlock();
+      this.bindGlobalButtonHaptics();
     }
   }
 
@@ -66,6 +75,77 @@ class TactileSoundManager {
     window.addEventListener("keydown", unlock, { passive: true, capture: true });
   }
 
+  private bindGlobalButtonHaptics() {
+    if (this.buttonHapticsBound || typeof document === "undefined") return;
+    this.buttonHapticsBound = true;
+
+    const handleGlobalClick = (event: MouseEvent) => {
+      if (this.isMuted) return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      const btn = target.closest(
+        'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], summary, [data-haptic="true"]'
+      ) as HTMLElement | null;
+      if (!btn) return;
+
+      if (target.closest('[data-sound="none"]')) return;
+      if ((btn as HTMLButtonElement).disabled || btn.getAttribute("aria-disabled") === "true") {
+        return;
+      }
+
+      const now = Date.now();
+      if (now - this.lastHapticTriggerTime < 90) return;
+
+      const label = (
+        btn.getAttribute("aria-label") ||
+        btn.textContent ||
+        ""
+      )
+        .toLowerCase()
+        .trim();
+      const explicitMode = btn.dataset.haptic;
+      const isSubmit =
+        (btn.tagName === "BUTTON" || btn.tagName === "INPUT") &&
+        (btn as HTMLButtonElement).type === "submit";
+
+      let variant: "primary" | "subtle" | "stepper" = "subtle";
+      if (explicitMode === "primary" || isSubmit) {
+        variant = "primary";
+      } else if (
+        explicitMode === "stepper" ||
+        label === "+" ||
+        label === "-" ||
+        label === "−" ||
+        label.includes("increase") ||
+        label.includes("decrease") ||
+        label.includes("previous") ||
+        label.includes("next")
+      ) {
+        variant = "stepper";
+      }
+
+      this.playHapticTap(variant);
+    };
+
+    document.addEventListener("click", handleGlobalClick);
+  }
+
+  private triggerDeviceHaptic(pattern: number | number[]) {
+    if (this.isMuted || typeof navigator === "undefined") return;
+    try {
+      const nav = navigator as unknown as {
+        vibrate?: (p: number | number[]) => boolean;
+        userActivation?: { hasBeenActive?: boolean; isActive?: boolean };
+      };
+      if (typeof nav.vibrate === "function" && nav.userActivation?.isActive) {
+        nav.vibrate(pattern);
+      }
+    } catch {
+      // Ignore if vibration is unsupported
+    }
+  }
+
   public subscribe(fn: (sound: string) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -82,10 +162,6 @@ class TactileSoundManager {
     });
   }
 
-  /**
-   * Used for active user gestures (clicks, toggles, explicit interactions) —
-   * initializes and resumes AudioContext if needed.
-   */
   private getContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
     if (!this.ctx) {
@@ -102,10 +178,6 @@ class TactileSoundManager {
     return this.ctx;
   }
 
-  /**
-   * Used for scroll-driven, hover, and motion-choreographed sounds —
-   * avoids queuing sounds on a suspended AudioContext before first user gesture.
-   */
   private getRunningContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
     if (!this.ctx) {
@@ -125,18 +197,127 @@ class TactileSoundManager {
     return null;
   }
 
-  private getImpulseBuffer(ctx: AudioContext): AudioBuffer {
-    if (this.impulseNoiseBuffer && this.impulseNoiseBuffer.sampleRate === ctx.sampleRate) {
-      return this.impulseNoiseBuffer;
+  /**
+   * 0.5s looping pink noise buffer (Voss-McCartney approximation) for warm,
+   * natural physical textures: heavy paper, cotton, air brushes, damped clicks.
+   */
+  private getPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.pinkNoiseBuffer && this.pinkNoiseRate === ctx.sampleRate) {
+      return this.pinkNoiseBuffer;
     }
-    const bufferSize = Math.floor(ctx.sampleRate * 0.045);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const output = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.16));
+    const length = Math.floor(ctx.sampleRate * 0.5);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
     }
-    this.impulseNoiseBuffer = buffer;
+    this.pinkNoiseBuffer = buffer;
+    this.pinkNoiseRate = ctx.sampleRate;
     return buffer;
+  }
+
+  private getWhiteNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.whiteNoiseBuffer && this.whiteNoiseRate === ctx.sampleRate) {
+      return this.whiteNoiseBuffer;
+    }
+    const length = Math.floor(ctx.sampleRate * 0.25);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.whiteNoiseBuffer = buffer;
+    this.whiteNoiseRate = ctx.sampleRate;
+    return buffer;
+  }
+
+  /**
+   * Short filtered physical contact noise transient (2ms–18ms).
+   * Produces crisp hardware switch, shutter, or paper contact with zero tonal beep.
+   */
+  private playNoiseBurst(
+    ctx: AudioContext,
+    t: number,
+    options: {
+      filterType?: BiquadFilterType;
+      freqStart: number;
+      freqEnd?: number;
+      q?: number;
+      durSec: number;
+      attackSec?: number;
+      gainVal: number;
+      pink?: boolean;
+    }
+  ) {
+    const buf = options.pink === false ? this.getWhiteNoiseBuffer(ctx) : this.getPinkNoiseBuffer(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = options.filterType ?? "bandpass";
+    filter.Q.setValueAtTime(options.q ?? 0.9, t);
+    filter.frequency.setValueAtTime(options.freqStart, t);
+    if (options.freqEnd && options.freqEnd !== options.freqStart) {
+      filter.frequency.linearRampToValueAtTime(options.freqEnd, t + options.durSec);
+    }
+
+    const gain = ctx.createGain();
+    const atk = Math.min(options.attackSec ?? 0.002, options.durSec * 0.4);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(options.gainVal, t + atk);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + options.durSec);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    // Random offset into buffer so consecutive taps have slight organic texture variation
+    const maxOffset = Math.max(0.01, buf.duration - options.durSec - 0.02);
+    const offset = Math.random() * maxOffset;
+    src.start(t, offset, options.durSec + 0.01);
+  }
+
+  /**
+   * Tightly damped sub-bass/wood physical body impulse (6ms–28ms).
+   * Settling in <25ms means it feels like solid physical weight without singing a cartoon pitch.
+   */
+  private playDampedBody(
+    ctx: AudioContext,
+    t: number,
+    startFreq: number,
+    endFreq: number,
+    durSec: number,
+    volume: number
+  ) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(startFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(28, endFreq), t + durSec);
+
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.0025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + durSec + 0.005);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + durSec + 0.008);
   }
 
   public getIsMuted(): boolean {
@@ -149,7 +330,7 @@ class TactileSoundManager {
       localStorage.setItem("symbolic_audio_muted", String(this.isMuted));
     }
     if (!this.isMuted) {
-      this.playThemeSwitch(false, 0.1);
+      this.playThemeSwitch(false, 0.12);
     }
     return this.isMuted;
   }
@@ -161,11 +342,11 @@ class TactileSoundManager {
     }
   }
 
-  // --- TACTILE BLUE SWITCH HOVER (Tick) ---
+  // --- MATTE MICRO-BRUSH HOVER ---
   public playHover(volumeInput: number = 0.045) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastHoverTime < 34) return;
+    if (now - this.lastHoverTime < 45) return;
     this.lastHoverTime = now;
 
     try {
@@ -173,92 +354,125 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
-      const jitter = 1 + (Math.random() * 0.04 - 0.02);
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(1400 * pitch, t);
-      filter.Q.setValueAtTime(2.2, t);
-
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(effectiveVol * 0.9, t);
-      filter.connect(masterGain);
-      masterGain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      const oscGain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(540 * pitch * jitter, t);
-      osc.frequency.exponentialRampToValueAtTime(240 * pitch, t + 0.014);
-
-      oscGain.gain.setValueAtTime(0.85, t);
-      oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.014);
-
-      osc.connect(oscGain);
-      oscGain.connect(filter);
-      osc.start(t);
-      osc.stop(t + 0.016);
+      // Ultra-soft dry paper / aluminum micro-tick (~6ms)
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1550 + Math.random() * 250,
+        q: 0.85,
+        durSec: 0.007,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.42,
+        pink: true,
+      });
       this.notify("hover");
     } catch {
       // AudioContext fallback
     }
   }
 
-  // --- TACTILE BLUE CLACK (Dual-Stage Click) ---
+  // --- PRECISION MECHANICAL SWITCH CLICK + HAPTIC BODY ---
   public playClick(volumeInput: number = 0.18) {
     if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
 
     try {
       const ctx = this.getContext();
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
-      const jitter = 1 + (Math.random() * 0.04 - 0.02);
+      const jitter = 0.96 + Math.random() * 0.08;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(1100 * pitch, t);
-      filter.Q.setValueAtTime(1.5, t);
+      // 1. Solid low-mass polymer thud (14ms)
+      this.playDampedBody(ctx, t, 148 * jitter, 62, 0.014, effectiveVol * 0.34);
+      // 2. Crisp damped switch actuator transient (7ms pink-filtered snap)
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1750 * jitter,
+        q: 1.15,
+        durSec: 0.008,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.55,
+        pink: true,
+      });
+      // 3. Tiny secondary housing settle (5ms later)
+      this.playNoiseBurst(ctx, t + 0.006, {
+        filterType: "lowpass",
+        freqStart: 950,
+        q: 0.7,
+        durSec: 0.011,
+        attackSec: 0.0015,
+        gainVal: effectiveVol * 0.24,
+        pink: true,
+      });
 
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(effectiveVol * 1.15, t);
-      filter.connect(masterGain);
-      masterGain.connect(ctx.destination);
-
-      // Stage 1: Leaf Clack Snap
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = "square";
-      osc1.frequency.setValueAtTime(880 * pitch * jitter, t);
-      osc1.frequency.exponentialRampToValueAtTime(280 * pitch, t + 0.016);
-
-      gain1.gain.setValueAtTime(0.55, t);
-      gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.016);
-
-      osc1.connect(gain1);
-      gain1.connect(filter);
-      osc1.start(t);
-      osc1.stop(t + 0.018);
-
-      // Stage 2: Bottom-Out Body
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = "triangle";
-      osc2.frequency.setValueAtTime(180 * pitch * jitter, t + 0.006);
-      osc2.frequency.exponentialRampToValueAtTime(70 * pitch, t + 0.034);
-
-      gain2.gain.setValueAtTime(0.85, t + 0.006);
-      gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.034);
-
-      osc2.connect(gain2);
-      gain2.connect(filter);
-      osc2.start(t + 0.006);
-      osc2.stop(t + 0.036);
+      this.triggerDeviceHaptic(6);
       this.notify("click");
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Subtle acoustic haptic tap for standard interactive UI buttons & controls.
+   */
+  public playHapticTap(
+    variant: "primary" | "subtle" | "stepper" = "subtle",
+    volumeInput?: number
+  ) {
+    if (this.isMuted) return;
+    const now = Date.now();
+    if (now - this.lastHapticTriggerTime < 34) return;
+    this.lastHapticTriggerTime = now;
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const jitter = 0.96 + Math.random() * 0.08;
+      const defaultVol = variant === "primary" ? 0.16 : variant === "stepper" ? 0.1 : 0.11;
+      const effectiveVol = (volumeInput ?? defaultVol) * this.masterVolume;
+
+      if (variant === "primary") {
+        this.playDampedBody(ctx, t, 128 * jitter, 52, 0.018, effectiveVol * 0.42);
+        this.playNoiseBurst(ctx, t, {
+          filterType: "bandpass",
+          freqStart: 1500 * jitter,
+          q: 1.0,
+          durSec: 0.009,
+          attackSec: 0.001,
+          gainVal: effectiveVol * 0.52,
+          pink: true,
+        });
+      } else if (variant === "stepper") {
+        this.playDampedBody(ctx, t, 165 * jitter, 82, 0.009, effectiveVol * 0.24);
+        this.playNoiseBurst(ctx, t, {
+          filterType: "bandpass",
+          freqStart: 2150 * jitter,
+          q: 1.25,
+          durSec: 0.005,
+          attackSec: 0.001,
+          gainVal: effectiveVol * 0.46,
+          pink: true,
+        });
+      } else {
+        this.playDampedBody(ctx, t, 145 * jitter, 68, 0.012, effectiveVol * 0.28);
+        this.playNoiseBurst(ctx, t, {
+          filterType: "bandpass",
+          freqStart: 1680 * jitter,
+          q: 1.05,
+          durSec: 0.006,
+          attackSec: 0.001,
+          gainVal: effectiveVol * 0.42,
+          pink: true,
+        });
+      }
+
+      this.triggerDeviceHaptic(variant === "primary" ? 10 : variant === "stepper" ? 5 : 6);
+      this.notify("hapticTap");
     } catch {
       // AudioContext fallback
     }
@@ -269,62 +483,154 @@ class TactileSoundManager {
   }
 
   public playSuccess(volumeInput: number = 0.2) {
-    this.playClick(volumeInput);
-  }
-
-  // --- ACQUIRE SPECIMEN CHIME (Mechanical Metallic Lock) ---
-  public playAcquire(volumeInput: number = 0.28) {
     if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
 
     try {
       const ctx = this.getContext();
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      // Stage 1: Initial crisp strike
-      this.playClick(volumeInput * 0.9);
+      // Grounded double-latch relay + soft low-passed ceramic harmonic settle
+      this.playDampedBody(ctx, t, 120, 56, 0.018, effectiveVol * 0.35);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1600,
+        q: 1.0,
+        durSec: 0.008,
+        gainVal: effectiveVol * 0.4,
+      });
 
-      // Stage 2: Resonant Harmonic Lock
-      [587.33, 880.0, 1174.66].forEach((freq, i) => {
+      this.playDampedBody(ctx, t + 0.055, 142, 68, 0.02, effectiveVol * 0.3);
+      this.playNoiseBurst(ctx, t + 0.055, {
+        filterType: "bandpass",
+        freqStart: 1950,
+        q: 1.0,
+        durSec: 0.007,
+        gainVal: effectiveVol * 0.35,
+      });
+
+      // Subtle low-passed warm fifth (no high arcade ring)
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(520, t);
+      lp.connect(ctx.destination);
+
+      [220.0, 329.63].forEach((freq) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(freq * pitch, t + 0.04 * i);
-
-        gain.gain.setValueAtTime(effectiveVol * 0.35, t + 0.04 * i);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32 + 0.05 * i);
-
+        osc.frequency.setValueAtTime(freq, t + 0.05);
+        gain.gain.setValueAtTime(0.0001, t + 0.05);
+        gain.gain.linearRampToValueAtTime(effectiveVol * 0.14, t + 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
         osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t + 0.04 * i);
-        osc.stop(t + 0.35 + 0.05 * i);
+        gain.connect(lp);
+        osc.start(t + 0.05);
+        osc.stop(t + 0.26);
       });
+
+      this.triggerDeviceHaptic([8, 25, 12]);
+      this.notify("click");
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Weighted magnetic archival case lock for cart additions.
+   * Synthesizes a tactile latch click followed by a deep matte felt settle
+   * and an understated low-passed warm fifth — no arcade coin/bell arpeggios.
+   */
+  public playCartAdd(options?: { isBundle?: boolean; count?: number; volume?: number }) {
+    if (this.isMuted) return;
+    const now = Date.now();
+    if (now - this.lastCartAddTime < 140) return;
+    this.lastCartAddTime = now;
+    this.lastHapticTriggerTime = now;
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const isBundle = Boolean(options?.isBundle);
+      const effectiveVol = (options?.volume ?? (isBundle ? 0.26 : 0.24)) * this.masterVolume;
+
+      // 1. Crisp magnetic clasp contact
+      this.playDampedBody(ctx, t, 140, 56, 0.018, effectiveVol * 0.36);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 2050,
+        q: 1.15,
+        durSec: 0.008,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.45,
+        pink: true,
+      });
+
+      // 2. Heavy matte case settle 42ms later
+      this.playDampedBody(ctx, t + 0.042, 88, 46, 0.028, effectiveVol * 0.44);
+      this.playNoiseBurst(ctx, t + 0.042, {
+        filterType: "lowpass",
+        freqStart: 680,
+        q: 0.7,
+        durSec: 0.022,
+        attackSec: 0.002,
+        gainVal: effectiveVol * 0.24,
+        pink: true,
+      });
+
+      // 3. Restrained warm brushed-wood harmonic bed (flat pitch, low-passed < 480Hz)
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(480, t);
+      lp.connect(ctx.destination);
+
+      const chord = isBundle ? [146.83, 220.0, 293.66] : [196.0, 293.66];
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t + 0.04 + i * 0.012);
+        gain.gain.setValueAtTime(0.0001, t + 0.04 + i * 0.012);
+        gain.gain.linearRampToValueAtTime(effectiveVol * 0.14, t + 0.055 + i * 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24 + i * 0.02);
+        osc.connect(gain);
+        gain.connect(lp);
+        osc.start(t + 0.04 + i * 0.012);
+        osc.stop(t + 0.26 + i * 0.02);
+      });
+
+      this.triggerDeviceHaptic(isBundle ? [12, 24, 16] : [10, 20, 12]);
       this.notify("acquire");
     } catch {
       // AudioContext fallback
     }
   }
 
+  public playAcquire(volumeInput: number = 0.28) {
+    this.playCartAdd({ volume: volumeInput });
+  }
+
   // =========================================================================
-  // TEXT ANIMATION AUDIO SUITE
+  // EDITORIAL TEXT ANIMATION ACOUSTICS (PAPER, INK & DAMPED KEYS)
   // =========================================================================
 
   /**
-   * Snappy tactile ink-stamp / mechanical keycap tick for scroll word-by-word
-   * bolding (About.tsx & ScrollBoldText.tsx). Accent (#ff4500) words add a warm
-   * golden harmonic ping.
+   * Subtle damped ink/paper stamp tick for word-by-word scroll bolding.
+   * Consistent natural pitch (+/- 4% jitter, no bouncy musical scales).
    */
   public playWordBoldTick(
-    wordIndex: number = 0,
-    totalWords: number = 12,
+    _wordIndex: number = 0,
+    _totalWords: number = 12,
     options?: { isAccent?: boolean; pitchOffset?: number; volume?: number }
   ) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastWordTickTime < 28) return;
+    if (now - this.lastWordTickTime < 34) return;
     this.lastWordTickTime = now;
 
     try {
@@ -332,95 +638,30 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const progress = totalWords > 1 ? Math.min(1, Math.max(0, wordIndex / (totalWords - 1))) : 0;
-      const pentatonicSteps = [1, 1.059, 1.122, 1.189, 1.26, 1.335];
-      const stepFactor = pentatonicSteps[wordIndex % pentatonicSteps.length];
-      const pitch =
-        this.pitchMultiplier *
-        (0.92 + progress * 0.24) *
-        (options?.pitchOffset ?? 1) *
-        (0.97 + stepFactor * 0.03);
-      const effectiveVol = (options?.volume ?? (options?.isAccent ? 0.058 : 0.038)) * this.masterVolume;
+      const jitter = 0.96 + Math.random() * 0.08;
+      const pitchShift = (options?.pitchOffset ?? 1) * jitter;
+      const effectiveVol =
+        (options?.volume ?? (options?.isAccent ? 0.055 : 0.042)) * this.masterVolume;
 
-      // Crisp woody/switch body
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime((options?.isAccent ? 1850 : 1450) * pitch, t);
-      filter.Q.setValueAtTime(2.4, t);
+      // Soft damped thock (feels like ink stamping heavyweight cotton)
+      this.playDampedBody(
+        ctx,
+        t,
+        (options?.isAccent ? 128 : 148) * pitchShift,
+        58,
+        options?.isAccent ? 0.014 : 0.009,
+        effectiveVol * 0.55
+      );
 
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(effectiveVol, t);
-      filter.connect(masterGain);
-      masterGain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      const oscGain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime((options?.isAccent ? 760 : 620) * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(250 * pitch, t + 0.018);
-      oscGain.gain.setValueAtTime(0.82, t);
-      oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
-      osc.connect(oscGain);
-      oscGain.connect(filter);
-      osc.start(t);
-      osc.stop(t + 0.022);
-
-      // Subtle paper/key transient grain
-      const noise = ctx.createBufferSource();
-      noise.buffer = this.getImpulseBuffer(ctx);
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(effectiveVol * 0.42, t);
-      noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
-      noise.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noise.start(t);
-      noise.stop(t + 0.016);
-
-      // Warm harmonic overtone ring for accent (#ff4500) highlighted words
-      if (options?.isAccent) {
-        const chime = ctx.createOscillator();
-        const chimeGain = ctx.createGain();
-        chime.type = "sine";
-        chime.frequency.setValueAtTime(880 * pitch, t);
-        chimeGain.gain.setValueAtTime(0.0001, t);
-        chimeGain.gain.linearRampToValueAtTime(effectiveVol * 0.52, t + 0.008);
-        chimeGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-        chime.connect(chimeGain);
-        chimeGain.connect(ctx.destination);
-        chime.start(t);
-        chime.stop(t + 0.15);
-      }
-    } catch {
-      // AudioContext fallback
-    }
-  }
-
-  /**
-   * Gentle harmonic resolution when a full text body finishes bolding or decoding.
-   */
-  public playTextSettle(volumeInput: number = 0.06) {
-    if (this.isMuted) return;
-
-    try {
-      const ctx = this.getRunningContext();
-      if (!ctx) return;
-
-      const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
-      const effectiveVol = volumeInput * this.masterVolume;
-
-      [523.25, 783.99].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq * pitch, t + i * 0.035);
-        gain.gain.setValueAtTime(0.0001, t + i * 0.035);
-        gain.gain.linearRampToValueAtTime(effectiveVol * (i === 0 ? 0.45 : 0.32), t + i * 0.035 + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22 + i * 0.04);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t + i * 0.035);
-        osc.stop(t + 0.24 + i * 0.04);
+      // Dry short paper grain tick
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: (options?.isAccent ? 980 : 1280) * pitchShift,
+        q: 0.9,
+        durSec: options?.isAccent ? 0.012 : 0.008,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.72,
+        pink: true,
       });
     } catch {
       // AudioContext fallback
@@ -428,12 +669,58 @@ class TactileSoundManager {
   }
 
   /**
-   * Typewriter mechanical strike tick for HeroAnimatedText "typewriter" mode.
+   * Barely-there warm felt settle when a full body of text finishes revealing.
    */
-  public playTextTypeTick(charIndex: number = 0, totalChars: number = 20, volumeInput: number = 0.045) {
+  public playTextSettle(volumeInput: number = 0.045) {
+    if (this.isMuted) return;
+
+    try {
+      const ctx = this.getRunningContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const effectiveVol = volumeInput * this.masterVolume;
+
+      // Soft air rest + warm low-passed single settle note
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 420,
+        freqEnd: 220,
+        q: 0.65,
+        durSec: 0.075,
+        attackSec: 0.012,
+        gainVal: effectiveVol * 0.3,
+        pink: true,
+      });
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(380, t);
+      lp.connect(ctx.destination);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(196.0, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(effectiveVol * 0.28, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain);
+      gain.connect(lp);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Dry mechanical typewriter keystroke for HeroAnimatedText "typewriter" mode.
+   */
+  public playTextTypeTick(_charIndex: number = 0, _totalChars: number = 20, volumeInput: number = 0.05) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastTypeTickTime < 30) return;
+    if (now - this.lastTypeTickTime < 34) return;
     this.lastTypeTickTime = now;
 
     try {
@@ -441,42 +728,31 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const progress = totalChars > 1 ? Math.min(1, Math.max(0, charIndex / (totalChars - 1))) : 0;
-      const jitter = 1 + (Math.random() * 0.06 - 0.03);
-      const pitch = this.pitchMultiplier * (0.95 + progress * 0.18) * jitter;
+      const jitter = 0.94 + Math.random() * 0.12;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(2100 * pitch, t);
-      filter.Q.setValueAtTime(2.0, t);
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(effectiveVol, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
-
-      const osc = ctx.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(980 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(340 * pitch, t + 0.016);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.022);
+      this.playDampedBody(ctx, t, 175 * jitter, 76, 0.008, effectiveVol * 0.45);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 2050 * jitter,
+        q: 1.1,
+        durSec: 0.006,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.65,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Precision digital cipher grain for HeroAnimatedText "scramble" & "scramble-reverse".
+   * Quiet micro-shutter aperture ticks for text scramble decode.
    */
-  public playScrambleTick(settledCount: number = 0, totalChars: number = 12, volumeInput: number = 0.032) {
+  public playScrambleTick(_settledCount: number = 0, _totalChars: number = 12, volumeInput: number = 0.036) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastScrambleTickTime < 44) return;
+    if (now - this.lastScrambleTickTime < 48) return;
     this.lastScrambleTickTime = now;
 
     try {
@@ -484,41 +760,29 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const progress = totalChars > 1 ? Math.min(1, Math.max(0, settledCount / totalChars)) : 0;
-      const pitch = this.pitchMultiplier * (0.85 + progress * 0.45);
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(2400 * pitch, t);
-      filter.Q.setValueAtTime(3.2, t);
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(effectiveVol, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
-
-      const osc = ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime((1150 + Math.random() * 280) * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(520 * pitch, t + 0.016);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.02);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1700 + Math.random() * 550,
+        q: 1.0,
+        durSec: 0.005,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.55,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Rising silk pluck for HeroAnimatedText "char-rise" letter cascade.
+   * Gentle cardstock leaf whisper for "char-rise" letter cascades.
    */
-  public playCharRiseTick(index: number = 0, total: number = 12, volumeInput: number = 0.032) {
+  public playCharRiseTick(_index: number = 0, _total: number = 12, volumeInput: number = 0.032) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastCharRiseTime < 42) return;
+    if (now - this.lastCharRiseTime < 48) return;
     this.lastCharRiseTime = now;
 
     try {
@@ -526,32 +790,26 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const progress = total > 1 ? Math.min(1, Math.max(0, index / (total - 1))) : 0;
-      const pitch = this.pitchMultiplier * (0.9 + progress * 0.4);
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(480 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(720 * pitch, t + 0.035);
-
-      gain.gain.setValueAtTime(effectiveVol, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.05);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 950 + Math.random() * 250,
+        q: 0.75,
+        durSec: 0.011,
+        attackSec: 0.002,
+        gainVal: effectiveVol * 0.45,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Subtle air tracking sweep for "tracking-collapse" / "tracking-expand".
+   * Soft air brush across cotton paper for tracking collapse/expand.
    */
-  public playTrackingSweep(mode: "collapse" | "expand", volumeInput: number = 0.055) {
+  public playTrackingSweep(mode: "collapse" | "expand", volumeInput: number = 0.05) {
     if (this.isMuted) return;
 
     try {
@@ -560,47 +818,36 @@ class TactileSoundManager {
 
       const t = ctx.currentTime;
       const effectiveVol = volumeInput * this.masterVolume;
-      const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
 
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(mode === "collapse" ? 320 : 190, t);
-      osc.frequency.exponentialRampToValueAtTime(mode === "collapse" ? 160 : 340, t + 0.22);
-
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(mode === "collapse" ? 950 : 420, t);
-      filter.frequency.exponentialRampToValueAtTime(mode === "collapse" ? 320 : 1100, t + 0.22);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(effectiveVol, t + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.26);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: mode === "collapse" ? 720 : 340,
+        freqEnd: mode === "collapse" ? 320 : 760,
+        q: 0.65,
+        durSec: 0.14,
+        attackSec: 0.03,
+        gainVal: effectiveVol * 0.38,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   // =========================================================================
-  // ARCHITECTURAL MOTION, CARDS, DRAWERS & TRANSITIONS ("AND ELSE")
+  // ARCHITECTURAL MOTION, CARDS, DRAWERS & TRANSITIONS
   // =========================================================================
 
   /**
-   * Weighted cotton/cardboard slide & settle for editorial cards
-   * (Manifesto, ManifestoBridge, Philosophy, About callouts & slides).
+   * Heavyweight cotton/cardstock slide + damped table settle for editorial cards.
    */
   public playCardSlide(
     direction: "left" | "right" | "up" | "down" = "left",
-    volumeInput: number = 0.075
+    volumeInput: number = 0.065
   ) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastCardSlideTime < 110) return;
+    if (now - this.lastCardSlideTime < 120) return;
     this.lastCardSlideTime = now;
 
     try {
@@ -609,49 +856,23 @@ class TactileSoundManager {
 
       const t = ctx.currentTime;
       const effectiveVol = volumeInput * this.masterVolume;
+      const startFreq = direction === "right" ? 380 : direction === "up" ? 320 : 440;
+      const endFreq = direction === "right" ? 560 : direction === "up" ? 520 : 360;
 
-      // Soft filtered noise card brush
-      const bufferSize = Math.floor(ctx.sampleRate * 0.14);
-      const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
-      }
+      // Soft pink-noise paper brush (zero shrill resonance)
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: startFreq,
+        freqEnd: endFreq,
+        q: 0.6,
+        durSec: 0.11,
+        attackSec: 0.025,
+        gainVal: effectiveVol * 0.36,
+        pink: true,
+      });
 
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      const startFreq = direction === "right" ? 360 : direction === "up" ? 280 : 420;
-      const endFreq = direction === "right" ? 680 : direction === "up" ? 760 : 540;
-      filter.frequency.setValueAtTime(startFreq, t);
-      filter.frequency.exponentialRampToValueAtTime(endFreq, t + 0.12);
-      filter.Q.setValueAtTime(1.4, t);
-
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(effectiveVol * 0.65, t);
-      noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-
-      noise.connect(filter);
-      filter.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noise.start(t);
-
-      // Gentle soft low thock as card settles into frame
-      const osc = ctx.createOscillator();
-      const oscGain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(145, t + 0.05);
-      osc.frequency.exponentialRampToValueAtTime(68, t + 0.13);
-      oscGain.gain.setValueAtTime(0.0001, t + 0.05);
-      oscGain.gain.linearRampToValueAtTime(effectiveVol * 0.72, t + 0.065);
-      oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-
-      osc.connect(oscGain);
-      oscGain.connect(ctx.destination);
-      osc.start(t + 0.05);
-      osc.stop(t + 0.16);
+      // Cushioned felt contact as card rests
+      this.playDampedBody(ctx, t + 0.055, 76, 46, 0.02, effectiveVol * 0.34);
       this.notify("cardSlide");
     } catch {
       // AudioContext fallback
@@ -659,9 +880,9 @@ class TactileSoundManager {
   }
 
   /**
-   * Weighted smooth quint-elastic downward glide for the Logo transition (About.tsx).
+   * Subdued dark air movement for Phase 2 downward Logo glide (no wobbling sine!).
    */
-  public playElasticGlide(volumeInput: number = 0.085) {
+  public playElasticGlide(volumeInput: number = 0.065) {
     if (this.isMuted) return;
 
     try {
@@ -671,30 +892,25 @@ class TactileSoundManager {
       const t = ctx.currentTime;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(108, t);
-      osc.frequency.exponentialRampToValueAtTime(215, t + 0.22);
-      osc.frequency.exponentialRampToValueAtTime(155, t + 0.44);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(effectiveVol * 0.85, t + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.48);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 240,
+        freqEnd: 420,
+        q: 0.6,
+        durSec: 0.28,
+        attackSec: 0.08,
+        gainVal: effectiveVol * 0.32,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Magnetic dock settle when the downward Logo locks cleanly into Section 2.
+   * Heavy rubber/stone dock thud + micro brushed click when Logo locks into Section 2.
    */
-  public playLogoLock(volumeInput: number = 0.09) {
+  public playLogoLock(volumeInput: number = 0.085) {
     if (this.isMuted) return;
 
     try {
@@ -702,44 +918,30 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const sub = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      sub.type = "triangle";
-      sub.frequency.setValueAtTime(170 * pitch, t);
-      sub.frequency.exponentialRampToValueAtTime(72, t + 0.14);
-      subGain.gain.setValueAtTime(effectiveVol * 0.9, t);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      sub.connect(subGain);
-      subGain.connect(ctx.destination);
-      sub.start(t);
-      sub.stop(t + 0.17);
-
-      const ring = ctx.createOscillator();
-      const ringGain = ctx.createGain();
-      ring.type = "sine";
-      ring.frequency.setValueAtTime(659.25 * pitch, t + 0.02);
-      ringGain.gain.setValueAtTime(0.0001, t + 0.02);
-      ringGain.gain.linearRampToValueAtTime(effectiveVol * 0.35, t + 0.03);
-      ringGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-      ring.connect(ringGain);
-      ringGain.connect(ctx.destination);
-      ring.start(t + 0.02);
-      ring.stop(t + 0.27);
+      this.playDampedBody(ctx, t, 88, 44, 0.028, effectiveVol * 0.55);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1350,
+        q: 0.9,
+        durSec: 0.008,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.34,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Ascending pentatonic exhibition pulse when Observations 01..06 reveal on scroll.
+   * Dry camera/print registration click when Observations 01..06 reveal on scroll.
    */
-  public playObservationReveal(index: number = 0, volumeInput: number = 0.075) {
+  public playObservationReveal(index: number = 0, volumeInput: number = 0.06) {
     if (this.isMuted) return;
     const now = Date.now();
-    if (now - this.lastObsRevealTime < 90) return;
+    if (now - this.lastObsRevealTime < 100) return;
     this.lastObsRevealTime = now;
 
     try {
@@ -747,36 +949,19 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
-      const scale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
-      const baseFreq = scale[Math.max(0, index) % scale.length];
+      const subtleStep = 1 + (index % 6) * 0.035;
 
-      // Warm low body
-      const thud = ctx.createOscillator();
-      const thudGain = ctx.createGain();
-      thud.type = "triangle";
-      thud.frequency.setValueAtTime(140, t);
-      thud.frequency.exponentialRampToValueAtTime(68, t + 0.1);
-      thudGain.gain.setValueAtTime(effectiveVol * 0.55, t);
-      thudGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      thud.connect(thudGain);
-      thudGain.connect(ctx.destination);
-      thud.start(t);
-      thud.stop(t + 0.13);
-
-      // Crystalline index chime
-      const chime = ctx.createOscillator();
-      const chimeGain = ctx.createGain();
-      chime.type = "sine";
-      chime.frequency.setValueAtTime(baseFreq * pitch, t);
-      chimeGain.gain.setValueAtTime(0.0001, t);
-      chimeGain.gain.linearRampToValueAtTime(effectiveVol * 0.58, t + 0.012);
-      chimeGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-      chime.connect(chimeGain);
-      chimeGain.connect(ctx.destination);
-      chime.start(t);
-      chime.stop(t + 0.3);
+      this.playDampedBody(ctx, t, 118 * subtleStep, 56, 0.015, effectiveVol * 0.45);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1280 * subtleStep,
+        q: 0.9,
+        durSec: 0.009,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.48,
+        pink: true,
+      });
       this.notify("observationReveal");
     } catch {
       // AudioContext fallback
@@ -784,9 +969,10 @@ class TactileSoundManager {
   }
 
   /**
-   * Cascading architectural mosaic sweep for TileOverlay route transitions.
+   * Architectural shutter/louver ripple for TileOverlay route transitions
+   * (crisp physical noise shutters instead of arcade arpeggios).
    */
-  public playTileSweep(phase: "in" | "out", volumeInput: number = 0.09) {
+  public playTileSweep(phase: "in" | "out", volumeInput: number = 0.075) {
     if (this.isMuted) return;
 
     try {
@@ -794,33 +980,22 @@ class TactileSoundManager {
       if (!ctx || ctx.state !== "running") return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
+      const freqs = phase === "in" ? [1450, 1100, 820] : [820, 1150, 1500];
+      const spacing = 0.034;
 
-      const notes = phase === "in" ? [330, 440, 554.37, 659.25] : [659.25, 493.88, 392.0];
-      const spacing = phase === "in" ? 0.036 : 0.03;
-
-      notes.forEach((freq, i) => {
+      freqs.forEach((f, i) => {
         const start = t + i * spacing;
-        const filter = ctx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(freq * 2.2 * pitch, start);
-        filter.Q.setValueAtTime(1.8, start);
-
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq * pitch, start);
-        osc.frequency.exponentialRampToValueAtTime(freq * pitch * (phase === "in" ? 1.05 : 0.85), start + 0.055);
-
-        gain.gain.setValueAtTime(effectiveVol * 0.42, start);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.085);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.095);
+        this.playNoiseBurst(ctx, start, {
+          filterType: "bandpass",
+          freqStart: f,
+          q: 0.95,
+          durSec: 0.018,
+          attackSec: 0.002,
+          gainVal: effectiveVol * 0.36,
+          pink: true,
+        });
+        this.playDampedBody(ctx, start, 105, 55, 0.012, effectiveVol * 0.22);
       });
       this.notify(phase === "in" ? "tileIn" : "tileOut");
     } catch {
@@ -829,76 +1004,11 @@ class TactileSoundManager {
   }
 
   /**
-   * Architectural sliding latch open for Cart, WishlistDrawer, Header tooltip, Modals.
+   * Dry cabinet slide + soft latch for opening drawers, menus, and modals.
    */
-  public playDrawerOpen(volumeInput: number = 0.085) {
+  public playDrawerOpen(volumeInput: number = 0.075) {
     if (this.isMuted) return;
-
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-
-      const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
-      const effectiveVol = volumeInput * this.masterVolume;
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(210 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(440 * pitch, t + 0.09);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(effectiveVol * 0.72, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.15);
-    } catch {
-      // AudioContext fallback
-    }
-  }
-
-  /**
-   * Architectural sliding latch close for drawers, overlays, modals.
-   */
-  public playDrawerClose(volumeInput: number = 0.075) {
-    if (this.isMuted) return;
-
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-
-      const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
-      const effectiveVol = volumeInput * this.masterVolume;
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(380 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(160 * pitch, t + 0.09);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(effectiveVol * 0.7, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.13);
-    } catch {
-      // AudioContext fallback
-    }
-  }
-
-  /**
-   * Distinct dual-tone chime when toggling Dark vs Light mode.
-   */
-  public playThemeSwitch(toDark: boolean, volumeInput: number = 0.1) {
-    if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
 
     try {
       const ctx = this.getContext();
@@ -906,123 +1016,131 @@ class TactileSoundManager {
 
       const t = ctx.currentTime;
       const effectiveVol = volumeInput * this.masterVolume;
-      const freqs = toDark ? [587.33, 392.0] : [440.0, 659.25];
 
-      freqs.forEach((f, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(f, t + idx * 0.045);
-
-        gain.gain.setValueAtTime(0.0001, t + idx * 0.045);
-        gain.gain.linearRampToValueAtTime(effectiveVol * 0.55, t + idx * 0.045 + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + idx * 0.045 + 0.18);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t + idx * 0.045);
-        osc.stop(t + idx * 0.045 + 0.2);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 380,
+        freqEnd: 680,
+        q: 0.65,
+        durSec: 0.08,
+        attackSec: 0.012,
+        gainVal: effectiveVol * 0.38,
+        pink: true,
       });
+      this.playDampedBody(ctx, t + 0.005, 115, 58, 0.014, effectiveVol * 0.32);
     } catch {
       // AudioContext fallback
     }
   }
 
   /**
-   * Subtle storefront toast notification cue.
+   * Soft felt-damped closure for closing drawers, menus, and modals.
    */
-  public playToast(tone: "neutral" | "accent" = "neutral", volumeInput: number = 0.09) {
+  public playDrawerClose(volumeInput: number = 0.07) {
     if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const effectiveVol = volumeInput * this.masterVolume;
+
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 580,
+        freqEnd: 280,
+        q: 0.65,
+        durSec: 0.07,
+        attackSec: 0.008,
+        gainVal: effectiveVol * 0.35,
+        pink: true,
+      });
+      this.playDampedBody(ctx, t + 0.025, 92, 48, 0.018, effectiveVol * 0.36);
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Crisp physical hardware relay switch when toggling Dark vs Light mode.
+   */
+  public playThemeSwitch(toDark: boolean, volumeInput: number = 0.12) {
+    if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const effectiveVol = volumeInput * this.masterVolume;
+
+      // Double-throw physical toggle switch (snap + settle)
+      this.playDampedBody(ctx, t, toDark ? 110 : 145, 54, 0.014, effectiveVol * 0.36);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: toDark ? 980 : 1650,
+        q: 1.0,
+        durSec: 0.007,
+        gainVal: effectiveVol * 0.45,
+        pink: true,
+      });
+
+      this.playDampedBody(ctx, t + 0.022, toDark ? 86 : 122, 48, 0.016, effectiveVol * 0.32);
+      this.playNoiseBurst(ctx, t + 0.022, {
+        filterType: "bandpass",
+        freqStart: toDark ? 680 : 1280,
+        q: 0.9,
+        durSec: 0.008,
+        gainVal: effectiveVol * 0.34,
+        pink: true,
+      });
+
+      this.triggerDeviceHaptic(8);
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Restrained studio ceramic tap for storefront toast alerts.
+   */
+  public playToast(tone: "neutral" | "accent" = "neutral", volumeInput: number = 0.075) {
+    if (this.isMuted) return;
+    if (Date.now() - this.lastCartAddTime < 250) return;
 
     try {
       const ctx = this.getRunningContext();
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
-      const notes = tone === "accent" ? [659.25, 987.77] : [523.25, 659.25];
 
-      notes.forEach((f, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(f * pitch, t + i * 0.04);
-
-        gain.gain.setValueAtTime(0.0001, t + i * 0.04);
-        gain.gain.linearRampToValueAtTime(effectiveVol * 0.45, t + i * 0.04 + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.04 + 0.16);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t + i * 0.04);
-        osc.stop(t + i * 0.04 + 0.18);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: tone === "accent" ? 1350 : 1050,
+        q: 0.9,
+        durSec: 0.007,
+        gainVal: effectiveVol * 0.36,
+        pink: true,
       });
-    } catch {
-      // AudioContext fallback
-    }
-  }
 
-  /**
-   * Subtle magnetic detent tick when exhibition artifacts snap into center focus.
-   */
-  public playFocusSnap(index: number = 0, total: number = 6, volumeInput: number = 0.042) {
-    if (this.isMuted) return;
-    const now = Date.now();
-    if (now - this.lastFocusSnapTime < 75) return;
-    this.lastFocusSnapTime = now;
-
-    try {
-      const ctx = this.getRunningContext();
-      if (!ctx) return;
-
-      const t = ctx.currentTime;
-      const progress = total > 1 ? Math.min(1, Math.max(0, index / (total - 1))) : 0.5;
-      const pitch = this.pitchMultiplier * (0.94 + progress * 0.22);
-      const effectiveVol = volumeInput * this.masterVolume;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(520, t);
+      lp.connect(ctx.destination);
 
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(420 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(190 * pitch, t + 0.025);
-
-      gain.gain.setValueAtTime(effectiveVol, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.032);
-    } catch {
-      // AudioContext fallback
-    }
-  }
-
-  /**
-   * Clean downward latch release when removing items from Cart / Wishlist.
-   */
-  public playRemove(volumeInput: number = 0.095) {
-    if (this.isMuted) return;
-
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-
-      const t = ctx.currentTime;
-      const effectiveVol = volumeInput * this.masterVolume;
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(420, t);
-      osc.frequency.exponentialRampToValueAtTime(145, t + 0.09);
-
-      gain.gain.setValueAtTime(effectiveVol * 0.75, t);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(tone === "accent" ? 329.63 : 261.63, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(effectiveVol * 0.3, t + 0.006);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(lp);
       osc.start(t);
       osc.stop(t + 0.12);
     } catch {
@@ -1031,40 +1149,72 @@ class TactileSoundManager {
   }
 
   /**
-   * Expanding dot portal bloom sound for LoadingScreen exit.
+   * Dry camera aperture detent tick when centering exhibition artifacts or slides.
    */
-  public playPortalExpand(volumeInput: number = 0.1) {
+  public playFocusSnap(index: number = 0, _total: number = 6, volumeInput: number = 0.045) {
     if (this.isMuted) return;
+    const now = Date.now();
+    if (now - this.lastFocusSnapTime < 85) return;
+    this.lastFocusSnapTime = now;
 
     try {
       const ctx = this.getRunningContext();
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
+      const subtleOffset = 1 + ((index % 5) - 2) * 0.025;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const sub = ctx.createOscillator();
-      const gain = ctx.createGain();
-      sub.type = "sine";
-      sub.frequency.setValueAtTime(95, t);
-      sub.frequency.exponentialRampToValueAtTime(220 * pitch, t + 0.34);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(effectiveVol * 0.68, t + 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-
-      sub.connect(gain);
-      gain.connect(ctx.destination);
-      sub.start(t);
-      sub.stop(t + 0.45);
+      this.playDampedBody(ctx, t, 142 * subtleOffset, 72, 0.009, effectiveVol * 0.35);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1520 * subtleOffset,
+        q: 1.0,
+        durSec: 0.005,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.52,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
-  // --- COMING SOON OVERLAY: PORTAL WAVE REVEAL ---
-  public playComingSoonReveal(volumeInput: number = 0.2) {
+  /**
+   * Dry physical unlatch thump + soft paper release when removing items.
+   */
+  public playRemove(volumeInput: number = 0.09) {
+    if (this.isMuted) return;
+    this.lastHapticTriggerTime = Date.now();
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const effectiveVol = volumeInput * this.masterVolume;
+
+      this.playDampedBody(ctx, t, 98, 46, 0.02, effectiveVol * 0.45);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 620,
+        freqEnd: 280,
+        q: 0.7,
+        durSec: 0.024,
+        attackSec: 0.002,
+        gainVal: effectiveVol * 0.36,
+        pink: true,
+      });
+      this.triggerDeviceHaptic(8);
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
+   * Deep restrained studio room-air swell for LoadingScreen exit.
+   */
+  public playPortalExpand(volumeInput: number = 0.085) {
     if (this.isMuted) return;
 
     try {
@@ -1072,58 +1222,80 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      // 1. Sub-bass architectural swell (expanding orange-to-white portal)
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 180,
+        freqEnd: 460,
+        q: 0.6,
+        durSec: 0.34,
+        attackSec: 0.06,
+        gainVal: effectiveVol * 0.35,
+        pink: true,
+      });
+
+      const sub = ctx.createOscillator();
+      const gain = ctx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(58, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(effectiveVol * 0.25, t + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      sub.connect(gain);
+      gain.connect(ctx.destination);
+      sub.start(t);
+      sub.stop(t + 0.38);
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  // --- COMING SOON OVERLAY: ARCHITECTURAL SUB-AIR PORTAL ---
+  public playComingSoonReveal(volumeInput: number = 0.16) {
+    if (this.isMuted) return;
+
+    try {
+      const ctx = this.getRunningContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const effectiveVol = volumeInput * this.masterVolume;
+
+      // Steady deep room tone (no rising cartoon swell)
       const subOsc = ctx.createOscillator();
       const subGain = ctx.createGain();
       subOsc.type = "sine";
-      subOsc.frequency.setValueAtTime(68, t);
-      subOsc.frequency.exponentialRampToValueAtTime(142 * pitch, t + 0.42);
+      subOsc.frequency.setValueAtTime(55, t);
       subGain.gain.setValueAtTime(0.001, t);
-      subGain.gain.linearRampToValueAtTime(effectiveVol * 0.9, t + 0.08);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.56);
+      subGain.gain.linearRampToValueAtTime(effectiveVol * 0.35, t + 0.1);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
       subOsc.connect(subGain);
       subGain.connect(ctx.destination);
       subOsc.start(t);
-      subOsc.stop(t + 0.58);
+      subOsc.stop(t + 0.52);
 
-      // 2. Filtered air whoosh across bandpass
-      const bufferSize = Math.floor(ctx.sampleRate * 0.45);
-      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
-      }
-      const noiseSrc = ctx.createBufferSource();
-      noiseSrc.buffer = noiseBuffer;
+      // Smooth warm low-passed pink-noise air movement
+      this.playNoiseBurst(ctx, t, {
+        filterType: "lowpass",
+        freqStart: 220,
+        freqEnd: 580,
+        q: 0.65,
+        durSec: 0.42,
+        attackSec: 0.09,
+        gainVal: effectiveVol * 0.32,
+        pink: true,
+      });
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(280, t);
-      filter.frequency.exponentialRampToValueAtTime(1850 * pitch, t + 0.36);
-      filter.Q.setValueAtTime(1.8, t);
-
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(effectiveVol * 0.38, t);
-      noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.44);
-
-      noiseSrc.connect(filter);
-      filter.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noiseSrc.start(t);
-
-      // 3. Initial mechanical shutter lock click
-      this.playClick(volumeInput * 0.65);
+      this.playClick(volumeInput * 0.6);
       this.notify("comingSoonReveal");
     } catch {
       // AudioContext fallback
     }
   }
 
-  // --- COMING SOON OVERLAY: KINETIC LETTER TYPE STRIKE ---
-  public playKineticLetterTick(index: number = 0, total: number = 10, volumeInput: number = 0.06) {
+  // --- COMING SOON OVERLAY: DRY MECHANICAL LETTER STRIKE ---
+  public playKineticLetterTick(index: number = 0, _total: number = 10, volumeInput: number = 0.055) {
     if (this.isMuted) return;
 
     try {
@@ -1131,39 +1303,26 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const progress = total > 1 ? Math.min(1, Math.max(0, index / (total - 1))) : 0;
-      const pitch = this.pitchMultiplier * (0.92 + progress * 0.38);
+      const jitter = 0.95 + ((index % 4) * 0.03);
       const effectiveVol = volumeInput * this.masterVolume;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(1600 * pitch, t);
-      filter.Q.setValueAtTime(2.6, t);
-
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(effectiveVol, t);
-      filter.connect(masterGain);
-      masterGain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      const oscGain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(760 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(320 * pitch, t + 0.022);
-      oscGain.gain.setValueAtTime(0.8, t);
-      oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
-
-      osc.connect(oscGain);
-      oscGain.connect(filter);
-      osc.start(t);
-      osc.stop(t + 0.026);
+      this.playDampedBody(ctx, t, 160 * jitter, 72, 0.01, effectiveVol * 0.45);
+      this.playNoiseBurst(ctx, t, {
+        filterType: "bandpass",
+        freqStart: 1850 * jitter,
+        q: 1.1,
+        durSec: 0.007,
+        attackSec: 0.001,
+        gainVal: effectiveVol * 0.6,
+        pink: true,
+      });
     } catch {
       // AudioContext fallback
     }
   }
 
-  // --- COMING SOON OVERLAY: HEADLINE RESOLVE HARMONIC ---
-  public playComingSoonResolve(volumeInput: number = 0.18) {
+  // --- COMING SOON OVERLAY: DARK MUSEUM HARMONIC RESOLVE ---
+  public playComingSoonResolve(volumeInput: number = 0.14) {
     if (this.isMuted) return;
 
     try {
@@ -1171,24 +1330,28 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      // Crisp architectural fifth/octave chord shimmer
-      [440.0, 659.25, 880.0].forEach((freq, i) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(420, t);
+      lp.connect(ctx.destination);
+
+      // Understated dark fifth (zero high octave bells)
+      [146.83, 220.0].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = i === 0 ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(freq * pitch, t + i * 0.045);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t + i * 0.03);
 
-        gain.gain.setValueAtTime(0.001, t + i * 0.045);
-        gain.gain.linearRampToValueAtTime(effectiveVol * (0.34 - i * 0.06), t + i * 0.045 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.48 + i * 0.06);
+        gain.gain.setValueAtTime(0.001, t + i * 0.03);
+        gain.gain.linearRampToValueAtTime(effectiveVol * 0.25, t + i * 0.03 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36 + i * 0.04);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t + i * 0.045);
-        osc.stop(t + 0.52 + i * 0.06);
+        gain.connect(lp);
+        osc.start(t + i * 0.03);
+        osc.stop(t + 0.4 + i * 0.04);
       });
       this.notify("comingSoonResolve");
     } catch {
@@ -1196,8 +1359,8 @@ class TactileSoundManager {
     }
   }
 
-  // --- COMING SOON OVERLAY: PORTAL COLLAPSE / DISMISS ---
-  public playComingSoonExit(volumeInput: number = 0.15) {
+  // --- COMING SOON OVERLAY: DAMPED LATCH & AIR CLOSE ---
+  public playComingSoonExit(volumeInput: number = 0.14) {
     if (this.isMuted) return;
 
     try {
@@ -1205,26 +1368,20 @@ class TactileSoundManager {
       if (!ctx) return;
 
       const t = ctx.currentTime;
-      const pitch = this.pitchMultiplier;
       const effectiveVol = volumeInput * this.masterVolume;
 
-      // Tactile latch snap
-      this.playClick(volumeInput * 0.75);
-
-      // Smooth downward portal close tone
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(320 * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(84, t + 0.28);
-
-      gain.gain.setValueAtTime(effectiveVol * 0.55, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.32);
+      this.playClick(volumeInput * 0.7);
+      this.playNoiseBurst(ctx, t + 0.02, {
+        filterType: "lowpass",
+        freqStart: 420,
+        freqEnd: 160,
+        q: 0.65,
+        durSec: 0.18,
+        attackSec: 0.02,
+        gainVal: effectiveVol * 0.32,
+        pink: true,
+      });
+      this.playDampedBody(ctx, t + 0.03, 76, 44, 0.026, effectiveVol * 0.38);
       this.notify("comingSoonExit");
     } catch {
       // AudioContext fallback

@@ -435,7 +435,7 @@ export default function ArtifactDetail({
 
   const handleProceedToSetAcquire = () => {
     if (!isSetPurchasable || setCalculation.availableSpecimens.length === 0) return;
-    soundManager.playClick();
+    soundManager.playCartAdd({ isBundle: true, volume: 0.28 });
     if (onAddToCart) {
       const activeSetFabric =
         setFabricOptions.length > 0

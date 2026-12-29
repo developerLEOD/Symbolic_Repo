@@ -641,6 +641,10 @@ function StorefrontApp({
   ]);
 
   const handleAddToCart = (item: CartItem) => {
+    soundManager.playCartAdd({
+      isBundle: Boolean(item.isSetBundle),
+      count: item.quantity,
+    });
     setCart(prev => {
       const existing = prev.find(i => i.id === item.id);
       if (existing) {
@@ -658,6 +662,7 @@ function StorefrontApp({
   };
 
   const handleUpdateCartQuantity = (id: string, delta: number) => {
+    soundManager.playHapticTap("stepper", 0.08);
     setCart(prev => prev.map(item => {
       if (item.id === id) {
         const newQty = Math.max(1, item.quantity + delta);
@@ -692,6 +697,11 @@ function StorefrontApp({
         tone: "neutral",
         actionLabel: "Undo",
         onAction: () => {
+          soundManager.playCartAdd({
+            isBundle: Boolean(removedItem.isSetBundle),
+            count: removedItem.quantity,
+            volume: 0.2,
+          });
           setCart(prev => (prev.some(i => i.id === removedItem.id) ? prev : [...prev, removedItem]));
         },
       });
