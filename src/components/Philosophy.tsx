@@ -107,37 +107,37 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
         {/* Three overlapping tilted editorial cards stage */}
         <div className="relative flex-1 min-h-0 w-full overflow-hidden flex items-center justify-center px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4">
           {/* Desktop overlapping poster composition (exact match to Artboard 2, vh-safe) */}
-          <div className="hidden lg:block relative w-full h-full max-w-[1620px] mx-auto">
+          <div className="hidden lg:block relative w-full h-full max-w-[1680px] mx-auto">
             {/* Card 1 — Upper-Left, tilted counter-clockwise */}
             <motion.article
               initial={{ opacity: 0, x: -160, y: 20, rotate: -9 }}
               animate={
                 card1Visible
-                  ? { opacity: 1, x: 0, y: 0, rotate: -5.4 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: -4.8 }
                   : { opacity: 0, x: -160, y: 20, rotate: -9 }
               }
-              whileHover={{ rotate: -2.6, y: -5, zIndex: 40 }}
+              whileHover={{ rotate: -2.2, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
-              className="absolute left-[2%] top-[5%] w-[41%] z-10 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute left-[1.5%] top-[3.5%] w-[44%] z-10 bg-brand-surface border-2 border-brand-text px-6 py-5 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
               {TENETS[0].hasCornerDot && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-2.5 left-2.5 w-2 h-2 bg-brand-accent-ink"
+                  className="absolute top-2.5 left-2.5 w-2.5 h-2.5 bg-brand-accent-ink"
                 />
               )}
-              <div className="flex items-center gap-3 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3.5 xl:gap-5">
+                <span className="shrink-0 select-none font-display text-[clamp(56px,8.6vh,94px)] font-black leading-[0.76] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[0].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(20px,3vh,31px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.03]">
                   {TENETS[0].title}
                 </h3>
               </div>
-              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
+              <p className="mt-3 xl:mt-4.5 font-sans text-[clamp(15px,2.35vh,21px)] leading-[1.36]">
                 <ScrollBoldText text={TENETS[0].description} progress={card1WordProgress} />
               </p>
-              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+              <p className="mt-3.5 xl:mt-5 pt-2.5 border-t border-brand-text/15 font-sans text-[12px] xl:text-[13.5px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
                 {TENETS[0].mandate}
               </p>
             </motion.article>
@@ -147,26 +147,26 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
               initial={{ opacity: 0, y: 120, rotate: 4 }}
               animate={
                 card2Visible
-                  ? { opacity: 1, y: 0, rotate: 1.3 }
+                  ? { opacity: 1, y: 0, rotate: 1.2 }
                   : { opacity: 0, y: 120, rotate: 4 }
               }
               whileHover={{ rotate: 0, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
               style={{ pointerEvents: card2Visible ? "auto" : "none" }}
-              className="absolute left-[31%] bottom-[3.5%] w-[40%] z-20 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute left-[28%] bottom-[3%] w-[44%] z-20 bg-brand-surface border-2 border-brand-text px-6 py-5 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              <div className="flex items-center gap-3 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3.5 xl:gap-5">
+                <span className="shrink-0 select-none font-display text-[clamp(56px,8.6vh,94px)] font-black leading-[0.76] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[1].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(20px,3vh,31px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.03]">
                   {TENETS[1].title}
                 </h3>
               </div>
-              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
+              <p className="mt-3 xl:mt-4.5 font-sans text-[clamp(15px,2.35vh,21px)] leading-[1.36]">
                 <ScrollBoldText text={TENETS[1].description} progress={card2WordProgress} />
               </p>
-              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
+              <p className="mt-3.5 xl:mt-5 pt-2.5 border-t border-brand-text/15 font-sans text-[12px] xl:text-[13.5px] font-extrabold uppercase tracking-[0.06em] text-brand-accent-ink">
                 {TENETS[1].mandate}
               </p>
             </motion.article>
@@ -176,33 +176,33 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
               initial={{ opacity: 0, x: 160, y: 12, rotate: 6.5 }}
               animate={
                 card3Visible
-                  ? { opacity: 1, x: 0, y: 0, rotate: 2.9 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: 2.6 }
                   : { opacity: 0, x: 160, y: 12, rotate: 6.5 }
               }
-              whileHover={{ rotate: 1.0, y: -5, zIndex: 40 }}
+              whileHover={{ rotate: 0.9, y: -5, zIndex: 40 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
               style={{ pointerEvents: card3Visible ? "auto" : "none" }}
-              className="absolute right-[2%] top-[6.5%] w-[40%] z-30 bg-brand-surface border-2 border-brand-text px-5 py-4 xl:px-8 xl:py-6 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="absolute right-[1.5%] top-[4.5%] w-[44%] z-30 bg-brand-surface border-2 border-brand-text px-6 py-5 xl:px-9 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
-              <div className="flex items-center gap-3 xl:gap-4">
-                <span className="shrink-0 select-none font-display text-[clamp(44px,6.5vh,72px)] font-black leading-[0.78] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
+              <div className="flex items-center gap-3.5 xl:gap-5">
+                <span className="shrink-0 select-none font-display text-[clamp(56px,8.6vh,94px)] font-black leading-[0.76] tracking-[-0.05em] text-brand-accent-ink tabular-nums">
                   {TENETS[2].id}
                 </span>
-                <h3 className="flex-1 min-w-0 font-display text-[clamp(16px,2.4vh,24px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.05]">
+                <h3 className="flex-1 min-w-0 font-display text-[clamp(20px,3vh,31px)] font-extrabold uppercase tracking-[-0.025em] text-brand-text leading-[1.03]">
                   {TENETS[2].title}
                 </h3>
               </div>
-              <p className="mt-2.5 xl:mt-4 font-sans text-[clamp(12px,1.9vh,15.5px)] leading-[1.45]">
+              <p className="mt-3 xl:mt-4.5 font-sans text-[clamp(15px,2.35vh,21px)] leading-[1.36]">
                 <ScrollBoldText text={TENETS[2].description} progress={card3WordProgress} />
               </p>
-              <p className="mt-3 xl:mt-4 pt-2 border-t border-brand-text/15 font-sans text-[10px] xl:text-[11px] font-extrabold uppercase tracking-[0.06em] text-brand-text">
+              <p className="mt-3.5 xl:mt-5 pt-2.5 border-t border-brand-text/15 font-sans text-[12px] xl:text-[13.5px] font-extrabold uppercase tracking-[0.06em] text-brand-text">
                 {TENETS[2].mandate}
               </p>
             </motion.article>
           </div>
 
           {/* Mobile / Tablet compact stacked deck — sized to fit vertically inside one screen */}
-          <div className="lg:hidden w-full max-w-xl mx-auto flex flex-col justify-center gap-2 sm:gap-3">
+          <div className="lg:hidden w-full max-w-2xl mx-auto flex flex-col justify-center gap-2.5 sm:gap-3.5">
             {TENETS.map((item, idx) => {
               const visible = idx === 0 ? card1Visible : idx === 1 ? card2Visible : card3Visible;
               const wp =
@@ -225,21 +225,21 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                       : { opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }
                   }
                   transition={{ duration: 0.7, ease: EASE_SILK }}
-                  className="relative bg-brand-surface border-2 border-brand-text px-3.5 py-2.5 sm:px-5 sm:py-4 shadow-[3px_3px_0px_var(--color-ink)]"
+                  className="relative bg-brand-surface border-2 border-brand-text px-4 py-3 sm:px-6 sm:py-4.5 shadow-[3px_3px_0px_var(--color-ink)]"
                 >
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 font-display text-2xl sm:text-4xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
+                  <div className="flex items-center gap-2.5 sm:gap-3.5">
+                    <span className="shrink-0 font-display text-3xl sm:text-5xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
                       {item.id}
                     </span>
-                    <h3 className="flex-1 min-w-0 font-display text-[13px] sm:text-lg font-extrabold uppercase tracking-[-0.02em] text-brand-text leading-tight">
+                    <h3 className="flex-1 min-w-0 font-display text-[15.5px] sm:text-[21px] font-extrabold uppercase tracking-[-0.02em] text-brand-text leading-tight">
                       {item.title}
                     </h3>
                   </div>
-                  <p className="mt-1.5 sm:mt-2 font-sans text-[11px] sm:text-[13px] leading-[1.35]">
+                  <p className="mt-2 sm:mt-2.5 font-sans text-[13.5px] sm:text-[16px] leading-[1.36]">
                     <ScrollBoldText text={item.description} progress={wp} />
                   </p>
                   <p
-                    className={`mt-1.5 sm:mt-2 pt-1.5 border-t border-brand-text/15 font-sans text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.06em] ${
+                    className={`mt-2 sm:mt-2.5 pt-1.5 border-t border-brand-text/15 font-sans text-[10.5px] sm:text-[12px] font-extrabold uppercase tracking-[0.06em] ${
                       item.mandateAccent ? "text-brand-accent-ink" : "text-brand-text"
                     }`}
                   >

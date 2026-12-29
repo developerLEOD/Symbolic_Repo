@@ -772,21 +772,21 @@ export default function About(_props: AboutProps) {
             <section
               ref={sec2Ref}
               aria-label="The Logo Breakdown"
-              className="w-full flex flex-col justify-between max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 py-5 sm:py-8 lg:py-10"
+              className="w-full flex flex-col justify-between max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-10 xl:px-12 py-4 sm:py-6 lg:py-8"
             >
-              <h2 className="font-display font-semibold uppercase text-[#ff4500] text-center tracking-[-0.01em] text-[clamp(1.15rem,2.2vw,1.9rem)] shrink-0">
+              <h2 className="font-display font-bold uppercase text-[#ff4500] text-center tracking-[-0.015em] text-[clamp(1.4rem,2.8vw,2.5rem)] shrink-0">
                 The Logo
               </h2>
 
               {/* Desktop 3-column symmetric framing around centered Logo; compact stacked layout on mobile */}
-              <div className="my-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-y-4 sm:gap-y-6 lg:gap-y-0 lg:gap-x-10 xl:gap-x-16 items-center">
+              <div className="my-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-y-5 sm:gap-y-7 lg:gap-y-0 lg:gap-x-8 xl:gap-x-12 items-center">
                 {/* Left Callouts (1st & 3rd) */}
-                <div className="order-2 lg:order-1 flex flex-col justify-between gap-4 sm:gap-7 lg:gap-24 xl:gap-32 items-center lg:items-end">
+                <div className="order-2 lg:order-1 flex flex-col justify-between gap-5 sm:gap-7 lg:gap-14 xl:gap-20 items-center lg:items-end">
                   <p
                     ref={(el) => {
                       calloutRefs.current[0] = el;
                     }}
-                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0"
+                    className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0"
                   >
                     {calloutWordLists[0].map((word, wIdx) => (
                       <span
@@ -805,7 +805,7 @@ export default function About(_props: AboutProps) {
                     ref={(el) => {
                       calloutRefs.current[2] = el;
                     }}
-                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0 lg:mt-4"
+                    className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0 lg:mt-2"
                   >
                     {calloutWordLists[2].map((word, wIdx) => (
                       <span
@@ -826,17 +826,17 @@ export default function About(_props: AboutProps) {
                   <div
                     ref={slot2Ref}
                     aria-hidden="true"
-                    className="w-[min(36vw,148px)] sm:w-[min(36vw,240px)] lg:w-[min(29vw,390px)] aspect-square opacity-0 pointer-events-none"
+                    className="w-[min(36vw,150px)] sm:w-[min(34vw,230px)] lg:w-[min(27vw,390px)] aspect-square opacity-0 pointer-events-none"
                   />
                 </div>
 
                 {/* Right Callouts (2nd & 4th) */}
-                <div className="order-3 flex flex-col justify-between gap-4 sm:gap-7 lg:gap-24 xl:gap-32 items-center lg:items-start">
+                <div className="order-3 flex flex-col justify-between gap-5 sm:gap-7 lg:gap-14 xl:gap-20 items-center lg:items-start">
                   <p
                     ref={(el) => {
                       calloutRefs.current[1] = el;
                     }}
-                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0"
+                    className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0"
                   >
                     {calloutWordLists[1].map((word, wIdx) => (
                       <span
@@ -855,7 +855,7 @@ export default function About(_props: AboutProps) {
                     ref={(el) => {
                       calloutRefs.current[3] = el;
                     }}
-                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0 lg:mt-4"
+                    className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0 lg:mt-2"
                   >
                     {calloutWordLists[3].map((word, wIdx) => (
                       <span
@@ -872,7 +872,7 @@ export default function About(_props: AboutProps) {
                 </div>
               </div>
 
-              <div className="h-2 shrink-0" aria-hidden="true" />
+              <div className="h-1 shrink-0" aria-hidden="true" />
             </section>
 
             {/* Full-bleed orange separator bar between Section 2 and Section 3 */}
