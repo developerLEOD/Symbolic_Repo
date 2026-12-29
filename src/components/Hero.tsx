@@ -836,9 +836,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
     <section 
       id="hero-canvas" 
       aria-label="Symbolic Adaptive Hero Section"
-      className={`relative pt-0 px-0 w-full max-w-none border-b-2 border-brand-text select-none ${
-        config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"
-      }`}
+      className="relative pt-0 px-0 w-full max-w-none border-b-2 border-brand-text select-none overflow-visible"
     >
       {/* The Adaptive Hero Canvas Stage */}
       <div 
@@ -849,7 +847,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
           config.showCanvasBoundingBox !== false 
             ? "border-b-2 border-brand-text shadow-[0_4px_0px_var(--color-ink)]" 
             : "border-0 shadow-none"
-        } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
+        } overflow-visible`}
         style={{
           ["--hero-vh" as string]: isMobile ? "1svh" : "1dvh",
           minHeight: `calc(${isMobile ? "100svh" : "100dvh"} - ${stageTopPx}px)`,
@@ -910,7 +908,11 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
         {config.isEnabled && (
           <>
             {/* Background Layer (Z-10) */}
-            <div className="absolute inset-0 pointer-events-none z-10">
+            <div
+              className={`absolute inset-0 pointer-events-none z-10 ${
+                config.canvasOverflowVisible === false ? "overflow-hidden" : "overflow-visible"
+              }`}
+            >
               <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.bgLayer} 
@@ -923,7 +925,14 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
             </div>
 
             {/* Avatar Layer (Z-52, overlaps header at z-50 while staying pointer-events-none) */}
-            <div className="absolute inset-0 pointer-events-none z-[52]">
+            <div
+              className="absolute inset-0 pointer-events-none z-[52] overflow-visible"
+              style={
+                config.canvasOverflowVisible === false
+                  ? { clipPath: "inset(-100vh 0 0 0)" }
+                  : undefined
+              }
+            >
               <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.midLayer} 
@@ -938,7 +947,14 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
             </div>
 
             {/* Foreground Layer (Z-53, stays above Avatar and below Coming Soon Ribbon) */}
-            <div className="absolute inset-0 pointer-events-none z-[53]">
+            <div
+              className="absolute inset-0 pointer-events-none z-[53] overflow-visible"
+              style={
+                config.canvasOverflowVisible === false
+                  ? { clipPath: "inset(-100vh 0 0 0)" }
+                  : undefined
+              }
+            >
               <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.fgLayer} 
