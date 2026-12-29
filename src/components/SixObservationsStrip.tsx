@@ -111,119 +111,107 @@ class TangentPathBuilder {
   }
 
   /**
-   * Smooth C¹/C² tangent-locked Cubic Bezier transition from current pose to (targetX, targetY)
-   * exiting at exact `endHeading`. Produces fluid calligraphic curves with zero straight edges.
+   * Minimum-bending-energy C²-continuous clamped cubic spline through waypoints.
+   * Solves the exact tridiagonal system via Thomas algorithm so position (C⁰),
+   * tangent (C¹), AND curvature (C²) are silky smooth across every span with zero kinks.
    */
-  glideTo(
-    targetX: number,
-    targetY: number,
+  addClampedSpline(
+    waypoints: Array<{ x: number; y: number }>,
     endHeading: number,
-    tStart = 0.46,
-    tEnd = 0.46
+    startHeading?: number
   ) {
-    const startX = this.x;
-    const startY = this.y;
-    const dx = targetX - startX;
-    const dy = targetY - startY;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 0.5) {
-      this.heading = endHeading;
-      return;
+    if (waypoints.length === 0) return;
+    const pts = [{ x: this.x, y: this.y }, ...waypoints];
+    const n = pts.length - 1;
+
+    // Chord-length parameterization prevents overshoot/pinching on uneven spans
+    const h: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const d = Math.max(1, Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y));
+      h.push(d);
     }
 
-    const h0 = dist * tStart;
-    const h1 = dist * tEnd;
+    const sHead = startHeading ?? this.heading;
+    const vx0 = Math.cos(sHead);
+    const vy0 = Math.sin(sHead);
+    const vxn = Math.cos(endHeading);
+    const vyn = Math.sin(endHeading);
 
-    const c1x = startX + Math.cos(this.heading) * h0;
-    const c1y = startY + Math.sin(this.heading) * h0;
-    const c2x = targetX - Math.cos(endHeading) * h1;
-    const c2y = targetY - Math.sin(endHeading) * h1;
+    const solve1D = (vals: number[], d0: number, dn: number) => {
+      // Solve clamped cubic spline second derivatives M[0..n]
+      const size = n + 1;
+      const a = new Array<number>(size).fill(0);
+      const b = new Array<number>(size).fill(0);
+      const c = new Array<number>(size).fill(0);
+      const rhs = new Array<number>(size).fill(0);
 
-    const polyLen =
-      Math.hypot(c1x - startX, c1y - startY) +
-      Math.hypot(c2x - c1x, c2y - c1y) +
-      Math.hypot(targetX - c2x, targetY - c2y);
-    const estLen = (dist + polyLen) * 0.5;
-    const steps = Math.max(18, Math.ceil(estLen / 2.2));
+      // Left boundary: 2 h0 M0 + h0 M1 = 6 * ((v1 - v0)/h0 - d0)
+      b[0] = 2 * h[0];
+      c[0] = h[0];
+      rhs[0] = 6 * ((vals[1] - vals[0]) / h[0] - d0);
 
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const mt = 1 - t;
-      const mt2 = mt * mt;
-      const t2 = t * t;
-      const b0 = mt2 * mt;
-      const b1 = 3 * mt2 * t;
-      const b2 = 3 * mt * t2;
-      const b3 = t2 * t;
-      this.pushPoint(
-        b0 * startX + b1 * c1x + b2 * c2x + b3 * targetX,
-        b0 * startY + b1 * c1y + b2 * c2y + b3 * targetY
-      );
+      for (let i = 1; i < n; i++) {
+        a[i] = h[i - 1];
+        b[i] = 2 * (h[i - 1] + h[i]);
+        c[i] = h[i];
+        rhs[i] =
+          6 * ((vals[i + 1] - vals[i]) / h[i] - (vals[i] - vals[i - 1]) / h[i - 1]);
+      }
+
+      // Right boundary: h_{n-1} M_{n-1} + 2 h_{n-1} M_n = 6 * (dn - (vn - v_{n-1})/h_{n-1})
+      a[n] = h[n - 1];
+      b[n] = 2 * h[n - 1];
+      rhs[n] = 6 * (dn - (vals[n] - vals[n - 1]) / h[n - 1]);
+
+      // Thomas forward elimination
+      for (let i = 1; i < size; i++) {
+        const w = a[i] / b[i - 1];
+        b[i] -= w * c[i - 1];
+        rhs[i] -= w * rhs[i - 1];
+      }
+
+      // Back substitution
+      const M = new Array<number>(size).fill(0);
+      M[n] = rhs[n] / b[n];
+      for (let i = n - 1; i >= 0; i--) {
+        M[i] = (rhs[i] - c[i] * M[i + 1]) / b[i];
+      }
+      return M;
+    };
+
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const mx = solve1D(xs, vx0, vxn);
+    const my = solve1D(ys, vy0, vyn);
+
+    for (let i = 0; i < n; i++) {
+      const hi = h[i];
+      const steps = Math.max(20, Math.ceil(hi / 2.2));
+      for (let j = 1; j <= steps; j++) {
+        const u = (hi * j) / steps;
+        const v = hi - u;
+        const x =
+          (mx[i] * v * v * v + mx[i + 1] * u * u * u) / (6 * hi) +
+          (xs[i] / hi - (mx[i] * hi) / 6) * v +
+          (xs[i + 1] / hi - (mx[i + 1] * hi) / 6) * u;
+        const y =
+          (my[i] * v * v * v + my[i + 1] * u * u * u) / (6 * hi) +
+          (ys[i] / hi - (my[i] * hi) / 6) * v +
+          (ys[i + 1] / hi - (my[i + 1] * hi) / 6) * u;
+        this.pushPoint(x, y);
+      }
     }
+
     this.heading = endHeading;
   }
 
   /**
-   * Exact circular arc using uniform aspect unit (radius in px).
-   * deltaAngle > 0 turns clockwise in screen coordinates (right → down → left → up).
-   * deltaAngle < 0 turns counter-clockwise (right → up → left → down).
+   * Pure symmetric (C∞) prolate trochoid loop-de-loop:
+   * Zero skew and zero belly distortion so the loop eye forms a crisp ~1:1 round circle
+   * with perfectly tangent-matched entry and exit flares.
    */
-  addArc(radius: number, deltaAngle: number) {
-    if (radius <= 0.1 || Math.abs(deltaAngle) < 0.0001) return;
-    const sign = deltaAngle >= 0 ? 1 : -1;
-    const nx = -Math.sin(this.heading) * sign;
-    const ny = Math.cos(this.heading) * sign;
-    const cx = this.x + nx * radius;
-    const cy = this.y + ny * radius;
-    const a0 = Math.atan2(this.y - cy, this.x - cx);
-    const arcLen = Math.abs(deltaAngle) * radius;
-    const steps = Math.max(14, Math.ceil(arcLen / 2));
-
-    for (let i = 1; i <= steps; i++) {
-      const a = a0 + deltaAngle * (i / steps);
-      this.pushPoint(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
-    }
-    this.heading += deltaAngle;
-  }
-
-  /**
-   * Smooth cosine-eased S-curve with zero entry and exit slope:
-   * v(p) = lateral * 0.5 * (1 - cos(PI * p))
-   */
-  addCosineSCurve(forward: number, lateral: number) {
-    if (forward <= 0.01) return;
-    const startX = this.x;
-    const startY = this.y;
-    const ux = Math.cos(this.heading);
-    const uy = Math.sin(this.heading);
-    const vx = -uy;
-    const vy = ux;
-    const estLen = Math.hypot(forward, Math.abs(lateral) * 1.15);
-    const steps = Math.max(16, Math.ceil(estLen / 2));
-
-    for (let i = 1; i <= steps; i++) {
-      const p = i / steps;
-      const u = forward * p;
-      const v = lateral * 0.5 * (1 - Math.cos(Math.PI * p));
-      this.pushPoint(startX + ux * u + vx * v, startY + uy * u + vy * v);
-    }
-  }
-
-  /**
-   * Infinitely smooth (C∞) skewed prolate loop-de-loop:
-   * Optional skew & belly asymmetry remove rigid compass uniformity while keeping exact tangent lock.
-   */
-  addOrganicLoop(
-    ry: number,
-    side: 1 | -1,
-    opts?: { rxRatio?: number; advRatio?: number; skew?: number; belly?: number }
-  ) {
+  addRoundLoop(ry: number, side: 1 | -1, rxRatio = 1.44, advRatio = 0.38) {
     if (ry <= 1) return;
-    const rxRatio = opts?.rxRatio ?? 1.5;
-    const advRatio = opts?.advRatio ?? 0.36;
-    const skew = opts?.skew ?? 0;
-    const belly = opts?.belly ?? 0;
-
     const startX = this.x;
     const startY = this.y;
     const ux = Math.cos(this.heading);
@@ -232,14 +220,13 @@ class TangentPathBuilder {
     const vy = ux;
     const rx = ry * rxRatio;
     const advance = ry * advRatio;
-    const estLen = 2 * Math.PI * ry * 1.7;
-    const steps = Math.max(56, Math.ceil(estLen / 2));
+    const estLen = 2 * Math.PI * ry * 1.65;
+    const steps = Math.max(64, Math.ceil(estLen / 1.8));
 
     for (let i = 1; i <= steps; i++) {
       const t = (2 * Math.PI * i) / steps;
-      const wave = 1 - Math.cos(t);
-      const u = advance * t + rx * Math.sin(t) + skew * wave;
-      const v = side * ry * wave * (1 + belly * Math.sin(t));
+      const u = advance * t + rx * Math.sin(t);
+      const v = side * ry * (1 - Math.cos(t));
       this.pushPoint(startX + ux * u + vx * v, startY + uy * u + vy * v);
     }
   }
@@ -259,72 +246,90 @@ function buildDesktopPath(
   obs: ObsMetrics[],
   headerBottomY: number
 ): BuiltStripPath {
-  // Balanced, smooth graphic ribbon thickness
+  // Smooth, balanced graphic ribbon thickness
   const strokeWidth = clamp(width * 0.025, 20, 34);
-  const edgeOff = strokeWidth * 0.78;
+  const edgeOff = strokeWidth * 0.82;
 
-  // Calm, sweeping scale for two refined signature loops
-  const u = Math.min(width * 0.084, 110);
-  const ryLoop = clamp(u * 0.64, 36, 62);
+  // Two clean, round, well-proportioned signature loops
+  const ryLoop = clamp(width * 0.04, 38, 58);
+  const loopAdvance = ryLoop * 0.38 * 2 * Math.PI;
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap01 = gap(0, 1);
+  const gap12 = gap(1, 2);
   const gap23 = gap(2, 3);
   const gap34 = gap(3, 4);
+  const gap45 = gap(4, 5);
 
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  // ENTRY (RIGHT SIDE): Enter serenely from the right edge and sweep in a long curve down to Obs 01 & 02
-  const entryY = Math.max(headerBottomY * 0.45, obs[0].top - 96);
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.24);
+  // ENTRY (RIGHT SIDE): One sweeping C² spline down past 01 into a spacious crescent on the left of 02
+  const entryY = Math.max(headerBottomY * 0.45, obs[0].top - 90);
+  const loop1Y = obs[1].midY + clamp(ryLoop * 1.35, 58, 86);
+  const loop1StartX = clamp(width * 0.22, strokeWidth * 2, width * 0.46 - loopAdvance);
 
-  pb.glideTo(width * 0.64, gap01 - 12, 2.5, 0.48, 0.48);
-  anchorScrolls[0] = pb.getCurrentScroll();
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.22);
 
-  // Loop 1: Curve softly around Obs 02's left space into one calm, smooth organic loop
-  pb.glideTo(width * 0.16, obs[1].midY - 22, Math.PI * 0.56, 0.46, 0.46);
-  pb.glideTo(width * 0.22, obs[1].bottom - 8, 0.12, 0.46, 0.48);
-  pb.addOrganicLoop(ryLoop, -1, {
-    rxRatio: 1.48,
-    advRatio: 0.36,
-    skew: ryLoop * 0.14,
-    belly: 0.08,
-  });
+  pb.addClampedSpline(
+    [
+      { x: width * 0.72, y: obs[0].midY },
+      { x: width * 0.3, y: gap01 + 12 },
+      { x: Math.max(width * 0.12, loop1StartX - ryLoop * 1.4), y: obs[1].midY - 36 },
+      { x: loop1StartX, y: loop1Y },
+    ],
+    0 // exact horizontal RIGHT tangent into Loop 1
+  );
+  anchorScrolls[0] = pb.getCurrentScroll() * 0.45;
+
+  // Loop 1: Pure round symmetrical upright loop beside Obs 02
+  pb.addRoundLoop(ryLoop, -1);
   anchorScrolls[1] = pb.getCurrentScroll();
 
-  // Sweep in a single long S-curve around Obs 03 and exit cleanly off the LEFT screen edge
-  pb.glideTo(width * 0.78, obs[2].midY - 18, 1.32, 0.48, 0.46);
-  pb.glideTo(width * 0.64, obs[2].bottom + 24, 2.45, 0.46, 0.46);
-  anchorScrolls[2] = pb.getCurrentScroll();
+  // One long serene C² arc sweeping right past 03 and curving smoothly off the LEFT edge
+  pb.addClampedSpline(
+    [
+      { x: width * 0.66, y: gap12 + 8 },
+      { x: width * 0.85, y: obs[2].midY },
+      { x: width * 0.5, y: gap23 - 26 },
+      { x: -edgeOff, y: gap23 + 22 },
+    ],
+    Math.PI - 0.18
+  );
+  anchorScrolls[2] = pb.getCurrentScroll() * 0.86;
 
-  pb.glideTo(-edgeOff, gap23 + 12, Math.PI - 0.24, 0.48, 0.48);
+  // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly from opposite RIGHT side
+  pb.portalTo(width + edgeOff, gap23 - 18, Math.PI - 0.18);
 
-  // SINGLE EDGE WRAP: Leave LEFT side, emerge seamlessly from opposite RIGHT side
-  pb.portalTo(width + edgeOff, gap23 - 18, Math.PI - 0.24);
+  // Mirror C² spline gliding past 04 across gap34 into a wide crescent on the right of 05
+  const loop2Y = obs[4].midY + clamp(ryLoop * 1.35, 58, 86);
+  const loop2StartX = clamp(width * 0.78, width * 0.54 + loopAdvance, width - strokeWidth * 2);
 
-  // Sweep gracefully across Obs 04 and glide down into Obs 05
-  pb.glideTo(width * 0.24, obs[3].top + 20, 2.22, 0.48, 0.46);
-  pb.glideTo(width * 0.18, obs[3].bottom - 10, 1.45, 0.46, 0.46);
-  anchorScrolls[3] = pb.getCurrentScroll();
+  pb.addClampedSpline(
+    [
+      { x: width * 0.18, y: obs[3].midY },
+      { x: width * 0.62, y: gap34 + 12 },
+      { x: Math.min(width * 0.88, loop2StartX + ryLoop * 1.4), y: obs[4].midY - 36 },
+      { x: loop2StartX, y: loop2Y },
+    ],
+    Math.PI // exact horizontal LEFT tangent into Loop 2
+  );
+  anchorScrolls[3] = pb.getCurrentScroll() * 0.78;
 
-  // Loop 2: Smooth wide arc around Obs 05 with the second refined organic loop
-  pb.glideTo(width * 0.56, gap34 + 14, 0.26, 0.48, 0.48);
-  pb.glideTo(width * 0.84, obs[4].midY - 22, 1.51, 0.46, 0.46);
-  pb.glideTo(width * 0.78, obs[4].bottom - 8, Math.PI - 0.12, 0.46, 0.48);
-  pb.addOrganicLoop(ryLoop * 1.04, 1, {
-    rxRatio: 1.48,
-    advRatio: 0.36,
-    skew: -ryLoop * 0.14,
-    belly: 0.08,
-  });
+  // Loop 2: Pure round symmetrical upright loop beside Obs 05
+  pb.addRoundLoop(ryLoop, 1);
   anchorScrolls[4] = pb.getCurrentScroll();
 
-  // Final smooth sweep across Obs 06, ending strictly on the LEFT side edge (opposite from where it began)
-  pb.glideTo(width * 0.32, obs[5].midY + 12, 2.55, 0.48, 0.48);
+  // Final effortless C² glide past 06, exiting strictly on the LEFT edge (opposite from where it began)
+  const exitY = Math.min(height - strokeWidth * 0.9, obs[5].bottom + 48);
+  pb.addClampedSpline(
+    [
+      { x: width * 0.36, y: gap45 + 14 },
+      { x: width * 0.22, y: obs[5].midY + 24 },
+      { x: -edgeOff, y: exitY },
+    ],
+    Math.PI - 0.16
+  );
   anchorScrolls[5] = pb.getCurrentScroll();
-
-  const exitY = Math.min(height - strokeWidth * 0.8, obs[5].bottom + 56);
-  pb.glideTo(-edgeOff, exitY, Math.PI - 0.18, 0.48, 0.48);
 
   return {
     samples: pb.samples,
@@ -337,63 +342,68 @@ function buildDesktopPath(
 
 function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): BuiltStripPath {
   const strokeWidth = clamp(width * 0.036, 12, 17);
-  const edgeOff = strokeWidth * 0.8;
+  const edgeOff = strokeWidth * 0.85;
   const ryLoop = clamp(width * 0.088, 28, 42);
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
+  const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
+  const gap12 = gap(1, 2);
+  const gap23 = gap(2, 3);
+  const gap34 = gap(3, 4);
+  const gap45 = gap(4, 5);
+
   // Enter smoothly from RIGHT screen edge above Obs 01
-  const entryY = Math.max(24, obs[0].top - 52);
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.28);
+  const entryY = Math.max(20, obs[0].top - 52);
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.24);
 
-  const gap01 = (obs[0].bottom + obs[1].top) * 0.5;
-  pb.glideTo(width * 0.34, gap01, 2.2, 0.48, 0.46);
-  anchorScrolls[0] = pb.getCurrentScroll();
+  pb.addClampedSpline(
+    [
+      { x: width * 0.34, y: obs[0].midY + 30 },
+      { x: width * 0.2, y: obs[1].midY },
+      { x: width * 0.38, y: gap12 + 12 },
+    ],
+    0 // horizontal RIGHT tangent into Loop 1
+  );
+  anchorScrolls[0] = pb.getCurrentScroll() * 0.38;
+  anchorScrolls[1] = pb.getCurrentScroll() * 0.72;
 
-  // Smooth S-bend through 02 into Loop 1 in gap 1->2
-  pb.glideTo(width * 0.2, obs[1].midY, 1.35, 0.46, 0.46);
-  anchorScrolls[1] = pb.getCurrentScroll();
+  pb.addRoundLoop(ryLoop, -1);
 
-  const gap12 = (obs[1].bottom + obs[2].top) * 0.5;
-  pb.glideTo(width * 0.36, gap12 + 8, -0.08, 0.46, 0.48);
-  pb.addOrganicLoop(ryLoop, -1, {
-    rxRatio: 1.48,
-    advRatio: 0.34,
-    skew: ryLoop * 0.12,
-    belly: 0.08,
-  });
+  pb.addClampedSpline(
+    [
+      { x: width * 0.78, y: obs[2].midY },
+      { x: -edgeOff, y: gap23 + 18 },
+    ],
+    Math.PI - 0.18
+  );
+  anchorScrolls[2] = pb.getCurrentScroll() * 0.88;
 
-  // Glide around 03 and exit cleanly off LEFT screen edge
-  pb.glideTo(width * 0.72, obs[2].midY, 2.25, 0.46, 0.46);
-  anchorScrolls[2] = pb.getCurrentScroll();
+  // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly on opposite RIGHT side
+  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI - 0.18);
 
-  const gap23 = (obs[2].bottom + obs[3].top) * 0.5;
-  pb.glideTo(-edgeOff, gap23 + 10, Math.PI - 0.24, 0.48, 0.48);
+  pb.addClampedSpline(
+    [
+      { x: width * 0.22, y: obs[3].midY },
+      { x: width * 0.74, y: gap34 + 18 },
+      { x: width * 0.82, y: obs[4].midY },
+      { x: width * 0.62, y: gap45 + 12 },
+    ],
+    Math.PI // horizontal LEFT tangent into Loop 2
+  );
+  anchorScrolls[3] = pb.getCurrentScroll() * 0.7;
+  anchorScrolls[4] = pb.getCurrentScroll() * 0.92;
 
-  // SINGLE EDGE WRAP: Emerge cleanly on opposite RIGHT screen edge
-  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI - 0.24);
+  pb.addRoundLoop(ryLoop, 1);
 
-  pb.glideTo(width * 0.28, obs[3].midY, 1.48, 0.46, 0.46);
-  anchorScrolls[3] = pb.getCurrentScroll();
-
-  // Sweep around 05 into Loop 2 in gap 4->5
-  pb.glideTo(width * 0.76, obs[4].midY, 2.15, 0.46, 0.46);
-  anchorScrolls[4] = pb.getCurrentScroll();
-
-  const gap45 = (obs[4].bottom + obs[5].top) * 0.5;
-  pb.glideTo(width * 0.66, gap45 + 6, Math.PI - 0.1, 0.46, 0.48);
-  pb.addOrganicLoop(ryLoop * 1.04, 1, {
-    rxRatio: 1.48,
-    advRatio: 0.34,
-    skew: -ryLoop * 0.12,
-    belly: 0.08,
-  });
-
-  // Sweep across 06 and exit strictly off the LEFT side edge (opposite from entry)
-  pb.glideTo(width * 0.34, obs[5].midY + 12, 2.58, 0.48, 0.48);
+  const exitY = Math.min(height - strokeWidth * 0.9, obs[5].bottom + 46);
+  pb.addClampedSpline(
+    [
+      { x: width * 0.3, y: obs[5].midY + 24 },
+      { x: -edgeOff, y: exitY },
+    ],
+    Math.PI - 0.16
+  );
   anchorScrolls[5] = pb.getCurrentScroll();
-
-  const exitY = Math.min(height - strokeWidth * 0.8, obs[5].bottom + 48);
-  pb.glideTo(-edgeOff, exitY, Math.PI - 0.18, 0.48, 0.48);
 
   return {
     samples: pb.samples,
@@ -724,7 +734,7 @@ export default function SixObservationsStrip() {
                     {item.title}
                   </h4>
 
-                  <p className="font-sans font-normal text-[16px] sm:text-[17px] leading-[1.65] text-[#4A4A4A] max-w-md transition-colors duration-200 group-hover:font-bold group-hover:text-[#111111]">
+                  <p className="obs-body-smooth font-sans font-normal text-[16px] sm:text-[17px] leading-[1.65] max-w-md">
                     {item.body}
                   </p>
                 </div>

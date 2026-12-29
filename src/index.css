@@ -491,3 +491,26 @@ body.custom-cursor-active *,
     -webkit-backdrop-filter: blur(6px);
   }
 }
+
+/* Smooth optical bolding on hover (zero discrete weight jump, zero line reflow) */
+.obs-body-smooth {
+  color: #4a4a4a;
+  paint-order: stroke fill;
+  -webkit-text-stroke-color: currentColor;
+  -webkit-text-stroke-width: 0px;
+  transition:
+    color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-text-stroke-width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .obs-body-smooth {
+  color: #111111;
+  -webkit-text-stroke-width: 0.72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-body-smooth {
+    transition: none;
+  }
+}
+
