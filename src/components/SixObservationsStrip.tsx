@@ -206,6 +206,32 @@ class TangentPathBuilder {
   }
 
   /**
+   * Exact constant-radius circular arc around center (cx, cy) from startAngle to endAngle (radians).
+   * Guarantees plump, perfectly round bends with zero cone/parabola pinching.
+   * Sets heading automatically to the exact exit tangent direction.
+   */
+  addCircularArc(
+    cx: number,
+    cy: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number
+  ) {
+    if (radius <= 0.1 || Math.abs(endAngle - startAngle) < 0.0001) return;
+    const arcLen = Math.abs(endAngle - startAngle) * radius;
+    const steps = Math.max(24, Math.ceil(arcLen / 1.8));
+    for (let i = 0; i <= steps; i++) {
+      const a = startAngle + ((endAngle - startAngle) * i) / steps;
+      const px = cx + Math.cos(a) * radius;
+      const py = cy + Math.sin(a) * radius;
+      if (i === 0 && Math.hypot(px - this.x, py - this.y) < 0.5) continue;
+      this.pushPoint(px, py);
+    }
+    this.heading =
+      endAngle >= startAngle ? endAngle + Math.PI / 2 : endAngle - Math.PI / 2;
+  }
+
+  /**
    * Pure symmetric (C∞) prolate trochoid loop-de-loop:
    * Zero skew and zero belly distortion so the loop eye forms a crisp ~1:1 round circle
    * with perfectly tangent-matched entry and exit flares.
@@ -240,95 +266,109 @@ function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
 
+function arcPoint(cx: number, cy: number, r: number, angle: number) {
+  return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
+}
+
 function buildDesktopPath(
   width: number,
   height: number,
   obs: ObsMetrics[],
   headerBottomY: number
 ): BuiltStripPath {
-  // Smooth, balanced graphic ribbon thickness
-  const strokeWidth = clamp(width * 0.025, 20, 34);
-  const edgeOff = strokeWidth * 0.82;
+  // Bold, confident ribbon thickness
+  const strokeWidth = clamp(width * 0.032, 26, 44);
+  const edgeOff = strokeWidth * 0.85;
 
-  // Two clean, round, well-proportioned signature loops
-  const ryLoop = clamp(width * 0.04, 38, 58);
+  // Estimate vertical breathing room per observation row
+  const avgRowH = Math.max(280, (obs[5].bottom - obs[0].top) / 5.5);
+  // Large, constant-radius plump circular bends (zero cone shapes!)
+  const R = Math.min(clamp(width * 0.14, 105, 190), avgRowH * 0.38);
+  const rBowl = R * 0.86;
+
+  // Two pure, balanced, round loops
+  const ryLoop = clamp(width * 0.041, 38, 58);
   const loopAdvance = ryLoop * 0.38 * 2 * Math.PI;
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
-  const gap01 = gap(0, 1);
-  const gap12 = gap(1, 2);
   const gap23 = gap(2, 3);
-  const gap34 = gap(3, 4);
-  const gap45 = gap(4, 5);
 
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  // ENTRY (RIGHT SIDE): One sweeping C² spline down past 01 into a spacious crescent on the left of 02
-  const entryY = Math.max(headerBottomY * 0.45, obs[0].top - 90);
-  const loop1Y = obs[1].midY + clamp(ryLoop * 1.35, 58, 86);
-  const loop1StartX = clamp(width * 0.22, strokeWidth * 2, width * 0.46 - loopAdvance);
-
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.22);
-
-  pb.addClampedSpline(
-    [
-      { x: width * 0.72, y: obs[0].midY },
-      { x: width * 0.3, y: gap01 + 12 },
-      { x: Math.max(width * 0.12, loop1StartX - ryLoop * 1.4), y: obs[1].midY - 36 },
-      { x: loop1StartX, y: loop1Y },
-    ],
-    0 // exact horizontal RIGHT tangent into Loop 1
+  // ENTRY (RIGHT EDGE): Smooth sweeping glide down into Bend 1 (left plump bowl beside Obs 02)
+  const entryY = Math.max(headerBottomY * 0.4, obs[0].top - 86);
+  const b1StartAng = Math.PI * 1.18;
+  const b1EndAng = Math.PI * 0.5; // exits exact horizontal RIGHT (heading = 0)
+  const b1Cx = clamp(
+    width * 0.24,
+    width * 0.09 + rBowl,
+    Math.max(width * 0.09 + rBowl, width * 0.45 - loopAdvance)
   );
-  anchorScrolls[0] = pb.getCurrentScroll() * 0.45;
+  const b1Cy = obs[1].midY - rBowl * 0.14;
+  const b1Start = arcPoint(b1Cx, b1Cy, rBowl, b1StartAng);
+  const b1StartHeading = b1StartAng - Math.PI / 2; // CCW
 
-  // Loop 1: Pure round symmetrical upright loop beside Obs 02
-  pb.addRoundLoop(ryLoop, -1);
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI * 0.94);
+
+  pb.addClampedSpline([b1Start], b1StartHeading);
+  anchorScrolls[0] = pb.getCurrentScroll() * 0.42;
+
+  pb.addCircularArc(b1Cx, b1Cy, rBowl, b1StartAng, b1EndAng);
+  pb.addRoundLoop(ryLoop, -1); // upright crisp 1:1 round loop beside Obs 02
   anchorScrolls[1] = pb.getCurrentScroll();
 
-  // One long serene C² arc sweeping right past 03 and curving smoothly off the LEFT edge
-  pb.addClampedSpline(
-    [
-      { x: width * 0.66, y: gap12 + 8 },
-      { x: width * 0.85, y: obs[2].midY },
-      { x: width * 0.5, y: gap23 - 26 },
-      { x: -edgeOff, y: gap23 + 22 },
-    ],
-    Math.PI - 0.18
-  );
-  anchorScrolls[2] = pb.getCurrentScroll() * 0.86;
+  // BEND 2 (RIGHT SIDE beside Obs 03): Huge constant-radius round semicircle — zero cone!
+  const b2StartAng = -Math.PI * 0.36;
+  const b2EndAng = Math.PI * 0.36;
+  const b2Cx = width * 0.89 - R;
+  const b2Cy = obs[2].midY;
+  const b2Start = arcPoint(b2Cx, b2Cy, R, b2StartAng);
+  const b2StartHeading = b2StartAng + Math.PI / 2; // CW
+  const b2EndHeading = b2EndAng + Math.PI / 2; // CW
+
+  pb.addClampedSpline([b2Start], b2StartHeading);
+  pb.addCircularArc(b2Cx, b2Cy, R, b2StartAng, b2EndAng);
+  anchorScrolls[2] = pb.getCurrentScroll();
+
+  // Glide smoothly off the LEFT edge
+  pb.addClampedSpline([{ x: -edgeOff, y: gap23 + 18 }], Math.PI * 0.94, b2EndHeading);
 
   // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly from opposite RIGHT side
-  pb.portalTo(width + edgeOff, gap23 - 18, Math.PI - 0.18);
+  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI * 0.94);
 
-  // Mirror C² spline gliding past 04 across gap34 into a wide crescent on the right of 05
-  const loop2Y = obs[4].midY + clamp(ryLoop * 1.35, 58, 86);
-  const loop2StartX = clamp(width * 0.78, width * 0.54 + loopAdvance, width - strokeWidth * 2);
+  // BEND 3 (LEFT SIDE beside Obs 04): Huge constant-radius round semicircle
+  const b3StartAng = Math.PI * 1.36;
+  const b3EndAng = Math.PI * 0.64;
+  const b3Cx = width * 0.11 + R;
+  const b3Cy = obs[3].midY;
+  const b3Start = arcPoint(b3Cx, b3Cy, R, b3StartAng);
+  const b3StartHeading = b3StartAng - Math.PI / 2; // CCW
+  const b3EndHeading = b3EndAng - Math.PI / 2; // CCW
 
-  pb.addClampedSpline(
-    [
-      { x: width * 0.18, y: obs[3].midY },
-      { x: width * 0.62, y: gap34 + 12 },
-      { x: Math.min(width * 0.88, loop2StartX + ryLoop * 1.4), y: obs[4].midY - 36 },
-      { x: loop2StartX, y: loop2Y },
-    ],
-    Math.PI // exact horizontal LEFT tangent into Loop 2
+  pb.addClampedSpline([b3Start], b3StartHeading);
+  pb.addCircularArc(b3Cx, b3Cy, R, b3StartAng, b3EndAng);
+  anchorScrolls[3] = pb.getCurrentScroll();
+
+  // BEND 4 (RIGHT BOWL beside Obs 05) -> LOOP 2
+  const b4StartAng = -Math.PI * 0.18;
+  const b4EndAng = Math.PI * 0.5; // exits exact horizontal LEFT (heading = π)
+  const b4Cx = clamp(
+    width * 0.76,
+    width * 0.55 + loopAdvance,
+    Math.max(width * 0.55 + loopAdvance, width * 0.91 - rBowl)
   );
-  anchorScrolls[3] = pb.getCurrentScroll() * 0.78;
+  const b4Cy = obs[4].midY - rBowl * 0.14;
+  const b4Start = arcPoint(b4Cx, b4Cy, rBowl, b4StartAng);
+  const b4StartHeading = b4StartAng + Math.PI / 2; // CW
 
-  // Loop 2: Pure round symmetrical upright loop beside Obs 05
-  pb.addRoundLoop(ryLoop, 1);
+  pb.addClampedSpline([b4Start], b4StartHeading, b3EndHeading);
+  pb.addCircularArc(b4Cx, b4Cy, rBowl, b4StartAng, b4EndAng);
+  pb.addRoundLoop(ryLoop, 1); // upright crisp 1:1 round loop beside Obs 05
   anchorScrolls[4] = pb.getCurrentScroll();
 
-  // Final effortless C² glide past 06, exiting strictly on the LEFT edge (opposite from where it began)
-  const exitY = Math.min(height - strokeWidth * 0.9, obs[5].bottom + 48);
-  pb.addClampedSpline(
-    [
-      { x: width * 0.36, y: gap45 + 14 },
-      { x: width * 0.22, y: obs[5].midY + 24 },
-      { x: -edgeOff, y: exitY },
-    ],
-    Math.PI - 0.16
-  );
+  // FINAL EXIT (LEFT EDGE — opposite side from entry)
+  const exitY = Math.min(height - strokeWidth * 0.95, obs[5].bottom + 42);
+  pb.addClampedSpline([{ x: -edgeOff, y: exitY }], Math.PI * 0.84);
   anchorScrolls[5] = pb.getCurrentScroll();
 
   return {
@@ -341,68 +381,69 @@ function buildDesktopPath(
 }
 
 function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): BuiltStripPath {
-  const strokeWidth = clamp(width * 0.036, 12, 17);
+  const strokeWidth = clamp(width * 0.045, 15, 22);
   const edgeOff = strokeWidth * 0.85;
-  const ryLoop = clamp(width * 0.088, 28, 42);
+  const ryLoop = clamp(width * 0.09, 28, 42);
+  const rSide = clamp(width * 0.18, 58, 96);
+  const rBowl = clamp(width * 0.16, 52, 82);
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap12 = gap(1, 2);
   const gap23 = gap(2, 3);
-  const gap34 = gap(3, 4);
   const gap45 = gap(4, 5);
 
   // Enter smoothly from RIGHT screen edge above Obs 01
   const entryY = Math.max(20, obs[0].top - 52);
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.24);
+  const b1Cx = Math.max(width * 0.1 + rBowl, width * 0.3);
+  const b1Cy = gap12 - rBowl * 0.8;
+  const b1StartAng = Math.PI * 1.18;
+  const b1Start = arcPoint(b1Cx, b1Cy, rBowl, b1StartAng);
 
-  pb.addClampedSpline(
-    [
-      { x: width * 0.34, y: obs[0].midY + 30 },
-      { x: width * 0.2, y: obs[1].midY },
-      { x: width * 0.38, y: gap12 + 12 },
-    ],
-    0 // horizontal RIGHT tangent into Loop 1
-  );
-  anchorScrolls[0] = pb.getCurrentScroll() * 0.38;
-  anchorScrolls[1] = pb.getCurrentScroll() * 0.72;
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI * 0.92);
 
+  pb.addClampedSpline([b1Start], b1StartAng - Math.PI / 2);
+  anchorScrolls[0] = pb.getCurrentScroll() * 0.45;
+  anchorScrolls[1] = pb.getCurrentScroll() * 0.82;
+
+  pb.addCircularArc(b1Cx, b1Cy, rBowl, b1StartAng, Math.PI * 0.5);
   pb.addRoundLoop(ryLoop, -1);
 
-  pb.addClampedSpline(
-    [
-      { x: width * 0.78, y: obs[2].midY },
-      { x: -edgeOff, y: gap23 + 18 },
-    ],
-    Math.PI - 0.18
-  );
-  anchorScrolls[2] = pb.getCurrentScroll() * 0.88;
+  // Smooth round right arc around Obs 03
+  const b2Cx = width * 0.9 - rSide;
+  const b2Cy = obs[2].midY;
+  const b2StartAng = -Math.PI * 0.34;
+  const b2EndAng = Math.PI * 0.34;
+  pb.addClampedSpline([arcPoint(b2Cx, b2Cy, rSide, b2StartAng)], b2StartAng + Math.PI / 2);
+  pb.addCircularArc(b2Cx, b2Cy, rSide, b2StartAng, b2EndAng);
+  anchorScrolls[2] = pb.getCurrentScroll();
+
+  pb.addClampedSpline([{ x: -edgeOff, y: gap23 + 18 }], Math.PI * 0.92);
 
   // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly on opposite RIGHT side
-  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI - 0.18);
+  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI * 0.92);
 
-  pb.addClampedSpline(
-    [
-      { x: width * 0.22, y: obs[3].midY },
-      { x: width * 0.74, y: gap34 + 18 },
-      { x: width * 0.82, y: obs[4].midY },
-      { x: width * 0.62, y: gap45 + 12 },
-    ],
-    Math.PI // horizontal LEFT tangent into Loop 2
-  );
-  anchorScrolls[3] = pb.getCurrentScroll() * 0.7;
-  anchorScrolls[4] = pb.getCurrentScroll() * 0.92;
+  // Smooth round left arc around Obs 04
+  const b3Cx = width * 0.1 + rSide;
+  const b3Cy = obs[3].midY;
+  const b3StartAng = Math.PI * 1.34;
+  const b3EndAng = Math.PI * 0.66;
+  pb.addClampedSpline([arcPoint(b3Cx, b3Cy, rSide, b3StartAng)], b3StartAng - Math.PI / 2);
+  pb.addCircularArc(b3Cx, b3Cy, rSide, b3StartAng, b3EndAng);
+  anchorScrolls[3] = pb.getCurrentScroll();
 
+  // Smooth right bowl into Loop 2
+  const b4Cx = Math.min(width * 0.9 - rBowl, width * 0.7);
+  const b4Cy = gap45 - rBowl * 0.8;
+  const b4StartAng = -Math.PI * 0.18;
+  pb.addClampedSpline([arcPoint(b4Cx, b4Cy, rBowl, b4StartAng)], b4StartAng + Math.PI / 2);
+  pb.addCircularArc(b4Cx, b4Cy, rBowl, b4StartAng, Math.PI * 0.5);
   pb.addRoundLoop(ryLoop, 1);
+  anchorScrolls[4] = pb.getCurrentScroll();
 
-  const exitY = Math.min(height - strokeWidth * 0.9, obs[5].bottom + 46);
-  pb.addClampedSpline(
-    [
-      { x: width * 0.3, y: obs[5].midY + 24 },
-      { x: -edgeOff, y: exitY },
-    ],
-    Math.PI - 0.16
-  );
+  // Exit strictly off LEFT side (opposite from entry)
+  const exitY = Math.min(height - strokeWidth * 0.95, obs[5].bottom + 42);
+  pb.addClampedSpline([{ x: -edgeOff, y: exitY }], Math.PI * 0.84);
   anchorScrolls[5] = pb.getCurrentScroll();
 
   return {
