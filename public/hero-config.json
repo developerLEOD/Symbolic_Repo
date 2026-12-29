@@ -1,6 +1,6 @@
 {
   "isEnabled": true,
-  "activeEditingLayer": "bg",
+  "activeEditingLayer": "mid",
   "avatarUrl": "/assets/hero/avatar/0.png",
   "avatarAlt": "0",
   "posX": 50,
@@ -56,7 +56,7 @@
         "visualCenterOffsetPx": -14,
         "mobileEnabled": true,
         "mobilePosX": 49.1,
-        "mobilePosY": 36,
+        "mobilePosY": 17,
         "mobileRotation": 0,
         "mobileFontSize": 84
       },
@@ -85,7 +85,7 @@
         "mobilePosX": 49.4,
         "mobileVisualCenterX": true,
         "mobileVisualCenterOffsetPx": -2.5,
-        "mobilePosY": 44,
+        "mobilePosY": 25,
         "mobileRotation": 0,
         "mobileFontSize": 84
       },
@@ -113,7 +113,7 @@
         "mobileEnabled": true,
         "mobileFontSize": 14,
         "mobilePosX": 25,
-        "mobilePosY": 31,
+        "mobilePosY": 12,
         "mobileVisualCenterX": false,
         "mobileVisualCenterOffsetPx": 0
       },
@@ -141,7 +141,7 @@
         "mobileEnabled": true,
         "mobileFontSize": 14,
         "mobilePosX": 70,
-        "mobilePosY": 31,
+        "mobilePosY": 12,
         "mobileVisualCenterX": false,
         "mobileVisualCenterOffsetPx": 0
       }
@@ -181,7 +181,7 @@
     "mobileEnabled": true,
     "mobilePosX": -46,
     "mobilePosY": 16,
-    "mobileSize": 1125,
+    "mobileSize": 515,
     "mobileRotation": 0,
     "mobileStickToBottom": true,
     "disableIdleAnimation": false,
@@ -220,6 +220,7 @@
   "canvasHeight": 760,
   "showCanvasBoundingBox": true,
   "canvasOverflowVisible": true,
+  "avatarInScreenBounding": false,
   "heroUnderlyingScreen": false,
   "sectionScreenOpacity": 0.84,
   "backdrop": {
@@ -252,7 +253,7 @@
   "mobileEnabled": true,
   "mobilePosX": -46,
   "mobilePosY": 16,
-  "mobileSize": 1125,
+  "mobileSize": 515,
   "mobileRotation": 0,
   "mobileStickToBottom": true,
   "assetPath": "/assets/hero/avatar/0.png",
