@@ -901,7 +901,7 @@ function StorefrontApp({
         topOffsetPx={isComingSoonActive && !isStudioRoute ? 28 : 0}
       />
 
-      <div className={`${isStudioRoute ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative z-10`}>
+      <div className={`${isStudioRoute ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative`}>
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
         <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative focus:outline-none">

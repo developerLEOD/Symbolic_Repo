@@ -206,7 +206,9 @@ export default function Header({
           setIsHeaderFocused(false);
         }
       }}
-      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full z-50 h-14 sm:h-16 transition-colors duration-200 select-none ${
+      className={`fixed ${showTopOffset ? "top-7" : "top-0"} left-0 w-full ${
+        isMenuOpen ? "z-[65]" : "z-50"
+      } h-14 sm:h-16 transition-colors duration-200 select-none ${
         isHidden ? "pointer-events-none" : ""
       } ${
         isMenuOpen

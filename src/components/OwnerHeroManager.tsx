@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Undo2,
   Redo2,
+  Copy,
 } from "lucide-react";
 import {
   CustomHeroConfig,
@@ -55,7 +56,6 @@ import { soundManager } from "../lib/soundEffects";
 import HeroObjectTooltip from "./HeroObjectTooltip";
 import HeroLayersMenu from "./HeroLayersMenu";
 import HeroAnimatedText from "./HeroAnimatedText";
-import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 interface OwnerHeroManagerProps {
   onViewStorefront?: () => void;
@@ -70,7 +70,6 @@ export default function OwnerHeroManager({
   onTabChange,
   onClose,
 }: OwnerHeroManagerProps) {
-  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
   const [activeLayerId, setActiveLayerId] = useState<HeroLayerId>("mid");
   const [activeObjectId, setActiveObjectId] = useState<string>("graphic");
@@ -78,6 +77,7 @@ export default function OwnerHeroManager({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Clean click-to-expand tooltip state (closed by default so stage stays uncluttered)
@@ -923,7 +923,11 @@ export default function OwnerHeroManager({
     soundManager.playClick(0.08);
     navigator.clipboard
       .writeText(JSON.stringify(config, null, 2))
-      .then(() => showToast("Copied JSON to clipboard"))
+      .then(() => {
+        setCopySuccess(true);
+        showToast("Copied JSON to clipboard");
+        window.setTimeout(() => setCopySuccess(false), 1600);
+      })
       .catch(() => showToast("Failed to copy JSON"));
   };
 
@@ -1219,13 +1223,6 @@ export default function OwnerHeroManager({
               ? `clamp(30px, ${resolvedSizePx}px, 92cqw)`
               : `${resolvedSizePx}px`;
 
-          const stageTopPx = (isMobileMode ? 56 : 64) + (isComingSoonActive ? 28 : 0);
-          const avatarVerticalClearPx =
-            stageTopPx + (effectiveStickBottom ? Math.max(0, baseOffset) : 0) + 10;
-          const studioAvatarMaxHeight = isAvatarLayer
-            ? `max(120px, calc(${isMobileMode ? "100svh" : "100dvh"} - ${avatarVerticalClearPx}px))`
-            : undefined;
-
           return (
             <div
               key={`${layer.id}-${item.id}-${previewKey}`}
@@ -1311,7 +1308,6 @@ export default function OwnerHeroManager({
                     width: item.border || item.shadow ? studioWidthExpr : "auto",
                     height: item.border || item.shadow ? studioWidthExpr : "auto",
                     maxWidth: isAvatarUnbounded ? "none" : isBoundingActive || isMobileAvatarCentered ? "100%" : undefined,
-                    maxHeight: item.border || item.shadow ? studioAvatarMaxHeight : undefined,
                     overflow: "visible",
                   }}
                 >
@@ -1330,7 +1326,6 @@ export default function OwnerHeroManager({
                           : isMobileAvatarCentered
                             ? "100%"
                             : undefined,
-                      maxHeight: studioAvatarMaxHeight,
                       height: "auto",
                     }}
                     className={`${
@@ -1618,6 +1613,22 @@ export default function OwnerHeroManager({
           <span className="hidden sm:inline">Layers</span>
         </button>
 
+        {/* Copy JSON */}
+        <button
+          type="button"
+          onClick={handleCopyJson}
+          aria-label="Copy JSON config"
+          title="Copy JSON config"
+          className={`h-8 px-2.5 flex items-center gap-1.5 border font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+            copySuccess
+              ? "bg-brand-text text-brand-bg border-brand-text"
+              : "border-brand-text/30 hover:border-brand-text hover:bg-brand-text hover:text-brand-bg text-brand-text"
+          }`}
+        >
+          {copySuccess ? <Check size={12} /> : <Copy size={12} />}
+          <span className="hidden sm:inline">{copySuccess ? "Copied" : "Copy"}</span>
+        </button>
+
         {/* Save */}
         <button
           type="button"
@@ -1779,7 +1790,6 @@ export default function OwnerHeroManager({
           downloadHeroConfigJson(config);
           showToast("Exported hero-config.json");
         }}
-        onCopyJson={handleCopyJson}
         onImportJson={() => jsonFileInputRef.current?.click()}
         onReset={handleReset}
         onClose={() => setIsLayersMenuOpen(false)}

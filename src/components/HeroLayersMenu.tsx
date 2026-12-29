@@ -9,7 +9,6 @@ import {
   Play,
   Download,
   Upload,
-  Copy,
   RotateCcw,
   Sparkles,
   Layers,
@@ -34,7 +33,6 @@ interface HeroLayersMenuProps {
   onReplay: () => void;
   onSummonAssets: () => void;
   onExportJson: () => void;
-  onCopyJson: () => void;
   onImportJson: () => void;
   onReset: () => void;
   onClose: () => void;
@@ -64,7 +62,6 @@ export default function HeroLayersMenu({
   onReplay,
   onSummonAssets,
   onExportJson,
-  onCopyJson,
   onImportJson,
   onReset,
   onClose,
@@ -511,7 +508,7 @@ export default function HeroLayersMenu({
                 <span>Load Repo Graphics</span>
               </button>
 
-              <div className="grid grid-cols-3 gap-1 pt-1">
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
                 <button
                   type="button"
                   onClick={onImportJson}
@@ -529,15 +526,6 @@ export default function HeroLayersMenu({
                 >
                   <Download size={10} />
                   <span>Export</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onCopyJson}
-                  className="py-1.5 border border-brand-text/30 hover:border-brand-text font-mono text-[9px] font-bold uppercase flex items-center justify-center gap-1 cursor-pointer"
-                  title="Copy JSON config"
-                >
-                  <Copy size={10} />
-                  <span>Copy</span>
                 </button>
               </div>
 

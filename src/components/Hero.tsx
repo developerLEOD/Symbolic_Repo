@@ -128,7 +128,6 @@ interface LayerGraphicSlideProps {
   isMobile?: boolean;
   isAvatarLayer?: boolean;
   avatarInScreenBounding?: boolean;
-  stageTopPx?: number;
 }
 
 function LayerGraphicItem({ 
@@ -144,7 +143,6 @@ function LayerGraphicItem({
   isMobile,
   isAvatarLayer,
   avatarInScreenBounding = true,
-  stageTopPx = 64,
   isOptimizedMode,
 }: LayerGraphicSlideProps & { isOptimizedMode?: boolean }) {
   // Check device target visibility
@@ -198,10 +196,6 @@ function LayerGraphicItem({
     : !isAvatarLayer && isMobile
       ? `clamp(30px, ${finalSize}px, 92vw)`
       : `${Math.max(30, finalSize)}px`;
-  const avatarVerticalClearPx = stageTopPx + (finalStickToBottom ? Math.max(0, baseOffset) : 0) + 10;
-  const avatarMaxHeightExpr = isAvatarLayer
-    ? `max(120px, calc(${isMobile ? "100svh" : "100dvh"} - ${avatarVerticalClearPx}px))`
-    : undefined;
 
   return (
     <div
@@ -297,7 +291,6 @@ function LayerGraphicItem({
             width: item.border || item.shadow ? resolvedWidth : "auto",
             height: item.border || item.shadow ? resolvedWidth : "auto",
             maxWidth: isAvatarUnbounded ? "none" : isBoundingActive || isMobileAvatarCentered ? "100%" : undefined,
-            maxHeight: item.border || item.shadow ? avatarMaxHeightExpr : undefined,
             overflow: "visible",
           }}
         >
@@ -321,7 +314,6 @@ function LayerGraphicItem({
                   : isMobileAvatarCentered
                     ? "100%"
                     : undefined,
-              maxHeight: avatarMaxHeightExpr,
               height: "auto",
             }}
             className={`${
@@ -383,7 +375,6 @@ function SingleLayerRenderer({
   elementRef,
   isMobile,
   avatarInScreenBounding = true,
-  stageTopPx = 64,
   isOptimizedMode = false,
 }: {
   layer?: HeroLayerConfig;
@@ -392,7 +383,6 @@ function SingleLayerRenderer({
   elementRef?: React.Ref<HTMLDivElement>;
   isMobile?: boolean;
   avatarInScreenBounding?: boolean;
-  stageTopPx?: number;
   isOptimizedMode?: boolean;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -589,7 +579,6 @@ function SingleLayerRenderer({
                 isMobile={isMobile}
                 isAvatarLayer={layer.id === "mid"}
                 avatarInScreenBounding={avatarInScreenBounding}
-                stageTopPx={stageTopPx}
                 isOptimizedMode={isOptimizedMode}
               />
             )}
@@ -616,7 +605,6 @@ function SingleLayerRenderer({
               isMobile={isMobile}
               isAvatarLayer={layer.id === "mid"}
               avatarInScreenBounding={avatarInScreenBounding}
-              stageTopPx={stageTopPx}
               isOptimizedMode={isOptimizedMode}
             />
           ))}
@@ -848,7 +836,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
     <section 
       id="hero-canvas" 
       aria-label="Symbolic Adaptive Hero Section"
-      className={`relative z-20 pt-0 px-0 w-full max-w-none border-b-2 border-brand-text select-none ${
+      className={`relative pt-0 px-0 w-full max-w-none border-b-2 border-brand-text select-none ${
         config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"
       }`}
     >
@@ -902,7 +890,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
 
         {/* Admin Quick Controller Jump Button (Visible to Authenticated Owners) */}
         {isOwner && onOpenOwnerManager && (
-          <div className="absolute bottom-3 right-3 z-30">
+          <div className="absolute bottom-3 right-3 z-[54]">
             <button
               type="button"
               onClick={() => {
@@ -934,28 +922,27 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
               </div>
             </div>
 
-            {/* Avatar Layer (Z-20, Avatar Graphic Slideshow) */}
-            <div className="absolute inset-0 pointer-events-none z-20">
+            {/* Avatar Layer (Z-52, overlaps header at z-50 while staying pointer-events-none) */}
+            <div className="absolute inset-0 pointer-events-none z-[52]">
               <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.midLayer} 
-                  zIndex={20} 
+                  zIndex={52} 
                   showCoordinates={config.showCoordinates} 
                   elementRef={mainGraphicRef} 
                   isMobile={isMobile}
                   avatarInScreenBounding={config.avatarInScreenBounding !== false}
-                  stageTopPx={stageTopPx}
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
             </div>
 
-            {/* Foreground Layer (Z-30) */}
-            <div className="absolute inset-0 pointer-events-none z-30">
+            {/* Foreground Layer (Z-53, stays above Avatar and below Coming Soon Ribbon) */}
+            <div className="absolute inset-0 pointer-events-none z-[53]">
               <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.fgLayer} 
-                  zIndex={30} 
+                  zIndex={53} 
                   showCoordinates={config.showCoordinates} 
                   isMobile={isMobile}
                   isOptimizedMode={isOptimizedMode}
