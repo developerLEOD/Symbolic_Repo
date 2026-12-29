@@ -6,6 +6,7 @@ import { usePerformanceMode } from "../lib/performanceMode";
 import { copyTextWithFallback } from "../lib/clipboard";
 import { useToast } from "../lib/toastService";
 import { soundManager } from "../lib/soundEffects";
+import SixObservationsStrip from "./SixObservationsStrip";
 
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
@@ -13,39 +14,6 @@ interface ManifestoProps {
   onBack: () => void;
   onAbout?: () => void;
 }
-
-const observations = [
-  {
-    code: "01",
-    title: "YOU ARE NOT CORPORATE BILLBOARD SPACE",
-    body: "Modern streetwear and fashion ask you to pay high prices to become walking advertisements for another company's logo. What you wear should communicate your own values and identity—not increase another brand's equity."
-  },
-  {
-    code: "02",
-    title: "THE SYMBOL BELONGS TO THE WEARER",
-    body: "A symbol printed on your chest should express something about who you are: conviction, discipline, patience, and purpose. SYMBOLIC remains discreet on the interior label because the primary canvas belongs to you."
-  },
-  {
-    code: "03",
-    title: "CONFIDENT, UNAPOLOGETIC IDENTITY",
-    body: "Muslim identity is not a decorative novelty or a fleeting subculture trend. It is a profound worldview defined by dignity, restraint, and unwavering conviction. We express this through sharp, deliberate, uncompromising form."
-  },
-  {
-    code: "04",
-    title: "PERMANENCE OVER THE DROP CYCLE",
-    body: "Disposable fast fashion manufactures disposable identity. We build dense 400 GSM combed cotton and high-fire stoneware designed for repeated daily wear and study."
-  },
-  {
-    code: "05",
-    title: "THE HIERARCHY OF WEARING",
-    body: "WEARER → STATEMENT & SYMBOL → ARTIFACT → BRAND. In that exact order. The brand is merely the maker; the statement is yours."
-  },
-  {
-    code: "06",
-    title: "OWN LESS, STAND FOR MORE",
-    body: "Reject mindless accumulation. Choose deliberate pieces that represent what you refuse to compromise on, and wear them with intentionality."
-  }
-];
 
 export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
   const { isOptimizedMode } = usePerformanceMode();
@@ -187,54 +155,14 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </motion.div>
         </section>
 
-        {/* Six Observations Wide Fluid Grid */}
-        <section className="space-y-8">
-          <div className="border-b-2 border-brand-text pb-4 flex flex-wrap justify-between items-end gap-4">
-            <div>
-              <h3 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-[-0.025em] text-brand-text">
-                The Six Observations
-              </h3>
-            </div>
-            <span className="meta-label">
-              Wearer &rarr; Symbol &rarr; Artifact &rarr; Brand
-            </span>
-          </div>
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-            {observations.map((item, idx) => {
-              const tilt = idx % 3 === 0 ? -1.4 : idx % 3 === 1 ? 1.1 : -0.9;
-              const enterX = idx % 2 === 0 ? -30 : 30;
-              return (
-              <motion.div
-                key={item.code}
-                initial={{ opacity: 0, x: enterX, y: 14, rotate: tilt * 1.9 }}
-                whileInView={{ opacity: 1, x: 0, y: 0, rotate: tilt }}
-                viewport={{ once: true, amount: 0.15 }}
-                whileHover={{ rotate: 0, y: -4 }}
-                transition={{
-                  duration: 0.55,
-                  delay: idx * 0.05,
-                  ease: EASE_EDITORIAL,
-                }}
-                className="relative bg-brand-surface-elevated border-2 border-brand-text p-6 sm:p-7 space-y-4 shadow-[5px_5px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between will-change-transform"
-              >
-                <span className="font-display text-4xl font-black leading-none text-brand-accent-ink tabular-nums">
-                  {item.code}
-                </span>
-                <div className="space-y-3">
-                  <h4 className="font-display text-lg font-bold uppercase tracking-[-0.015em] text-brand-text leading-snug">
-                    {item.title}
-                  </h4>
-                  <p className="font-sans text-sm text-brand-text/80 leading-relaxed">
-                    {item.body}
-                  </p>
-                </div>
-              </motion.div>
-              );
-            })}
-          </div>
-        </section>
+      {/* Pure White Full-Bleed Editorial Six Observations with Continuous #ff4500 Scroll Strip */}
+      <div className="mt-14 sm:mt-20">
+        <SixObservationsStrip />
+      </div>
 
+      <div className="editorial-container mt-14 sm:mt-20">
         {/* Full-Width Horizontal Bottom Action Strip */}
         <motion.section
           initial={{ opacity: 0, y: 22, rotate: -1.1 }}
