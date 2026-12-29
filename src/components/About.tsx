@@ -294,6 +294,21 @@ function applyWordBoldWave(
   }
 }
 
+function countBoldedWords(count: number, progress: number, reduced: boolean): number {
+  if (count === 0) return 0;
+  if (reduced) return count;
+  const spread = 0.94;
+  const span = 0.06;
+  const denom = Math.max(1, count - 1);
+  let bold = 0;
+  for (let i = 0; i < count; i++) {
+    const wStart = (i / denom) * spread;
+    const raw = clamp((progress - wStart) / span, 0, 1);
+    if (raw >= 0.42) bold++;
+  }
+  return bold;
+}
+
 export default function About({ onBack }: AboutProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -384,6 +399,14 @@ export default function About({ onBack }: AboutProps) {
     let rafId: number | null = null;
     let lastTs = 0;
 
+    // Audio progression trackers (only fire during active animated scroll ticks, not sync/theme observer)
+    let prevSec1Bold = 0;
+    let prevGlidePhase = 0; // 0 = top, 1 = gliding down, 2 = docked in Sec 2
+    const prevCalloutEntered = CALLOUTS.map(() => false);
+    const prevCalloutBold = CALLOUTS.map(() => 0);
+    const prevSec3Entered = SEC3_SLIDES.map(() => false);
+    const prevSec3Bold = SEC3_SLIDES.map(() => 0);
+
     // Measure exact layout geometry inside the untransformed reel
     const measureAnchors = () => {
       stageH = Math.max(240, viewport.clientHeight || window.innerHeight - 96);
@@ -431,18 +454,36 @@ export default function About({ onBack }: AboutProps) {
       targetP = clamp((headerOffset - rect.top) / maxScroll, 0, 1);
     };
 
-    const applyTimeline = (logoP: number, textP: number) => {
+    const applyTimeline = (logoP: number, textP: number, emitAudio: boolean = false) => {
       const darkNow =
         isDarkRef.current || document.documentElement.classList.contains("dark");
 
       // --- PHASE 1: Section 1 snappy word-by-word bolding on scroll ---
       const sec1WordP = reducedMotion ? 1 : clamp(textP / 0.10, 0, 1);
       applyWordBoldWave(sec1WordRefs.current, sec1WordP, reducedMotion, darkNow, 0.58);
+      const sec1BoldNow = countBoldedWords(sec1WordRefs.current.length, sec1WordP, reducedMotion);
+      if (emitAudio && sec1BoldNow > prevSec1Bold) {
+        soundManager.playWordBoldTick(sec1BoldNow - 1, sec1WordRefs.current.length);
+        if (sec1BoldNow === sec1WordRefs.current.length) {
+          soundManager.playTextSettle(0.055);
+        }
+      }
+      prevSec1Bold = sec1BoldNow;
 
       // --- PHASE 2: Physical vertical scroll + slow downward quint-elastic logo glide ---
       const transP = clamp((logoP - 0.10) / 0.14, 0, 1);
       const qTrans = easeInOutQuint(transP);
       const elTrans = reducedMotion ? qTrans : easeInOutQuintElastic(transP);
+
+      const glidePhaseNow = transP >= 0.94 ? 2 : transP >= 0.06 ? 1 : 0;
+      if (emitAudio && !reducedMotion) {
+        if (prevGlidePhase === 0 && glidePhaseNow === 1) {
+          soundManager.playElasticGlide(0.08);
+        } else if (prevGlidePhase === 1 && glidePhaseNow === 2) {
+          soundManager.playLogoLock(0.085);
+        }
+      }
+      prevGlidePhase = glidePhaseNow;
 
       // --- PHASE 4: Physical vertical scroll from Section 2 into Section 3 ---
       const trans23P = clamp((logoP - 0.43) / 0.08, 0, 1);
@@ -501,6 +542,23 @@ export default function About({ onBack }: AboutProps) {
           darkNow,
           0.72
         );
+
+        const calloutEnteredNow = appearP >= 0.25;
+        if (emitAudio && calloutEnteredNow && !prevCalloutEntered[i]) {
+          soundManager.playCardSlide(cfg.fromX < 0 ? "left" : "right", 0.065);
+        }
+        prevCalloutEntered[i] = calloutEnteredNow;
+
+        const calloutBoldNow = countBoldedWords(calloutWordRefs.current[i].length, wordBoldP, false);
+        if (emitAudio && calloutBoldNow > prevCalloutBold[i]) {
+          soundManager.playWordBoldTick(calloutBoldNow - 1, calloutWordRefs.current[i].length, {
+            pitchOffset: 1.0 + i * 0.03,
+          });
+          if (calloutBoldNow === calloutWordRefs.current[i].length) {
+            soundManager.playTextSettle(0.05);
+          }
+        }
+        prevCalloutBold[i] = calloutBoldNow;
       }
 
       // --- PHASE 5: Section 3 in-place sequential slides, snappy word-by-word bolding ---
@@ -522,6 +580,8 @@ export default function About({ onBack }: AboutProps) {
             strokeSpec,
             sec3Tokenized[i].accents
           );
+          prevSec3Entered[i] = true;
+          prevSec3Bold[i] = sec3WordRefs.current[i].length;
           continue;
         }
 
@@ -565,6 +625,31 @@ export default function About({ onBack }: AboutProps) {
           strokeSpec,
           sec3Tokenized[i].accents
         );
+
+        const slideEnteredNow =
+          i === 0 ? trans23P >= 0.72 : rawLocal > 0 && slideOpacity >= 0.25;
+        if (emitAudio && slideEnteredNow && !prevSec3Entered[i]) {
+          soundManager.playCardSlide("up", 0.072);
+        }
+        prevSec3Entered[i] = slideEnteredNow;
+
+        const sec3BoldNow = countBoldedWords(sec3WordRefs.current[i].length, wordBoldP, false);
+        if (emitAudio && sec3BoldNow > prevSec3Bold[i]) {
+          const wordIdx = sec3BoldNow - 1;
+          const isAccentWord = Boolean(sec3Tokenized[i].accents[wordIdx]);
+          soundManager.playWordBoldTick(wordIdx, sec3WordRefs.current[i].length, {
+            isAccent: isAccentWord,
+            pitchOffset: i === 0 ? 0.94 : 1.0,
+          });
+          if (sec3BoldNow === sec3WordRefs.current[i].length) {
+            if (isLast) {
+              soundManager.playComingSoonResolve(0.11);
+            } else {
+              soundManager.playTextSettle(0.058);
+            }
+          }
+        }
+        prevSec3Bold[i] = sec3BoldNow;
       }
     };
 
@@ -576,7 +661,7 @@ export default function About({ onBack }: AboutProps) {
       if (reducedMotion) {
         currentLogoP = targetP;
         currentTextP = targetP;
-        applyTimeline(currentLogoP, currentTextP);
+        applyTimeline(currentLogoP, currentTextP, false);
         return;
       }
 
@@ -589,7 +674,7 @@ export default function About({ onBack }: AboutProps) {
       currentLogoP = Math.abs(targetP - nextLogoP) < 0.00018 ? targetP : nextLogoP;
       currentTextP = Math.abs(targetP - nextTextP) < 0.00018 ? targetP : nextTextP;
 
-      applyTimeline(currentLogoP, currentTextP);
+      applyTimeline(currentLogoP, currentTextP, true);
 
       if (
         Math.abs(targetP - currentLogoP) >= 0.00018 ||
@@ -606,7 +691,7 @@ export default function About({ onBack }: AboutProps) {
       if (reducedMotion) {
         currentLogoP = targetP;
         currentTextP = targetP;
-        applyTimeline(currentLogoP, currentTextP);
+        applyTimeline(currentLogoP, currentTextP, false);
         return;
       }
       if (rafId === null) {
@@ -620,7 +705,7 @@ export default function About({ onBack }: AboutProps) {
       computeTarget();
       currentLogoP = targetP;
       currentTextP = targetP;
-      applyTimeline(currentLogoP, currentTextP);
+      applyTimeline(currentLogoP, currentTextP, false);
     };
 
     const onMqChange = (e: MediaQueryListEvent) => {
@@ -630,7 +715,7 @@ export default function About({ onBack }: AboutProps) {
 
     // Re-tint words immediately whenever Light/Dark theme class toggles on <html>
     const themeObserver = new MutationObserver(() => {
-      applyTimeline(currentLogoP, currentTextP);
+      applyTimeline(currentLogoP, currentTextP, false);
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -727,6 +812,7 @@ export default function About({ onBack }: AboutProps) {
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
+            onAnimationStart={() => soundManager.playCardSlide("up", 0.065)}
             transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
             className="mx-auto max-w-5xl"
           >
@@ -771,6 +857,7 @@ export default function About({ onBack }: AboutProps) {
               <motion.div
                 initial={{ x: -180, opacity: 0, rotate: -11 }}
                 whileInView={{ x: 0, opacity: 1, rotate: 0 }}
+                onViewportEnter={() => soundManager.playCardSlide("left", 0.075)}
                 viewport={{ once: true, amount: "some" }}
                 transition={{ type: "spring", stiffness: 86, damping: 15, mass: 0.95, delay: 0.08 }}
                 className="relative w-full h-full bg-[#ff4500]"
@@ -816,6 +903,7 @@ export default function About({ onBack }: AboutProps) {
                     <motion.p
                       initial={{ x: 110, opacity: 0 }}
                       whileInView={{ x: 0, opacity: 1 }}
+                      onViewportEnter={() => soundManager.playCardSlide("right", 0.058)}
                       viewport={{ once: true, amount: "some" }}
                       transition={{ duration: 0.36, delay: 0.14, ease: [0.2, 0.95, 0.3, 1] }}
                       className="font-display font-medium uppercase leading-[1.12] tracking-[-0.015em] text-[clamp(1.1rem,2.7vw,2.55rem)] max-w-[22ch] text-balance"

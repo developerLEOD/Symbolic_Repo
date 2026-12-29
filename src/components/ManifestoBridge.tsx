@@ -55,6 +55,24 @@ export default function ManifestoBridge({
   const promptOpacity = useTransform(scrollYProgress, [0.82, 0.97], [0, 1]);
   const promptY = useTransform(scrollYProgress, [0.82, 0.97], [14, 0]);
 
+  const prevCard1Ref = useRef(false);
+  const prevCard2Ref = useRef(false);
+  useEffect(() => {
+    if (hasCard1Entered && !prevCard1Ref.current) {
+      prevCard1Ref.current = true;
+      soundManager.playCardSlide("left", 0.07);
+    }
+  }, [hasCard1Entered]);
+
+  useEffect(() => {
+    if (showCard2 && !prevCard2Ref.current) {
+      prevCard2Ref.current = true;
+      soundManager.playCardSlide("right", 0.07);
+    } else if (!showCard2) {
+      prevCard2Ref.current = false;
+    }
+  }, [showCard2]);
+
   // Trigger Card 1 entrance as soon as section enters viewport
   useEffect(() => {
     const el = wrapperRef.current;

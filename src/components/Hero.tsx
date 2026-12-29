@@ -524,6 +524,14 @@ function SingleLayerRenderer({
   // Keep slideIndex within bounds
   const safeSlideIndex = isOptimizedMode ? 0 : slideIndex % (visibleGraphics.length || 1);
 
+  const prevSlideIdxRef = useRef<number>(safeSlideIndex);
+  useEffect(() => {
+    if (prevSlideIdxRef.current !== safeSlideIndex && isSlideshowActive) {
+      soundManager.playFocusSnap(safeSlideIndex, visibleGraphics.length || 1, 0.026);
+    }
+    prevSlideIdxRef.current = safeSlideIndex;
+  }, [safeSlideIndex, isSlideshowActive, visibleGraphics.length]);
+
   // Lazy-prefetch only the next upcoming slideshow graphic after initial visible hero renders
   useEffect(() => {
     if (!isSlideshowActive || visibleGraphics.length <= 1 || isOptimizedMode) return;

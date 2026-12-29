@@ -81,6 +81,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
+            onAnimationStart={() => soundManager.playCardSlide("up", 0.065)}
             transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
             className="mx-auto max-w-5xl"
           >
@@ -95,8 +96,10 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, x: -160, y: 28, rotate: -9 }}
             whileInView={{ opacity: 1, x: 0, y: 0, rotate: -1.5 }}
+            onViewportEnter={() => soundManager.playCardSlide("left", 0.08)}
             viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
+            onMouseEnter={() => soundManager.playHover(0.025)}
             transition={{ duration: 0.78, delay: 0.08, ease: EASE_EDITORIAL }}
             className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
           >
@@ -118,8 +121,10 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, x: 160, y: 28, rotate: 9 }}
             whileInView={{ opacity: 1, x: 0, y: 0, rotate: 1.5 }}
+            onViewportEnter={() => soundManager.playCardSlide("right", 0.08)}
             viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
+            onMouseEnter={() => soundManager.playHover(0.025)}
             transition={{ duration: 0.78, delay: 0.18, ease: EASE_EDITORIAL }}
             className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
           >
@@ -150,6 +155,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         <motion.section
           initial={{ opacity: 0, y: 22, rotate: -1.1 }}
           whileInView={{ opacity: 1, y: 0, rotate: -0.5 }}
+          onViewportEnter={() => soundManager.playCardSlide("up", 0.068)}
           whileHover={{ rotate: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.55, ease: EASE_EDITORIAL }}

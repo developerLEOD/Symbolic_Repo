@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, ShoppingBag, Bookmark, Sun, Moon } from "lucide-react";
+import { Menu, X, ShoppingBag, Bookmark, Sun, Moon, Volume2, VolumeX } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -43,11 +43,17 @@ export default function Header({
   const { isDark, toggleTheme } = useThemeMode();
   const { count: wishlistCount } = useWishlist();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSoundMuted, setIsSoundMuted] = useState<boolean>(() => soundManager.getIsMuted());
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [scrolled, setScrolled] = useState(false);
   const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const [hiddenByFooter, setHiddenByFooter] = useState(false);
   const [isHeaderFocused, setIsHeaderFocused] = useState(false);
+
+  const handleToggleMute = () => {
+    const nextMuted = soundManager.toggleMute();
+    setIsSoundMuted(nextMuted);
+  };
   const lastScrollYRef = useRef(0);
   const glideHideUntilRef = useRef<number>(0);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -108,6 +114,9 @@ export default function Header({
 
   useEffect(() => {
     if (isMenuOpen) {
+      if (!wasMenuOpenRef.current) {
+        soundManager.playDrawerOpen(0.065);
+      }
       wasMenuOpenRef.current = true;
       const timer = isPinnedOpenRef.current
         ? window.setTimeout(() => {
@@ -116,7 +125,7 @@ export default function Header({
         : null;
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
-          soundManager.playClick(0.06);
+          soundManager.playDrawerClose(0.06);
           isPinnedOpenRef.current = false;
           setIsMenuOpen(false);
         }
@@ -141,6 +150,7 @@ export default function Header({
       };
     } else if (wasMenuOpenRef.current) {
       wasMenuOpenRef.current = false;
+      soundManager.playDrawerClose(0.055);
       if (isPinnedOpenRef.current) {
         isPinnedOpenRef.current = false;
         menuButtonRef.current?.focus();
@@ -387,7 +397,9 @@ export default function Header({
                         >
                           <Link
                             to={item.path}
+                            onMouseEnter={() => soundManager.playHover(0.024)}
                             onClick={() => {
+                              soundManager.playClick(0.09);
                               isPinnedOpenRef.current = false;
                               setIsMenuOpen(false);
                             }}
@@ -427,7 +439,7 @@ export default function Header({
                     <button
                       type="button"
                       onClick={() => {
-                        soundManager.playToggle(0.08);
+                        soundManager.playThemeSwitch(!isDark);
                         toggleTheme();
                       }}
                       aria-pressed={isDark}
@@ -439,6 +451,21 @@ export default function Header({
                       </span>
                       <span className="font-mono text-[11px] font-bold text-brand-accent-ink">
                         {isDark ? "Dark" : "Light"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      aria-pressed={!isSoundMuted}
+                      className="py-2.5 flex items-center justify-between text-left text-xs font-semibold uppercase tracking-[0.1em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {isSoundMuted ? <VolumeX size={13} aria-hidden="true" /> : <Volume2 size={13} aria-hidden="true" />}
+                        <span>Audio Synth</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-brand-accent-ink">
+                        {isSoundMuted ? "Muted" : "On"}
                       </span>
                     </button>
 
@@ -480,12 +507,23 @@ export default function Header({
             </AnimatePresence>
           </div>
 
-          {/* Right Utility Controls: Theme Toggle, Saved Wishlist, Cart */}
+          {/* Right Utility Controls: Audio Toggle, Theme Toggle, Saved Wishlist, Cart */}
           <div className="order-3 md:order-2 flex items-center justify-end gap-1.5">
             <button
               type="button"
+              onClick={handleToggleMute}
+              aria-label={isSoundMuted ? "Unmute sound effects" : "Mute sound effects"}
+              title={isSoundMuted ? "Unmute sound effects" : "Mute sound effects"}
+              aria-pressed={!isSoundMuted}
+              className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center border border-brand-text/25 bg-brand-surface hover:border-brand-text hover:text-brand-accent-ink text-brand-text transition-colors cursor-pointer shrink-0"
+            >
+              {isSoundMuted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
-                soundManager.playToggle(0.08);
+                soundManager.playThemeSwitch(!isDark);
                 toggleTheme();
               }}
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
@@ -619,7 +657,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => {
-                  soundManager.playToggle(0.08);
+                  soundManager.playThemeSwitch(!isDark);
                   toggleTheme();
                 }}
                 aria-pressed={isDark}
@@ -631,6 +669,21 @@ export default function Header({
                 </span>
                 <span className="font-mono text-xs font-bold text-brand-accent-ink">
                   {isDark ? "Dark" : "Light"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                aria-pressed={!isSoundMuted}
+                className="py-3.5 flex items-center justify-between text-left text-sm font-medium uppercase tracking-[0.08em] text-brand-text/85 hover:text-brand-accent-ink transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {isSoundMuted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                  <span>Audio Synth</span>
+                </span>
+                <span className="font-mono text-xs font-bold text-brand-accent-ink">
+                  {isSoundMuted ? "Muted" : "On"}
                 </span>
               </button>
 

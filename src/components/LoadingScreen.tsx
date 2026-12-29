@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { soundManager } from "../lib/soundEffects";
 
 interface LoadingScreenProps {
   /** When true, the small white circle expands to fill the orange screen and reveals the app. */
@@ -32,6 +33,7 @@ export default function LoadingScreen({ isReady = false }: LoadingScreenProps) {
 
   useEffect(() => {
     if (phase === "expanding") {
+      soundManager.playPortalExpand(0.1);
       const fadeTimer = window.setTimeout(() => setPhase("fading"), 620);
       return () => window.clearTimeout(fadeTimer);
     }

@@ -585,6 +585,7 @@ export default function ProductGrid({
             <button
               type="button"
               onClick={() => {
+                soundManager.playClick(0.08);
                 setSelectedCollection("all");
                 setInStockOnly(false);
                 if (onCategoryChange) onCategoryChange(null);
@@ -596,7 +597,10 @@ export default function ProductGrid({
             <button
               type="button"
               disabled={reverifying}
-              onClick={() => syncArchiveData()}
+              onClick={() => {
+                soundManager.playClick(0.08);
+                syncArchiveData();
+              }}
               className="px-5 py-2.5 bg-brand-surface-elevated text-brand-text hover:bg-brand-text hover:text-brand-bg disabled:opacity-50 font-sans text-xs font-semibold uppercase tracking-[0.08em] border border-brand-text transition-colors cursor-pointer"
             >
               {reverifying ? "Refreshing..." : "Refresh Catalog"}

@@ -641,6 +641,22 @@ export default function ArtifactOverlappingCollection({
     activeIdxRef.current = activeIdx;
   }, [activeIdx]);
 
+  const prevFocusIdxRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (activeIdx !== null && prevFocusIdxRef.current !== activeIdx) {
+      soundManager.playFocusSnap(activeIdx, displayItems.length, 0.036);
+    }
+    prevFocusIdxRef.current = activeIdx;
+  }, [activeIdx, displayItems.length]);
+
+  const prevMobileIdxRef = useRef<number>(0);
+  useEffect(() => {
+    if (prevMobileIdxRef.current !== activeMobileIdx && isMobile) {
+      soundManager.playFocusSnap(activeMobileIdx, displayItems.length, 0.036);
+    }
+    prevMobileIdxRef.current = activeMobileIdx;
+  }, [activeMobileIdx, displayItems.length, isMobile]);
+
   // Initial centering
   useEffect(() => {
     if (

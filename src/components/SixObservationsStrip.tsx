@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { soundManager } from "../lib/soundEffects";
 
 export interface ObservationItem {
   code: string;
@@ -574,6 +575,7 @@ export default function SixObservationsStrip() {
         if (!next[i] && scrollVal >= triggerAt) {
           next[i] = true;
           changed = true;
+          soundManager.playObservationReveal(i);
         }
       }
       if (changed) {
@@ -603,6 +605,7 @@ export default function SixObservationsStrip() {
           if (r.top < vh * 0.92 && r.bottom > 0) {
             next[i] = true;
             changed = true;
+            soundManager.playObservationReveal(i);
           }
         }
         if (changed) {
@@ -765,6 +768,7 @@ export default function SixObservationsStrip() {
                   ref={(el) => {
                     obsRefs.current[idx] = el;
                   }}
+                  onMouseEnter={() => soundManager.playHover(0.025)}
                   className={`group w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
                     isRight ? "md:mr-[3%] lg:mr-[5%]" : "md:ml-[3%] lg:ml-[5%]"
                   } ${

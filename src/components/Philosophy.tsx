@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import ScrollBoldText from "./ScrollBoldText";
 import { soundManager } from "../lib/soundEffects";
@@ -69,6 +69,15 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
   const card1Visible = progress >= 0.01;
   const card2Visible = progress >= 0.3;
   const card3Visible = progress >= 0.62;
+
+  const prevCardsRef = useRef<[boolean, boolean, boolean]>([false, false, false]);
+  useEffect(() => {
+    const prev = prevCardsRef.current;
+    if (card1Visible && !prev[0]) soundManager.playCardSlide("left", 0.072);
+    if (card2Visible && !prev[1]) soundManager.playCardSlide("up", 0.072);
+    if (card3Visible && !prev[2]) soundManager.playCardSlide("right", 0.072);
+    prevCardsRef.current = [card1Visible, card2Visible, card3Visible];
+  }, [card1Visible, card2Visible, card3Visible]);
 
   const card1WordProgress = Math.max(0, Math.min(1, (progress - 0.05) / 0.28));
   const card2WordProgress = Math.max(0, Math.min(1, (progress - 0.37) / 0.28));

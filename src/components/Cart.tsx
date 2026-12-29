@@ -47,6 +47,17 @@ export default function Cart({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const prevOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    if (isOpen && !prevOpenRef.current) {
+      soundManager.playDrawerOpen(0.085);
+    } else if (!isOpen && prevOpenRef.current) {
+      soundManager.playDrawerClose(0.07);
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -408,7 +419,7 @@ export default function Cart({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  soundManager.playClick(0.08);
+                                  soundManager.playRemove(0.09);
                                   onRemove(item.id);
                                   setItemToRemove(null);
                                 }}

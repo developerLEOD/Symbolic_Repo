@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getCachedArtifacts, getCachedSpecimens } from "../lib/artifactService";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { soundManager } from "../lib/soundEffects";
 
 // Global pointer tracking supporting touch, pointerdown, and click on all devices
 let globalClick = { 
@@ -257,6 +258,7 @@ export function TileOverlay({
 
       setTiles(randomTiles);
       setPhase("in");
+      soundManager.playTileSweep("in", 0.085);
 
       // Stage 1: All tiles complete entering -> full screen cover -> invoke onCover
       const t1 = setTimeout(() => {
@@ -268,6 +270,7 @@ export function TileOverlay({
         // Stage 2: Hold covered momentarily -> animate out
         const t2 = setTimeout(() => {
           setPhase("out");
+          soundManager.playTileSweep("out", 0.075);
 
           // Stage 3: All tiles complete exiting -> return to idle
           const t3 = setTimeout(() => {

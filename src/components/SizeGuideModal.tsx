@@ -228,7 +228,18 @@ export default function SizeGuideModal({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const prevOpenRef = useRef(false);
+
   useEffect(() => {
+    if (prevOpenRef.current !== isOpen) {
+      if (isOpen) {
+        soundManager.playDrawerOpen(0.075);
+      } else {
+        soundManager.playDrawerClose(0.07);
+      }
+      prevOpenRef.current = isOpen;
+    }
+
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
       setActiveKey(resolveSpecimenSizingKey(initialMedium));

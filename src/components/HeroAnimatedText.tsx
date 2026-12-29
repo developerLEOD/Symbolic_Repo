@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import type { HeroHoverEffect, HeroTransitionDirection, HeroTransitionSpeed } from "../types";
 import { getHeroSpeedDurationSeconds } from "../lib/heroAnimations";
+import { soundManager } from "../lib/soundEffects";
 
 const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*/+-_=[]";
 const EASE_OUT_EXPO = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
@@ -107,6 +108,12 @@ export default function HeroAnimatedText({
     const startSequence = () => {
       if (cancelled) return;
       const t0 = performance.now();
+      let lastShownCount = 0;
+      let lastSettledCount = 0;
+
+      if (isTrackingCollapse || isTrackingExpand) {
+        soundManager.playTrackingSweep(isTrackingCollapse ? "collapse" : "expand");
+      }
 
       const step = (now: number) => {
         if (cancelled) return;
@@ -118,6 +125,10 @@ export default function HeroAnimatedText({
           if (now - lastScrambleTick > 36 || rawProgress >= 1) {
             lastScrambleTick = now;
             const settledCount = Math.floor(EASE_OUT_EXPO(rawProgress) * text.length);
+            if (settledCount > lastSettledCount) {
+              lastSettledCount = settledCount;
+              soundManager.playScrambleTick(settledCount, text.length);
+            }
 
             if (direction === "scramble-reverse") {
               const revealed = new Set(shuffledOrder.slice(0, settledCount));
@@ -146,6 +157,13 @@ export default function HeroAnimatedText({
           }
         } else if (isTypewriter) {
           const shown = Math.floor(rawProgress * text.length);
+          if (shown > lastShownCount) {
+            const newlyTyped = text[shown - 1];
+            lastShownCount = shown;
+            if (newlyTyped && newlyTyped !== " " && newlyTyped !== "\n") {
+              soundManager.playTextTypeTick(shown, text.length);
+            }
+          }
           setDisplayText(text.slice(0, shown));
         } else if (isTrackingCollapse || isTrackingExpand) {
           const eased = EASE_OUT_EXPO(rawProgress);
@@ -157,6 +175,7 @@ export default function HeroAnimatedText({
           rafId = requestAnimationFrame(step);
         } else {
           entranceDoneRef.current = true;
+          soundManager.playTextSettle(0.055);
           setDisplayText(text);
           if (isTrackingCollapse || isTrackingExpand) {
             setAnimatedSpacing(null);
@@ -276,6 +295,31 @@ export default function HeroAnimatedText({
       cancelAnimationFrame(rafId);
     };
   }, [hoverEffect, disableIdle, fontSize, targetLetterSpacing, isTrackingCollapse, isTrackingExpand]);
+
+  // Subtle cascading chime for char-rise reveal
+  useEffect(() => {
+    if (!isCharRise) return;
+    const totalChars = Math.max(1, text.replace(/\n/g, "").length);
+    const staggerStep = Math.min(0.06, Math.max(0.018, (durationSec * 0.55) / totalChars));
+    const stepStride = Math.max(1, Math.ceil(totalChars / 7));
+    const timers: number[] = [];
+
+    for (let i = 0; i < totalChars; i += stepStride) {
+      const id = window.setTimeout(() => {
+        soundManager.playCharRiseTick(i, totalChars);
+      }, safeDelayMs + i * staggerStep * 1000);
+      timers.push(id);
+    }
+
+    const settleId = window.setTimeout(() => {
+      soundManager.playTextSettle(0.05);
+    }, safeDelayMs + totalChars * staggerStep * 1000 + 180);
+    timers.push(settleId);
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [isCharRise, text, durationSec, safeDelayMs]);
 
   // Per-character masked slide-up ("char-rise")
   if (isCharRise) {

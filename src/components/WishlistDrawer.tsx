@@ -21,6 +21,17 @@ export default function WishlistDrawer({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const prevOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    if (isOpen && !prevOpenRef.current) {
+      soundManager.playDrawerOpen(0.08);
+    } else if (!isOpen && prevOpenRef.current) {
+      soundManager.playDrawerClose(0.065);
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -167,7 +178,7 @@ export default function WishlistDrawer({
                             <button
                               type="button"
                               onClick={() => {
-                                soundManager.playClick(0.06);
+                                soundManager.playRemove(0.08);
                                 removeWishlistItem(item.key);
                               }}
                               aria-label={`Remove ${item.name} from saved`}
@@ -242,7 +253,7 @@ export default function WishlistDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    soundManager.playClick(0.08);
+                    soundManager.playRemove(0.09);
                     clearWishlist();
                   }}
                   className="font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-text/70 hover:text-brand-accent-ink transition-colors cursor-pointer sym-editorial-link"

@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { soundManager } from "../lib/soundEffects";
 
 interface ScrollBoldTextProps {
   text: string;
@@ -23,6 +24,31 @@ export default function ScrollBoldText({
 
   // Map progress directly onto word index float so every scroll tick advances smoothly
   const exactIndex = clamped * total;
+
+  const boldCount = useMemo(() => {
+    let count = 0;
+    for (let i = 0; i < total; i++) {
+      if (exactIndex - i >= 0.45) count++;
+    }
+    return count;
+  }, [exactIndex, total]);
+
+  const prevBoldCountRef = useRef<number>(boldCount);
+
+  useEffect(() => {
+    const prev = prevBoldCountRef.current;
+    if (boldCount > prev && total > 0) {
+      soundManager.playWordBoldTick(boldCount - 1, total);
+      if (boldCount === total && prev < total) {
+        const settleId = window.setTimeout(() => {
+          soundManager.playTextSettle(0.05);
+        }, 45);
+        prevBoldCountRef.current = boldCount;
+        return () => window.clearTimeout(settleId);
+      }
+    }
+    prevBoldCountRef.current = boldCount;
+  }, [boldCount, total]);
 
   return (
     <span className={className}>

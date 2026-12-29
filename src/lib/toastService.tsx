@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from "react";
+import { soundManager } from "./soundEffects";
 
 export type ToastTone = "neutral" | "accent";
 
@@ -63,6 +64,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         const capped = [...prev.slice(-2), record];
         return capped;
       });
+
+      soundManager.playToast(record.tone || "neutral", 0.08);
 
       const duration = input.durationMs ?? 3800;
       if (duration > 0) {

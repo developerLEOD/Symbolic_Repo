@@ -7,6 +7,7 @@ import { Category } from "../types";
 import { BUSINESS_DETAILS } from "../data/legalInfo";
 import { openCookiePreferences } from "../lib/consentService";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { soundManager } from "../lib/soundEffects";
 
 interface FooterProps {
   categories?: Category[];
@@ -228,6 +229,7 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
   );
 
   const handleRouteClick = (path: string, catId: string | null) => {
+    soundManager.playClick(0.08);
     emitFooterHover(false);
     if (onCategoryClick) onCategoryClick(catId);
     navigate(path);
@@ -257,7 +259,10 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
       isDark
         ? {}
         : {
-            onMouseEnter: () => setHoveredKey(key),
+            onMouseEnter: () => {
+              setHoveredKey(key);
+              soundManager.playHover(0.022);
+            },
             onMouseLeave: () => setHoveredKey((prev) => (prev === key ? null : prev)),
           };
 
@@ -295,7 +300,10 @@ export default function Footer({ onCategoryClick, onOwnerClick, onCartClick }: F
       return (
         <button
           type="button"
-          onClick={onClick}
+          onClick={() => {
+            soundManager.playClick(0.08);
+            onClick();
+          }}
           className={`${linkClasses(key, extra)} text-left cursor-none`}
           {...navItemProps(key)}
         >
