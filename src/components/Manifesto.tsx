@@ -76,45 +76,28 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </button>
         </div>
 
-        {/* Full-Width Horizontal Folio Header */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end border-b-2 border-brand-text pb-10 sm:pb-12">
+        {/* Full-Width Centered Folio Header */}
+        <section className="border-b-2 border-brand-text pb-10 sm:pb-12 text-center">
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
-            className="lg:col-span-7 space-y-4"
+            className="mx-auto max-w-5xl"
           >
-            <h1 className="font-display text-5xl sm:text-7xl xl:text-8xl font-extrabold uppercase text-brand-text leading-[0.9] tracking-[-0.04em]">
+            <h1 className="font-display text-5xl sm:text-7xl xl:text-8xl font-extrabold uppercase text-brand-text leading-[0.9] tracking-[-0.04em] text-center">
               Wear what you stand for.
             </h1>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 48, rotate: 2.4 }}
-            animate={{ opacity: 1, x: 0, rotate: 1.2 }}
-            whileHover={{ rotate: 0, y: -3 }}
-            transition={{ duration: 0.62, delay: 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 space-y-4 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[5px_5px_0px_var(--color-ink)] will-change-transform"
-          >
-            <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
-              <strong className="font-display font-extrabold uppercase tracking-tight">SYMBOLIC</strong>{" "}
-              <span className="font-sans text-xs font-semibold italic uppercase text-brand-accent-ink mr-1">Muslims</span>
-              exists for those who refuse to be walking billboards. We create heavyweight garments, headwear, and vessels where the symbol represents the wearer&apos;s identity&mdash;not a brand&apos;s corporate status.
-            </p>
-            <p className="font-sans text-sm text-brand-text/75 leading-relaxed">
-              What we choose to possess and wear should communicate what we stand for.
-            </p>
           </motion.div>
         </section>
 
         {/* Primary Axiom & Conviction Asymmetric Spread */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch overflow-x-clip">
           <motion.div
-            initial={{ opacity: 0, x: -56, rotate: -2.6 }}
-            whileInView={{ opacity: 1, x: 0, rotate: -1.3 }}
-            viewport={{ once: true, amount: 0.12 }}
+            initial={isOptimizedMode ? false : { opacity: 0, x: -160, y: 28, rotate: -9 }}
+            whileInView={{ opacity: 1, x: 0, y: 0, rotate: -1.5 }}
+            viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
-            transition={{ duration: 0.6, ease: EASE_EDITORIAL }}
+            transition={{ duration: 0.78, delay: 0.08, ease: EASE_EDITORIAL }}
             className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
           >
             <div className="space-y-6">
@@ -133,11 +116,11 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, x: 56, rotate: 2.6 }}
-            whileInView={{ opacity: 1, x: 0, rotate: 1.3 }}
-            viewport={{ once: true, amount: 0.12 }}
+            initial={isOptimizedMode ? false : { opacity: 0, x: 160, y: 28, rotate: 9 }}
+            whileInView={{ opacity: 1, x: 0, y: 0, rotate: 1.5 }}
+            viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
-            transition={{ duration: 0.6, delay: 0.08, ease: EASE_EDITORIAL }}
+            transition={{ duration: 0.78, delay: 0.18, ease: EASE_EDITORIAL }}
             className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
           >
             <div className="space-y-4">

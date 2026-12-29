@@ -703,7 +703,7 @@ export default function About(_props: AboutProps) {
                   initial={{ y: 24, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ duration: 0.34, ease: [0.2, 0.95, 0.3, 1] }}
-                  className="font-display font-extrabold uppercase text-[#0a0a0a] text-center lg:text-left leading-[0.92] tracking-[-0.04em] text-[clamp(2rem,6.6vw,6.4rem)]"
+                  className="font-display font-extrabold uppercase text-[#0a0a0a] text-center leading-[0.92] tracking-[-0.04em] text-[clamp(2rem,6.6vw,6.4rem)]"
                 >
                   The Mark of the Distinct
                 </motion.h1>
@@ -712,7 +712,7 @@ export default function About(_props: AboutProps) {
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.32, delay: 0.06, ease: [0.2, 0.95, 0.3, 1] }}
-                  className="w-full h-px bg-[#111111]/45 origin-left"
+                  className="w-full h-px bg-[#111111]/45 origin-center"
                   aria-hidden="true"
                 />
               </div>
