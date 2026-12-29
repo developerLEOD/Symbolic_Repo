@@ -421,45 +421,47 @@ body.custom-cursor-active *,
   animation: symSkeletonSweep 1.65s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-/* GPU-only LoadingScreen keyframes */
-@keyframes symCirclePulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
-  45% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.9; }
-  80% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.6; }
+/* GPU-only LoadingScreen keyframes (opposing horizontal bars) */
+@keyframes symBarEnterFromLeft {
+  0% { transform: translate3d(-105%, 0, 0); }
+  100% { transform: translate3d(0%, 0, 0); }
 }
 
-@keyframes symLogoPulse {
-  0%, 100% { transform: scale(0.97); opacity: 0.93; }
-  50% { transform: scale(1.02); opacity: 1; }
+@keyframes symBarEnterFromRight {
+  0% { transform: translate3d(105%, 0, 0); }
+  100% { transform: translate3d(0%, 0, 0); }
 }
 
-@keyframes symProgressSlide {
-  0% { transform: translate3d(-100%, 0, 0); }
-  100% { transform: translate3d(100%, 0, 0); }
+@keyframes symBarGlideRight {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0%, 0, 0); }
 }
 
-@keyframes symStatusFade {
-  0% { opacity: 0; transform: translateY(4px); }
-  100% { opacity: 1; transform: translateY(0); }
+@keyframes symBarGlideLeft {
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
 }
 
-.sym-circle-pulse {
-  animation: symCirclePulse var(--dur, 6s) ease-in-out var(--delay, 0s) infinite;
-  will-change: transform, opacity;
-}
-
-.sym-logo-pulse {
-  animation: symLogoPulse 2.4s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.sym-progress-slide {
-  animation: symProgressSlide 1.2s ease-in-out infinite;
+.sym-bar-enter-left {
+  animation: symBarEnterFromLeft 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform;
 }
 
-.sym-status-fade {
-  animation: symStatusFade 0.25s ease-out both;
+.sym-bar-enter-right {
+  animation: symBarEnterFromRight 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+  will-change: transform;
+}
+
+.sym-bar-glide-right {
+  width: max-content;
+  animation: symBarGlideRight 16s linear infinite;
+  will-change: transform;
+}
+
+.sym-bar-glide-left {
+  width: max-content;
+  animation: symBarGlideLeft 16s linear infinite;
+  will-change: transform;
 }
 
 /* GPU-only StudioBackground drift tracks */

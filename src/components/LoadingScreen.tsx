@@ -1,177 +1,102 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { usePerformanceMode } from "../lib/performanceMode";
 
-const STATUS_MESSAGES = [
-  {
-    primary: "CURATING ARCHIVAL OBJECTS & SPECIMENS",
-    secondary: "INDEXING 400 GSM HOODIES, STONEWARE & HEADWEAR"
-  },
-  {
-    primary: "CALIBRATING MULTI-ANGLE PERSPECTIVES",
-    secondary: "PREPARING HIGH-FIDELITY TACTILE ARCHIVES"
-  },
-  {
-    primary: "HARMONIZING DESIGN ETHOS & INSCRIPTIONS",
-    secondary: "CRAFTED WITH INTENT • WEAR WITH PURPOSE"
-  },
-  {
-    primary: "THE ARCHIVE OF CONSCIOUS MUSLIMS",
-    secondary: "LAUNCHING POSSESSION & IDENTITY STUDIO"
-  },
-  {
-    primary: "ASSEMBLING SYMBOLIC OBJECTS & SPECIMENS",
-    secondary: "GARMENTS • HEADWEAR • VESSELS • OBJECTS"
-  },
-  {
-    primary: "DEVELOPING FORMS OF REPRESENTATION",
-    secondary: "DESIGN • MATERIAL • FUNCTION • MEANING"
-  },
-  {
-    primary: "INSCRIBING MEANING INTO MATERIAL",
-    secondary: "MADE WITH INTENT • KEPT WITH PURPOSE"
-  },
-  {
-    primary: "ENTERING THE SYMBOLIC MUSLIM",
-    secondary: "POSSESSION STUDIO // PHYSICAL OBJECTS & ARTIFACTS"
-  },
-  {
-    primary: "OBJECTS UNDER CONSTRUCTION",
-    secondary: "WEAR • CARRY • KEEP"
-  },
-  {
-    primary: "MEANING TAKES FORM",
-    secondary: "MATERIAL • SYMBOL • FUNCTION"
-  },
-  {
-    primary: "IDENTITY, MADE PHYSICAL",
-    secondary: "DESIGNED WITH INTENT • BUILT TO REMAIN"
-  },
-  {
-    primary: "SYMBOLIC MUSLIMS",
-    secondary: "POSSESSION STUDIO // BE SYMBOLIC"
-  }
-];
+const REPEAT_SLOTS = [0, 1, 2, 3, 4, 5];
 
-// Minimalist set of scattered simple orange circles with GPU CSS animation
-const SCATTERED_ORANGE_CIRCLES = [
-  { id: "dot-1", top: "12%", left: "14%", size: 8, duration: 9.8, delay: 0.4 },
-  { id: "dot-2", top: "22%", left: "82%", size: 26, duration: 11.6, delay: 2.2 },
-  { id: "dot-3", top: "45%", left: "8%", size: 16, duration: 10.4, delay: 3.6 },
-  { id: "dot-4", top: "52%", left: "91%", size: 6, duration: 9.7, delay: 1.2 },
-  { id: "dot-5", top: "78%", left: "16%", size: 28, duration: 12.2, delay: 2.8 },
-  { id: "dot-6", top: "84%", left: "85%", size: 12, duration: 10.4, delay: 0.8 },
-  { id: "dot-7", top: "8%", left: "58%", size: 18, duration: 11.1, delay: 4.0 },
-  { id: "dot-8", top: "90%", left: "46%", size: 7, duration: 9.5, delay: 1.8 },
-  { id: "dot-9", top: "34%", left: "24%", size: 14, duration: 11.3, delay: 4.8 }
-];
+function BrandTagChunk({ variant }: { variant: "dark" | "light" }) {
+  const isDark = variant === "dark";
+  return (
+    <div className="flex items-center shrink-0">
+      {REPEAT_SLOTS.map((slot) => (
+        <span
+          key={slot}
+          className="inline-flex items-baseline gap-3 sm:gap-5 px-6 sm:px-10 select-none whitespace-nowrap"
+        >
+          <span
+            className={`font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] ${
+              isDark ? "text-white" : "text-black"
+            }`}
+          >
+            SYMBOLIC
+          </span>
+          <span
+            className={`font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] ${
+              isDark ? "text-[#ff4500]" : "text-[#ff4500]"
+            }`}
+          >
+            Muslims
+          </span>
+          <span
+            aria-hidden="true"
+            className={`inline-block w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 self-center ml-2 sm:ml-4 ${
+              isDark ? "bg-white" : "bg-black"
+            }`}
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function LoadingScreen() {
   const { isOptimizedMode, isSlowLoading } = usePerformanceMode();
-  const [index, setIndex] = useState(() => Math.floor(Math.random() * STATUS_MESSAGES.length));
-
   const simplifyVisuals = isOptimizedMode || isSlowLoading;
 
-  useEffect(() => {
-    if (simplifyVisuals) return;
-    const timer = setInterval(() => {
-      setIndex((prev) => {
-        let nextIndex = Math.floor(Math.random() * STATUS_MESSAGES.length);
-        if (nextIndex === prev) {
-          nextIndex = (prev + 1) % STATUS_MESSAGES.length;
-        }
-        return nextIndex;
-      });
-    }, 1800);
-    return () => clearInterval(timer);
-  }, [simplifyVisuals]);
-
-  const current = STATUS_MESSAGES[index];
-
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-brand-bg px-4 py-8 sm:py-12 select-none font-mono overflow-hidden">
-      {/* Subtle Background Grid Pattern */}
-      {!simplifyVisuals && (
-        <div className="absolute inset-0 opacity-[0.025] pointer-events-none bg-[radial-gradient(#050505_1px,transparent_1px)] [background-size:18px_18px]" />
-      )}
-
-      {/* Scattered Simple Orange Circles: Pure GPU CSS scale/opacity cycle (paused when optimized/slow) */}
-      {!simplifyVisuals && (
-        <div className="absolute inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-          {SCATTERED_ORANGE_CIRCLES.map((circle) => (
-            <div
-              key={circle.id}
-              className="absolute rounded-full pointer-events-none bg-brand-accent sym-circle-pulse"
-              style={{
-                top: circle.top,
-                left: circle.left,
-                width: `${circle.size}px`,
-                height: `${circle.size}px`,
-                opacity: 0,
-                ["--dur" as string]: `${circle.duration}s`,
-                ["--delay" as string]: `${circle.delay}s`,
-              } as React.CSSProperties}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Top Balancing Spacer */}
-      <div className="h-4 sm:h-8 w-full shrink-0 relative z-10" />
-
-      {/* Center: Brand Logo & Title */}
-      <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center my-auto">
-        <div
-          className={`${simplifyVisuals ? "" : "sym-logo-pulse"} relative w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 mb-6 shrink-0 overflow-hidden bg-brand-surface flex items-center justify-center border-2 sm:border-[3px] border-brand-text shadow-[6px_6px_0px_#000000]`}
-        >
-          <img
-            src="/Logo_NoName.webp"
-            alt="SYMBOLIC logo"
-            referrerPolicy="no-referrer"
-            loading="eager"
-            fetchPriority="high"
-            className="w-full h-full object-contain p-3.5 sm:p-4"
-          />
-        </div>
-
-        {/* Brand Lockup */}
-        <div className="text-center flex flex-col items-center">
-          <div className="w-fit inline-flex flex-col items-end leading-none">
-            <span className="block text-3xl sm:text-4xl md:text-5xl font-mono font-black tracking-tight uppercase text-brand-text leading-none">
-              SYMBOLIC
-            </span>
-            <span className="self-end text-sm sm:text-base md:text-lg font-mono font-black italic tracking-wider text-brand-accent-ink uppercase leading-none -mt-1 sm:-mt-1.5 md:-mt-2">
-              MUSLIMS
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading SYMBOLIC Muslims"
+      className="fixed inset-0 z-[200] bg-[#ff4500] flex flex-col justify-center gap-4 sm:gap-6 overflow-hidden select-none"
+    >
+      {/* Upper Horizontal Rectangle — slides in from LEFT, glides LEFT → RIGHT */}
+      <div
+        className={`w-full bg-black border-y-[3px] border-black shadow-[0_6px_0px_#ffffff] overflow-hidden py-4 sm:py-6 ${
+          simplifyVisuals ? "" : "sym-bar-enter-left"
+        }`}
+      >
+        {simplifyVisuals ? (
+          <div className="w-full flex items-center justify-center px-4">
+            <span className="inline-flex items-baseline gap-2.5 sm:gap-4 whitespace-nowrap">
+              <span className="font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] text-white">
+                SYMBOLIC
+              </span>
+              <span className="font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] text-[#ff4500]">
+                Muslims
+              </span>
             </span>
           </div>
-          <p className="text-[9px] sm:text-[10px] font-mono tracking-widest text-brand-text/75 uppercase mt-3 font-semibold">
-            POSSESSION &amp; IDENTITY STUDIO
-          </p>
-        </div>
+        ) : (
+          <div className="flex items-center sym-bar-glide-right">
+            <BrandTagChunk variant="dark" />
+            <BrandTagChunk variant="dark" />
+          </div>
+        )}
       </div>
 
-      {/* Bottom Part: Loading Progress Bar, Slow-Web Lite State & Status Text */}
-      <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center pb-2 sm:pb-4 shrink-0 space-y-3">
-        <div className="w-56 sm:w-64 h-2 bg-brand-surface border-2 border-brand-text overflow-hidden shadow-[3px_3px_0px_#000000]">
-          <div
-            className={`h-full bg-brand-accent-ink ${
-              simplifyVisuals ? "w-2/3" : "sym-progress-slide"
-            }`}
-          />
-        </div>
-
-        <div className="min-h-12 sm:min-h-14 flex flex-col items-center justify-center w-full px-2">
-          <div
-            key={index}
-            className={`${simplifyVisuals ? "" : "sym-status-fade"} flex flex-col items-center text-center space-y-1 w-full`}
-          >
-            <p className="text-[11px] sm:text-xs font-mono font-black tracking-[0.16em] uppercase text-brand-text leading-tight">
-              {current.primary}
-            </p>
-            <p className="text-[9px] sm:text-[10px] font-mono tracking-[0.2em] text-brand-accent-ink font-bold uppercase leading-tight">
-              {current.secondary}
-            </p>
+      {/* Lower Horizontal Rectangle — slides in from RIGHT, glides RIGHT → LEFT */}
+      <div
+        className={`w-full bg-white border-y-[3px] border-black shadow-[0_6px_0px_#000000] overflow-hidden py-4 sm:py-6 ${
+          simplifyVisuals ? "" : "sym-bar-enter-right"
+        }`}
+      >
+        {simplifyVisuals ? (
+          <div className="w-full flex items-center justify-center px-4">
+            <span className="inline-flex items-baseline gap-2.5 sm:gap-4 whitespace-nowrap">
+              <span className="font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] text-black">
+                SYMBOLIC
+              </span>
+              <span className="font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] text-[#ff4500]">
+                Muslims
+              </span>
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center sym-bar-glide-left">
+            <BrandTagChunk variant="light" />
+            <BrandTagChunk variant="light" />
+          </div>
+        )}
       </div>
     </div>
   );
