@@ -467,7 +467,7 @@ export default function HeroLayersMenu({
                   Avatar In-Screen Bound
                 </div>
                 <p className="text-[10px] text-brand-text/55 leading-tight">
-                  Screen-clamped corner frame &amp; cursor lock
+                  Locks avatar size within side screen bounds
                 </p>
               </div>
               <button

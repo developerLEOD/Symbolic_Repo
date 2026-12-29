@@ -699,7 +699,7 @@ export default function HeroObjectTooltip({
                       In-Screen Bounding
                     </span>
                     <span className="font-mono text-[8.5px] text-brand-text/50 block leading-tight">
-                      Screen-clamped frame &amp; cursor lock
+                      Locks avatar size within side screen bounds
                     </span>
                   </div>
                   <button

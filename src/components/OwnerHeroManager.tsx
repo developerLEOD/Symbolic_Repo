@@ -1159,6 +1159,17 @@ export default function OwnerHeroManager({
                 zIndex,
               });
 
+          const isAvatarLayer = layer.id === "mid";
+          const isBoundingActive = Boolean(isAvatarLayer && config.avatarInScreenBounding !== false);
+          const isAvatarUnbounded = Boolean(isAvatarLayer && config.avatarInScreenBounding === false);
+          const studioBoundLimit = isMobileMode ? "92cqw" : "96cqw";
+          const resolvedSizePx = Math.round(effectiveSize);
+          const studioWidthExpr = isBoundingActive
+            ? `clamp(30px, ${resolvedSizePx}px, ${studioBoundLimit})`
+            : !isAvatarLayer && isMobileMode
+              ? `clamp(30px, ${resolvedSizePx}px, 92cqw)`
+              : `${resolvedSizePx}px`;
+
           return (
             <div
               key={`${layer.id}-${item.id}-${previewKey}`}
@@ -1183,7 +1194,15 @@ export default function OwnerHeroManager({
                   item.transitionDirection || "fade"
                 )}
                 className="flex flex-col items-center"
-                style={isMobileAvatarCentered ? { maxWidth: "100%" } : undefined}
+                style={
+                  isAvatarUnbounded
+                    ? { maxWidth: "none", width: "max-content" }
+                    : isBoundingActive
+                      ? { maxWidth: isMobileAvatarCentered ? "100%" : "96cqw" }
+                      : isMobileAvatarCentered
+                        ? { maxWidth: "100%" }
+                        : undefined
+                }
               >
               {(() => {
                 const idle = getHeroIdleMotion(
@@ -1201,7 +1220,15 @@ export default function OwnerHeroManager({
                     : undefined
                 }
                 className="flex flex-col items-center relative group"
-                style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
+                style={
+                  isAvatarUnbounded
+                    ? { maxWidth: "none", width: "max-content" }
+                    : isBoundingActive
+                      ? { maxWidth: isMobileAvatarCentered ? "92%" : "100%" }
+                      : isMobileAvatarCentered
+                        ? { maxWidth: "92%" }
+                        : undefined
+                }
               >
                 {/* Clean subtle selection outline (only when selected) */}
                 <div
@@ -1213,16 +1240,13 @@ export default function OwnerHeroManager({
                 />
 
                 <div
-                  data-avatar-bounding={
-                    layer.id === "mid" && config.avatarInScreenBounding !== false ? "true" : undefined
-                  }
                   className={`relative select-none ${
                     item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : ""
                   } ${item.shadow ? "shadow-[8px_8px_0px_var(--color-ink)]" : ""}`}
                   style={{
-                    width: item.border || item.shadow ? `${Math.round(effectiveSize)}px` : "auto",
-                    height: item.border || item.shadow ? `${Math.round(effectiveSize)}px` : "auto",
-                    maxWidth: isMobileAvatarCentered ? "100%" : undefined,
+                    width: item.border || item.shadow ? studioWidthExpr : "auto",
+                    height: item.border || item.shadow ? studioWidthExpr : "auto",
+                    maxWidth: isAvatarUnbounded ? "none" : isBoundingActive || isMobileAvatarCentered ? "100%" : undefined,
                     overflow: "visible",
                   }}
                 >
@@ -1232,25 +1256,21 @@ export default function OwnerHeroManager({
                     referrerPolicy="no-referrer"
                     onError={handleHeroAssetImageError}
                     style={{
-                      width: `${Math.round(effectiveSize)}px`,
-                      maxWidth: isMobileAvatarCentered ? "100%" : undefined,
+                      width: studioWidthExpr,
+                      minWidth: isAvatarUnbounded ? `${resolvedSizePx}px` : undefined,
+                      maxWidth: isAvatarUnbounded
+                        ? "none"
+                        : isBoundingActive
+                          ? studioBoundLimit
+                          : isMobileAvatarCentered
+                            ? "100%"
+                            : undefined,
                       height: "auto",
                     }}
                     className={`${
                       item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"
                     } select-none pointer-events-none drop-shadow-md`}
                   />
-                  {layer.id === "mid" && config.avatarInScreenBounding !== false && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 border border-brand-accent/0 group-hover:border-brand-accent/30 transition-colors"
-                    >
-                      <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-brand-accent/55" />
-                      <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-brand-accent/55" />
-                      <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-brand-accent/55" />
-                      <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-brand-accent/55" />
-                    </div>
-                  )}
                 </div>
 
                 {(item.captionTitle || item.captionSubtitle) && (
@@ -1589,6 +1609,7 @@ export default function OwnerHeroManager({
               config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"
             } select-none`}
             style={{
+              containerType: "inline-size",
               ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false
                 ? {
                     backgroundImage: `radial-gradient(rgba(var(--grid-dot-color), ${

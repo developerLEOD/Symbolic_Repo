@@ -285,7 +285,7 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
                   Avatar In-Screen Bounding
                 </div>
                 <p className="text-[9.5px] font-sans text-brand-text/65 leading-snug">
-                  Frames the hero avatar inside viewport bounds with cursor corner lock.
+                  Locks avatar size so it stays inside the side bounds of the screen.
                 </p>
               </div>
               <button

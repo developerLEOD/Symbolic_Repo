@@ -93,10 +93,10 @@ export default function CustomCursor() {
     const checkOrangeBackground = (el: HTMLElement | null): boolean => {
       if (!el) return false;
 
-      // SPECIMEN PREVIEWS & AVATAR BOUNDING: Treat as interactive preview field (circle lens + corner brackets)
+      // SPECIMEN PREVIEWS: Treat as interactive preview field (circle lens + corner brackets)
       if (
         el.closest(
-          "[data-specimen-preview], [data-preview-canvas], [data-preview-element], [data-specimen-card], [data-artifact-card], [data-product-card], [data-avatar-bounding='true'], .specimen-card, .specimen-preview, .artifact-card, .product-card, .group\\/canvas, [data-preview-image], canvas"
+          "[data-specimen-preview], [data-preview-canvas], [data-preview-element], [data-specimen-card], [data-artifact-card], [data-product-card], .specimen-card, .specimen-preview, .artifact-card, .product-card, .group\\/canvas, [data-preview-image], canvas"
         )
       ) {
         return true;
@@ -215,7 +215,7 @@ export default function CustomCursor() {
 
       const buttonEl = target.closest("button, a, [role='button'], [data-cursor-expand='true']") as HTMLElement | null;
       const cardEl = target.closest(
-        ".artifact-card, [data-artifact-card='true'], [data-product-card='true'], [data-avatar-bounding='true'], .specimen-card, .featured-product, [data-featured-object], [data-preview-canvas]"
+        ".artifact-card, [data-artifact-card='true'], [data-product-card='true'], .specimen-card, .featured-product, [data-featured-object], [data-preview-canvas]"
       ) as HTMLElement | null;
 
       const elementToExpand = buttonEl || cardEl;
@@ -225,30 +225,6 @@ export default function CustomCursor() {
         const rect = elementToExpand.getBoundingClientRect();
         if (rect.width > 8 && rect.height > 8) {
           const paddingOffset = getPaddingOffset(elementToExpand);
-          const halfPad = paddingOffset / 2;
-          if (elementToExpand.hasAttribute("data-avatar-bounding")) {
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const margin = 8;
-            const headerHidden = document.documentElement.dataset.headerHidden === "true";
-            const rawHeaderOffset = parseFloat(
-              getComputedStyle(document.documentElement).getPropertyValue("--sym-header-offset")
-            );
-            const topInset = headerHidden || !Number.isFinite(rawHeaderOffset) ? margin : Math.max(margin, rawHeaderOffset + 4);
-            const left = Math.max(margin, rect.left - halfPad);
-            const right = Math.min(vw - margin, rect.right + halfPad);
-            const top = Math.max(topInset, rect.top - halfPad);
-            const bottom = Math.min(vh - margin, rect.bottom + halfPad);
-            if (right - left > 12 && bottom - top > 12) {
-              commitBoundary({
-                x: (left + right) / 2,
-                y: (top + bottom) / 2,
-                width: Math.round(right - left),
-                height: Math.round(bottom - top),
-              });
-              return;
-            }
-          }
           commitBoundary({
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
@@ -288,30 +264,6 @@ export default function CustomCursor() {
           if (!el || !el.isConnected) return;
           const rect = el.getBoundingClientRect();
           const paddingOffset = getPaddingOffset(el);
-          if (el.hasAttribute("data-avatar-bounding")) {
-            const halfPad = paddingOffset / 2;
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const margin = 8;
-            const headerHidden = document.documentElement.dataset.headerHidden === "true";
-            const rawHeaderOffset = parseFloat(
-              getComputedStyle(document.documentElement).getPropertyValue("--sym-header-offset")
-            );
-            const topInset = headerHidden || !Number.isFinite(rawHeaderOffset) ? margin : Math.max(margin, rawHeaderOffset + 4);
-            const left = Math.max(margin, rect.left - halfPad);
-            const right = Math.min(vw - margin, rect.right + halfPad);
-            const top = Math.max(topInset, rect.top - halfPad);
-            const bottom = Math.min(vh - margin, rect.bottom + halfPad);
-            if (right - left > 12 && bottom - top > 12) {
-              commitBoundary({
-                x: (left + right) / 2,
-                y: (top + bottom) / 2,
-                width: Math.round(right - left),
-                height: Math.round(bottom - top),
-              });
-              return;
-            }
-          }
           commitBoundary({
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
