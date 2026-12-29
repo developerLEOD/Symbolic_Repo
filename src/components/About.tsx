@@ -649,12 +649,13 @@ export default function About(_props: AboutProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-      className="relative w-full h-[1080svh] bg-white text-[#111111] overflow-x-clip"
+      className="relative w-full h-[1080svh] bg-transparent text-[#111111] overflow-x-clip"
     >
       {/* Single pinned viewport frame — 1080svh runway paces all three sections cleanly */}
       <div
         ref={frameRef}
-        className="sticky top-[var(--sym-header-offset,4rem)] w-full h-[calc(100svh-var(--sym-header-offset,4rem))] bg-white overflow-hidden flex flex-col justify-between"
+        style={{ ["--color-canvas" as string]: "#ffffff" }}
+        className="sticky top-[var(--sym-header-offset,4rem)] w-full h-[calc(100svh-var(--sym-header-offset,4rem))] sym-frosted-screen overflow-hidden flex flex-col justify-between"
       >
         {/* Top full-bleed brand orange bar */}
         <motion.div

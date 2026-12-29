@@ -348,7 +348,7 @@ export default function ProductDetail({
   return (
     <div 
       ref={dossierContainerRef}
-      className="w-full min-h-screen bg-transparent text-brand-text"
+      className="w-full min-h-screen sym-frosted-screen text-brand-text"
     >
       {/* 1. TOP ARCHIVAL DOSSIER NAVIGATION BAR */}
       <header

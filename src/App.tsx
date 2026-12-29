@@ -902,7 +902,7 @@ function StorefrontApp({
       <div className={`${isStudioRoute ? "pt-0" : isComingSoonActive ? "pt-[84px] sm:pt-[92px]" : "pt-14 sm:pt-16"} relative`}>
         {!isStudioRoute && location.pathname !== "/" && <Breadcrumbs categories={categories} />}
         
-        <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative focus:outline-none">
+        <main id="main-content" tabIndex={-1} className="min-h-screen bg-transparent relative z-10 focus:outline-none">
           <Routes location={location}>
             {/* Dedicated Sub-URL Routes for Studio & Hero Canvas */}
             <Route

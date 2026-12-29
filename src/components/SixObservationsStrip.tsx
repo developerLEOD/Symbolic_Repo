@@ -725,7 +725,7 @@ export default function SixObservationsStrip() {
     <section
       ref={sectionRef}
       aria-label="The Six Observations"
-      className="relative w-full bg-white text-[#111111] overflow-x-clip"
+      className="relative w-full bg-transparent text-[#111111] overflow-x-clip"
     >
       {/* Crisp HiDPI #ff4500 analytical scroll strip rendered behind text */}
       <canvas
