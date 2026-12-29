@@ -118,8 +118,8 @@ class TangentPathBuilder {
     targetX: number,
     targetY: number,
     endHeading: number,
-    tStart = 0.42,
-    tEnd = 0.42
+    tStart = 0.46,
+    tEnd = 0.46
   ) {
     const startX = this.x;
     const startY = this.y;
@@ -259,115 +259,72 @@ function buildDesktopPath(
   obs: ObsMetrics[],
   headerBottomY: number
 ): BuiltStripPath {
-  // Bold, thick graphic ribbon weight
-  const strokeWidth = clamp(width * 0.036, 28, 50);
-  const edgeOff = strokeWidth * 0.72;
+  // Balanced, smooth graphic ribbon thickness
+  const strokeWidth = clamp(width * 0.025, 20, 34);
+  const edgeOff = strokeWidth * 0.78;
 
-  // Generous uniform scale for large expressive loops across viewports
-  const u = Math.min(width * 0.088, 118);
-  const ryLoop = clamp(u * 0.84, 38, 78);
-  const ryTwin = clamp(u * 0.60, 28, 54);
-  const ryBig = clamp(u * 0.96, 44, 88);
+  // Calm, sweeping scale for two refined signature loops
+  const u = Math.min(width * 0.084, 110);
+  const ryLoop = clamp(u * 0.64, 36, 62);
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap01 = gap(0, 1);
-  const gap12 = gap(1, 2);
   const gap23 = gap(2, 3);
   const gap34 = gap(3, 4);
-  const gap45 = gap(4, 5);
 
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  // ENTRY -> 01: Burst directly from the RIGHT screen edge, curve into a large skewed loop near Obs 01, then exit LEFT edge
-  const entryY = Math.max(headerBottomY * 0.45, obs[0].top - u * 1.15);
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.32);
+  // ENTRY (RIGHT SIDE): Enter serenely from the right edge and sweep in a long curve down to Obs 01 & 02
+  const entryY = Math.max(headerBottomY * 0.45, obs[0].top - 96);
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.24);
 
-  pb.glideTo(width * 0.68, obs[0].top + u * 0.45, Math.PI - 0.14, 0.44, 0.44);
-  pb.addOrganicLoop(ryLoop, 1, {
-    rxRatio: 1.52,
-    advRatio: 0.34,
-    skew: -ryLoop * 0.22,
-    belly: 0.12,
-  });
+  pb.glideTo(width * 0.64, gap01 - 12, 2.5, 0.48, 0.48);
   anchorScrolls[0] = pb.getCurrentScroll();
 
-  pb.glideTo(-edgeOff, gap01 + 28, Math.PI - 0.28, 0.46, 0.46);
-
-  // PORTAL 1: Emerge from opposite RIGHT edge -> sweep down-left into a big organic loop beside Obs 02
-  pb.portalTo(width + edgeOff, gap01 - 24, Math.PI - 0.28);
-
-  pb.glideTo(width * 0.28, obs[1].top + 32, 2.15, 0.44, 0.42);
-  pb.glideTo(width * 0.14, obs[1].midY + 6, Math.PI * 0.5, 0.42, 0.42);
-  pb.glideTo(width * 0.24, obs[1].bottom - 6, 0.14, 0.42, 0.44);
-  pb.addOrganicLoop(ryBig * 0.88, -1, {
-    rxRatio: 1.54,
+  // Loop 1: Curve softly around Obs 02's left space into one calm, smooth organic loop
+  pb.glideTo(width * 0.16, obs[1].midY - 22, Math.PI * 0.56, 0.46, 0.46);
+  pb.glideTo(width * 0.22, obs[1].bottom - 8, 0.12, 0.46, 0.48);
+  pb.addOrganicLoop(ryLoop, -1, {
+    rxRatio: 1.48,
     advRatio: 0.36,
-    skew: ryBig * 0.2,
-    belly: -0.1,
+    skew: ryLoop * 0.14,
+    belly: 0.08,
   });
   anchorScrolls[1] = pb.getCurrentScroll();
 
-  // 02 -> 03: Dip across gap12 and rise into a large expressive upright loop beside Obs 03, sweeping off RIGHT edge
-  pb.glideTo(width * 0.56, gap12 + 22, 0.36, 0.42, 0.42);
-  pb.glideTo(width * 0.64, obs[2].midY + 8, -0.14, 0.44, 0.44);
-  pb.addOrganicLoop(ryLoop * 1.06, -1, {
-    rxRatio: 1.5,
-    advRatio: 0.36,
-    skew: ryLoop * 0.24,
-    belly: 0.12,
-  });
+  // Sweep in a single long S-curve around Obs 03 and exit cleanly off the LEFT screen edge
+  pb.glideTo(width * 0.78, obs[2].midY - 18, 1.32, 0.48, 0.46);
+  pb.glideTo(width * 0.64, obs[2].bottom + 24, 2.45, 0.46, 0.46);
   anchorScrolls[2] = pb.getCurrentScroll();
 
-  pb.glideTo(width + edgeOff, obs[2].bottom + 36, 0.26, 0.45, 0.45);
+  pb.glideTo(-edgeOff, gap23 + 12, Math.PI - 0.24, 0.48, 0.48);
 
-  // PORTAL 2: Emerge from opposite LEFT edge -> sweep twin large counter-loops across gap23 -> arc past 04 off LEFT edge
-  pb.portalTo(-edgeOff, gap23 - 18, 0.22);
+  // SINGLE EDGE WRAP: Leave LEFT side, emerge seamlessly from opposite RIGHT side
+  pb.portalTo(width + edgeOff, gap23 - 18, Math.PI - 0.24);
 
-  pb.glideTo(width * 0.26, gap23 + 18, -0.08, 0.42, 0.42);
-  pb.addOrganicLoop(ryTwin, -1, {
-    rxRatio: 1.48,
-    advRatio: 0.34,
-    skew: ryTwin * 0.16,
-    belly: 0.08,
-  });
-  pb.addCosineSCurve(clamp(u * 0.42, 20, 44), -10);
-  pb.addOrganicLoop(ryTwin, 1, {
-    rxRatio: 1.48,
-    advRatio: 0.34,
-    skew: -ryTwin * 0.16,
-    belly: -0.08,
-  });
-
-  pb.glideTo(width * 0.72, obs[3].top - 22, 1.35, 0.44, 0.42);
-  pb.glideTo(width * 0.28, obs[3].midY, 2.55, 0.45, 0.44);
+  // Sweep gracefully across Obs 04 and glide down into Obs 05
+  pb.glideTo(width * 0.24, obs[3].top + 20, 2.22, 0.48, 0.46);
+  pb.glideTo(width * 0.18, obs[3].bottom - 10, 1.45, 0.46, 0.46);
   anchorScrolls[3] = pb.getCurrentScroll();
 
-  pb.glideTo(-edgeOff, gap34 - 14, Math.PI - 0.28, 0.45, 0.45);
-
-  // PORTAL 3: Emerge from opposite RIGHT edge -> sweep into big organic loop beside Obs 05 -> curve into final big loop at 06
-  pb.portalTo(width + edgeOff, gap34 - 38, Math.PI - 0.26);
-
-  pb.glideTo(width * 0.76, obs[4].midY + 12, Math.PI - 0.12, 0.44, 0.44);
-  pb.addOrganicLoop(ryBig * 0.9, 1, {
-    rxRatio: 1.54,
+  // Loop 2: Smooth wide arc around Obs 05 with the second refined organic loop
+  pb.glideTo(width * 0.56, gap34 + 14, 0.26, 0.48, 0.48);
+  pb.glideTo(width * 0.84, obs[4].midY - 22, 1.51, 0.46, 0.46);
+  pb.glideTo(width * 0.78, obs[4].bottom - 8, Math.PI - 0.12, 0.46, 0.48);
+  pb.addOrganicLoop(ryLoop * 1.04, 1, {
+    rxRatio: 1.48,
     advRatio: 0.36,
-    skew: -ryBig * 0.22,
-    belly: 0.12,
+    skew: -ryLoop * 0.14,
+    belly: 0.08,
   });
   anchorScrolls[4] = pb.getCurrentScroll();
 
-  pb.glideTo(width * 0.22, gap45 + 14, 1.85, 0.44, 0.42);
-  pb.glideTo(width * 0.26, obs[5].midY + 18, 0.14, 0.42, 0.44);
-  pb.addOrganicLoop(ryBig, -1, {
-    rxRatio: 1.56,
-    advRatio: 0.36,
-    skew: ryBig * 0.2,
-    belly: 0.14,
-  });
+  // Final smooth sweep across Obs 06, ending strictly on the LEFT side edge (opposite from where it began)
+  pb.glideTo(width * 0.32, obs[5].midY + 12, 2.55, 0.48, 0.48);
   anchorScrolls[5] = pb.getCurrentScroll();
 
-  // Serene sweeping exit off the bottom edge
-  pb.glideTo(width * 0.74, height + strokeWidth, 0.56, 0.45, 0.45);
+  const exitY = Math.min(height - strokeWidth * 0.8, obs[5].bottom + 56);
+  pb.glideTo(-edgeOff, exitY, Math.PI - 0.18, 0.48, 0.48);
 
   return {
     samples: pb.samples,
@@ -379,79 +336,64 @@ function buildDesktopPath(
 }
 
 function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): BuiltStripPath {
-  const strokeWidth = clamp(width * 0.052, 16, 24);
-  const edgeOff = strokeWidth * 0.75;
-  const ryLoop = clamp(width * 0.11, 34, 52);
+  const strokeWidth = clamp(width * 0.036, 12, 17);
+  const edgeOff = strokeWidth * 0.8;
+  const ryLoop = clamp(width * 0.088, 28, 42);
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  // Enter boldly from RIGHT viewport edge above Observation 01
-  const entryY = Math.max(24, obs[0].top - 64);
-  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.3);
+  // Enter smoothly from RIGHT screen edge above Obs 01
+  const entryY = Math.max(24, obs[0].top - 52);
+  const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI - 0.28);
 
-  pb.glideTo(width * 0.58, obs[0].top - 10, Math.PI - 0.14, 0.42, 0.42);
-  pb.addOrganicLoop(ryLoop * 0.85, 1, {
-    rxRatio: 1.48,
-    advRatio: 0.34,
-    skew: -ryLoop * 0.18,
-    belly: 0.1,
-  });
+  const gap01 = (obs[0].bottom + obs[1].top) * 0.5;
+  pb.glideTo(width * 0.34, gap01, 2.2, 0.48, 0.46);
   anchorScrolls[0] = pb.getCurrentScroll();
 
-  // Sweep past 01 off the LEFT edge -> emerge from RIGHT edge in gap 01->02
-  const gap01 = (obs[0].bottom + obs[1].top) * 0.5;
-  pb.glideTo(-edgeOff, gap01 + 14, Math.PI - 0.26, 0.44, 0.44);
-  pb.portalTo(width + edgeOff, gap01 - 12, Math.PI - 0.26);
-
-  pb.glideTo(width * 0.24, obs[1].midY, 1.85, 0.44, 0.42);
+  // Smooth S-bend through 02 into Loop 1 in gap 1->2
+  pb.glideTo(width * 0.2, obs[1].midY, 1.35, 0.46, 0.46);
   anchorScrolls[1] = pb.getCurrentScroll();
 
-  // Sweep across gap 1->2 with a bold upright loop -> off RIGHT edge
   const gap12 = (obs[1].bottom + obs[2].top) * 0.5;
-  pb.glideTo(width * 0.34, gap12 + 12, -0.1, 0.42, 0.44);
-  pb.addOrganicLoop(ryLoop * 0.9, -1, {
-    rxRatio: 1.5,
+  pb.glideTo(width * 0.36, gap12 + 8, -0.08, 0.46, 0.48);
+  pb.addOrganicLoop(ryLoop, -1, {
+    rxRatio: 1.48,
     advRatio: 0.34,
-    skew: ryLoop * 0.18,
-    belly: 0.1,
+    skew: ryLoop * 0.12,
+    belly: 0.08,
   });
+
+  // Glide around 03 and exit cleanly off LEFT screen edge
+  pb.glideTo(width * 0.72, obs[2].midY, 2.25, 0.46, 0.46);
   anchorScrolls[2] = pb.getCurrentScroll();
 
-  pb.glideTo(width + edgeOff, obs[2].midY + 24, 0.28, 0.44, 0.44);
-
-  // Emerge from LEFT edge above 04 -> weave across 04 & loop in gap 3->4
   const gap23 = (obs[2].bottom + obs[3].top) * 0.5;
-  pb.portalTo(-edgeOff, gap23 - 10, 0.26);
+  pb.glideTo(-edgeOff, gap23 + 10, Math.PI - 0.24, 0.48, 0.48);
 
-  pb.glideTo(width * 0.72, obs[3].midY, 1.38, 0.44, 0.42);
+  // SINGLE EDGE WRAP: Emerge cleanly on opposite RIGHT screen edge
+  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI - 0.24);
+
+  pb.glideTo(width * 0.28, obs[3].midY, 1.48, 0.46, 0.46);
   anchorScrolls[3] = pb.getCurrentScroll();
 
-  const gap34 = (obs[3].bottom + obs[4].top) * 0.5;
-  pb.glideTo(width * 0.68, gap34 + 8, Math.PI - 0.1, 0.42, 0.44);
-  pb.addOrganicLoop(ryLoop * 0.92, 1, {
-    rxRatio: 1.5,
-    advRatio: 0.36,
-    skew: -ryLoop * 0.2,
-    belly: 0.1,
-  });
-
-  // Off LEFT edge -> emerge from RIGHT edge into 05 & final loop into 06
-  pb.glideTo(-edgeOff, obs[4].top + 18, Math.PI - 0.26, 0.44, 0.44);
-  pb.portalTo(width + edgeOff, obs[4].top - 6, Math.PI - 0.26);
-
-  pb.glideTo(width * 0.24, obs[4].bottom - 10, 1.65, 0.44, 0.42);
+  // Sweep around 05 into Loop 2 in gap 4->5
+  pb.glideTo(width * 0.76, obs[4].midY, 2.15, 0.46, 0.46);
   anchorScrolls[4] = pb.getCurrentScroll();
 
   const gap45 = (obs[4].bottom + obs[5].top) * 0.5;
-  pb.glideTo(width * 0.3, gap45 + 14, 0.08, 0.42, 0.44);
-  pb.addOrganicLoop(ryLoop * 0.95, -1, {
-    rxRatio: 1.52,
-    advRatio: 0.36,
-    skew: ryLoop * 0.18,
-    belly: 0.12,
+  pb.glideTo(width * 0.66, gap45 + 6, Math.PI - 0.1, 0.46, 0.48);
+  pb.addOrganicLoop(ryLoop * 1.04, 1, {
+    rxRatio: 1.48,
+    advRatio: 0.34,
+    skew: -ryLoop * 0.12,
+    belly: 0.08,
   });
+
+  // Sweep across 06 and exit strictly off the LEFT side edge (opposite from entry)
+  pb.glideTo(width * 0.34, obs[5].midY + 12, 2.58, 0.48, 0.48);
   anchorScrolls[5] = pb.getCurrentScroll();
 
-  pb.glideTo(width * 0.72, height + strokeWidth, 0.55, 0.44, 0.44);
+  const exitY = Math.min(height - strokeWidth * 0.8, obs[5].bottom + 48);
+  pb.glideTo(-edgeOff, exitY, Math.PI - 0.18, 0.48, 0.48);
 
   return {
     samples: pb.samples,
@@ -762,7 +704,7 @@ export default function SixObservationsStrip() {
                   ref={(el) => {
                     obsRefs.current[idx] = el;
                   }}
-                  className={`w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  className={`group w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
                     isRight ? "md:mr-[3%] lg:mr-[5%]" : "md:ml-[3%] lg:ml-[5%]"
                   } ${
                     isShown
@@ -782,7 +724,7 @@ export default function SixObservationsStrip() {
                     {item.title}
                   </h4>
 
-                  <p className="font-sans text-[16px] sm:text-[17px] leading-[1.65] text-[#4A4A4A] max-w-md">
+                  <p className="font-sans font-normal text-[16px] sm:text-[17px] leading-[1.65] text-[#4A4A4A] max-w-md transition-colors duration-200 group-hover:font-bold group-hover:text-[#111111]">
                     {item.body}
                   </p>
                 </div>
