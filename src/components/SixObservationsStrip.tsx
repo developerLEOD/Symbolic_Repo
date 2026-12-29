@@ -51,6 +51,8 @@ interface BuiltStripPath {
   samples: PathSample[];
   totalS: number;
   totalScroll: number;
+  minY: number;
+  maxY: number;
   strokeWidth: number;
   anchorScrolls: number[];
 }
@@ -270,6 +272,60 @@ function arcPoint(cx: number, cy: number, r: number, angle: number) {
   return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
 }
 
+function finalizeYScrollMap(samples: PathSample[]): {
+  minY: number;
+  maxY: number;
+  totalScroll: number;
+} {
+  if (samples.length === 0) return { minY: 0, maxY: 1, totalScroll: 1 };
+  const minY = samples[0].y;
+  let runningMaxY = minY;
+  const monoY = new Array<number>(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].y > runningMaxY) runningMaxY = samples[i].y;
+    monoY[i] = runningMaxY;
+  }
+  const maxY = Math.max(minY + 1, runningMaxY);
+
+  // Lock scroll progress strictly to vertical Y so the brush tip never lags behind
+  // Observation 06, while blending any upward loop / portal plateau smoothly by arc length
+  let i = 0;
+  while (i < samples.length) {
+    const val = monoY[i];
+    if (i + 1 < samples.length && monoY[i + 1] <= val + 0.01) {
+      let j = i;
+      while (j + 1 < samples.length && monoY[j + 1] <= val + 0.01) j++;
+      // Extend forward slightly into the next downward run so motion never pauses post-loop
+      const cap = Math.min(maxY, val + 150);
+      let k = j;
+      while (k + 1 < samples.length && monoY[k] < cap) k++;
+
+      const startScroll = i > 0 ? Math.max(samples[i - 1].scroll, val - minY) : 0;
+      const endScroll = Math.max(startScroll + 0.01, monoY[k] - minY);
+      const startS = samples[i].s;
+      const sSpan = Math.max(0.001, samples[k].s - startS);
+
+      for (let p = i; p <= k; p++) {
+        const frac = (samples[p].s - startS) / sSpan;
+        samples[p].scroll = startScroll + (endScroll - startScroll) * frac;
+      }
+      i = k + 1;
+    } else {
+      const prevScroll = i > 0 ? samples[i - 1].scroll : 0;
+      samples[i].scroll = Math.max(prevScroll, val - minY);
+      i++;
+    }
+  }
+
+  for (let k = 1; k < samples.length; k++) {
+    if (samples[k].scroll < samples[k - 1].scroll) {
+      samples[k].scroll = samples[k - 1].scroll;
+    }
+  }
+
+  return { minY, maxY, totalScroll: Math.max(1, samples[samples.length - 1].scroll) };
+}
+
 function buildDesktopPath(
   width: number,
   height: number,
@@ -293,8 +349,6 @@ function buildDesktopPath(
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap23 = gap(2, 3);
 
-  const anchorScrolls = new Array<number>(obs.length).fill(0);
-
   // ENTRY (RIGHT EDGE): Smooth sweeping glide down into Bend 1 (left plump bowl beside Obs 02)
   const entryY = Math.max(headerBottomY * 0.4, obs[0].top - 86);
   const b1StartAng = Math.PI * 1.18;
@@ -311,45 +365,17 @@ function buildDesktopPath(
   const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI * 0.94);
 
   pb.addClampedSpline([b1Start], b1StartHeading);
-  anchorScrolls[0] = pb.getCurrentScroll() * 0.42;
-
   pb.addCircularArc(b1Cx, b1Cy, rBowl, b1StartAng, b1EndAng);
   pb.addRoundLoop(ryLoop, -1); // upright crisp 1:1 round loop beside Obs 02
-  anchorScrolls[1] = pb.getCurrentScroll();
 
-  // BEND 2 (RIGHT SIDE beside Obs 03): Huge constant-radius round semicircle — zero cone!
-  const b2StartAng = -Math.PI * 0.36;
-  const b2EndAng = Math.PI * 0.36;
-  const b2Cx = width * 0.89 - R;
-  const b2Cy = obs[2].midY;
-  const b2Start = arcPoint(b2Cx, b2Cy, R, b2StartAng);
-  const b2StartHeading = b2StartAng + Math.PI / 2; // CW
-  const b2EndHeading = b2EndAng + Math.PI / 2; // CW
+  // Sweep cleanly past Obs 03 (right open side) in one monotonic silk curve off the RIGHT edge at gap23
+  // Keeping Part 1 strictly on the right eliminates any overlap with Part 2 emerging on the left
+  pb.addClampedSpline([{ x: width + edgeOff, y: gap23 - 10 }], Math.PI * 0.08);
 
-  pb.addClampedSpline([b2Start], b2StartHeading);
-  pb.addCircularArc(b2Cx, b2Cy, R, b2StartAng, b2EndAng);
-  anchorScrolls[2] = pb.getCurrentScroll();
+  // SINGLE EDGE WRAP: Leave RIGHT side at gap23, emerge simultaneously from opposite LEFT side at gap23
+  pb.portalTo(-edgeOff, gap23 + 10, Math.PI * 0.14);
 
-  // Glide smoothly off the LEFT edge
-  pb.addClampedSpline([{ x: -edgeOff, y: gap23 + 18 }], Math.PI * 0.94, b2EndHeading);
-
-  // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly from opposite RIGHT side
-  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI * 0.94);
-
-  // BEND 3 (LEFT SIDE beside Obs 04): Huge constant-radius round semicircle
-  const b3StartAng = Math.PI * 1.36;
-  const b3EndAng = Math.PI * 0.64;
-  const b3Cx = width * 0.11 + R;
-  const b3Cy = obs[3].midY;
-  const b3Start = arcPoint(b3Cx, b3Cy, R, b3StartAng);
-  const b3StartHeading = b3StartAng - Math.PI / 2; // CCW
-  const b3EndHeading = b3EndAng - Math.PI / 2; // CCW
-
-  pb.addClampedSpline([b3Start], b3StartHeading);
-  pb.addCircularArc(b3Cx, b3Cy, R, b3StartAng, b3EndAng);
-  anchorScrolls[3] = pb.getCurrentScroll();
-
-  // BEND 4 (RIGHT BOWL beside Obs 05) -> LOOP 2
+  // Glide gently across Obs 04's open left column directly into Bend 4 (plump right bowl beside Obs 05)
   const b4StartAng = -Math.PI * 0.18;
   const b4EndAng = Math.PI * 0.5; // exits exact horizontal LEFT (heading = π)
   const b4Cx = clamp(
@@ -361,20 +387,23 @@ function buildDesktopPath(
   const b4Start = arcPoint(b4Cx, b4Cy, rBowl, b4StartAng);
   const b4StartHeading = b4StartAng + Math.PI / 2; // CW
 
-  pb.addClampedSpline([b4Start], b4StartHeading, b3EndHeading);
+  pb.addClampedSpline([{ x: width * 0.28, y: obs[3].midY }, b4Start], b4StartHeading);
   pb.addCircularArc(b4Cx, b4Cy, rBowl, b4StartAng, b4EndAng);
   pb.addRoundLoop(ryLoop, 1); // upright crisp 1:1 round loop beside Obs 05
-  anchorScrolls[4] = pb.getCurrentScroll();
 
   // FINAL EXIT (LEFT EDGE — opposite side from entry)
   const exitY = Math.min(height - strokeWidth * 0.95, obs[5].bottom + 42);
   pb.addClampedSpline([{ x: -edgeOff, y: exitY }], Math.PI * 0.84);
-  anchorScrolls[5] = pb.getCurrentScroll();
+
+  const { minY, maxY, totalScroll } = finalizeYScrollMap(pb.samples);
+  const anchorScrolls = obs.map((o) => Math.max(0, o.top - minY));
 
   return {
     samples: pb.samples,
     totalS: pb.totalS,
-    totalScroll: pb.totalScroll,
+    totalScroll,
+    minY,
+    maxY,
     strokeWidth,
     anchorScrolls,
   };
@@ -384,9 +413,7 @@ function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): Buil
   const strokeWidth = clamp(width * 0.045, 15, 22);
   const edgeOff = strokeWidth * 0.85;
   const ryLoop = clamp(width * 0.09, 28, 42);
-  const rSide = clamp(width * 0.18, 58, 96);
   const rBowl = clamp(width * 0.16, 52, 82);
-  const anchorScrolls = new Array<number>(obs.length).fill(0);
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap12 = gap(1, 2);
@@ -403,53 +430,36 @@ function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): Buil
   const pb = new TangentPathBuilder(width + edgeOff, entryY, Math.PI * 0.92);
 
   pb.addClampedSpline([b1Start], b1StartAng - Math.PI / 2);
-  anchorScrolls[0] = pb.getCurrentScroll() * 0.45;
-  anchorScrolls[1] = pb.getCurrentScroll() * 0.82;
-
   pb.addCircularArc(b1Cx, b1Cy, rBowl, b1StartAng, Math.PI * 0.5);
   pb.addRoundLoop(ryLoop, -1);
 
-  // Smooth round right arc around Obs 03
-  const b2Cx = width * 0.9 - rSide;
-  const b2Cy = obs[2].midY;
-  const b2StartAng = -Math.PI * 0.34;
-  const b2EndAng = Math.PI * 0.34;
-  pb.addClampedSpline([arcPoint(b2Cx, b2Cy, rSide, b2StartAng)], b2StartAng + Math.PI / 2);
-  pb.addCircularArc(b2Cx, b2Cy, rSide, b2StartAng, b2EndAng);
-  anchorScrolls[2] = pb.getCurrentScroll();
+  // Sweep past Obs 03 and exit cleanly OFF the RIGHT edge at gap23 (zero overlap!)
+  pb.addClampedSpline([{ x: width + edgeOff, y: gap23 - 10 }], Math.PI * 0.1);
 
-  pb.addClampedSpline([{ x: -edgeOff, y: gap23 + 18 }], Math.PI * 0.92);
+  // SINGLE EDGE WRAP: Leave RIGHT side, emerge smoothly from opposite LEFT side at gap23
+  pb.portalTo(-edgeOff, gap23 + 10, Math.PI * 0.14);
 
-  // SINGLE EDGE WRAP: Leave LEFT side, emerge smoothly on opposite RIGHT side
-  pb.portalTo(width + edgeOff, gap23 - 14, Math.PI * 0.92);
-
-  // Smooth round left arc around Obs 04
-  const b3Cx = width * 0.1 + rSide;
-  const b3Cy = obs[3].midY;
-  const b3StartAng = Math.PI * 1.34;
-  const b3EndAng = Math.PI * 0.66;
-  pb.addClampedSpline([arcPoint(b3Cx, b3Cy, rSide, b3StartAng)], b3StartAng - Math.PI / 2);
-  pb.addCircularArc(b3Cx, b3Cy, rSide, b3StartAng, b3EndAng);
-  anchorScrolls[3] = pb.getCurrentScroll();
-
-  // Smooth right bowl into Loop 2
+  // Smooth curve through Obs 04 into right bowl + Loop 2
   const b4Cx = Math.min(width * 0.9 - rBowl, width * 0.7);
   const b4Cy = gap45 - rBowl * 0.8;
   const b4StartAng = -Math.PI * 0.18;
   pb.addClampedSpline([arcPoint(b4Cx, b4Cy, rBowl, b4StartAng)], b4StartAng + Math.PI / 2);
   pb.addCircularArc(b4Cx, b4Cy, rBowl, b4StartAng, Math.PI * 0.5);
   pb.addRoundLoop(ryLoop, 1);
-  anchorScrolls[4] = pb.getCurrentScroll();
 
   // Exit strictly off LEFT side (opposite from entry)
   const exitY = Math.min(height - strokeWidth * 0.95, obs[5].bottom + 42);
   pb.addClampedSpline([{ x: -edgeOff, y: exitY }], Math.PI * 0.84);
-  anchorScrolls[5] = pb.getCurrentScroll();
+
+  const { minY, maxY, totalScroll } = finalizeYScrollMap(pb.samples);
+  const anchorScrolls = obs.map((o) => Math.max(0, o.top - minY));
 
   return {
     samples: pb.samples,
     totalS: pb.totalS,
-    totalScroll: pb.totalScroll,
+    totalScroll,
+    minY,
+    maxY,
     strokeWidth,
     anchorScrolls,
   };
@@ -577,10 +587,10 @@ export default function SixObservationsStrip() {
       if (!built) return;
       const rect = section.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      const startTop = vh * 0.72;
-      const endTop = vh * 0.25 - sectionH;
-      const progress = clamp((startTop - rect.top) / Math.max(1, startTop - endTop), 0, 1);
-      targetScrollRef.current = progress * built.totalScroll;
+      // Track directly against the vertical focal line inside the viewport (~72vh)
+      // so the strip tip stays right beside each observation and finishes cleanly past 06
+      const focalY = vh * 0.74 - rect.top;
+      targetScrollRef.current = clamp(focalY - built.minY, 0, built.totalScroll);
 
       // Immediately ensure any observation currently inside the viewport is readable
       if (!prefersReducedRef.current) {
