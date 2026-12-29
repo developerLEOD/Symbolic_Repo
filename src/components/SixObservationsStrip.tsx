@@ -725,7 +725,7 @@ export default function SixObservationsStrip() {
     <section
       ref={sectionRef}
       aria-label="The Six Observations"
-      className="relative w-full bg-transparent text-[#111111] overflow-x-clip"
+      className="relative w-full bg-transparent text-brand-text overflow-x-clip"
     >
       {/* Crisp HiDPI #ff4500 analytical scroll strip rendered behind text */}
       <canvas
@@ -738,17 +738,17 @@ export default function SixObservationsStrip() {
         {/* Section Header — clean editorial top left / top right with one crisp 1px hairline */}
         <div
           ref={headerRef}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#111111]/15"
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-brand-text/20"
         >
-          <h3 className="font-display font-extrabold uppercase tracking-[-0.03em] text-[#111111] text-[clamp(1.75rem,3.4vw,2.75rem)] leading-[1.0]">
+          <h3 className="font-display font-extrabold uppercase tracking-[-0.03em] text-brand-text text-[clamp(1.75rem,3.4vw,2.75rem)] leading-[1.0]">
             The Six Observations
           </h3>
-          <p className="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#4A4A4A]">
+          <p className="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-brand-text/70">
             WEARER &rarr; SYMBOL &rarr; ARTIFACT &rarr; BRAND
           </p>
         </div>
 
-        {/* Six alternating editorial observations directly on pure white canvas */}
+        {/* Six alternating editorial observations directly on frosted canvas */}
         <div className="mt-10 sm:mt-16 flex flex-col">
           {OBSERVATIONS.map((item, idx) => {
             const isRight = idx % 2 === 1;
@@ -774,13 +774,13 @@ export default function SixObservationsStrip() {
                   }`}
                 >
                   <span
-                    className="block font-display font-black tabular-nums text-[#ff4500] leading-[0.9] tracking-[-0.04em] text-[clamp(3.6rem,10vw,8.5rem)]"
+                    className="block font-display font-black tabular-nums text-brand-accent-ink leading-[0.9] tracking-[-0.04em] text-[clamp(3.6rem,10vw,8.5rem)]"
                   >
                     {item.code}
                   </span>
 
                   <h4
-                    className="font-display font-extrabold uppercase text-[#111111] tracking-[-0.025em] leading-[1.08] text-[clamp(1.45rem,3vw,2.6rem)] text-balance"
+                    className="font-display font-extrabold uppercase text-brand-text tracking-[-0.025em] leading-[1.08] text-[clamp(1.45rem,3vw,2.6rem)] text-balance"
                   >
                     {item.title}
                   </h4>
