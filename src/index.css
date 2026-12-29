@@ -514,3 +514,11 @@ body.custom-cursor-active *,
   }
 }
 
+/* Smooth scroll-driven optical bolding for About page logo callouts */
+.about-scroll-callout {
+  paint-order: stroke fill;
+  -webkit-text-stroke-color: currentColor;
+  will-change: transform, opacity, color;
+}
+
+

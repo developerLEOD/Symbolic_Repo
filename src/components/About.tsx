@@ -1,409 +1,651 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, Share2, Check } from "lucide-react";
-import LiquidCarveButton from "./LiquidCarveButton";
-import { soundManager } from "../lib/soundEffects";
-import { usePerformanceMode } from "../lib/performanceMode";
-import { copyTextWithFallback } from "../lib/clipboard";
-import { useToast } from "../lib/toastService";
 
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 interface AboutProps {
-  onBack: () => void;
+  onBack?: () => void;
   onWhyWeWear?: () => void;
 }
 
-export default function About({ onBack, onWhyWeWear }: AboutProps) {
-  const { isOptimizedMode } = usePerformanceMode();
-  const { showToast } = useToast();
-  const [copiedLink, setCopiedLink] = useState(false);
+const SEC1_STATEMENT =
+  "THE LOGO REPRESENTS SOCIETY THROUGH ORANGE, WHICH SYMBOLIZES CONSUMERISM AND CONFORMITY, WHILE THE WHITE CIRCLE REPRESENTS THE SYMBOLIC MUSLIM WHO, DESPITE EXISTING WITHIN IT, REMAINS UNAPOLOGETICALLY DISTINCT.";
+
+interface CalloutConfig {
+  text: string;
+  tiltDeg: number;
+  fromX: number;
+  beatStart: number;
+  beatEnd: number;
+}
+
+// Strict sequential timeline: none of these start until Section 1 word bolding
+// AND the downward quint-elastic logo transition are both 100% finished.
+const CALLOUTS: CalloutConfig[] = [
+  {
+    text: "At first glance, the mark is composed of an unmistakable orange square anchoring a singular, solid white circle.",
+    tiltDeg: -6,
+    fromX: -48,
+    beatStart: 0.56,
+    beatEnd: 0.665,
+  },
+  {
+    text: "The orange square establishes the surrounding space—a vibrant, uniform field representing the world, the environment, and the conventional crowd that conforms to standard molds.",
+    tiltDeg: 5,
+    fromX: 48,
+    beatStart: 0.665,
+    beatEnd: 0.77,
+  },
+  {
+    text: "Set within this plane is a small white circle: solitary, sharp, and resolute. It represents the one who stands apart—the individual whose visual presence, character, and appearance refuse to dissolve into the background.",
+    tiltDeg: -5.5,
+    fromX: -48,
+    beatStart: 0.77,
+    beatEnd: 0.875,
+  },
+  {
+    text: "In a society dominated by homogeneous trends and corporate consumerism, being distinct through dignity, modesty, and righteous conviction is not a compromise—it is our strength.",
+    tiltDeg: 5.5,
+    fromX: 52,
+    beatStart: 0.875,
+    beatEnd: 0.98,
+  },
+];
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function smoothstep(t: number) {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
+function easeOutCubic(t: number) {
+  const c = clamp(t, 0, 1);
+  return 1 - (1 - c) * (1 - c) * (1 - c);
+}
+
+function easeInOutQuint(t: number) {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2;
+}
+
+/**
+ * Smooth, unhurried in/out quintic elastic easing:
+ * Soft quintic S-curve blended with gentle elastic anticipation and rebound settle.
+ */
+function easeInOutQuintElastic(t: number) {
+  const x = clamp(t, 0, 1);
+  if (x === 0) return 0;
+  if (x === 1) return 1;
+
+  const q = easeInOutQuint(x);
+  const c5 = (2 * Math.PI) / 4.4;
+  const el =
+    x < 0.5
+      ? -(Math.pow(2, 16 * x - 8) * Math.sin((16 * x - 9.1) * c5)) / 2
+      : (Math.pow(2, -16 * x + 8) * Math.sin((16 * x - 9.1) * c5)) / 2 + 1;
+
+  return q * 0.62 + el * 0.38;
+}
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
+interface AnchorRect {
+  cx: number;
+  cy: number;
+  size: number;
+}
+
+function applyWordBoldWave(
+  nodes: Array<HTMLSpanElement | null>,
+  progress: number,
+  reduced: boolean,
+  maxStroke = 0.72,
+  restShade = 158,
+  activeShade = 14
+) {
+  const count = nodes.length;
+  if (count === 0) return;
+
+  if (reduced) {
+    for (let i = 0; i < count; i++) {
+      const el = nodes[i];
+      if (!el) continue;
+      el.style.color = `rgb(${activeShade}, ${activeShade}, ${activeShade})`;
+      el.style.opacity = "1";
+      el.style.webkitTextStrokeWidth = `${maxStroke}px`;
+    }
+    return;
+  }
+
+  // Snappy, crisp word-by-word snap strictly left-to-right in reading order
+  const spread = 0.94;
+  const span = 0.06;
+  const denom = Math.max(1, count - 1);
+
+  for (let i = 0; i < count; i++) {
+    const el = nodes[i];
+    if (!el) continue;
+    const wStart = (i / denom) * spread;
+    const raw = clamp((progress - wStart) / span, 0, 1);
+    const wp = 1 - Math.pow(1 - raw, 3);
+    const ch = Math.round(lerp(restShade, activeShade, wp));
+    const op = lerp(0.32, 1, wp);
+    const stroke = lerp(0, maxStroke, wp);
+
+    el.style.color = `rgb(${ch}, ${ch}, ${ch})`;
+    el.style.opacity = op.toFixed(3);
+    el.style.webkitTextStrokeWidth = `${stroke.toFixed(3)}px`;
+  }
+}
+
+export default function About(_props: AboutProps) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const reelRef = useRef<HTMLDivElement | null>(null);
+  const sec1Ref = useRef<HTMLElement | null>(null);
+  const sec2Ref = useRef<HTMLElement | null>(null);
+  const slot1Ref = useRef<HTMLDivElement | null>(null);
+  const slot2Ref = useRef<HTMLDivElement | null>(null);
+  const logoOuterRef = useRef<HTMLDivElement | null>(null);
+
+  const sec1WordRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const calloutRefs = useRef<Array<HTMLParagraphElement | null>>([]);
+  const calloutWordRefs = useRef<Array<Array<HTMLSpanElement | null>>>(
+    CALLOUTS.map(() => [])
+  );
+
+  const sec1Words = useMemo(() => SEC1_STATEMENT.split(" "), []);
+  const calloutWordLists = useMemo(
+    () => CALLOUTS.map((c) => c.text.split(" ")),
+    []
+  );
 
   useEffect(() => {
-    document.title = "SYMBOLIC // About & Identity Dossier";
+    document.title = "SYMBOLIC // The Mark of the Distinct";
   }, []);
 
-  const handleCopyDossierLink = async () => {
-    soundManager.playClick(0.08);
-    const ok = await copyTextWithFallback(window.location.href);
-    if (ok) {
-      setCopiedLink(true);
-      showToast({
-        title: "Link Copied",
-        description: "About dossier URL copied to clipboard.",
-        tone: "accent",
-      });
-      window.setTimeout(() => setCopiedLink(false), 2000);
+  useEffect(() => {
+    const track = trackRef.current;
+    const frame = frameRef.current;
+    const viewport = viewportRef.current;
+    const reel = reelRef.current;
+    const sec1 = sec1Ref.current;
+    const sec2 = sec2Ref.current;
+    const slot1 = slot1Ref.current;
+    const slot2 = slot2Ref.current;
+    const logoOuter = logoOuterRef.current;
+    if (
+      !track ||
+      !frame ||
+      !viewport ||
+      !reel ||
+      !sec1 ||
+      !sec2 ||
+      !slot1 ||
+      !slot2 ||
+      !logoOuter
+    ) {
+      return;
     }
-  };
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = mq.matches;
+
+    let stageH = 720;
+    let sec2ScrollDist = 740;
+    let a1: AnchorRect = { cx: 0, cy: 0, size: 320 };
+    let a2: AnchorRect = { cx: 0, cy: 0, size: 320 };
+
+    let targetP = 0;
+    let currentLogoP = 0;
+    let currentTextP = 0;
+    let rafId: number | null = null;
+    let lastTs = 0;
+
+    // Measure exact layout geometry inside the untransformed reel
+    const measureAnchors = () => {
+      stageH = Math.max(240, viewport.clientHeight || window.innerHeight - 96);
+      sec1.style.height = `${stageH}px`;
+      sec2.style.height = `${stageH}px`;
+
+      const prevReelT = reel.style.transform;
+      reel.style.transform = "translate3d(0px, 0px, 0px)";
+
+      const vpRect = viewport.getBoundingClientRect();
+      const r1 = slot1.getBoundingClientRect();
+      const r2 = slot2.getBoundingClientRect();
+      sec2ScrollDist = Math.max(stageH, sec2.offsetTop);
+
+      // Anchor coordinates in viewport space when each section is resting in view
+      a1 = {
+        cx: r1.left - vpRect.left + r1.width * 0.5,
+        cy: r1.top - vpRect.top + r1.height * 0.5,
+        size: Math.max(1, r1.width),
+      };
+      a2 = {
+        cx: r2.left - vpRect.left + r2.width * 0.5,
+        cy: r2.top - vpRect.top - sec2ScrollDist + r2.height * 0.5,
+        size: Math.max(1, r2.width),
+      };
+
+      reel.style.transform = prevReelT;
+
+      logoOuter.style.width = `${a1.size}px`;
+      logoOuter.style.height = `${a1.size}px`;
+    };
+
+    const computeTarget = () => {
+      const rect = track.getBoundingClientRect();
+      const frameH = frame.offsetHeight || window.innerHeight || 800;
+      const headerOffset =
+        parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--sym-header-offset"
+          )
+        ) || 64;
+      const maxScroll = Math.max(1, rect.height - frameH);
+      targetP = clamp((headerOffset - rect.top) / maxScroll, 0, 1);
+    };
+
+    const applyTimeline = (logoP: number, textP: number) => {
+      // STRICT SEQUENTIAL MASTER TIMELINE:
+      // 1) 0.00 -> 0.24 : Section 1 statement snaps bold word-by-word on scroll
+      // 2) 0.24 -> 0.56 : Reel scrolls physically upward (ZERO text fade!) while Logo glides slowly DOWN
+      // 3) 0.56 -> 0.98 : Section 2 callouts pop in & snap bold strictly one after another, word-by-word
+
+      // --- PHASE 1: Section 1 snappy word-by-word bolding on scroll ---
+      const sec1WordP = reducedMotion ? 1 : clamp(textP / 0.24, 0, 1);
+      applyWordBoldWave(sec1WordRefs.current, sec1WordP, reducedMotion, 0.58, 166, 10);
+
+      // --- PHASE 2: Physical vertical scroll + slow downward quint-elastic logo glide ---
+      const transP = clamp((logoP - 0.24) / 0.32, 0, 1);
+      const qTrans = easeInOutQuint(transP);
+      const elTrans = reducedMotion ? qTrans : easeInOutQuintElastic(transP);
+
+      // Section 1 physically scrolls up off screen at full crisp opacity (no fade out!)
+      const reelY = -qTrans * sec2ScrollDist;
+      reel.style.transform = `translate3d(0px, ${reelY.toFixed(2)}px, 0px)`;
+
+      // Logo physically moves DOWN ahead of Section 2 into the viewport's lower half,
+      // then glides elastically back up into Section 2's dead-center landing slot
+      const cx = lerp(a1.cx, a2.cx, elTrans);
+      const downwardDip = reducedMotion ? 0 : Math.sin(Math.PI * qTrans) * stageH * 0.16;
+      const cy = lerp(a1.cy, a2.cy, elTrans) + downwardDip;
+      const arcBoost = Math.sin(Math.PI * qTrans);
+      const scale =
+        lerp(1, a2.size / a1.size, elTrans) * (1 + (reducedMotion ? 0 : arcBoost * 0.06));
+      const rot =
+        lerp(-4.5, 1.5, elTrans) + (reducedMotion ? 0 : arcBoost * 6.5);
+
+      logoOuter.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0px) translate(-50%, -50%) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+
+      // --- PHASE 3: Section 2 callouts strictly one after another, snappy word-by-word ---
+      for (let i = 0; i < CALLOUTS.length; i++) {
+        const el = calloutRefs.current[i];
+        if (!el) continue;
+        const cfg = CALLOUTS[i];
+
+        if (reducedMotion) {
+          el.style.opacity = "1";
+          el.style.transform = `translate3d(0px, 0px, 0px) rotate(${cfg.tiltDeg}deg)`;
+          applyWordBoldWave(calloutWordRefs.current[i], 1, true, 0.72, 158, 14);
+          continue;
+        }
+
+        const localP = clamp(
+          (textP - cfg.beatStart) / Math.max(0.01, cfg.beatEnd - cfg.beatStart),
+          0,
+          1
+        );
+        const appearP = easeOutCubic(localP / 0.14);
+        const wordBoldP = clamp((localP - 0.04) / 0.96, 0, 1);
+
+        const tx = cfg.fromX * (1 - appearP);
+        const ty = 14 * (1 - appearP);
+        const tilt = cfg.tiltDeg * lerp(0.65, 1, appearP);
+
+        el.style.opacity = appearP.toFixed(4);
+        el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0px) rotate(${tilt.toFixed(2)}deg)`;
+
+        applyWordBoldWave(
+          calloutWordRefs.current[i],
+          wordBoldP,
+          false,
+          0.72,
+          158,
+          14
+        );
+      }
+    };
+
+    const tick = (ts: number) => {
+      rafId = null;
+      const dt = Math.min(0.05, Math.max(0.001, lastTs ? (ts - lastTs) / 1000 : 0.016));
+      lastTs = ts;
+
+      if (reducedMotion) {
+        currentLogoP = targetP;
+        currentTextP = targetP;
+        applyTimeline(currentLogoP, currentTextP);
+        return;
+      }
+
+      // Logo keeps slow, weighted silk damping; text responds snappy & quick
+      const logoAlpha = 1 - Math.exp(-dt * 5.2);
+      const textAlpha = 1 - Math.exp(-dt * 26);
+
+      const nextLogoP = currentLogoP + (targetP - currentLogoP) * logoAlpha;
+      const nextTextP = currentTextP + (targetP - currentTextP) * textAlpha;
+      currentLogoP = Math.abs(targetP - nextLogoP) < 0.00018 ? targetP : nextLogoP;
+      currentTextP = Math.abs(targetP - nextTextP) < 0.00018 ? targetP : nextTextP;
+
+      applyTimeline(currentLogoP, currentTextP);
+
+      if (
+        Math.abs(targetP - currentLogoP) >= 0.00018 ||
+        Math.abs(targetP - currentTextP) >= 0.00018
+      ) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        lastTs = 0;
+      }
+    };
+
+    const scheduleTick = () => {
+      computeTarget();
+      if (reducedMotion) {
+        currentLogoP = targetP;
+        currentTextP = targetP;
+        applyTimeline(currentLogoP, currentTextP);
+        return;
+      }
+      if (rafId === null) {
+        lastTs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const syncAll = () => {
+      measureAnchors();
+      computeTarget();
+      currentLogoP = targetP;
+      currentTextP = targetP;
+      applyTimeline(currentLogoP, currentTextP);
+    };
+
+    const onMqChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      syncAll();
+    };
+
+    syncAll();
+
+    const ro = new ResizeObserver(syncAll);
+    ro.observe(viewport);
+    ro.observe(track);
+
+    window.addEventListener("scroll", scheduleTick, { passive: true });
+    window.addEventListener("resize", syncAll, { passive: true });
+    mq.addEventListener("change", onMqChange);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("scroll", scheduleTick);
+      window.removeEventListener("resize", syncAll);
+      mq.removeEventListener("change", onMqChange);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+  }, []);
 
   return (
     <motion.div
+      ref={trackRef}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="w-full max-w-none min-h-screen sym-frosted-screen pb-20 border-b-2 border-brand-text overflow-x-clip"
+      transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
+      className="relative w-full h-[540svh] bg-white text-[#111111] overflow-x-clip"
     >
-      {/* Top edge-to-edge brand orange stripe matching Home editorial posters */}
-      <motion.div
-        initial={{ scaleX: 0.94 }}
-        animate={{ scaleX: 1 }}
-        transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
-        className="w-full h-3.5 sm:h-4 lg:h-5 bg-brand-accent-ink origin-left mb-8 sm:mb-10"
-        aria-hidden="true"
-      />
-      <div className="editorial-container space-y-14 sm:space-y-20">
-        {/* Top Utility Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors border border-brand-text bg-brand-surface-elevated px-4 py-2 cursor-pointer"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Back to Home</span>
-          </button>
+      {/* Single pinned viewport frame — generous 540svh runway keeps every motion smooth & slow */}
+      <div
+        ref={frameRef}
+        className="sticky top-[var(--sym-header-offset,4rem)] w-full h-[calc(100svh-var(--sym-header-offset,4rem))] bg-white overflow-hidden flex flex-col justify-between"
+      >
+        {/* Top full-bleed brand orange bar */}
+        <motion.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.8, ease: EASE_EDITORIAL }}
+          className="relative z-30 shrink-0 w-full h-3.5 sm:h-4 lg:h-5 bg-[#ff4500] origin-left"
+          aria-hidden="true"
+        />
 
-          <button
-            type="button"
-            onClick={handleCopyDossierLink}
-            aria-label="Copy link to About page"
-            className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-brand-text hover:bg-brand-text hover:text-brand-bg transition-colors border border-brand-text bg-brand-surface-elevated px-4 py-2 cursor-pointer"
+        {/* Viewport holding the vertically scrolling reel & floating shared Logo Mark */}
+        <div
+          ref={viewportRef}
+          className="relative flex-1 w-full overflow-hidden"
+        >
+          {/* Shared Elastic Quint Logo Mark gliding visibly DOWN into Section 2 */}
+          <div
+            ref={logoOuterRef}
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute top-0 left-0 z-20 will-change-transform"
           >
-            {copiedLink ? <Check size={14} className="text-brand-accent-ink" aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
-            <span>{copiedLink ? "Link Copied" : "Share Dossier"}</span>
-          </button>
-        </div>
-
-        {/* Full-Width Horizontal Folio Header */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end border-b-2 border-brand-text pb-10 sm:pb-12">
-          <motion.div
-            initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
-            className="lg:col-span-7 space-y-4"
-          >
-            <h1 className="font-display text-4xl sm:text-6xl xl:text-7xl font-extrabold uppercase text-brand-text leading-[0.94] tracking-[-0.035em]">
-              The Mark of the Distinct.
-            </h1>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 48, rotate: 2.2 }}
-            animate={{ opacity: 1, x: 0, rotate: 1.1 }}
-            whileHover={{ rotate: 0, y: -3 }}
-            transition={{ duration: 0.62, delay: 0.08, ease: EASE_EDITORIAL }}
-            className="lg:col-span-5 space-y-3 border-2 border-brand-text bg-brand-surface-elevated p-6 sm:p-7 shadow-[5px_5px_0px_var(--color-ink)] will-change-transform"
-          >
-            <p className="font-sans text-sm sm:text-base text-brand-text leading-relaxed">
-              SYMBOLIC is a manifestation of conviction, deliberate possession, and unapologetic identity&mdash;rooted in the mission to establish our Deen through daily presence.
-            </p>
-            <p className="meta-label">
-              Under the Let&rsquo;s Establish Our Deen (LEOD) Mission
-            </p>
-          </motion.div>
-        </section>
-
-        {/* SECTION 1: THE LOGO */}
-        <section className="space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b-2 border-brand-text pb-3">
-            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[-0.015em] text-brand-text">
-              01. The Logo
-            </h2>
-            <span className="meta-label">Emblem Decoded</span>
+            <motion.div
+              initial={{ x: -180, opacity: 0, rotate: -11 }}
+              animate={{ x: 0, opacity: 1, rotate: 0 }}
+              transition={{ type: "spring", stiffness: 86, damping: 15, mass: 0.95, delay: 0.14 }}
+              className="relative w-full h-full bg-[#ff4500]"
+            >
+              <span className="absolute w-[23%] h-[23%] rounded-full bg-white left-[66%] top-[47%] -translate-x-1/2 -translate-y-1/2" />
+            </motion.div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            {/* Visual Breakdown Artifact */}
-            <motion.div
-              initial={{ opacity: 0, x: -56, rotate: -2.8 }}
-              whileInView={{ opacity: 1, x: 0, rotate: -1.4 }}
-              whileHover={{ rotate: 0, y: -4 }}
-              viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.62, ease: EASE_EDITORIAL }}
-              className="lg:col-span-4 bg-brand-surface border-2 border-brand-text p-7 sm:p-8 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-8 will-change-transform"
+          {/* Vertically stacked physical reel — Section 1 scrolls cleanly upward with zero fade */}
+          <div
+            ref={reelRef}
+            className="relative z-10 w-full will-change-transform"
+          >
+            {/* SECTION 1 — THE MARK OF THE DISTINCT (About copy) */}
+            <section
+              ref={sec1Ref}
+              aria-label="The Mark of the Distinct"
+              className="w-full flex flex-col justify-between max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 py-4 sm:py-6 lg:py-8"
             >
-              <div>
-
-                {/* Logo Display Canvas */}
-                <motion.div
-                  whileHover={isOptimizedMode ? undefined : { scale: 1.02 }}
-                  transition={{ type: "spring", stiffness: 350, damping: 25 }}
-                  className="relative aspect-square max-w-[280px] mx-auto bg-brand-bg border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow p-6 flex flex-col items-center justify-center cursor-default"
+              <div className="space-y-3 sm:space-y-4">
+                <motion.h1
+                  initial={{ y: 24, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ duration: 0.34, ease: [0.2, 0.95, 0.3, 1] }}
+                  className="font-display font-extrabold uppercase text-[#0a0a0a] text-center lg:text-left leading-[0.92] tracking-[-0.04em] text-[clamp(2rem,6.6vw,6.4rem)]"
                 >
-                  {/* Official logo */}
-                  <div className="w-40 h-40 relative flex items-center justify-center border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] overflow-hidden bg-brand-surface">
-                    <img
-                      src="/Logo_NoName.webp"
-                      alt="SYMBOLIC Logo: A small white circle in an orange square"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain p-2"
+                  The Mark of the Distinct
+                </motion.h1>
+
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.32, delay: 0.06, ease: [0.2, 0.95, 0.3, 1] }}
+                  className="w-full h-px bg-[#111111]/45 origin-left"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="flex-1 flex items-center min-h-0">
+                <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
+                  {/* Left Anchor Slot for the Shared Logo Mark */}
+                  <div className="lg:col-span-5 flex items-center justify-center lg:justify-start">
+                    <div
+                      ref={slot1Ref}
+                      role="img"
+                      aria-label="SYMBOLIC Logo: a solid white circle set within an orange square"
+                      className="w-[min(46vw,210px)] sm:w-[min(42vw,310px)] lg:w-[min(30vw,410px)] aspect-square opacity-0 pointer-events-none"
                     />
                   </div>
-                  {/* Callout tags */}
-                  <div className="mt-4 flex items-center justify-between w-full font-mono text-[9px] text-brand-text/75 uppercase">
-                    <span>[ ORANGE SQUARE ]</span>
-                    <span>[ WHITE CIRCLE ]</span>
+
+                  {/* Right Column: snappy slide-in from right, then crisp word-by-word bolding on scroll */}
+                  <div className="lg:col-span-7 flex flex-col items-center text-center space-y-3 sm:space-y-5 lg:space-y-7">
+                    <motion.h2
+                      initial={{ x: 90, opacity: 0 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ duration: 0.32, delay: 0.12, ease: [0.2, 0.95, 0.3, 1] }}
+                      className="font-display font-semibold uppercase text-[#ff4500] tracking-[-0.01em] text-[clamp(1rem,2vw,1.6rem)] self-center lg:self-start lg:ml-[6%]"
+                    >
+                      The Logo
+                    </motion.h2>
+
+                    <motion.p
+                      initial={{ x: 110, opacity: 0 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ duration: 0.36, delay: 0.18, ease: [0.2, 0.95, 0.3, 1] }}
+                      className="font-display font-medium uppercase leading-[1.12] tracking-[-0.015em] text-[clamp(1.1rem,2.7vw,2.55rem)] max-w-[22ch] text-balance"
+                    >
+                      {sec1Words.map((word, idx) => (
+                        <span
+                          key={`${word}-${idx}`}
+                          ref={(el) => {
+                            sec1WordRefs.current[idx] = el;
+                          }}
+                          className="about-scroll-callout inline-block mr-[0.26em] text-[#a6a6a6]"
+                        >
+                          {word}
+                        </span>
+                      ))}
+                    </motion.p>
                   </div>
-                </motion.div>
-              </div>
-
-              {/* Blueprint Dimension Specs */}
-              <div className="bg-brand-bg border border-brand-text/30 p-4 space-y-2 font-mono text-[10px] uppercase">
-                <div className="flex justify-between border-b border-brand-text/10 pb-1">
-                  <span className="text-brand-text/75">PRIMARY FORM:</span>
-                  <span className="font-bold">ORANGE SQUARE (#E04006)</span>
-                </div>
-                <div className="flex justify-between border-b border-brand-text/10 pb-1">
-                  <span className="text-brand-text/75">FOCAL ELEMENT:</span>
-                  <span className="font-bold">SMALL WHITE CIRCLE (#FFFFFF)</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-brand-text/75">CONSTRUCTION:</span>
-                  <span className="font-bold text-brand-accent-ink">DISCRETE &amp; UNCOMPROMISING</span>
                 </div>
               </div>
-            </motion.div>
+            </section>
 
-            {/* Explanatory Narrative for the Logo */}
-            <motion.div
-              initial={{ opacity: 0, x: 56, rotate: 2.2 }}
-              whileInView={{ opacity: 1, x: 0, rotate: 0.9 }}
-              whileHover={{ rotate: 0, y: -4 }}
-              viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.65, delay: 0.08, ease: EASE_EDITORIAL }}
-              className="lg:col-span-8 bg-brand-surface border-2 border-brand-text p-7 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-8 will-change-transform"
-            >
-              <div className="space-y-6">
-                <h3 className="text-2xl sm:text-3xl xl:text-4xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
-                  &ldquo;THE LOGO REPRESENTS SOCIETY THROUGH ORANGE, WHICH SYMBOLIZES CONSUMERISM AND CONFORMITY, WHILE THE WHITE CIRCLE REPRESENTS THE SYMBOLIC MUSLIM WHO, DESPITE EXISTING WITHIN IT, REMAINS UNAPOLOGETICALLY DISTINCT.&rdquo;
-                </h3>
-
-                <div className="font-mono text-xs sm:text-sm normal-case grid grid-cols-1 md:grid-cols-2 gap-5 text-brand-text/85 leading-relaxed border-l-2 border-brand-text pl-4 sm:pl-5">
-                  <p>
-                    At first glance, the mark is composed of an unmistakable orange square anchoring a singular, solid white circle.
-                  </p>
-                  <p>
-                    The orange square establishes the surrounding space—a vibrant, uniform field representing the world, the environment, and the conventional crowd that conforms to standard molds.
-                  </p>
-                  <p className="text-brand-text font-bold">
-                    Set within this plane is a small white circle: solitary, sharp, and resolute. It represents the one who stands apart—the individual whose visual presence, character, and appearance refuse to dissolve into the background.
-                  </p>
-                  <p>
-                    In a society dominated by homogeneous trends and corporate consumerism, being distinct through dignity, modesty, and righteous conviction is not a compromise—it is our strength.
-                  </p>
-                </div>
-              </div>
-
-              {/* Key Observations */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-brand-text/20 font-mono">
-                <div className="p-4 bg-brand-bg border border-brand-text/30">
-                  <span className="text-brand-accent-ink font-mono text-[11px] font-semibold uppercase block mb-1.5">
-                    01 &middot; Visual Contrast
-                  </span>
-                  <p className="font-sans text-xs sm:text-sm text-brand-text/80 leading-relaxed">
-                    Unapologetic contrast against the surrounding plane. Recognizable from distance, enduring in presence.
-                  </p>
-                </div>
-                <div className="p-4 bg-brand-bg border border-brand-text/30">
-                  <span className="text-brand-accent-ink font-mono text-[11px] font-semibold uppercase block mb-1.5">
-                    02 &middot; Uncompromised Character
-                  </span>
-                  <p className="font-sans text-xs sm:text-sm text-brand-text/80 leading-relaxed">
-                    The white dot holds its form without fading or warping, symbolizing steadfast adherence to core values.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* SECTION 2: THE BACKGROUND & ROOTS */}
-        <section className="space-y-6 sm:space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b-2 border-brand-text pb-3">
-            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[-0.015em] text-brand-text">
-              02. Background &amp; Origin
-            </h2>
-            <span className="meta-label">Mission LEOD</span>
-          </div>
-
-          {/* Main Card with Diamond Specimen on Top-Right Corner */}
-          <div className="relative mt-8 sm:mt-12 md:mt-14 bg-brand-surface border-2 border-brand-text p-6 sm:p-10 lg:p-12 shadow-[6px_6px_0px_var(--color-ink)] space-y-8 sm:space-y-10">
-            {/* Overlapping Corner Specimen: 90-degree rotated square containing owner portrait */}
+            {/* Full-bleed orange separator bar gliding cleanly underneath the descending logo */}
             <div
-              className="absolute -top-8 -right-3 sm:-top-12 sm:-right-5 md:-top-14 md:-right-6 z-20 group"
-              title="Symbolic Founder & Architect // LEOD Mission"
+              className="w-full h-3.5 sm:h-4 lg:h-5 bg-[#ff4500]"
+              aria-hidden="true"
+            />
+
+            {/* SECTION 2 — THE LOGO BREAKDOWN (About copy 2) */}
+            <section
+              ref={sec2Ref}
+              aria-label="The Logo Breakdown"
+              className="w-full flex flex-col justify-between max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 py-5 sm:py-8 lg:py-10"
             >
-              {/* 90-Degree Rotated Square Frame (Diamond) overlapping the card boundaries */}
-              <div
-                onMouseEnter={() => soundManager.playHover()}
-                onClick={() => soundManager.playClick()}
-                className="relative w-26 h-26 sm:w-36 sm:h-36 md:w-44 md:h-44 bg-brand-bg group-hover:bg-brand-accent hover:bg-brand-accent border-2 sm:border-3 md:border-4 border-brand-text shadow-[5px_5px_0px_var(--color-ink)] sm:shadow-[7px_7px_0px_var(--color-ink)] rotate-45 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 group-hover:shadow-[8px_8px_0px_var(--color-ink)] cursor-pointer"
-              >
-                {/* Counter-rotated image container so the owner picture remains upright and balanced */}
-                <div className="-rotate-45 w-[145%] h-[145%] flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/Owner_Pic.webp"
-                    alt="Owner of Symbolic // LEOD Mission"
-                    className="w-full h-full object-cover object-[50%_18%] filter contrast-105 drop-shadow-sm select-none transition-transform duration-300 group-hover:scale-105"
-                    draggable={false}
+              <h2 className="font-display font-semibold uppercase text-[#ff4500] text-center tracking-[-0.01em] text-[clamp(1.15rem,2.2vw,1.9rem)] shrink-0">
+                The Logo
+              </h2>
+
+              {/* Desktop 3-column symmetric framing around centered Logo; compact stacked layout on mobile */}
+              <div className="my-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-y-4 sm:gap-y-6 lg:gap-y-0 lg:gap-x-10 xl:gap-x-16 items-center">
+                {/* Left Callouts (1st & 3rd) */}
+                <div className="order-2 lg:order-1 flex flex-col justify-between gap-4 sm:gap-7 lg:gap-24 xl:gap-32 items-center lg:items-end">
+                  <p
+                    ref={(el) => {
+                      calloutRefs.current[0] = el;
+                    }}
+                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0"
+                  >
+                    {calloutWordLists[0].map((word, wIdx) => (
+                      <span
+                        key={`${word}-${wIdx}`}
+                        ref={(el) => {
+                          calloutWordRefs.current[0][wIdx] = el;
+                        }}
+                        className="about-scroll-callout inline-block mr-[0.26em] text-[#9e9e9e]"
+                      >
+                        {word}
+                      </span>
+                    ))}
+                  </p>
+
+                  <p
+                    ref={(el) => {
+                      calloutRefs.current[2] = el;
+                    }}
+                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0 lg:mt-4"
+                  >
+                    {calloutWordLists[2].map((word, wIdx) => (
+                      <span
+                        key={`${word}-${wIdx}`}
+                        ref={(el) => {
+                          calloutWordRefs.current[2][wIdx] = el;
+                        }}
+                        className="about-scroll-callout inline-block mr-[0.26em] text-[#9e9e9e]"
+                      >
+                        {word}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+
+                {/* Center Anchor Slot where the downward quint-elastic Logo lands */}
+                <div className="order-1 lg:order-2 flex items-center justify-center">
+                  <div
+                    ref={slot2Ref}
+                    aria-hidden="true"
+                    className="w-[min(36vw,148px)] sm:w-[min(36vw,240px)] lg:w-[min(29vw,390px)] aspect-square opacity-0 pointer-events-none"
                   />
                 </div>
-              </div>
 
-              {/* Overlapping Brutalist Identifier Tag */}
-              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 sm:-bottom-3.5 md:-bottom-4 bg-brand-text text-brand-bg px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-mono text-[8px] sm:text-[10px] md:text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_var(--color-ink)] sm:shadow-[3px_3px_0px_var(--color-ink)] border border-brand-surface whitespace-nowrap z-30">
-                [ ARCHITECT // OWNER ]
-              </div>
-            </div>
-
-            {/* Spacing reserve so corner diamond never overlaps headline */}
-            <div className="pr-28 sm:pr-40 md:pr-56 min-h-8" />
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-              <div className="lg:col-span-7 space-y-6">
-                <h3 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-mono font-black uppercase text-brand-text tracking-tight leading-tight">
-                  BORN AS A SUB-PROJECT UNDER THE LET’S ESTABLISH OUR DEEN (LEOD) MISSION.
-                </h3>
-
-                <div className="font-mono text-xs sm:text-sm normal-case grid grid-cols-1 md:grid-cols-2 gap-4 text-brand-text/90 leading-relaxed">
-                  <p className="font-bold text-brand-accent-ink">
-                    Symbolic is owned by a Muslim who initiated this brand as a sub-project under the Let’s Establish Our Deen (LEOD) mission.
+                {/* Right Callouts (2nd & 4th) */}
+                <div className="order-3 flex flex-col justify-between gap-4 sm:gap-7 lg:gap-24 xl:gap-32 items-center lg:items-start">
+                  <p
+                    ref={(el) => {
+                      calloutRefs.current[1] = el;
+                    }}
+                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0"
+                  >
+                    {calloutWordLists[1].map((word, wIdx) => (
+                      <span
+                        key={`${word}-${wIdx}`}
+                        ref={(el) => {
+                          calloutWordRefs.current[1][wIdx] = el;
+                        }}
+                        className="about-scroll-callout inline-block mr-[0.26em] text-[#9e9e9e]"
+                      >
+                        {word}
+                      </span>
+                    ))}
                   </p>
-                  <p>
-                    The LEOD mission is grounded in a singular aspiration: reviving, establishing, and proudly upholding our Deen (the holistic Islamic System, principles, and comprehensive way of life) across every facet of modern daily experience.
-                  </p>
-                  <p>
-                    For years, modern merchandise and streetwear have forced youth to become passive billboards for foreign secular corporations, wearing symbols devoid of spiritual depth or personal resonance.
-                  </p>
-                  <p>
-                    SYMBOLIC was initiated to provide an alternative: heavyweight, minimalist, and meticulously crafted possessions that allow believers to embody their convictions with quiet strength and uncompromising dignity.
-                  </p>
-                </div>
-              </div>
 
-              <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
-                {/* LEOD Mission Spec Card */}
-                <div className="bg-brand-bg border-2 border-brand-text p-6 shadow-[4px_4px_0px_var(--color-ink)] space-y-4">
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-[11px] uppercase">
-                    <div>
-                      <span className="text-brand-text/75 block text-[9px]">PARENT INITIATIVE</span>
-                      <span className="font-black text-brand-text text-xs">LET’S ESTABLISH OUR DEEN (LEOD)</span>
-                    </div>
-                    <div>
-                      <span className="text-brand-text/75 block text-[9px]">ORIGIN ARCHIVE</span>
-                      <span className="font-bold text-brand-text">ATELIER REGISTRY</span>
-                    </div>
-                    <div>
-                      <span className="text-brand-text/75 block text-[9px]">CORE DIRECTIVE</span>
-                      <span className="font-bold text-brand-text">DEEN-CONSCIOUS DAILY POSSESSIONS</span>
-                    </div>
-                    <div>
-                      <span className="text-brand-text/75 block text-[9px]">MANUFACTURING MANDATE</span>
-                      <span className="font-bold text-brand-accent-ink">HEAVYWEIGHT // ZERO CORPORATE BILLBOARDING</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-brand-text text-brand-bg p-6 border-2 border-brand-text font-mono text-xs space-y-2">
-                  <p className="font-black text-brand-accent uppercase">
-                    [ ESTABLISHING THE DEEN ]
-                  </p>
-                  <p className="text-[11px] sm:text-xs normal-case leading-relaxed text-brand-bg/90">
-                    Our Deen is not confined to private thought—it shapes what we value, how we walk, and what we choose to represent in the public square.
+                  <p
+                    ref={(el) => {
+                      calloutRefs.current[3] = el;
+                    }}
+                    className="font-sans font-normal text-center text-[13px] sm:text-[15px] lg:text-[17px] leading-[1.38] sm:leading-[1.46] max-w-[300px] sm:max-w-[320px] opacity-0 lg:mt-4"
+                  >
+                    {calloutWordLists[3].map((word, wIdx) => (
+                      <span
+                        key={`${word}-${wIdx}`}
+                        ref={(el) => {
+                          calloutWordRefs.current[3][wIdx] = el;
+                        }}
+                        className="about-scroll-callout inline-block mr-[0.26em] text-[#9e9e9e]"
+                      >
+                        {word}
+                      </span>
+                    ))}
                   </p>
                 </div>
               </div>
-            </div>
 
-            {/* Three Pillars Grid */}
-            <div className="pt-8 border-t-2 border-brand-text grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 font-mono">
-              <motion.div
-                initial={{ opacity: 0, x: -32, rotate: -2.2 }}
-                whileInView={{ opacity: 1, x: 0, rotate: -1.1 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.55, delay: 0.02, ease: EASE_EDITORIAL }}
-                whileHover={{ rotate: 0, y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
-              >
-                <h4 className="text-sm font-black uppercase text-brand-text">
-                  DISTINCT APPEARANCE
-                </h4>
-                <p className="text-xs sm:text-[13px] normal-case text-brand-text/80 leading-relaxed">
-                  Representing the believer whose appearance and manner stand distinct from the crowd with self-respect and intentionality.
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, y: 26, rotate: 2.0 }}
-                whileInView={{ opacity: 1, y: 0, rotate: 0.9 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.55, delay: 0.08, ease: EASE_EDITORIAL }}
-                whileHover={{ rotate: 0, y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
-              >
-                <h4 className="text-sm font-black uppercase text-brand-text">
-                  NO BILLBOARD STATUS
-                </h4>
-                <p className="text-xs sm:text-[13px] normal-case text-brand-text/80 leading-relaxed">
-                  External labels remain discrete. The symbol on your chest or desk belongs to your values, not our corporate marketing.
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 32, rotate: -1.8 }}
-                whileInView={{ opacity: 1, x: 0, rotate: -0.8 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.55, delay: 0.14, ease: EASE_EDITORIAL }}
-                whileHover={{ rotate: 0, y: -4 }}
-                className="p-6 bg-brand-bg border-2 border-brand-text shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow space-y-2 cursor-default will-change-transform"
-              >
-                <h4 className="text-sm font-black uppercase text-brand-text">
-                  ESTABLISHING OUR DEEN
-                </h4>
-                <p className="text-xs sm:text-[13px] normal-case text-brand-text/80 leading-relaxed">
-                  An active sub-project of LEOD designed to cultivate self-esteem, Islamic consciousness, and purposeful youth living.
-                </p>
-              </motion.div>
-            </div>
+              <div className="h-2 shrink-0" aria-hidden="true" />
+            </section>
           </div>
-        </section>
+        </div>
 
-        {/* Action Navigation Footer */}
-        <motion.section
-          initial={{ opacity: 0, y: 24, rotate: 1.2 }}
-          whileInView={{ opacity: 1, y: 0, rotate: -0.5 }}
-          whileHover={{ rotate: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
-          className="bg-brand-surface border-2 border-brand-text p-8 sm:p-10 shadow-[6px_6px_0px_var(--color-ink)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 will-change-transform"
-        >
-          <div>
-            <h3 className="font-mono text-2xl sm:text-3xl font-black uppercase text-brand-text">
-              EXPERIENCE THE PHYSICAL ARTIFACTS
-            </h3>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-            <LiquidCarveButton
-              onClick={onBack}
-              variant="primary"
-              className="px-6 py-3.5 text-xs font-mono font-black"
-            >
-              <span>BROWSE THE CATALOG →</span>
-            </LiquidCarveButton>
-            {onWhyWeWear && (
-              <LiquidCarveButton
-                onClick={onWhyWeWear}
-                variant="outline"
-                className="px-6 py-3.5 text-xs font-mono font-black"
-              >
-                <span>READ THE MANIFESTO →</span>
-              </LiquidCarveButton>
-            )}
-          </div>
-        </motion.section>
+        {/* Bottom full-bleed brand orange bar */}
+        <div
+          className="relative z-30 shrink-0 w-full h-3.5 sm:h-4 lg:h-5 bg-[#ff4500]"
+          aria-hidden="true"
+        />
       </div>
     </motion.div>
   );
