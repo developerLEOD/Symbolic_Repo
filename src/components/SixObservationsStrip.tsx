@@ -58,6 +58,8 @@ interface ObsMetrics {
   top: number;
   midY: number;
   bottom: number;
+  left: number;
+  right: number;
 }
 
 /**
@@ -93,31 +95,57 @@ class TangentPathBuilder {
     this.y = ny;
   }
 
-  /** Exact straight tangent segment of length >= 0 */
-  addLine(length: number) {
-    if (length <= 0.01) return;
+  /**
+   * Smooth C¹/C² tangent-locked Cubic Bezier transition from current pose to (targetX, targetY)
+   * exiting at exact `endHeading`. Produces fluid calligraphic curves with zero straight edges.
+   */
+  glideTo(
+    targetX: number,
+    targetY: number,
+    endHeading: number,
+    tStart = 0.42,
+    tEnd = 0.42
+  ) {
     const startX = this.x;
     const startY = this.y;
-    const c = Math.cos(this.heading);
-    const s = Math.sin(this.heading);
-    const steps = Math.max(1, Math.ceil(length / 4));
-    for (let i = 1; i <= steps; i++) {
-      const d = (length * i) / steps;
-      this.pushPoint(startX + c * d, startY + s * d);
+    const dx = targetX - startX;
+    const dy = targetY - startY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.5) {
+      this.heading = endHeading;
+      return;
     }
-  }
 
-  /** Exact vertical drop straight to targetY when heading === π/2 */
-  dropToY(targetY: number) {
-    if (targetY <= this.y) return;
-    this.addLine(targetY - this.y);
-  }
+    const h0 = dist * tStart;
+    const h1 = dist * tEnd;
 
-  /** Exact horizontal straight move to targetX when heading === 0 or π */
-  moveToX(targetX: number) {
-    const dist = Math.cos(this.heading) >= 0 ? targetX - this.x : this.x - targetX;
-    if (dist <= 0.01) return;
-    this.addLine(dist);
+    const c1x = startX + Math.cos(this.heading) * h0;
+    const c1y = startY + Math.sin(this.heading) * h0;
+    const c2x = targetX - Math.cos(endHeading) * h1;
+    const c2y = targetY - Math.sin(endHeading) * h1;
+
+    const polyLen =
+      Math.hypot(c1x - startX, c1y - startY) +
+      Math.hypot(c2x - c1x, c2y - c1y) +
+      Math.hypot(targetX - c2x, targetY - c2y);
+    const estLen = (dist + polyLen) * 0.5;
+    const steps = Math.max(18, Math.ceil(estLen / 2.2));
+
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      const b0 = mt2 * mt;
+      const b1 = 3 * mt2 * t;
+      const b2 = 3 * mt * t2;
+      const b3 = t2 * t;
+      this.pushPoint(
+        b0 * startX + b1 * c1x + b2 * c2x + b3 * targetX,
+        b0 * startY + b1 * c1y + b2 * c2y + b3 * targetY
+      );
+    }
+    this.heading = endHeading;
   }
 
   /**
@@ -128,14 +156,13 @@ class TangentPathBuilder {
   addArc(radius: number, deltaAngle: number) {
     if (radius <= 0.1 || Math.abs(deltaAngle) < 0.0001) return;
     const sign = deltaAngle >= 0 ? 1 : -1;
-    // Unit normal pointing toward circle center from current point
     const nx = -Math.sin(this.heading) * sign;
     const ny = Math.cos(this.heading) * sign;
     const cx = this.x + nx * radius;
     const cy = this.y + ny * radius;
     const a0 = Math.atan2(this.y - cy, this.x - cx);
     const arcLen = Math.abs(deltaAngle) * radius;
-    const steps = Math.max(12, Math.ceil(arcLen / 2));
+    const steps = Math.max(14, Math.ceil(arcLen / 2));
 
     for (let i = 1; i <= steps; i++) {
       const a = a0 + deltaAngle * (i / steps);
@@ -209,25 +236,21 @@ function buildDesktopPath(
   obs: ObsMetrics[],
   headerBottomY: number
 ): BuiltStripPath {
-  const strokeWidth = clamp(width * 0.0135, 10, 18);
+  // Bold, generous ribbon thickness scaled cleanly for desktop & tablet
+  const strokeWidth = clamp(width * 0.024, 18, 30);
   const pad = strokeWidth * 0.65;
   const xMin = width * 0.085 + pad;
   const xMax = width * 0.915 - pad;
   const xMid = width * 0.5;
 
-  // Single uniform geometric scale across phones/tablets/wide desktops so every arc & loop stays round
-  const u = Math.min((xMax - xMin) * 0.085, 92);
-  const rStd = clamp(u * 0.72, 26, 60);
-  const rSmall = clamp(u * 0.5, 20, 42);
-  const ryLoop = clamp(u * 0.58, 22, 46);
-  const ryTwin = clamp(u * 0.44, 18, 34);
-  const rOrbit = clamp(u * 0.78, 28, 56);
-  const rRing = clamp(u * 0.96, 36, 70);
+  // Single uniform aspect unit so every loop, orbit, and hairpin stays 100% round
+  const u = Math.min((xMax - xMin) * 0.082, 88);
+  const ryLoop = clamp(u * 0.56, 22, 46);
+  const ryTwin = clamp(u * 0.42, 17, 34);
+  const rOrbit = clamp(u * 0.74, 28, 54);
   const rHair = clamp(u * 0.62, 24, 46);
-
-  // Open whitespace lane anchors (strictly outside text columns)
-  const rightLane = clamp(xMax - Math.max(rHair * 1.4, u * 0.6), width * 0.68, xMax - rSmall);
-  const leftLane = clamp(xMin + Math.max(rOrbit * 1.15, u * 0.6), xMin + rOrbit, width * 0.30);
+  const rCurl = clamp(u * 0.44, 16, 28);
+  const rRing = clamp(u * 0.90, 34, 66);
 
   const gap = (a: number, b: number) => (obs[a].bottom + obs[b].top) * 0.5;
   const gap01 = gap(0, 1);
@@ -238,155 +261,117 @@ function buildDesktopPath(
 
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  // ENTRY: Enter cleanly from upper right edge, 90° arc leftward, upright trochoid loop opposite Obs 01
-  const entryX = xMax;
-  const entryY = Math.max(0, Math.min(headerBottomY - 10, obs[0].top - rStd * 1.8));
-  const pb = new TangentPathBuilder(entryX, entryY, Math.PI / 2);
-
-  // Drop slightly and curve 90° leftward above Obs 01's open right space
-  const targetTurn1Y = Math.max(entryY + 18, obs[0].top + rStd * 0.2);
-  pb.dropToY(Math.max(entryY + 8, targetTurn1Y - rStd));
-  pb.addArc(rStd, Math.PI / 2); // heading: π (LEFT)
-
-  // Ensure upright loop fits cleanly inside the open right/upper-center corridor opposite Obs 01
+  // ENTRY -> 01 (left): Enter smoothly from upper-right edge in a sweeping arc into a tilted upright trochoid loop
+  const openRight0Start = Math.max(width * 0.54, obs[0].right + strokeWidth * 1.4);
   const loop1Advance = ryLoop * 0.36 * 2 * Math.PI;
-  const loop1StartX = clamp(pb.x - 16, xMid + loop1Advance + rStd * 0.5, pb.x);
-  pb.moveToX(loop1StartX);
-  pb.addTrochoidLoop(ryLoop, 1); // heading π, side +1 => UPRIGHT loop
+  const loop1StartX = clamp(
+    xMax - u * 1.3,
+    openRight0Start + loop1Advance + ryLoop * 0.6,
+    xMax - ryLoop * 0.85
+  );
+  const entryX = xMax - strokeWidth * 0.35;
+  const entryY = Math.max(headerBottomY * 0.55, obs[0].top - u * 1.45);
+  const pb = new TangentPathBuilder(entryX, entryY, Math.PI * 0.64);
+
+  pb.glideTo(loop1StartX, obs[0].top + u * 0.25, Math.PI - 0.16, 0.46, 0.44);
+  pb.addTrochoidLoop(ryLoop, 1);
   anchorScrolls[0] = pb.getCurrentScroll();
 
-  // Glide down-right? No — keep tangent lock: curve smoothly down toward the gap between 01 & 02
-  const drop1X = Math.max(xMid + rStd * 0.8, pb.x - 18);
-  pb.moveToX(drop1X);
-  pb.addArc(rStd, -Math.PI / 2); // heading: π/2 (DOWN)
+  // 01 -> 02 (right): Sweep gracefully across gap01 through an organic S-bend into the open LEFT space + full 360° orbit
+  const openLeft1End = Math.min(width * 0.46, obs[1].left - strokeWidth * 1.4);
+  const orbitStartX = clamp(
+    xMin + rOrbit * 0.35,
+    xMin + strokeWidth * 0.4,
+    Math.max(xMin + strokeWidth * 0.4, openLeft1End - rOrbit * 2.15)
+  );
+  const safeOrbitR = Math.min(rOrbit, Math.max(22, (openLeft1End - orbitStartX) * 0.44));
 
-  // Smooth cosine S-curve down through the gap toward the open left space beside Obs 02
-  const gap01TargetY = Math.max(pb.y + 40, gap01 - rStd * 1.1);
-  pb.addCosineSCurve(gap01TargetY - pb.y, -(width * 0.04)); // subtle rightward drift (heading π/2: +v is left)
-
-  // 01 → 02: Bold smooth arc across to the open LEFT lane beside Obs 02 + neat 360° circular orbit
-  pb.addArc(rStd, Math.PI / 2); // heading: π (LEFT)
-  const preLeftTurnX = Math.max(xMin + rOrbit + rStd, leftLane + rStd);
-  pb.moveToX(preLeftTurnX);
-  pb.addArc(rStd, -Math.PI / 2); // heading: π/2 (DOWN)
-
-  const orbitY = Math.max(pb.y + rOrbit * 0.5, obs[1].midY - rOrbit * 0.35);
-  pb.dropToY(orbitY);
-  // 360° circular orbit extending cleanly to the RIGHT? Wait: heading π/2, delta -2π -> center is RIGHT (+X), so stays cleanly between leftLane and text column!
-  const safeOrbitR = Math.min(rOrbit, Math.max(22, (width * 0.44 - pb.x) * 0.48));
-  pb.addArc(safeOrbitR, -Math.PI * 2); // full 360° orbit, ends tangent-locked heading π/2 (DOWN)
+  pb.glideTo(xMid + u * 0.35, gap01 - 14, Math.PI * 0.68, 0.44, 0.42);
+  pb.glideTo(orbitStartX, obs[1].midY - safeOrbitR * 0.25, Math.PI * 0.46, 0.42, 0.44);
+  pb.addArc(safeOrbitR, -Math.PI * 2);
   anchorScrolls[1] = pb.getCurrentScroll();
 
-  // Drop down into gap between 02 & 03
-  pb.dropToY(Math.max(pb.y + 24, gap12 - rStd));
-
-  // 02 → 03: Smooth arc RIGHT across transition gap with upright playful trochoid loop-de-loop
-  pb.addArc(rStd, -Math.PI / 2); // heading: 0 (RIGHT)
+  // 02 -> 03 (left): Sweep smoothly across gap12 with an upright loop-de-loop, curving into a 180° hairpin opposite Obs 03
   const loop2Advance = ryLoop * 0.36 * 2 * Math.PI;
-  const loop2StartX = clamp(xMid - loop2Advance * 0.5, pb.x + 12, xMax - rHair * 2 - loop2Advance);
-  pb.moveToX(loop2StartX);
-  pb.addTrochoidLoop(ryLoop, -1); // heading 0, side -1 => UPRIGHT loop in the transition gap!
+  const loop2StartX = clamp(
+    xMid - loop2Advance * 0.55,
+    pb.x + u * 0.6,
+    xMax - rHair * 2.2 - loop2Advance
+  );
+  pb.glideTo(loop2StartX, gap12 + 8, -0.14, 0.44, 0.44);
+  pb.addTrochoidLoop(ryLoop, -1);
 
-  const preObs3TurnX = Math.max(pb.x + 24, rightLane - rStd);
-  const availS23 = Math.max(0, preObs3TurnX - pb.x);
-  if (availS23 > 40) {
-    pb.addCosineSCurve(availS23, 18); // gentle graceful cosine dip (heading 0: +v is down)
-  } else {
-    pb.moveToX(preObs3TurnX);
-  }
-  pb.addArc(rStd, Math.PI / 2); // heading: π/2 (DOWN)
-
-  // Drop opposite Obs 03 and perform an exact 180° semicircular hairpin
-  const hairpinY = Math.max(pb.y + rHair, obs[2].midY - rHair * 0.2);
-  pb.dropToY(hairpinY);
-  const safeHairR = Math.min(rHair, Math.max(22, (xMax - pb.x) * 0.45));
-  pb.addArc(safeHairR, -Math.PI / 2); // heading: 0 (RIGHT) -> wait, let's curl inward/left cleanly then 180° hairpin down!
-  // Better: stay strictly inside xMax with an exact 180° semicircular hairpin bulging RIGHT
-  pb.addArc(safeHairR * 0.7, Math.PI); // heading: π (LEFT), exact 180° semicircular hairpin!
+  const openRight2Start = Math.max(width * 0.54, obs[2].right + strokeWidth * 1.4);
+  const safeHairR = Math.min(rHair, Math.max(22, (xMax - openRight2Start) * 0.42));
+  const hairStartX = clamp(
+    xMax - safeHairR * 1.35,
+    openRight2Start + 12,
+    xMax - safeHairR * 1.1
+  );
+  pb.glideTo(hairStartX, obs[2].midY - safeHairR * 0.9, -0.12, 0.42, 0.42);
+  pb.addArc(safeHairR, Math.PI); // exits smoothly leftward & slightly down (heading π - 0.12)
   anchorScrolls[2] = pb.getCurrentScroll();
 
-  // Drop down into gap between 03 & 04
-  const afterHairX = Math.max(xMid + rStd, pb.x - 12);
-  pb.moveToX(afterHairX);
-  pb.addArc(rSmall, -Math.PI / 2); // heading: π/2 (DOWN)
-  pb.dropToY(Math.max(pb.y + 16, gap23 - rSmall));
-
-  // 03 → 04: Swing back LEFT with twin balanced counter-loops (one above, one below) in the wide corridor
-  pb.addArc(rSmall, Math.PI / 2); // heading: π (LEFT)
+  // 03 -> 04 (right): Curve back left across gap23 with twin counter-loops, then sweep around the open left side of 04
   const twinAdv = ryTwin * 0.36 * 2 * Math.PI;
-  const twinGap = clamp(u * 0.35, 14, 28);
+  const twinGap = clamp(u * 0.36, 14, 28);
   const totalTwinSpan = twinAdv * 2 + twinGap;
-  if (pb.x - totalTwinSpan > xMin + rStd * 1.4) {
+  if (pb.x - totalTwinSpan > xMin + u * 1.6) {
     const startTwinX = clamp(
-      xMid + totalTwinSpan * 0.5,
-      xMin + rStd * 1.4 + totalTwinSpan,
-      pb.x - 10
+      xMid + totalTwinSpan * 0.48,
+      xMin + u * 1.6 + totalTwinSpan,
+      pb.x - 18
     );
-    pb.moveToX(startTwinX);
-    pb.addTrochoidLoop(ryTwin, 1); // heading π, side +1 => UPRIGHT loop (above)
-    pb.addLine(twinGap);
-    pb.addTrochoidLoop(ryTwin, -1); // heading π, side -1 => HANGING loop (below)
+    pb.glideTo(startTwinX, gap23 - 6, Math.PI - 0.08, 0.42, 0.42);
+    pb.addTrochoidLoop(ryTwin, 1);
+    pb.addCosineSCurve(twinGap, -6);
+    pb.addTrochoidLoop(ryTwin, -1);
   }
 
-  const dropToObs4X = Math.max(xMin + rSmall * 1.35, leftLane);
-  pb.moveToX(dropToObs4X);
-  pb.addArc(rSmall, -Math.PI / 2); // heading: π/2 (DOWN)
-
-  // Drop beside Obs 04
-  pb.dropToY(Math.max(pb.y + 24, obs[3].midY + rSmall * 0.4));
+  const openLeft3End = Math.min(width * 0.46, obs[3].left - strokeWidth * 1.4);
+  const left3X = clamp(
+    xMin + u * 0.85,
+    xMin + strokeWidth * 0.4,
+    Math.max(xMin + strokeWidth * 0.4, openLeft3End - strokeWidth * 0.7)
+  );
+  pb.glideTo(left3X, obs[3].midY, Math.PI * 0.56, 0.44, 0.42);
   anchorScrolls[3] = pb.getCurrentScroll();
 
-  // 04 → 05: Generous circular arc on the LEFT edge with a small inner round curl nestled inside
-  const rBig = Math.min(rStd * 1.2, Math.max(30, (gap34 - pb.y) * 0.65));
-  const safeBig = Math.max(28, rBig);
-  pb.dropToY(Math.max(pb.y + 12, gap34 - safeBig * 0.95));
-  pb.addArc(safeBig, -Math.PI / 2); // heading: 0 (RIGHT)
+  // 04 -> 05 (left): Generous left-edge bowl arc with nestled inner 360° curl -> sweeping wave framing Obs 05
+  const safeBig = Math.min(u * 0.84, Math.max(28, (gap34 - obs[3].midY) * 0.62));
+  const bowlX = clamp(xMin + safeBig * 0.45, xMin + strokeWidth * 0.45, xMid - safeBig * 1.5);
+  pb.glideTo(bowlX, Math.max(pb.y + 20, gap34 - safeBig * 0.85), Math.PI * 0.48, 0.42, 0.42);
+  pb.addArc(safeBig, -Math.PI * 0.48); // exits smoothly rightward (heading 0)
 
-  // Small inner round curl nestled neatly on the hairpin shelf
-  const safeCurlR = clamp(u * 0.42, 16, 28);
-  pb.addLine(clamp(u * 0.4, 16, 36));
-  pb.addArc(safeCurlR, -Math.PI * 2); // crisp 360° inner curl (tangent-locked heading 0, ABOVE shelf!)
+  pb.glideTo(pb.x + clamp(u * 0.42, 16, 36), pb.y + 6, -0.08, 0.4, 0.4);
+  pb.addArc(rCurl, -Math.PI * 2); // neat inner 360° curl tucked cleanly inside the bowl
 
-  // Glide smoothly right across to frame Obs 05 on the RIGHT open side
-  const frameObs5X = clamp(rightLane - rStd, pb.x + rStd, xMax - rStd);
-  const availS45 = frameObs5X - pb.x;
-  if (availS45 > 44) {
-    pb.addCosineSCurve(availS45, 16);
-  } else {
-    pb.moveToX(frameObs5X);
-  }
-  pb.addArc(rStd, Math.PI / 2); // heading: π/2 (DOWN)
-
-  pb.dropToY(Math.max(pb.y + 28, obs[4].midY + rStd * 0.25));
+  const openRight4Start = Math.max(width * 0.54, obs[4].right + strokeWidth * 1.4);
+  const right4X = clamp(
+    xMax - u * 0.8,
+    openRight4Start + strokeWidth * 0.7,
+    xMax - strokeWidth * 0.4
+  );
+  pb.glideTo(xMid + u * 0.45, gap34 - 14, 0.16, 0.44, 0.44);
+  pb.glideTo(right4X, obs[4].midY, Math.PI * 0.46, 0.42, 0.44);
   anchorScrolls[4] = pb.getCurrentScroll();
 
-  // 05 → 06: Curve gracefully across the center through a bold full 360° circular ring, exit down toward Obs 06
-  pb.dropToY(Math.max(pb.y + 16, gap45 - rStd));
-  pb.addArc(rStd, Math.PI / 2); // heading: π (LEFT)
+  // 05 -> 06 (right): Curve across center through a bold full 360° ring, glide past Obs 06, and exit gracefully
+  const safeRingR = Math.min(rRing, Math.max(32, (gap45 - obs[4].bottom) * 0.62));
+  pb.glideTo(xMid + safeRingR * 0.18, gap45 + safeRingR * 0.35, Math.PI, 0.44, 0.44);
+  pb.addArc(safeRingR, Math.PI * 2);
 
-  const ringCenterX = xMid;
-  const preRingX = Math.max(xMin + rRing * 1.4, Math.min(pb.x - 16, ringCenterX));
-  pb.moveToX(preRingX);
-  const safeRingR = Math.min(rRing, Math.max(30, (gap45 - obs[4].top) * 0.45));
-  // Heading π (LEFT), delta +2π => center is UP (-Y), bold centered ring!
-  pb.addArc(Math.max(30, safeRingR), Math.PI * 2);
-
-  // Move to open LEFT lane beside Obs 06 and curve downward
-  const obs6LaneX = Math.max(xMin + rStd, leftLane + rStd * 0.2);
-  pb.moveToX(obs6LaneX);
-  pb.addArc(rStd, -Math.PI / 2); // heading: π/2 (DOWN)
-
-  pb.dropToY(Math.max(pb.y + 32, obs[5].midY));
+  const openLeft5End = Math.min(width * 0.46, obs[5].left - strokeWidth * 1.4);
+  const left5X = clamp(
+    xMin + u * 0.9,
+    xMin + strokeWidth * 0.4,
+    Math.max(xMin + strokeWidth * 0.4, openLeft5End - strokeWidth * 0.7)
+  );
+  pb.glideTo(left5X, obs[5].midY, Math.PI * 0.44, 0.42, 0.44);
   anchorScrolls[5] = pb.getCurrentScroll();
 
-  // Final serene exit sweeping cleanly off the bottom edge of the section
-  const remainH = Math.max(80, height + strokeWidth - pb.y);
-  pb.addCosineSCurve(remainH, -(width * 0.06)); // gentle drift slightly inward toward bottom
-
-  // Safety guarantee: verify horizontal clamping of every sample without distorting aspect ratio
-  for (let i = 0; i < pb.samples.length; i++) {
-    pb.samples[i].x = clamp(pb.samples[i].x, width * 0.085, width * 0.915);
-  }
+  // Serene curved sweep off the bottom edge into the following section
+  pb.glideTo(xMid - u * 0.35, height + strokeWidth, Math.PI * 0.54, 0.45, 0.45);
 
   return {
     samples: pb.samples,
@@ -398,33 +383,33 @@ function buildDesktopPath(
 }
 
 function buildMobilePath(width: number, height: number, obs: ObsMetrics[]): BuiltStripPath {
-  const strokeWidth = clamp(width * 0.021, 7, 10);
-  const gutterX = clamp(width * 0.062, 16, 26);
-  const rSmall = clamp(width * 0.042, 12, 18);
+  const strokeWidth = clamp(width * 0.032, 11, 16);
+  const gutterX = clamp(width * 0.068, 18, 30);
+  const rCurl = clamp(width * 0.044, 13, 19);
+  const sway = clamp(width * 0.025, 8, 13);
   const anchorScrolls = new Array<number>(obs.length).fill(0);
 
-  const pb = new TangentPathBuilder(gutterX, 0, Math.PI / 2);
+  const pb = new TangentPathBuilder(gutterX - sway * 0.5, 0, Math.PI * 0.46);
 
   for (let i = 0; i < obs.length; i++) {
-    const targetMid = obs[i].midY;
-    pb.dropToY(Math.max(pb.y + 20, targetMid));
+    const dir = i % 2 === 0 ? 1 : -1;
+    const midX = gutterX + dir * sway * 0.55;
+    pb.glideTo(midX, Math.max(pb.y + 24, obs[i].midY), Math.PI * 0.5 - dir * 0.14, 0.42, 0.42);
     anchorScrolls[i] = pb.getCurrentScroll();
 
     if (i < obs.length - 1) {
       const gapY = (obs[i].bottom + obs[i + 1].top) * 0.5;
-      pb.dropToY(Math.max(pb.y + 12, gapY - rSmall));
       if (i % 2 === 0) {
-        // Neat small 360° curl tucked cleanly into the left gutter gap
-        pb.addArc(rSmall, -Math.PI * 2);
+        pb.glideTo(gutterX - sway * 0.35, Math.max(pb.y + 18, gapY - rCurl * 0.3), Math.PI * 0.5, 0.42, 0.42);
+        pb.addArc(rCurl, -Math.PI * 2);
       } else {
-        // Gentle semicircular arc wave inside the gutter
-        pb.addCosineSCurve(rSmall * 2.6, -rSmall * 0.95);
-        pb.addCosineSCurve(rSmall * 2.6, rSmall * 0.95);
+        pb.glideTo(gutterX + sway * 1.15, Math.max(pb.y + 18, gapY - 12), Math.PI * 0.56, 0.42, 0.42);
+        pb.glideTo(gutterX - sway * 0.6, gapY + 26, Math.PI * 0.44, 0.42, 0.42);
       }
     }
   }
 
-  pb.dropToY(height + strokeWidth);
+  pb.glideTo(gutterX + sway * 0.3, height + strokeWidth, Math.PI * 0.5, 0.44, 0.44);
 
   return {
     samples: pb.samples,
@@ -632,12 +617,21 @@ export default function SixObservationsStrip() {
         const el = obsRefs.current[idx];
         if (!el) {
           const fallbackTop = 180 + idx * 520;
-          return { top: fallbackTop, midY: fallbackTop + 120, bottom: fallbackTop + 240 };
+          const isRight = idx % 2 === 1;
+          return {
+            top: fallbackTop,
+            midY: fallbackTop + 120,
+            bottom: fallbackTop + 240,
+            left: isRight ? sectionW * 0.5 : sectionW * 0.08,
+            right: isRight ? sectionW * 0.92 : sectionW * 0.48,
+          };
         }
         const r = el.getBoundingClientRect();
         const top = r.top - sRect.top;
         const bottom = r.bottom - sRect.top;
-        return { top, midY: (top + bottom) * 0.5, bottom };
+        const left = r.left - sRect.left;
+        const right = r.right - sRect.left;
+        return { top, midY: (top + bottom) * 0.5, bottom, left, right };
       });
 
       const hRect = headerRef.current?.getBoundingClientRect();
@@ -711,14 +705,14 @@ export default function SixObservationsStrip() {
             return (
               <div
                 key={item.code}
-                ref={(el) => {
-                  obsRefs.current[idx] = el;
-                }}
-                className={`w-full py-16 md:py-0 md:min-h-[70vh] lg:min-h-[74vh] flex items-center pl-12 sm:pl-14 md:pl-0 ${
+                className={`w-full py-16 md:py-0 md:min-h-[70vh] lg:min-h-[74vh] flex items-center pl-14 sm:pl-16 md:pl-0 ${
                   isRight ? "md:justify-end" : "md:justify-start"
                 }`}
               >
                 <div
+                  ref={(el) => {
+                    obsRefs.current[idx] = el;
+                  }}
                   className={`w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
                     isRight ? "md:mr-[3%] lg:mr-[5%]" : "md:ml-[3%] lg:ml-[5%]"
                   } ${
