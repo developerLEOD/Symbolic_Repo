@@ -761,6 +761,7 @@ export interface CustomHeroConfig {
   canvasHeight?: number;
   showCanvasBoundingBox?: boolean;
   canvasOverflowVisible?: boolean;
+  avatarInScreenBounding?: boolean;
   heroUnderlyingScreen?: boolean;
   sectionScreenOpacity?: number;
   gridOpacity?: number;

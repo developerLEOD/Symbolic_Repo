@@ -1213,6 +1213,9 @@ export default function OwnerHeroManager({
                 />
 
                 <div
+                  data-avatar-bounding={
+                    layer.id === "mid" && config.avatarInScreenBounding !== false ? "true" : undefined
+                  }
                   className={`relative select-none ${
                     item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : ""
                   } ${item.shadow ? "shadow-[8px_8px_0px_var(--color-ink)]" : ""}`}
@@ -1237,6 +1240,17 @@ export default function OwnerHeroManager({
                       item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"
                     } select-none pointer-events-none drop-shadow-md`}
                   />
+                  {layer.id === "mid" && config.avatarInScreenBounding !== false && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 border border-brand-accent/0 group-hover:border-brand-accent/30 transition-colors"
+                    >
+                      <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-brand-accent/55" />
+                      <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-brand-accent/55" />
+                      <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-brand-accent/55" />
+                      <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-brand-accent/55" />
+                    </div>
+                  )}
                 </div>
 
                 {(item.captionTitle || item.captionSubtitle) && (
@@ -1709,6 +1723,12 @@ export default function OwnerHeroManager({
         }}
         onClose={() => setIsTooltipOpen(false)}
         getVal={getActiveObjectValue}
+        avatarInScreenBounding={config.avatarInScreenBounding !== false}
+        onToggleAvatarInScreenBounding={() =>
+          updateStage({
+            avatarInScreenBounding: config.avatarInScreenBounding === false,
+          })
+        }
       />
     </div>
   );

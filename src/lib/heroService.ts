@@ -145,6 +145,7 @@ export const DEFAULT_HERO_CONFIG: CustomHeroConfig = {
   canvasHeight: 700,
   showCanvasBoundingBox: true,
   canvasOverflowVisible: true,
+  avatarInScreenBounding: true,
   heroUnderlyingScreen: true,
   sectionScreenOpacity: 0.72,
   backdrop: DEFAULT_BACKDROP,
@@ -246,6 +247,7 @@ export function normalizeHeroConfig(input?: Partial<CustomHeroConfig>): CustomHe
     fgLayer: baseFg,
   backdrop: baseBackdrop,
   heroButtons: baseButtons,
+  avatarInScreenBounding: input.avatarInScreenBounding ?? DEFAULT_HERO_CONFIG.avatarInScreenBounding ?? true,
   heroUnderlyingScreen: input.heroUnderlyingScreen ?? true,
   sectionScreenOpacity:
     typeof input.sectionScreenOpacity === "number" && Number.isFinite(input.sectionScreenOpacity)

@@ -86,6 +86,8 @@ export interface HeroObjectTooltipProps {
   onReplay: () => void;
   onClose: () => void;
   getVal: (key: string, fallback: any) => any;
+  avatarInScreenBounding?: boolean;
+  onToggleAvatarInScreenBounding?: () => void;
 }
 
 export default function HeroObjectTooltip({
@@ -118,6 +120,8 @@ export default function HeroObjectTooltip({
   onReplay,
   onClose,
   getVal,
+  avatarInScreenBounding = true,
+  onToggleAvatarInScreenBounding,
 }: HeroObjectTooltipProps) {
   const [tab, setTab] = useState<InspectorTab>(
     activeLayerId === "backdrop" ? "style" : "position"
@@ -685,6 +689,35 @@ export default function HeroObjectTooltip({
                     }}
                     className="w-full accent-brand-accent cursor-pointer"
                   />
+                </div>
+              )}
+
+              {activeLayerId === "mid" && isGraphicSelected && onToggleAvatarInScreenBounding && (
+                <div className="pt-2 border-t border-brand-text/15 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-brand-text/70 block">
+                      In-Screen Bounding
+                    </span>
+                    <span className="font-mono text-[8.5px] text-brand-text/50 block leading-tight">
+                      Screen-clamped frame &amp; cursor lock
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={avatarInScreenBounding}
+                    onClick={() => {
+                      soundManager.playToggle(0.08);
+                      onToggleAvatarInScreenBounding();
+                    }}
+                    className={`px-2.5 py-0.5 border border-brand-text font-mono text-[9.5px] font-bold uppercase cursor-pointer transition-colors shrink-0 ${
+                      avatarInScreenBounding
+                        ? "bg-brand-accent text-white border-brand-accent"
+                        : "bg-brand-bg text-brand-text/60"
+                    }`}
+                  >
+                    {avatarInScreenBounding ? "On" : "Off"}
+                  </button>
                 </div>
               )}
             </div>

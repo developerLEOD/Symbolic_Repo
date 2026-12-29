@@ -126,6 +126,7 @@ interface LayerGraphicSlideProps {
   mobileStickToBottomOffset?: number;
   isMobile?: boolean;
   isAvatarLayer?: boolean;
+  avatarInScreenBounding?: boolean;
 }
 
 function LayerGraphicItem({ 
@@ -140,6 +141,7 @@ function LayerGraphicItem({
   mobileStickToBottomOffset,
   isMobile,
   isAvatarLayer,
+  avatarInScreenBounding = true,
   isOptimizedMode,
 }: LayerGraphicSlideProps & { isOptimizedMode?: boolean }) {
   // Check device target visibility
@@ -185,12 +187,13 @@ function LayerGraphicItem({
     : getHeroEntranceTransition(item.transitionSpeed || "spring", item.transitionDelay ?? 0.15, dir);
 
   const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
+  const isBoundingActive = Boolean(isAvatarLayer && avatarInScreenBounding);
 
   return (
     <div
       ref={elementRef}
       key={item.id}
-      className="absolute flex flex-col items-center select-none"
+      className="absolute flex flex-col items-center select-none pointer-events-none"
       style={
         isMobileAvatarCentered
           ? {
@@ -245,7 +248,10 @@ function LayerGraphicItem({
         style={isMobileAvatarCentered ? { maxWidth: "92%" } : undefined}
       >
         <div
+          data-avatar-bounding={isBoundingActive ? "true" : undefined}
           className={`relative select-none transition-all duration-300 ${
+            isBoundingActive ? "pointer-events-auto group/avatarbound" : "pointer-events-none"
+          } ${
             item.border ? "border-3 sm:border-4 border-brand-text bg-brand-surface" : "bg-transparent border-0"
           } ${
             item.shadow ? "shadow-[8px_8px_0px_var(--color-ink)] hover:shadow-[12px_12px_0px_var(--color-ink)]" : "shadow-none"
@@ -253,7 +259,7 @@ function LayerGraphicItem({
           style={{
             width: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
             height: item.border || item.shadow ? (isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`) : "auto",
-            maxWidth: isMobileAvatarCentered ? "100%" : undefined,
+            maxWidth: isMobileAvatarCentered || isBoundingActive ? "100%" : undefined,
             overflow: "visible",
           }}
         >
@@ -267,11 +273,30 @@ function LayerGraphicItem({
             onError={handleHeroAssetImageError}
             style={{
               width: isMobile ? `clamp(30px, ${finalSize}px, 92vw)` : `${Math.max(30, finalSize)}px`,
-              maxWidth: isMobileAvatarCentered ? "100%" : undefined,
+              maxWidth: isBoundingActive ? (isMobile ? "92vw" : "94vw") : isMobileAvatarCentered ? "100%" : undefined,
+              maxHeight: isBoundingActive ? "calc(100dvh - var(--sym-header-offset, 4rem) - 10px)" : undefined,
               height: "auto",
             }}
-            className={`${item.border || item.shadow ? "w-full h-full object-cover" : "object-contain"} select-none pointer-events-none drop-shadow-lg`}
+            className={`${
+              item.border || item.shadow
+                ? "w-full h-full object-cover"
+                : isBoundingActive
+                  ? "object-contain object-bottom"
+                  : "object-contain"
+            } select-none pointer-events-none drop-shadow-lg`}
           />
+
+          {isBoundingActive && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 border border-brand-accent/0 group-hover/avatarbound:border-brand-accent/30 transition-colors duration-200"
+            >
+              <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-brand-accent/45 group-hover/avatarbound:border-brand-accent group-hover/avatarbound:w-4 group-hover/avatarbound:h-4 transition-all duration-200" />
+              <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-brand-accent/45 group-hover/avatarbound:border-brand-accent group-hover/avatarbound:w-4 group-hover/avatarbound:h-4 transition-all duration-200" />
+              <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-brand-accent/45 group-hover/avatarbound:border-brand-accent group-hover/avatarbound:w-4 group-hover/avatarbound:h-4 transition-all duration-200" />
+              <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-brand-accent/45 group-hover/avatarbound:border-brand-accent group-hover/avatarbound:w-4 group-hover/avatarbound:h-4 transition-all duration-200" />
+            </div>
+          )}
 
           {showCoordinates && (
             <>
@@ -318,6 +343,7 @@ function SingleLayerRenderer({
   showCoordinates,
   elementRef,
   isMobile,
+  avatarInScreenBounding = true,
   isOptimizedMode = false,
 }: {
   layer?: HeroLayerConfig;
@@ -325,6 +351,7 @@ function SingleLayerRenderer({
   showCoordinates?: boolean;
   elementRef?: React.Ref<HTMLDivElement>;
   isMobile?: boolean;
+  avatarInScreenBounding?: boolean;
   isOptimizedMode?: boolean;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -520,6 +547,7 @@ function SingleLayerRenderer({
                 mobileStickToBottomOffset={visibleGraphics[safeSlideIndex].mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
                 isMobile={isMobile}
                 isAvatarLayer={layer.id === "mid"}
+                avatarInScreenBounding={avatarInScreenBounding}
                 isOptimizedMode={isOptimizedMode}
               />
             )}
@@ -545,6 +573,7 @@ function SingleLayerRenderer({
               mobileStickToBottomOffset={item.mobileStickToBottomOffset ?? layer.mobileStickToBottomOffset}
               isMobile={isMobile}
               isAvatarLayer={layer.id === "mid"}
+              avatarInScreenBounding={avatarInScreenBounding}
               isOptimizedMode={isOptimizedMode}
             />
           ))}
@@ -847,7 +876,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
           <>
             {/* Background Layer (Z-10) */}
             <div className="absolute inset-0 pointer-events-none z-10">
-              <div className="relative w-full h-full pointer-events-auto">
+              <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.bgLayer} 
                   zIndex={10} 
@@ -860,13 +889,14 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
 
             {/* Avatar Layer (Z-20, Avatar Graphic Slideshow) */}
             <div className="absolute inset-0 pointer-events-none z-20">
-              <div className="relative w-full h-full pointer-events-auto">
+              <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.midLayer} 
                   zIndex={20} 
                   showCoordinates={config.showCoordinates} 
                   elementRef={mainGraphicRef} 
                   isMobile={isMobile}
+                  avatarInScreenBounding={config.avatarInScreenBounding !== false}
                   isOptimizedMode={isOptimizedMode}
                 />
               </div>
@@ -874,7 +904,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
 
             {/* Foreground Layer (Z-30) */}
             <div className="absolute inset-0 pointer-events-none z-30">
-              <div className="relative w-full h-full pointer-events-auto">
+              <div className="relative w-full h-full pointer-events-none">
                 <SingleLayerRenderer 
                   layer={config.fgLayer} 
                   zIndex={30} 

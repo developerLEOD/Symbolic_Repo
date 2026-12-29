@@ -20,6 +20,9 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
   const [heroScreenOn, setHeroScreenOn] = useState<boolean>(
     () => getCachedHeroConfig().heroUnderlyingScreen !== false
   );
+  const [avatarBoundingOn, setAvatarBoundingOn] = useState<boolean>(
+    () => getCachedHeroConfig().avatarInScreenBounding !== false
+  );
   const [frostOpacity, setFrostOpacity] = useState<number>(
     () => getCachedHeroConfig().sectionScreenOpacity ?? DEFAULT_HERO_CONFIG.sectionScreenOpacity ?? 0.72
   );
@@ -37,6 +40,7 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
       .then((cfg) => {
         if (!mounted) return;
         setHeroScreenOn(cfg.heroUnderlyingScreen !== false);
+        setAvatarBoundingOn(cfg.avatarInScreenBounding !== false);
         setFrostOpacity(cfg.sectionScreenOpacity ?? 0.72);
         applySurfaceScreenVars(cfg);
       })
@@ -46,6 +50,7 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
       const cfg = (e as CustomEvent<CustomHeroConfig>)?.detail;
       if (!mounted || !cfg) return;
       setHeroScreenOn(cfg.heroUnderlyingScreen !== false);
+      setAvatarBoundingOn(cfg.avatarInScreenBounding !== false);
       if (typeof cfg.sectionScreenOpacity === "number" && Number.isFinite(cfg.sectionScreenOpacity)) {
         setFrostOpacity(cfg.sectionScreenOpacity);
       }
@@ -169,6 +174,13 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
     persistUpdate({ heroUnderlyingScreen: next }, true);
   };
 
+  const handleToggleAvatarBounding = () => {
+    soundManager.playToggle(0.08);
+    const next = !avatarBoundingOn;
+    setAvatarBoundingOn(next);
+    persistUpdate({ avatarInScreenBounding: next }, true);
+  };
+
   const handleFrostChange = (value: number) => {
     const clamped = Math.max(0, Math.min(1, value));
     setFrostOpacity(clamped);
@@ -179,8 +191,12 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
   const handleReset = () => {
     soundManager.playClick(0.08);
     setHeroScreenOn(true);
+    setAvatarBoundingOn(true);
     setFrostOpacity(0.72);
-    persistUpdate({ heroUnderlyingScreen: true, sectionScreenOpacity: 0.72 }, true);
+    persistUpdate(
+      { heroUnderlyingScreen: true, avatarInScreenBounding: true, sectionScreenOpacity: 0.72 },
+      true
+    );
   };
 
   return (
@@ -257,6 +273,33 @@ export default function StudioSurfaceControls({ userEmail }: StudioSurfaceContro
                 }`}
               >
                 {heroScreenOn ? "ON" : "OFF"}
+              </button>
+            </div>
+          </div>
+
+          {/* Toggle 2: Avatar In-Screen Bounding Effect */}
+          <div className="space-y-2 pb-3 border-b border-brand-text/15">
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-[10px] font-black uppercase tracking-wider">
+                  Avatar In-Screen Bounding
+                </div>
+                <p className="text-[9.5px] font-sans text-brand-text/65 leading-snug">
+                  Frames the hero avatar inside viewport bounds with cursor corner lock.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={avatarBoundingOn}
+                onClick={handleToggleAvatarBounding}
+                className={`px-2.5 py-1 border-2 border-brand-text text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0 ${
+                  avatarBoundingOn
+                    ? "bg-brand-accent text-white border-brand-accent"
+                    : "bg-brand-bg text-brand-text/60"
+                }`}
+              >
+                {avatarBoundingOn ? "ON" : "OFF"}
               </button>
             </div>
           </div>

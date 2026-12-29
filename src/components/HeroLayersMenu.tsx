@@ -460,6 +460,36 @@ export default function HeroLayersMenu({
               </button>
             </div>
 
+            {/* Avatar In-Screen Bounding Effect Toggle */}
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-brand-text/15">
+              <div>
+                <div className="font-mono text-[10px] font-bold uppercase tracking-wider">
+                  Avatar In-Screen Bound
+                </div>
+                <p className="text-[10px] text-brand-text/55 leading-tight">
+                  Screen-clamped corner frame &amp; cursor lock
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.avatarInScreenBounding !== false}
+                onClick={() => {
+                  soundManager.playToggle(0.08);
+                  onUpdateStage({
+                    avatarInScreenBounding: config.avatarInScreenBounding === false,
+                  });
+                }}
+                className={`px-2.5 py-1 border border-brand-text font-mono text-[9.5px] font-bold uppercase cursor-pointer transition-colors shrink-0 ${
+                  config.avatarInScreenBounding !== false
+                    ? "bg-brand-accent text-white border-brand-accent"
+                    : "bg-brand-bg text-brand-text/60"
+                }`}
+              >
+                {config.avatarInScreenBounding !== false ? "On" : "Off"}
+              </button>
+            </div>
+
             {/* Utilities */}
             <div className="pt-2.5 border-t border-brand-text/15 space-y-1.5">
               <button
