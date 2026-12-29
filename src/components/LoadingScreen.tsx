@@ -1,103 +1,71 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { usePerformanceMode } from "../lib/performanceMode";
 
-const REPEAT_SLOTS = [0, 1, 2, 3, 4, 5];
-
-function BrandTagChunk({ variant }: { variant: "dark" | "light" }) {
-  const isDark = variant === "dark";
-  return (
-    <div className="flex items-center shrink-0">
-      {REPEAT_SLOTS.map((slot) => (
-        <span
-          key={slot}
-          className="inline-flex items-baseline gap-3 sm:gap-5 px-6 sm:px-10 select-none whitespace-nowrap"
-        >
-          <span
-            className={`font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] ${
-              isDark ? "text-white" : "text-black"
-            }`}
-          >
-            SYMBOLIC
-          </span>
-          <span
-            className={`font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] ${
-              isDark ? "text-[#ff4500]" : "text-[#ff4500]"
-            }`}
-          >
-            Muslims
-          </span>
-          <span
-            aria-hidden="true"
-            className={`inline-block w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 self-center ml-2 sm:ml-4 ${
-              isDark ? "bg-white" : "bg-black"
-            }`}
-          />
-        </span>
-      ))}
-    </div>
-  );
+interface LoadingScreenProps {
+  /** When true, the small white circle expands to fill the orange screen and reveals the app. */
+  isReady?: boolean;
 }
 
-export default function LoadingScreen() {
+type LoaderPhase = "loading" | "expanding" | "fading" | "done";
+
+export default function LoadingScreen({ isReady = false }: LoadingScreenProps) {
   const { isOptimizedMode, isSlowLoading } = usePerformanceMode();
   const simplifyVisuals = isOptimizedMode || isSlowLoading;
+  const [phase, setPhase] = useState<LoaderPhase>("loading");
+
+  useEffect(() => {
+    if (!isReady || phase !== "loading") return;
+
+    if (simplifyVisuals) {
+      setPhase("fading");
+      const doneTimer = window.setTimeout(() => setPhase("done"), 180);
+      return () => window.clearTimeout(doneTimer);
+    }
+
+    // Brief beat so the orange canvas + white dot read cleanly even on cached instant loads
+    const startExpandTimer = window.setTimeout(() => {
+      setPhase("expanding");
+    }, 220);
+
+    return () => window.clearTimeout(startExpandTimer);
+  }, [isReady, phase, simplifyVisuals]);
+
+  useEffect(() => {
+    if (phase === "expanding") {
+      const fadeTimer = window.setTimeout(() => setPhase("fading"), 620);
+      return () => window.clearTimeout(fadeTimer);
+    }
+    if (phase === "fading") {
+      const doneTimer = window.setTimeout(() => setPhase("done"), 340);
+      return () => window.clearTimeout(doneTimer);
+    }
+  }, [phase]);
+
+  if (phase === "done") return null;
+
+  const isExpanding = phase === "expanding" || phase === "fading";
+  const isFading = phase === "fading";
 
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading SYMBOLIC Muslims"
-      className="fixed inset-0 z-[200] bg-[#ff4500] flex flex-col justify-center gap-4 sm:gap-6 overflow-hidden select-none"
+      className={`fixed inset-0 z-[200] bg-[#ff4500] overflow-hidden select-none transition-opacity duration-[320ms] ease-out ${
+        isFading ? "opacity-0 pointer-events-none" : "opacity-100"
+      }`}
     >
-      {/* Upper Horizontal Rectangle — slides in from LEFT, glides LEFT → RIGHT */}
+      {/* Centered small white circle — pulses while loading, then expands across the full screen */}
       <div
-        className={`w-full bg-black border-y-[3px] border-black shadow-[0_6px_0px_#ffffff] overflow-hidden py-4 sm:py-6 ${
-          simplifyVisuals ? "" : "sym-bar-enter-left"
+        aria-hidden="true"
+        className={`absolute left-1/2 top-1/2 w-5 h-5 rounded-full bg-white ${
+          isExpanding
+            ? "sym-dot-expand"
+            : simplifyVisuals
+              ? "-translate-x-1/2 -translate-y-1/2"
+              : "sym-dot-pulse"
         }`}
-      >
-        {simplifyVisuals ? (
-          <div className="w-full flex items-center justify-center px-4">
-            <span className="inline-flex items-baseline gap-2.5 sm:gap-4 whitespace-nowrap">
-              <span className="font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] text-white">
-                SYMBOLIC
-              </span>
-              <span className="font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] text-[#ff4500]">
-                Muslims
-              </span>
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center sym-bar-glide-right">
-            <BrandTagChunk variant="dark" />
-            <BrandTagChunk variant="dark" />
-          </div>
-        )}
-      </div>
-
-      {/* Lower Horizontal Rectangle — slides in from RIGHT, glides RIGHT → LEFT */}
-      <div
-        className={`w-full bg-white border-y-[3px] border-black shadow-[0_6px_0px_#000000] overflow-hidden py-4 sm:py-6 ${
-          simplifyVisuals ? "" : "sym-bar-enter-right"
-        }`}
-      >
-        {simplifyVisuals ? (
-          <div className="w-full flex items-center justify-center px-4">
-            <span className="inline-flex items-baseline gap-2.5 sm:gap-4 whitespace-nowrap">
-              <span className="font-display font-black uppercase tracking-[-0.04em] leading-none text-[clamp(2.4rem,8vw,6rem)] text-black">
-                SYMBOLIC
-              </span>
-              <span className="font-sans font-bold italic uppercase tracking-[0.04em] leading-none text-[clamp(1.1rem,3.1vw,2.35rem)] text-[#ff4500]">
-                Muslims
-              </span>
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center sym-bar-glide-left">
-            <BrandTagChunk variant="light" />
-            <BrandTagChunk variant="light" />
-          </div>
-        )}
-      </div>
+      />
     </div>
   );
 }

@@ -421,46 +421,24 @@ body.custom-cursor-active *,
   animation: symSkeletonSweep 1.65s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-/* GPU-only LoadingScreen keyframes (opposing horizontal bars) */
-@keyframes symBarEnterFromLeft {
-  0% { transform: translate3d(-105%, 0, 0); }
-  100% { transform: translate3d(0%, 0, 0); }
+/* GPU-only LoadingScreen keyframes (orange canvas + expanding white circle) */
+@keyframes symDotPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.45); }
 }
 
-@keyframes symBarEnterFromRight {
-  0% { transform: translate3d(105%, 0, 0); }
-  100% { transform: translate3d(0%, 0, 0); }
+@keyframes symDotExpand {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  100% { transform: translate(-50%, -50%) scale(240); }
 }
 
-@keyframes symBarGlideRight {
-  0% { transform: translate3d(-50%, 0, 0); }
-  100% { transform: translate3d(0%, 0, 0); }
-}
-
-@keyframes symBarGlideLeft {
-  0% { transform: translate3d(0%, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
-}
-
-.sym-bar-enter-left {
-  animation: symBarEnterFromLeft 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+.sym-dot-pulse {
+  animation: symDotPulse 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   will-change: transform;
 }
 
-.sym-bar-enter-right {
-  animation: symBarEnterFromRight 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
-  will-change: transform;
-}
-
-.sym-bar-glide-right {
-  width: max-content;
-  animation: symBarGlideRight 16s linear infinite;
-  will-change: transform;
-}
-
-.sym-bar-glide-left {
-  width: max-content;
-  animation: symBarGlideLeft 16s linear infinite;
+.sym-dot-expand {
+  animation: symDotExpand 0.65s cubic-bezier(0.76, 0, 0.24, 1) forwards;
   will-change: transform;
 }
 

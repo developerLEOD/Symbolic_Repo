@@ -814,10 +814,8 @@ function StorefrontApp({
           }}
         />
       </Suspense>
-      {isLoading ? (
-        <LoadingScreen />
-      ) : (
-        <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
+      <LoadingScreen isReady={!isLoading} />
+      <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
       <a href="#main-content" className="skip-to-content">
         Skip to main content
       </a>
@@ -1358,8 +1356,7 @@ function StorefrontApp({
 
         {/* Storefront Editorial Notifications */}
         <ToastViewport />
-          </div>
-        )}
+      </div>
       </>
     );
 }
