@@ -626,8 +626,10 @@ export default function HeroObjectTooltip({
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="tabular-nums text-brand-text/60">
-                      X {isVisuallyCentered ? "AUTO" : `${Math.round(curPosX * 10) / 10}%`} · Y{" "}
-                      {curStickBottom ? `${curStickOffset}px` : `${Math.round(curPosY * 10) / 10}%`}
+                      X {isVisuallyCentered ? "AUTO" : `${Math.round(curPosX * 10) / 10}%`} · B{" "}
+                      {curStickBottom
+                        ? `${curStickOffset}px`
+                        : `${Math.round((100 - curPosY) * 10) / 10}%`}
                     </span>
                     <button
                       type="button"

@@ -208,10 +208,13 @@ export function buildObjectPositionStyle(params: {
     };
   }
 
+  const distFromBottomPct = Math.round((100 - posY) * 100) / 100;
+
   return {
     left: visualCenterX ? "50%" : `${posX}%`,
-    top: `${posY}%`,
-    transform: `translate(${translateX}, -50%) rotate(${rotation}deg)`,
+    bottom: `calc(${distFromBottomPct} * var(--hero-vh, 1dvh))`,
+    top: "auto",
+    transform: `translate(${translateX}, 50%) rotate(${rotation}deg)`,
     transformOrigin: "center",
     zIndex,
   };

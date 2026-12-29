@@ -55,6 +55,7 @@ import { soundManager } from "../lib/soundEffects";
 import HeroObjectTooltip from "./HeroObjectTooltip";
 import HeroLayersMenu from "./HeroLayersMenu";
 import HeroAnimatedText from "./HeroAnimatedText";
+import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 
 interface OwnerHeroManagerProps {
   onViewStorefront?: () => void;
@@ -69,6 +70,7 @@ export default function OwnerHeroManager({
   onTabChange,
   onClose,
 }: OwnerHeroManagerProps) {
+  const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
   const [activeLayerId, setActiveLayerId] = useState<HeroLayerId>("mid");
   const [activeObjectId, setActiveObjectId] = useState<string>("graphic");
@@ -110,6 +112,8 @@ export default function OwnerHeroManager({
     startClientY: number;
     startPosX: number;
     startPosY: number;
+    isStickBottom: boolean;
+    startBottomOffset: number;
     moved: boolean;
   } | null>(null);
 
@@ -693,21 +697,43 @@ export default function OwnerHeroManager({
           ? getActiveObjectValue("mobilePosY", getActiveObjectValue("posY", 50))
           : getActiveObjectValue("posY", 50)
       );
+      const isStickBottom = Boolean(
+        isMobile
+          ? getActiveObjectValue("mobileStickToBottom", getActiveObjectValue("stickToBottom", false))
+          : getActiveObjectValue("stickToBottom", false)
+      );
+      const curBottomOffset = Number(
+        isMobile
+          ? getActiveObjectValue(
+              "mobileStickToBottomOffset",
+              getActiveObjectValue("stickToBottomOffset", 0)
+            )
+          : getActiveObjectValue("stickToBottomOffset", 0)
+      );
       const newX = Math.round(Math.max(-80, Math.min(180, curX + dx * nudgeStep)) * 10) / 10;
       const newY = Math.round(Math.max(-80, Math.min(180, curY + dy * nudgeStep)) * 10) / 10;
+      const newBottomOffset = Math.round(
+        Math.max(-150, Math.min(800, curBottomOffset - dy * nudgeStep * 4))
+      );
 
       if (isMobile) {
         updateActiveObjectProps({
           mobileEnabled: true,
-          mobilePosX: newX,
-          mobilePosY: newY,
-          ...(dx !== 0 ? { mobileVisualCenterX: false, mobileVisualCenterOffsetPx: 0 } : {}),
+          ...(dx !== 0 ? { mobilePosX: newX, mobileVisualCenterX: false, mobileVisualCenterOffsetPx: 0 } : {}),
+          ...(dy !== 0
+            ? isStickBottom
+              ? { mobileStickToBottomOffset: newBottomOffset }
+              : { mobilePosY: newY }
+            : {}),
         });
       } else {
         updateActiveObjectProps({
-          posX: newX,
-          posY: newY,
-          ...(dx !== 0 ? { visualCenterX: false, visualCenterOffsetPx: 0 } : {}),
+          ...(dx !== 0 ? { posX: newX, visualCenterX: false, visualCenterOffsetPx: 0 } : {}),
+          ...(dy !== 0
+            ? isStickBottom
+              ? { stickToBottomOffset: newBottomOffset }
+              : { posY: newY }
+            : {}),
         });
       }
     },
@@ -752,11 +778,15 @@ export default function OwnerHeroManager({
       drag.moved = true;
 
       const rect = canvasRef.current.getBoundingClientRect();
+      const viewportH = window.innerHeight || rect.height || 1;
       const newX = Math.round(
         Math.max(-80, Math.min(180, drag.startPosX + (dxPx / rect.width) * 100))
       );
       const newY = Math.round(
-        Math.max(-80, Math.min(180, drag.startPosY + (dyPx / rect.height) * 100))
+        Math.max(-80, Math.min(180, drag.startPosY + (dyPx / viewportH) * 100))
+      );
+      const newBottomOffset = Math.round(
+        Math.max(-150, Math.min(800, drag.startBottomOffset - dyPx))
       );
 
       if (Math.abs(newX - 50) <= 1) {
@@ -769,14 +799,18 @@ export default function OwnerHeroManager({
         updateObjectForTarget(drag.layerId, drag.objectId, {
           mobileEnabled: true,
           mobilePosX: newX,
-          mobilePosY: newY,
+          ...(drag.isStickBottom
+            ? { mobileStickToBottomOffset: newBottomOffset }
+            : { mobilePosY: newY }),
           mobileVisualCenterX: false,
           mobileVisualCenterOffsetPx: 0,
         });
       } else {
         updateObjectForTarget(drag.layerId, drag.objectId, {
           posX: newX,
-          posY: newY,
+          ...(drag.isStickBottom
+            ? { stickToBottomOffset: newBottomOffset }
+            : { posY: newY }),
           visualCenterX: false,
           visualCenterOffsetPx: 0,
         });
@@ -814,7 +848,9 @@ export default function OwnerHeroManager({
     layerId: HeroLayerId,
     objectId: string,
     posX: number,
-    posY: number
+    posY: number,
+    isStickBottom: boolean,
+    bottomOffset: number
   ) => {
     e.stopPropagation();
     setActiveLayerId(layerId);
@@ -827,6 +863,8 @@ export default function OwnerHeroManager({
       startClientY: e.clientY,
       startPosX: posX,
       startPosY: posY,
+      isStickBottom,
+      startBottomOffset: bottomOffset,
       moved: false,
     };
   };
@@ -1123,10 +1161,10 @@ export default function OwnerHeroManager({
             useMobile && item.mobileStickToBottom !== undefined
               ? Boolean(item.mobileStickToBottom)
               : Boolean(item.stickToBottom ?? (item.isMain ? defaultLayerStickBottom : false));
-          const baseOffset = isMobileMode
+          const baseOffset = useMobile
             ? item.mobileStickToBottomOffset ??
-              item.stickToBottomOffset ??
               layer.mobileStickToBottomOffset ??
+              item.stickToBottomOffset ??
               layer.stickToBottomOffset ??
               0
             : item.stickToBottomOffset ?? layer.stickToBottomOffset ?? 0;
@@ -1174,15 +1212,18 @@ export default function OwnerHeroManager({
           const isBoundingActive = Boolean(isAvatarLayer && config.avatarInScreenBounding !== false);
           const isAvatarUnbounded = Boolean(isAvatarLayer && config.avatarInScreenBounding === false);
           const studioBoundLimit = isMobileMode ? "92cqw" : "96cqw";
-          const resolvedSizePx = Math.round(effectiveSize);
+          const resolvedSizePx = Math.max(30, Math.round(effectiveSize));
           const studioWidthExpr = isBoundingActive
             ? `clamp(30px, ${resolvedSizePx}px, ${studioBoundLimit})`
             : !isAvatarLayer && isMobileMode
               ? `clamp(30px, ${resolvedSizePx}px, 92cqw)`
               : `${resolvedSizePx}px`;
 
+          const stageTopPx = (isMobileMode ? 56 : 64) + (isComingSoonActive ? 28 : 0);
+          const avatarVerticalClearPx =
+            stageTopPx + (effectiveStickBottom ? Math.max(0, baseOffset) : 0) + 10;
           const studioAvatarMaxHeight = isAvatarLayer
-            ? `max(120px, calc(${isMobileMode ? "100svh - 44px" : "100dvh - 10px"} - ${effectiveStickBottom ? Math.max(0, baseOffset) : 0}px))`
+            ? `max(120px, calc(${isMobileMode ? "100svh" : "100dvh"} - ${avatarVerticalClearPx}px))`
             : undefined;
 
           return (
@@ -1196,7 +1237,15 @@ export default function OwnerHeroManager({
               className="absolute flex flex-col items-center cursor-grab active:cursor-grabbing"
               style={posStyle}
               onMouseDown={(e) =>
-                startObjectPointer(e, layer.id, item.id, effectivePosX, effectivePosY)
+                startObjectPointer(
+                  e,
+                  layer.id,
+                  item.id,
+                  effectivePosX,
+                  effectivePosY,
+                  effectiveStickBottom,
+                  baseOffset
+                )
               }
               onClick={(e) => e.stopPropagation()}
             >
@@ -1380,7 +1429,15 @@ export default function OwnerHeroManager({
                   zIndex: zIndex + 1,
                 })}
                 onMouseDown={(e) =>
-                  startObjectPointer(e, layer.id, textObj.id, effectivePosX, effectivePosY)
+                  startObjectPointer(
+                    e,
+                    layer.id,
+                    textObj.id,
+                    effectivePosX,
+                    effectivePosY,
+                    effectiveStickBottom,
+                    baseOffset
+                  )
                 }
                 onClick={(e) => e.stopPropagation()}
               >
@@ -1462,7 +1519,7 @@ export default function OwnerHeroManager({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] h-screen w-full overflow-hidden bg-brand-bg text-brand-text select-none flex flex-col">
+    <div className="fixed inset-0 z-[100] h-[100dvh] w-full overflow-hidden bg-brand-bg text-brand-text select-none flex flex-col">
       {/* Minimal Corner Toolbar (replaces the cluttered horizontal ribbon & side strip) */}
       <div className="fixed top-3 left-3 z-[140] flex items-center gap-1.5 bg-brand-surface/95 backdrop-blur-sm border-2 border-brand-text p-1 shadow-[3px_3px_0px_var(--color-ink)]">
         {(onClose || onTabChange) && (
@@ -1609,7 +1666,7 @@ export default function OwnerHeroManager({
           setIsTooltipOpen(false);
           setIsLayersMenuOpen(false);
         }}
-        className="relative w-full h-screen flex-1 overflow-hidden select-none flex items-center justify-center"
+        className="relative w-full h-[100dvh] flex-1 overflow-hidden select-none flex items-center justify-center"
       >
         <div
           className={
@@ -1631,6 +1688,7 @@ export default function OwnerHeroManager({
             } select-none`}
             style={{
               containerType: "inline-size",
+              ["--hero-vh" as string]: previewDeviceMode === "mobile" ? "1svh" : "1dvh",
               ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false
                 ? {
                     backgroundImage: `radial-gradient(rgba(var(--grid-dot-color), ${

@@ -339,7 +339,11 @@ function LayerGraphicItem({
                 {isMobileAvatarCentered ? "CENTER (M)" : `+${finalPosX}X`}
               </div>
               <div className="absolute bottom-1 right-1.5 font-mono text-[7px] sm:text-[8px] font-black text-brand-text/75 bg-brand-bg/85 px-1 pointer-events-none">
-                {isMobileAvatarCentered ? "BOT (M)" : `+${finalPosY}Y`}
+                {isMobileAvatarCentered
+                  ? "BOT (M)"
+                  : finalStickToBottom
+                    ? `${baseOffset}px↑`
+                    : `${Math.round((100 - finalPosY) * 10) / 10}%↑`}
               </div>
             </>
           )}
@@ -859,6 +863,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
             : "border-0 shadow-none"
         } ${config.canvasOverflowVisible !== false ? "overflow-visible" : "overflow-hidden"}`}
         style={{
+          ["--hero-vh" as string]: isMobile ? "1svh" : "1dvh",
           minHeight: `calc(${isMobile ? "100svh" : "100dvh"} - ${stageTopPx}px)`,
           height: `calc(${isMobile ? "100svh" : "100dvh"} - ${stageTopPx}px)`,
           ...(config.heroUnderlyingScreen !== false && config.showCanvasBoundingBox !== false ? {
