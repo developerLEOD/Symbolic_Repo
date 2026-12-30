@@ -27,6 +27,7 @@ import { soundManager } from "./lib/soundEffects";
 import { ReferralSettings } from "./types";
 import ComingSoonRibbon, { useComingSoonCampaignState } from "./components/ComingSoonRibbon";
 import { PerformanceModeProvider, usePerformanceMode } from "./lib/performanceMode";
+import { markLoaderComplete } from "./lib/loaderState";
 import { ThemeProvider } from "./lib/themeMode";
 import { ToastProvider, useToast } from "./lib/toastService";
 import { WishlistProvider, WishlistItem } from "./lib/wishlistService";
@@ -824,7 +825,7 @@ function StorefrontApp({
           }}
         />
       </Suspense>
-      <LoadingScreen isReady={!isLoading} />
+      <LoadingScreen isReady={!isLoading} onComplete={() => markLoaderComplete(true)} />
       <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
       <a href="#main-content" className="skip-to-content">
         Skip to main content
@@ -1401,7 +1402,10 @@ export default function App() {
   return (
     <PerformanceModeProvider
       isAppLoading={isLoading}
-      onForceSkipLoader={() => setIsLoading(false)}
+      onForceSkipLoader={() => {
+        setIsLoading(false);
+        markLoaderComplete(true);
+      }}
     >
       <MotionConfigBridge isLoading={isLoading} setIsLoading={setIsLoading} />
     </PerformanceModeProvider>

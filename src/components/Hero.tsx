@@ -7,6 +7,7 @@ import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { useLoaderAnimationReady } from "../lib/loaderState";
 import { buildObjectPositionStyle } from "../lib/heroVisualAlign";
 import {
   getHeroEntranceTransition,
@@ -148,7 +149,8 @@ function LayerGraphicItem({
   isAvatarLayer,
   avatarInScreenBounding = true,
   isOptimizedMode,
-}: LayerGraphicSlideProps & { isOptimizedMode?: boolean }) {
+  animationsReady = true,
+}: LayerGraphicSlideProps & { isOptimizedMode?: boolean; animationsReady?: boolean }) {
   // Check device target visibility
   const target = item.deviceTarget || "both";
   if (target === "desktop" && isMobile) return null;
@@ -178,15 +180,23 @@ function LayerGraphicItem({
     ? slideSettings.initial
     : mergeHeroEntranceInitial(dir, pairedDir);
 
-  const animateProps = isOptimizedMode
+  const targetAnimateProps = isOptimizedMode
     ? { opacity: item.opacity ?? 1 }
     : slideSettings
     ? { x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }
     : mergeHeroEntranceAnimate(dir, item.opacity ?? 1, pairedDir);
 
+  const animateProps = !animationsReady
+    ? isOptimizedMode
+      ? { opacity: item.opacity ?? 1 }
+      : (initialAnim as Record<string, any>)
+    : targetAnimateProps;
+
   const exitAnim = slideSettings ? slideSettings.exit : mergeHeroEntranceExit(dir, pairedDir);
 
-  const animTransition = isOptimizedMode
+  const animTransition = !animationsReady
+    ? { duration: 0 }
+    : isOptimizedMode
     ? { duration: 0.05 }
     : slideSettings
     ? slideSettings.transition
@@ -200,7 +210,7 @@ function LayerGraphicItem({
         pairedDir
       );
 
-  const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
+  const disableContinuousLoop = Boolean(!animationsReady || isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
   const isBoundingActive = Boolean(isAvatarLayer && avatarInScreenBounding);
   const isAvatarUnbounded = Boolean(isAvatarLayer && !avatarInScreenBounding);
   const clampedSizeExpr = `clamp(30px, ${Math.max(30, finalSize)}px, ${isMobile ? "92vw" : "96vw"})`;
@@ -393,6 +403,7 @@ function SingleLayerRenderer({
   isMobile,
   avatarInScreenBounding = true,
   isOptimizedMode = false,
+  animationsReady = true,
 }: {
   layer?: HeroLayerConfig;
   zIndex?: number;
@@ -401,6 +412,7 @@ function SingleLayerRenderer({
   isMobile?: boolean;
   avatarInScreenBounding?: boolean;
   isOptimizedMode?: boolean;
+  animationsReady?: boolean;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
 
@@ -541,14 +553,14 @@ function SingleLayerRenderer({
   const graphicsLenRef = useRef(visibleGraphics.length);
   graphicsLenRef.current = visibleGraphics.length;
 
-  // Auto-cycle through visible graphics if slideshow is enabled (paused when optimized to save CPU & bandwidth)
+  // Auto-cycle through visible graphics if slideshow is enabled (paused while loading screen is up or optimized)
   useEffect(() => {
-    if (!isSlideshowActive || graphicsLenRef.current <= 1) return;
+    if (!animationsReady || !isSlideshowActive || graphicsLenRef.current <= 1) return;
     const timer = setInterval(() => {
       setSlideIndex((prev) => (prev + 1) % graphicsLenRef.current);
     }, intervalSeconds * 1000);
     return () => clearInterval(timer);
-  }, [isSlideshowActive, intervalSeconds]);
+  }, [animationsReady, isSlideshowActive, intervalSeconds]);
 
   // Keep slideIndex within bounds
   const safeSlideIndex = isOptimizedMode ? 0 : slideIndex % (visibleGraphics.length || 1);
@@ -617,6 +629,7 @@ function SingleLayerRenderer({
                 isAvatarLayer={layer.id === "mid"}
                 avatarInScreenBounding={avatarInScreenBounding}
                 isOptimizedMode={isOptimizedMode}
+                animationsReady={animationsReady}
               />
             )}
           </AnimatePresence>
@@ -643,6 +656,7 @@ function SingleLayerRenderer({
               isAvatarLayer={layer.id === "mid"}
               avatarInScreenBounding={avatarInScreenBounding}
               isOptimizedMode={isOptimizedMode}
+              animationsReady={animationsReady}
             />
           ))}
         </>
@@ -696,6 +710,11 @@ function SingleLayerRenderer({
               animate={
                 isOptimizedMode
                   ? { opacity: textObj.opacity ?? 1 }
+                  : !animationsReady
+                  ? mergeHeroEntranceInitial(
+                      textObj.transitionDirection || "fade",
+                      textObj.secondaryTransitionDirection
+                    )
                   : mergeHeroEntranceAnimate(
                       textObj.transitionDirection || "fade",
                       textObj.opacity ?? 1,
@@ -703,7 +722,9 @@ function SingleLayerRenderer({
                     )
               }
               transition={
-                isOptimizedMode
+                !animationsReady
+                  ? { duration: 0 }
+                  : isOptimizedMode
                   ? { duration: 0.05 }
                   : getHeroEntranceTransition(
                       textObj.transitionSpeed || "smooth",
@@ -725,7 +746,7 @@ function SingleLayerRenderer({
                   textObj.hoverEffect === "weight-pulse");
               const textIdle = getHeroIdleMotion(
                 textObj.hoverEffect,
-                Boolean(isOptimizedMode || textObj.disableIdleAnimation),
+                Boolean(!animationsReady || isOptimizedMode || textObj.disableIdleAnimation),
                 undefined,
                 textObj.transitionSpeed || "smooth",
                 textObj.transitionCurve || "auto",
@@ -763,7 +784,8 @@ function SingleLayerRenderer({
                 customDuration={textObj.transitionDuration}
                 delay={textObj.transitionDelay ?? 0.2}
                 hoverEffect={textObj.hoverEffect || "none"}
-                disableIdle={Boolean(isOptimizedMode || textObj.disableIdleAnimation)}
+                disableIdle={Boolean(!animationsReady || isOptimizedMode || textObj.disableIdleAnimation)}
+                paused={!animationsReady}
                 fontSize={finalFontSize || (isMobile ? 36 : 64)}
                 targetLetterSpacing={finalLetterSpacing}
                 baseFontWeight={textObj.fontWeight || 900}
@@ -783,6 +805,7 @@ function SingleLayerRenderer({
 export default function Hero({ onOpenOwnerManager }: HeroProps) {
   const { isOwner, user } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const animationsReady = useLoaderAnimationReady();
   const { isActive: isComingSoonActive } = useComingSoonCampaignState();
   const [config, setConfig] = useState<CustomHeroConfig>(() => getCachedHeroConfig());
   
@@ -982,6 +1005,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
                   showCoordinates={config.showCoordinates} 
                   isMobile={isMobile}
                   isOptimizedMode={isOptimizedMode}
+                  animationsReady={animationsReady}
                 />
               </div>
             </div>
@@ -1004,6 +1028,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
                   isMobile={isMobile}
                   avatarInScreenBounding={config.avatarInScreenBounding !== false}
                   isOptimizedMode={isOptimizedMode}
+                  animationsReady={animationsReady}
                 />
               </div>
             </div>
@@ -1024,6 +1049,7 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
                   showCoordinates={config.showCoordinates} 
                   isMobile={isMobile}
                   isOptimizedMode={isOptimizedMode}
+                  animationsReady={animationsReady}
                 />
               </div>
             </div>
@@ -1033,8 +1059,8 @@ export default function Hero({ onOpenOwnerManager }: HeroProps) {
         {/* Scroll Indicator */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center z-20 pointer-events-none opacity-65">
           <motion.div
-            animate={isOptimizedMode ? undefined : { y: [0, 5, 0] }}
-            transition={isOptimizedMode ? undefined : { repeat: Infinity, duration: 2, ease: "easeInOut" }}
+            animate={!animationsReady || isOptimizedMode ? undefined : { y: [0, 5, 0] }}
+            transition={!animationsReady || isOptimizedMode ? undefined : { repeat: Infinity, duration: 2, ease: "easeInOut" }}
             className="text-brand-text/60"
           >
             <ChevronDown size={18} aria-hidden="true" />

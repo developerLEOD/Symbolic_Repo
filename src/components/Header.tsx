@@ -6,6 +6,7 @@ import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { useLoaderAnimationReady } from "../lib/loaderState";
 import { useThemeMode } from "../lib/themeMode";
 import { useWishlist } from "../lib/wishlistService";
 
@@ -40,6 +41,7 @@ export default function Header({
 }: HeaderProps) {
   const { user, userProfile, isOwner } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const animationsReady = useLoaderAnimationReady();
   const { isDark, toggleTheme } = useThemeMode();
   const { count: wishlistCount } = useWishlist();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -270,8 +272,16 @@ export default function Header({
   return (
     <motion.header
       initial={isOptimizedMode ? false : { y: -10, opacity: 0 }}
-      animate={{ y: isHidden ? "-100%" : 0, opacity: isHidden ? 0 : 1 }}
-      transition={{ duration: isOptimizedMode ? 0.12 : 0.26, ease: EASE_EDITORIAL }}
+      animate={
+        !animationsReady && !isOptimizedMode
+          ? { y: -10, opacity: 0 }
+          : { y: isHidden ? "-100%" : 0, opacity: isHidden ? 0 : 1 }
+      }
+      transition={
+        !animationsReady && !isOptimizedMode
+          ? { duration: 0 }
+          : { duration: isOptimizedMode ? 0.12 : 0.26, ease: EASE_EDITORIAL }
+      }
       onFocus={() => setIsHeaderFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {

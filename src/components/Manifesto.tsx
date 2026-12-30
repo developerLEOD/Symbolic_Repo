@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, Share2, Check } from "lucide-react";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { usePerformanceMode } from "../lib/performanceMode";
+import { useLoaderAnimationReady } from "../lib/loaderState";
 import { copyTextWithFallback } from "../lib/clipboard";
 import { useToast } from "../lib/toastService";
 import { soundManager } from "../lib/soundEffects";
@@ -17,6 +18,7 @@ interface ManifestoProps {
 
 export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
   const { isOptimizedMode } = usePerformanceMode();
+  const animationsReady = useLoaderAnimationReady();
   const { showToast } = useToast();
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -48,8 +50,8 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
       {/* Top edge-to-edge brand orange stripe matching Home editorial posters */}
       <motion.div
         initial={{ scaleX: 0.94 }}
-        animate={{ scaleX: 1 }}
-        transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
+        animate={{ scaleX: animationsReady ? 1 : 0.94 }}
+        transition={animationsReady ? { duration: 0.65, ease: EASE_EDITORIAL } : { duration: 0 }}
         className="w-full h-3.5 sm:h-4 lg:h-5 bg-brand-accent-ink origin-left mb-8 sm:mb-10"
         aria-hidden="true"
       />
@@ -80,9 +82,11 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         <section className="border-b-2 border-brand-text pb-10 sm:pb-12 text-center">
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            onAnimationStart={() => soundManager.playCardSlide("up", 0.065)}
-            transition={{ duration: 0.48, ease: EASE_EDITORIAL }}
+            animate={animationsReady ? { opacity: 1, y: 0 } : isOptimizedMode ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+            onAnimationStart={() => {
+              if (animationsReady) soundManager.playCardSlide("up", 0.065);
+            }}
+            transition={animationsReady ? { duration: 0.48, ease: EASE_EDITORIAL } : { duration: 0 }}
             className="mx-auto max-w-5xl"
           >
             <h1 className="font-display text-5xl sm:text-7xl xl:text-8xl font-extrabold uppercase text-brand-text leading-[0.9] tracking-[-0.04em] text-center">
@@ -92,15 +96,20 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         </section>
 
         {/* Primary Axiom & Conviction Asymmetric Spread */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch overflow-x-clip">
+        <section
+          key={animationsReady ? "manifesto-cards-ready" : "manifesto-cards-hold"}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch overflow-x-clip"
+        >
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, x: -160, y: 28, rotate: -9 }}
-            whileInView={{ opacity: 1, x: 0, y: 0, rotate: -1.5 }}
-            onViewportEnter={() => soundManager.playCardSlide("left", 0.08)}
+            whileInView={animationsReady ? { opacity: 1, x: 0, y: 0, rotate: -1.5 } : undefined}
+            onViewportEnter={() => {
+              if (animationsReady) soundManager.playCardSlide("left", 0.08);
+            }}
             viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
             onMouseEnter={() => soundManager.playHover(0.025)}
-            transition={{ duration: 0.78, delay: 0.08, ease: EASE_EDITORIAL }}
+            transition={animationsReady ? { duration: 0.78, delay: 0.08, ease: EASE_EDITORIAL } : { duration: 0 }}
             className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
           >
             <div className="space-y-6">
@@ -120,12 +129,14 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
           <motion.div
             initial={isOptimizedMode ? false : { opacity: 0, x: 160, y: 28, rotate: 9 }}
-            whileInView={{ opacity: 1, x: 0, y: 0, rotate: 1.5 }}
-            onViewportEnter={() => soundManager.playCardSlide("right", 0.08)}
+            whileInView={animationsReady ? { opacity: 1, x: 0, y: 0, rotate: 1.5 } : undefined}
+            onViewportEnter={() => {
+              if (animationsReady) soundManager.playCardSlide("right", 0.08);
+            }}
             viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
             onMouseEnter={() => soundManager.playHover(0.025)}
-            transition={{ duration: 0.78, delay: 0.18, ease: EASE_EDITORIAL }}
+            transition={animationsReady ? { duration: 0.78, delay: 0.18, ease: EASE_EDITORIAL } : { duration: 0 }}
             className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
           >
             <div className="space-y-4">

@@ -1,18 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePerformanceMode } from "../lib/performanceMode";
 import { soundManager } from "../lib/soundEffects";
 
 interface LoadingScreenProps {
   /** When true, the small white circle expands to fill the orange screen and reveals the app. */
   isReady?: boolean;
+  /** Invoked once the loading screen has completely cleared the viewport. */
+  onComplete?: () => void;
 }
 
 type LoaderPhase = "loading" | "expanding" | "fading" | "done";
 
-export default function LoadingScreen({ isReady = false }: LoadingScreenProps) {
+export default function LoadingScreen({ isReady = false, onComplete }: LoadingScreenProps) {
   const { isOptimizedMode, isSlowLoading } = usePerformanceMode();
   const simplifyVisuals = isOptimizedMode || isSlowLoading;
   const [phase, setPhase] = useState<LoaderPhase>("loading");
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (!isReady || phase !== "loading") return;
@@ -40,6 +44,9 @@ export default function LoadingScreen({ isReady = false }: LoadingScreenProps) {
     if (phase === "fading") {
       const doneTimer = window.setTimeout(() => setPhase("done"), 340);
       return () => window.clearTimeout(doneTimer);
+    }
+    if (phase === "done") {
+      onCompleteRef.current?.();
     }
   }, [phase]);
 

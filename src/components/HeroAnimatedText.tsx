@@ -47,6 +47,7 @@ export interface HeroAnimatedTextProps {
   targetLetterSpacing: number;
   baseFontWeight?: number | string;
   targetFontWeight?: number;
+  paused?: boolean;
 }
 
 export default function HeroAnimatedText({
@@ -64,6 +65,7 @@ export default function HeroAnimatedText({
   targetLetterSpacing,
   baseFontWeight = 900,
   targetFontWeight,
+  paused = false,
 }: HeroAnimatedTextProps) {
   const safeDelayMs = Math.max(0, Math.min(5000, (Number.isFinite(delay) ? delay : 0) * 1000));
   const durationSec = getHeroSpeedDurationSeconds(speed, customDuration);
@@ -145,7 +147,7 @@ export default function HeroAnimatedText({
 
     if (isTypewriter) {
       setDisplayText("");
-      setShowCursor(true);
+      setShowCursor(!paused);
     } else if (isScramble) {
       setDisplayText(text.replace(/[^\s\n]/g, () => randomGlyph()));
       setShowCursor(false);
@@ -157,6 +159,10 @@ export default function HeroAnimatedText({
       setDisplayText(text);
       setShowCursor(false);
       setAnimatedSpacing(startSpacing);
+    }
+
+    if (paused) {
+      return;
     }
 
     const effectiveCurve: HeroTransitionCurve =
@@ -302,11 +308,12 @@ export default function HeroAnimatedText({
     disableIdle,
     curve,
     customBezier,
+    paused,
   ]);
 
   // Ambient idle scramble pulse — briefly flickers 1–3 random characters back to decoded state
   useEffect(() => {
-    if (disableIdle || hoverEffect !== "scramble-pulse") return;
+    if (paused || disableIdle || hoverEffect !== "scramble-pulse") return;
     let active = true;
     let burstTimer = 0;
     let resetTimer = 0;
@@ -357,11 +364,11 @@ export default function HeroAnimatedText({
       window.clearTimeout(burstTimer);
       window.clearTimeout(resetTimer);
     };
-  }, [text, hoverEffect, disableIdle]);
+  }, [text, hoverEffect, disableIdle, paused]);
 
   // Ambient idle Scrambled Character Resolution (2.90s loop synchronized in phase with Framer Motion)
   useEffect(() => {
-    if (disableIdle || hoverEffect !== "scrambled-resolution") return;
+    if (paused || disableIdle || hoverEffect !== "scrambled-resolution") return;
     let active = true;
     let rafId = 0;
     let lastSwap = 0;
@@ -405,11 +412,11 @@ export default function HeroAnimatedText({
       if (rafId) cancelAnimationFrame(rafId);
       setDisplayText(text);
     };
-  }, [text, hoverEffect, disableIdle]);
+  }, [text, hoverEffect, disableIdle, paused]);
 
   // Ambient idle font-weight pulse (Thin 300 <-> Target Weight respecting curve & speed)
   useEffect(() => {
-    if (!isWeightLoop) return;
+    if (paused || !isWeightLoop) return;
     let active = true;
     let rafId = 0;
     const cycleMs = Math.max(1800, durationMs * 2.2);
@@ -431,11 +438,11 @@ export default function HeroAnimatedText({
       active = false;
       cancelAnimationFrame(rafId);
     };
-  }, [isWeightLoop, durationMs, curve, customBezier, resolvedTargetWeight]);
+  }, [isWeightLoop, durationMs, curve, customBezier, resolvedTargetWeight, paused]);
 
   // Ambient idle tracking breathe
   useEffect(() => {
-    if (disableIdle || hoverEffect !== "tracking-breathe") {
+    if (paused || disableIdle || hoverEffect !== "tracking-breathe") {
       if (!isTrackingCollapse && !isTrackingExpand) setAnimatedSpacing(null);
       return;
     }
@@ -459,11 +466,11 @@ export default function HeroAnimatedText({
       active = false;
       cancelAnimationFrame(rafId);
     };
-  }, [hoverEffect, disableIdle, fontSize, targetLetterSpacing, isTrackingCollapse, isTrackingExpand]);
+  }, [hoverEffect, disableIdle, fontSize, targetLetterSpacing, isTrackingCollapse, isTrackingExpand, paused]);
 
   // Subtle cascading chime for char-rise reveal
   useEffect(() => {
-    if (!isCharRise) return;
+    if (!isCharRise || paused) return;
     const totalChars = Math.max(1, text.replace(/\n/g, "").length);
     const staggerStep = Math.min(0.06, Math.max(0.018, (durationSec * 0.55) / totalChars));
     const stepStride = Math.max(1, Math.ceil(totalChars / 7));
@@ -484,7 +491,7 @@ export default function HeroAnimatedText({
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [isCharRise, text, durationSec, safeDelayMs]);
+  }, [isCharRise, text, durationSec, safeDelayMs, paused]);
 
   const weightStrokePx =
     animatedWeight !== null
@@ -532,12 +539,20 @@ export default function HeroAnimatedText({
                   <motion.span
                     className="inline-block"
                     initial={{ y: "108%", opacity: 0, rotate: 6 }}
-                    animate={{ y: "0%", opacity: 1, rotate: 0 }}
-                    transition={{
-                      duration: Math.max(0.32, durationSec * 0.6),
-                      delay: safeDelayMs / 1000 + idx * staggerStep,
-                      ease: charEase,
-                    }}
+                    animate={
+                      paused
+                        ? { y: "108%", opacity: 0, rotate: 6 }
+                        : { y: "0%", opacity: 1, rotate: 0 }
+                    }
+                    transition={
+                      paused
+                        ? { duration: 0 }
+                        : {
+                            duration: Math.max(0.32, durationSec * 0.6),
+                            delay: safeDelayMs / 1000 + idx * staggerStep,
+                            ease: charEase,
+                          }
+                    }
                   >
                     {char === " " ? "\u00A0" : char}
                   </motion.span>
