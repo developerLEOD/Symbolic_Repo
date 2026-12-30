@@ -59,7 +59,11 @@ export function useSectionGlideDock({
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
 
-    let touchStartY: number | null = null;
+    // Never hijack touch/mobile scrolling — phones should always scroll natively and smoothly
+    const isTouchOrMobile =
+      window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1024;
+    if (isTouchOrMobile) return;
+
     let releaseTimer: number | null = null;
 
     const canTriggerNow = (): boolean => {
@@ -141,35 +145,6 @@ export function useSectionGlideDock({
       }
     };
 
-    const handleTouchStart = (e: TouchEvent) => {
-      if (isGlidingRef.current || isScrollBlockedByOverlay(e.target)) {
-        touchStartY = null;
-        return;
-      }
-      touchStartY = e.touches[0]?.clientY ?? null;
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (isGlidingRef.current) {
-        e.preventDefault();
-        return;
-      }
-      if (touchStartY === null) return;
-      const currentY = e.touches[0]?.clientY ?? touchStartY;
-      const deltaY = touchStartY - currentY;
-      if (deltaY > 18) {
-        if (canTriggerNow()) {
-          e.preventDefault();
-          touchStartY = null;
-          triggerGlide();
-        }
-      }
-    };
-
-    const handleTouchEnd = () => {
-      touchStartY = null;
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isGlidingRef.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -185,18 +160,12 @@ export function useSectionGlideDock({
 
     window.addEventListener("scroll", handleScrollReset, { passive: true });
     window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: false });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       if (releaseTimer !== null) window.clearTimeout(releaseTimer);
       window.removeEventListener("scroll", handleScrollReset);
       window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
-      window.removeEventListener("touchend", handleTouchEnd);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [targetId, enabled, mode, duration]);

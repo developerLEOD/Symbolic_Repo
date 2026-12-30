@@ -78,6 +78,10 @@ export default function ManifestoBridge({
     const el = wrapperRef.current;
     if (!el) return;
 
+    if (el.getBoundingClientRect().top <= window.innerHeight * 0.96) {
+      setHasCard1Entered(true);
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -87,7 +91,7 @@ export default function ManifestoBridge({
           }
         }
       },
-      { threshold: 0.04 }
+      { threshold: 0.01 }
     );
 
     observer.observe(el);
@@ -139,35 +143,45 @@ export default function ManifestoBridge({
         />
 
         {/* Overlapping tilted editorial cards stage */}
-        <div className="relative flex-1 min-h-0 w-full flex flex-col justify-center px-3 sm:px-6 lg:px-8 xl:px-10 py-2.5 sm:py-4 lg:py-5">
-          <div className="relative w-full max-w-[1620px] mx-auto">
-            {/* Card 1: Upper-Left — slides in immediately on first scroll, words bold progressively */}
+        <div className="relative flex-1 min-h-0 w-full flex flex-col justify-between lg:justify-center px-3.5 sm:px-6 lg:px-8 xl:px-10 py-3.5 sm:py-5">
+          {/* Asymmetric mobile editorial header strip to frame top canvas */}
+          <div className="lg:hidden w-full flex items-baseline justify-between border-b border-brand-text/20 pb-2 shrink-0">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-accent-ink">
+              Doctrine &amp; Identity
+            </span>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-text/60">
+              The Premise
+            </span>
+          </div>
+
+          <div className="relative flex-1 lg:flex-initial w-full max-w-[1620px] mx-auto flex flex-col justify-evenly lg:block py-2 lg:py-0">
+            {/* Card 1: Upper-Left — staggered left on mobile, overlapping upper-left on desktop */}
             <motion.article
               initial={{ opacity: 0, x: -170, y: 18, rotate: -3.5 }}
               animate={
                 hasCard1Entered
-                  ? { opacity: 1, x: 0, y: 0, rotate: -1.65 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: -1.4 }
                   : { opacity: 0, x: -170, y: 18, rotate: -3.5 }
               }
               whileHover={{ rotate: -0.75, y: -3 }}
               transition={{ duration: 0.9, delay: 0.08, ease: EASE_SILK }}
               style={{ scale: card1Scale }}
-              className="relative z-10 w-full lg:w-[63%] xl:w-[61%] bg-brand-surface border-2 border-brand-text px-4 py-4 sm:px-7 sm:py-5 lg:px-9 lg:py-6 xl:py-8 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="relative z-10 w-[91%] sm:w-[84%] lg:w-[63%] xl:w-[61%] mr-auto bg-brand-surface border-2 border-brand-text px-4.5 py-4.5 sm:px-7 sm:py-6 lg:px-9 lg:py-6 xl:py-8 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
             >
               <h2
                 id="manifesto-bridge-heading"
-                className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.94] text-[clamp(1.45rem,min(4.1vw,6vh),4rem)] text-brand-text"
+                className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.94] text-[clamp(1.6rem,6.2vw,2.6rem)] lg:text-[clamp(1.45rem,min(4.1vw,6vh),4rem)] text-brand-text text-left"
               >
                 Wear what{" "}
                 <span className="text-brand-accent-ink">you stand for.</span>
               </h2>
 
-              <p className="mt-2.5 sm:mt-4 lg:mt-5 font-sans text-[clamp(12.5px,min(1.45vw,2.35vh),19px)] leading-[1.42] max-w-[42ch] lg:max-w-[46ch]">
+              <p className="mt-3 sm:mt-4 lg:mt-5 font-sans text-[clamp(13.5px,3.6vw,17px)] lg:text-[clamp(12.5px,min(1.45vw,2.35vh),19px)] leading-[1.44] max-w-[42ch] lg:max-w-[46ch] text-left">
                 <ScrollBoldText text={CARD_1_BODY} progress={card1WordProgress} />
               </p>
 
               {/* Editorial sequence line */}
-              <div className="mt-3 sm:mt-5 lg:mt-6 pt-1 flex flex-wrap items-center gap-x-2.5 sm:gap-x-4 gap-y-1 text-[9.5px] sm:text-[11px] lg:text-[12px] font-bold uppercase tracking-[0.08em] text-brand-text/80">
+              <div className="mt-3.5 sm:mt-5 lg:mt-6 pt-1 flex flex-wrap items-center gap-x-2.5 sm:gap-x-4 gap-y-1 text-[10px] sm:text-[11px] lg:text-[12px] font-bold uppercase tracking-[0.08em] text-brand-text/80">
                 <span>Wearer</span>
                 <span
                   aria-hidden="true"
@@ -184,28 +198,28 @@ export default function ManifestoBridge({
               </div>
             </motion.article>
 
-            {/* Card 2: Lower-Right overlapping corner — slides in AFTER Card 1 finishes bolding */}
+            {/* Card 2: Lower-Right staggered opposite on mobile (clean gap), diagonal corner overlap on desktop */}
             <motion.article
               initial={{ opacity: 0, x: 180, y: 28, rotate: 3.4 }}
               animate={
                 showCard2
-                  ? { opacity: 1, x: 0, y: 0, rotate: 1.35 }
+                  ? { opacity: 1, x: 0, y: 0, rotate: 1.25 }
                   : { opacity: 0, x: 180, y: 28, rotate: 3.4 }
               }
               whileHover={{ rotate: 0.45, y: -3 }}
               transition={{ duration: 0.85, ease: EASE_SILK }}
-              className="relative z-20 w-full lg:w-[58%] xl:w-[55%] lg:ml-auto -mt-2 sm:-mt-3 lg:-mt-16 xl:-mt-22 bg-brand-surface border-2 border-brand-text px-4 py-4 sm:px-7 sm:py-5 lg:px-9 lg:py-6 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
+              className="relative z-20 w-[91%] sm:w-[82%] lg:w-[58%] xl:w-[55%] ml-auto mt-3 sm:mt-5 lg:-mt-16 xl:-mt-22 bg-brand-surface border-2 border-brand-text px-4.5 py-4.5 sm:px-7 sm:py-6 lg:px-9 lg:py-6 xl:py-7 shadow-[4px_4px_0px_var(--color-ink)] hover:shadow-[7px_7px_0px_var(--color-ink)] transition-shadow will-change-transform"
               style={{ pointerEvents: showCard2 ? "auto" : "none" }}
             >
-              <h3 className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.95] text-[clamp(1.3rem,min(3.2vw,5vh),3.35rem)] text-brand-text lg:whitespace-nowrap">
+              <h3 className="font-display font-extrabold uppercase tracking-[-0.03em] leading-[0.95] text-[clamp(1.4rem,5.4vw,2.2rem)] lg:text-[clamp(1.3rem,min(3.2vw,5vh),3.35rem)] text-brand-text lg:whitespace-nowrap text-left">
                 Identity, made physical
               </h3>
 
-              <p className="mt-2 sm:mt-3.5 lg:mt-4 font-sans text-[clamp(12px,min(1.4vw,2.25vh),18px)] leading-[1.42] max-w-[44ch] lg:max-w-[48ch]">
+              <p className="mt-2.5 sm:mt-3.5 lg:mt-4 font-sans text-[clamp(13px,3.5vw,16.5px)] lg:text-[clamp(12px,min(1.4vw,2.25vh),18px)] leading-[1.44] max-w-[44ch] lg:max-w-[48ch] text-left">
                 <ScrollBoldText text={CARD_2_BODY} progress={card2WordProgress} />
               </p>
 
-              <div className="mt-3.5 sm:mt-5 lg:mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-5">
+              <div className="mt-4 sm:mt-5 lg:mt-6 flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2.5 sm:gap-5">
                 <motion.button
                   type="button"
                   whileHover={{ y: -2, scale: 1.01 }}
@@ -214,7 +228,7 @@ export default function ManifestoBridge({
                     soundManager.playClick(0.14);
                     onAbout();
                   }}
-                  className="flex-[1.6] justify-center px-4 py-2.5 sm:py-3 lg:py-3.5 bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg font-sans text-[11px] sm:text-[13px] font-extrabold uppercase tracking-[0.06em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[5px_5px_0px_var(--color-ink)] transition-colors flex items-center gap-2 cursor-pointer group whitespace-nowrap"
+                  className="flex-[1.5] min-w-[156px] justify-center px-3.5 sm:px-4 py-2.5 sm:py-3 lg:py-3.5 bg-brand-accent-ink hover:bg-brand-text text-white hover:text-brand-bg font-sans text-[11px] sm:text-[13px] font-extrabold uppercase tracking-[0.06em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[5px_5px_0px_var(--color-ink)] transition-colors flex items-center gap-2 cursor-pointer group whitespace-nowrap"
                 >
                   <span>About the Mark</span>
                   <span
@@ -238,7 +252,7 @@ export default function ManifestoBridge({
                     soundManager.playClick(0.12);
                     onManifesto();
                   }}
-                  className="flex-1 justify-center px-4 py-2.5 sm:py-3 lg:py-3.5 bg-brand-text hover:bg-brand-accent-ink text-brand-bg hover:text-white font-sans text-[11px] sm:text-[13px] font-extrabold uppercase tracking-[0.06em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[5px_5px_0px_var(--color-ink)] transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                  className="flex-1 min-w-[104px] justify-center px-3.5 sm:px-4 py-2.5 sm:py-3 lg:py-3.5 bg-brand-text hover:bg-brand-accent-ink text-brand-bg hover:text-white font-sans text-[11px] sm:text-[13px] font-extrabold uppercase tracking-[0.06em] border-2 border-brand-text shadow-[3px_3px_0px_var(--color-ink)] hover:shadow-[5px_5px_0px_var(--color-ink)] transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <span>Manifesto</span>
                 </motion.button>
@@ -250,7 +264,7 @@ export default function ManifestoBridge({
         {/* Bottom-left orange caption prompt */}
         <motion.div
           style={{ opacity: promptOpacity, y: promptY }}
-          className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 pb-2.5 sm:pb-3.5 lg:pb-4 shrink-0 flex items-center justify-between gap-4"
+          className="w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 pb-2.5 sm:pb-3.5 lg:pb-4 shrink-0 flex items-center justify-between gap-4"
         >
           <button
             type="button"
@@ -261,7 +275,7 @@ export default function ManifestoBridge({
           </button>
 
           {/* Subtle scroll reading bar indicator inside section */}
-          <div className="hidden sm:flex items-center gap-2 w-28 h-[3px] bg-brand-text/15 overflow-hidden">
+          <div className="flex items-center gap-2 w-20 sm:w-28 h-[3px] bg-brand-text/15 overflow-hidden">
             <motion.div
               className="h-full bg-brand-accent-ink origin-left w-full"
               style={{ scaleX: scrollYProgress }}

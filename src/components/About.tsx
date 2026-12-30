@@ -390,6 +390,7 @@ export default function About({ onBack }: AboutProps) {
     let stageH = 720;
     let sec2ScrollDist = 740;
     let sec3ScrollDist = 1480;
+    let isDesktop = window.innerWidth >= 1024;
     let a1: AnchorRect = { cx: 0, cy: 0, size: 320 };
     let a2: AnchorRect = { cx: 0, cy: 0, size: 320 };
 
@@ -409,6 +410,7 @@ export default function About({ onBack }: AboutProps) {
 
     // Measure exact layout geometry inside the untransformed reel
     const measureAnchors = () => {
+      isDesktop = window.innerWidth >= 1024;
       stageH = Math.max(240, viewport.clientHeight || window.innerHeight - 96);
       sec1.style.height = `${stageH}px`;
       sec2.style.height = `${stageH}px`;
@@ -458,10 +460,10 @@ export default function About({ onBack }: AboutProps) {
       const darkNow =
         isDarkRef.current || document.documentElement.classList.contains("dark");
 
-      // --- PHASE 1: Section 1 snappy word-by-word bolding on scroll ---
-      const sec1WordP = reducedMotion ? 1 : clamp(textP / 0.10, 0, 1);
-      applyWordBoldWave(sec1WordRefs.current, sec1WordP, reducedMotion, darkNow, 0.58);
-      const sec1BoldNow = countBoldedWords(sec1WordRefs.current.length, sec1WordP, reducedMotion);
+      // --- PHASE 1: Section 1 snappy word-by-word bolding on scroll (always progressive) ---
+      const sec1WordP = clamp(textP / 0.10, 0, 1);
+      applyWordBoldWave(sec1WordRefs.current, sec1WordP, false, darkNow, 0.58);
+      const sec1BoldNow = countBoldedWords(sec1WordRefs.current.length, sec1WordP, false);
       if (emitAudio && sec1BoldNow > prevSec1Bold) {
         soundManager.playWordBoldTick(sec1BoldNow - 1, sec1WordRefs.current.length);
         if (sec1BoldNow === sec1WordRefs.current.length) {
@@ -499,40 +501,71 @@ export default function About({ onBack }: AboutProps) {
       const cx = lerp(a1.cx, a2.cx, elTrans);
       const downwardDip = reducedMotion ? 0 : Math.sin(Math.PI * qTrans) * stageH * 0.16;
       const cy = lerp(a1.cy, a2.cy, elTrans) + downwardDip - sec2To3Delta;
-      const arcBoost = Math.sin(Math.PI * qTrans);
+      const arcBoost = reducedMotion ? 0 : Math.sin(Math.PI * qTrans);
       const scale =
-        lerp(1, a2.size / a1.size, elTrans) * (1 + (reducedMotion ? 0 : arcBoost * 0.06));
-      const rot =
-        lerp(-4.5, 1.5, elTrans) + (reducedMotion ? 0 : arcBoost * 6.5);
+        lerp(1, a2.size / a1.size, elTrans) * (1 + arcBoost * 0.06);
+      const rot = reducedMotion
+        ? 0
+        : lerp(-4.5, 1.5, elTrans) + arcBoost * 6.5;
 
       logoOuter.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0px) translate(-50%, -50%) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
 
       // --- PHASE 3: Section 2 callouts strictly one after another, snappy word-by-word ---
+      // On desktop (>=1024px): 4 callouts slide into the 4 corners around the Logo.
+      // On mobile (<1024px): callouts swap cleanly one-after-another (0->1->2->3) straight below the Logo.
       for (let i = 0; i < CALLOUTS.length; i++) {
         const el = calloutRefs.current[i];
         if (!el) continue;
         const cfg = CALLOUTS[i];
+        const beatLen = Math.max(0.01, cfg.beatEnd - cfg.beatStart);
+        const rawLocal = (textP - cfg.beatStart) / beatLen;
+        const isLastCallout = i === CALLOUTS.length - 1;
 
-        if (reducedMotion) {
-          el.style.opacity = "1";
-          el.style.transform = `translate3d(0px, 0px, 0px) rotate(${cfg.tiltDeg}deg)`;
-          applyWordBoldWave(calloutWordRefs.current[i], 1, true, darkNow, 0.72);
-          continue;
+        let calloutOpacity = 0;
+        let tx = 0;
+        let ty = 0;
+        let tilt = 0;
+        let wordBoldP = 0;
+
+        if (isDesktop) {
+          const localP = clamp(rawLocal, 0, 1);
+          const appearP = easeOutCubic(localP / 0.14);
+          calloutOpacity = appearP;
+          wordBoldP = clamp((localP - 0.04) / 0.96, 0, 1);
+          if (!reducedMotion) {
+            tx = cfg.fromX * (1 - appearP);
+            ty = 14 * (1 - appearP);
+            tilt = cfg.tiltDeg * lerp(0.65, 1, appearP);
+          }
+        } else {
+          const enterP = i === 0 ? 1 : easeOutCubic(clamp(rawLocal / 0.12, 0, 1));
+          const exitP = isLastCallout
+            ? 0
+            : easeOutCubic(clamp((rawLocal - 0.88) / 0.12, 0, 1));
+          calloutOpacity =
+            rawLocal <= 0
+              ? i === 0
+                ? 1
+                : 0
+              : !isLastCallout && rawLocal >= 1
+                ? 0
+                : enterP * (1 - exitP);
+          if (!reducedMotion) {
+            ty =
+              rawLocal <= 0
+                ? i === 0
+                  ? 0
+                  : 18
+                : !isLastCallout && rawLocal >= 1
+                  ? -18
+                  : (i === 0 ? 0 : 18 * (1 - enterP)) - 18 * exitP;
+          }
+          wordBoldP = clamp((rawLocal - (i === 0 ? 0 : 0.04)) / (i === 0 ? 0.82 : 0.78), 0, 1);
         }
 
-        const localP = clamp(
-          (textP - cfg.beatStart) / Math.max(0.01, cfg.beatEnd - cfg.beatStart),
-          0,
-          1
-        );
-        const appearP = easeOutCubic(localP / 0.14);
-        const wordBoldP = clamp((localP - 0.04) / 0.96, 0, 1);
-
-        const tx = cfg.fromX * (1 - appearP);
-        const ty = 14 * (1 - appearP);
-        const tilt = cfg.tiltDeg * lerp(0.65, 1, appearP);
-
-        el.style.opacity = appearP.toFixed(4);
+        el.style.opacity = calloutOpacity.toFixed(4);
+        el.style.visibility = calloutOpacity > 0.001 ? "visible" : "hidden";
+        el.style.pointerEvents = calloutOpacity > 0.05 ? "auto" : "none";
         el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0px) rotate(${tilt.toFixed(2)}deg)`;
 
         applyWordBoldWave(
@@ -543,9 +576,16 @@ export default function About({ onBack }: AboutProps) {
           0.72
         );
 
-        const calloutEnteredNow = appearP >= 0.25;
+        const calloutEnteredNow = isDesktop
+          ? calloutOpacity >= 0.25
+          : i === 0
+            ? transP >= 0.75
+            : rawLocal > 0 && calloutOpacity >= 0.25;
         if (emitAudio && calloutEnteredNow && !prevCalloutEntered[i]) {
-          soundManager.playCardSlide(cfg.fromX < 0 ? "left" : "right", 0.065);
+          soundManager.playCardSlide(
+            isDesktop ? (cfg.fromX < 0 ? "left" : "right") : "up",
+            0.065
+          );
         }
         prevCalloutEntered[i] = calloutEnteredNow;
 
@@ -569,27 +609,11 @@ export default function About({ onBack }: AboutProps) {
         const isLast = i === SEC3_SLIDES.length - 1;
         const strokeSpec = slide.isHeadline ? "0.026em" : "0.024em";
 
-        if (reducedMotion) {
-          el.style.opacity = "1";
-          el.style.transform = "translate3d(0px, 0px, 0px)";
-          applyWordBoldWave(
-            sec3WordRefs.current[i],
-            1,
-            true,
-            darkNow,
-            strokeSpec,
-            sec3Tokenized[i].accents
-          );
-          prevSec3Entered[i] = true;
-          prevSec3Bold[i] = sec3WordRefs.current[i].length;
-          continue;
-        }
-
         const beatLen = Math.max(0.01, slide.beatEnd - slide.beatStart);
         const rawLocal = (textP - slide.beatStart) / beatLen;
 
-        // Slide 0 rests visibly inside Section 3 as it scrolls into view (no blank white frame),
-        // while subsequent slides snap briskly up into the same fixed frame one after another
+        // Slide 0 rests visibly inside Section 3 as it scrolls into view (no blank frame),
+        // while subsequent slides appear cleanly in the same fixed frame one after another
         const enterP = i === 0 ? 1 : easeOutCubic(clamp(rawLocal / 0.09, 0, 1));
         const exitP = isLast ? 0 : easeOutCubic(clamp((rawLocal - 0.90) / 0.10, 0, 1));
 
@@ -603,8 +627,9 @@ export default function About({ onBack }: AboutProps) {
               ? 0
               : enterP * (1 - exitP);
 
-        const ty =
-          rawLocal <= 0
+        const ty = reducedMotion
+          ? 0
+          : rawLocal <= 0
             ? i === 0
               ? 0
               : 28
@@ -613,6 +638,8 @@ export default function About({ onBack }: AboutProps) {
               : (i === 0 ? 0 : 28 * (1 - enterP)) - 28 * exitP;
 
         el.style.opacity = slideOpacity.toFixed(4);
+        el.style.visibility = slideOpacity > 0.001 ? "visible" : "hidden";
+        el.style.pointerEvents = slideOpacity > 0.05 ? "auto" : "none";
         el.style.transform = `translate3d(0px, ${ty.toFixed(2)}px, 0px)`;
 
         // Word-by-word bolding finishes at 0.78 so the bolded sentence holds cleanly before exit
@@ -940,98 +967,50 @@ export default function About({ onBack }: AboutProps) {
                   The Logo
                 </h2>
 
-                {/* Desktop 3-column symmetric framing around centered Logo; compact stacked layout on mobile */}
-                <div className="my-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-y-5 sm:gap-y-7 lg:gap-y-0 lg:gap-x-8 xl:gap-x-12 items-center">
-                  {/* Left Callouts (1st & 3rd) */}
-                  <div className="order-2 lg:order-1 flex flex-col justify-between gap-5 sm:gap-7 lg:gap-14 xl:gap-20 items-center lg:items-end">
-                    <p
-                      ref={(el) => {
-                        calloutRefs.current[0] = el;
-                      }}
-                      className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0"
-                    >
-                      {calloutWordLists[0].map((word, wIdx) => (
-                        <span
-                          key={`${word}-${wIdx}`}
-                          ref={(el) => {
-                            calloutWordRefs.current[0][wIdx] = el;
-                          }}
-                          className="about-scroll-callout inline-block mr-[0.26em] text-brand-text/45"
-                        >
-                          {word}
-                        </span>
-                      ))}
-                    </p>
-
-                    <p
-                      ref={(el) => {
-                        calloutRefs.current[2] = el;
-                      }}
-                      className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0 lg:mt-2"
-                    >
-                      {calloutWordLists[2].map((word, wIdx) => (
-                        <span
-                          key={`${word}-${wIdx}`}
-                          ref={(el) => {
-                            calloutWordRefs.current[2][wIdx] = el;
-                          }}
-                          className="about-scroll-callout inline-block mr-[0.26em] text-brand-text/45"
-                        >
-                          {word}
-                        </span>
-                      ))}
-                    </p>
-                  </div>
-
+                {/* Desktop 3-column symmetric framing around centered Logo; sequential straight in-place stack below Logo on mobile */}
+                <div className="my-auto w-full grid grid-cols-1 grid-rows-[auto_minmax(190px,auto)] gap-y-5 sm:gap-y-7 lg:grid-cols-[1fr_auto_1fr] lg:grid-rows-[auto_auto] lg:gap-y-12 xl:gap-y-16 lg:gap-x-8 xl:gap-x-12 items-center justify-items-center">
                   {/* Center Anchor Slot where the downward quint-elastic Logo lands */}
-                  <div className="order-1 lg:order-2 flex items-center justify-center">
+                  <div className="col-start-1 row-start-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 flex items-center justify-center">
                     <div
                       ref={slot2Ref}
                       aria-hidden="true"
-                      className="w-[min(36vw,150px)] sm:w-[min(34vw,230px)] lg:w-[min(27vw,390px)] aspect-square opacity-0 pointer-events-none"
+                      className="w-[min(42vw,168px)] sm:w-[min(36vw,230px)] lg:w-[min(27vw,390px)] aspect-square opacity-0 pointer-events-none"
                     />
                   </div>
 
-                  {/* Right Callouts (2nd & 4th) */}
-                  <div className="order-3 flex flex-col justify-between gap-5 sm:gap-7 lg:gap-14 xl:gap-20 items-center lg:items-start">
-                    <p
-                      ref={(el) => {
-                        calloutRefs.current[1] = el;
-                      }}
-                      className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0"
-                    >
-                      {calloutWordLists[1].map((word, wIdx) => (
-                        <span
-                          key={`${word}-${wIdx}`}
-                          ref={(el) => {
-                            calloutWordRefs.current[1][wIdx] = el;
-                          }}
-                          className="about-scroll-callout inline-block mr-[0.26em] text-brand-text/45"
-                        >
-                          {word}
-                        </span>
-                      ))}
-                    </p>
+                  {/* Callouts rendered in strict 0 -> 1 -> 2 -> 3 order: overlapped in Row 2 on mobile, 4 corners on desktop */}
+                  {CALLOUTS.map((_, idx) => {
+                    const posClass =
+                      idx === 0
+                        ? "col-start-1 row-start-2 lg:col-start-1 lg:row-start-1 lg:justify-self-end"
+                        : idx === 1
+                          ? "col-start-1 row-start-2 lg:col-start-3 lg:row-start-1 lg:justify-self-start"
+                          : idx === 2
+                            ? "col-start-1 row-start-2 lg:col-start-1 lg:row-start-2 lg:justify-self-end lg:mt-2"
+                            : "col-start-1 row-start-2 lg:col-start-3 lg:row-start-2 lg:justify-self-start lg:mt-2";
 
-                    <p
-                      ref={(el) => {
-                        calloutRefs.current[3] = el;
-                      }}
-                      className="font-sans font-normal text-center text-[15px] sm:text-[18px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.3] sm:leading-[1.34] max-w-[360px] sm:max-w-[440px] lg:max-w-[480px] xl:max-w-[520px] opacity-0 lg:mt-2"
-                    >
-                      {calloutWordLists[3].map((word, wIdx) => (
-                        <span
-                          key={`${word}-${wIdx}`}
-                          ref={(el) => {
-                            calloutWordRefs.current[3][wIdx] = el;
-                          }}
-                          className="about-scroll-callout inline-block mr-[0.26em] text-brand-text/45"
-                        >
-                          {word}
-                        </span>
-                      ))}
-                    </p>
-                  </div>
+                    return (
+                      <p
+                        key={idx}
+                        ref={(el) => {
+                          calloutRefs.current[idx] = el;
+                        }}
+                        className={`${posClass} font-sans font-normal text-center text-[16.5px] sm:text-[19px] lg:text-[clamp(17px,1.55vw,25px)] leading-[1.36] sm:leading-[1.38] max-w-[34ch] sm:max-w-[40ch] lg:max-w-[480px] xl:max-w-[520px] px-1 lg:px-0 opacity-0 will-change-transform`}
+                      >
+                        {calloutWordLists[idx].map((word, wIdx) => (
+                          <span
+                            key={`${word}-${wIdx}`}
+                            ref={(el) => {
+                              calloutWordRefs.current[idx][wIdx] = el;
+                            }}
+                            className="about-scroll-callout inline-block mr-[0.26em] text-brand-text/45"
+                          >
+                            {word}
+                          </span>
+                        ))}
+                      </p>
+                    );
+                  })}
                 </div>
 
                 <div className="h-1 shrink-0" aria-hidden="true" />
@@ -1047,7 +1026,7 @@ export default function About({ onBack }: AboutProps) {
               <section
                 ref={sec3Ref}
                 aria-label="Born as a Sub-Project Under the LEOD Mission"
-                className="relative w-full flex items-center justify-center max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-16 overflow-hidden motion-reduce:flex-col motion-reduce:gap-6 motion-reduce:py-6 motion-reduce:overflow-y-auto"
+                className="relative w-full flex items-center justify-center max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-16 overflow-hidden"
               >
                 {SEC3_SLIDES.map((slide, sIdx) => {
                   const tokenized = sec3Tokenized[sIdx];
@@ -1059,7 +1038,7 @@ export default function About({ onBack }: AboutProps) {
                       ref={(el) => {
                         sec3SlideRefs.current[sIdx] = el;
                       }}
-                      className="absolute inset-0 flex items-center justify-center px-5 sm:px-10 lg:px-16 opacity-0 will-change-transform motion-reduce:relative motion-reduce:inset-auto motion-reduce:opacity-100"
+                      className="absolute inset-0 flex items-center justify-center px-5 sm:px-10 lg:px-16 opacity-0 will-change-transform"
                     >
                       {slide.isHeadline ? (
                         <h2 className="font-display font-semibold uppercase text-center leading-[0.92] tracking-[-0.035em] text-[clamp(2.25rem,8.4vw,7.1rem)] select-none">

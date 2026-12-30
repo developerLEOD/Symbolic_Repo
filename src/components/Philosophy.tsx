@@ -62,11 +62,37 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
     duration: 0.98,
   });
 
+  const [hasEntered, setHasEntered] = useState(false);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+
+    if (el.getBoundingClientRect().top <= window.innerHeight * 0.94) {
+      setHasEntered(true);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setHasEntered(true);
+            observer.disconnect();
+          }
+        }
+      },
+      { threshold: 0.01 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Choreography timeline across 0 -> 1 pinned scroll progress:
-  // Card 1: slides in (0.00 -> 0.08), bolds words (0.06 -> 0.34)
-  // Card 2: slides in (0.30 -> 0.40), bolds words (0.38 -> 0.66)
-  // Card 3: slides in (0.62 -> 0.72), bolds words (0.70 -> 0.96)
-  const card1Visible = progress >= 0.01;
+  // Card 1: slides in (on approach or >= 0.01), bolds words (0.05 -> 0.33)
+  // Card 2: slides in (0.30 -> 0.40), bolds words (0.37 -> 0.65)
+  // Card 3: slides in (0.62 -> 0.72), bolds words (0.69 -> 0.95)
+  const card1Visible = hasEntered || progress >= 0.01;
   const card2Visible = progress >= 0.3;
   const card3Visible = progress >= 0.62;
 
@@ -114,7 +140,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
         </motion.div>
 
         {/* Three overlapping tilted editorial cards stage */}
-        <div className="relative flex-1 min-h-0 w-full overflow-hidden flex items-center justify-center px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4">
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden flex items-stretch lg:items-center justify-center px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-4">
           {/* Desktop overlapping poster composition (exact match to Artboard 2, vh-safe) */}
           <div className="hidden lg:block relative w-full h-full max-w-[1680px] mx-auto">
             {/* Card 1 — Upper-Left, tilted counter-clockwise */}
@@ -210,8 +236,8 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
             </motion.article>
           </div>
 
-          {/* Mobile / Tablet compact stacked deck — sized to fit vertically inside one screen */}
-          <div className="lg:hidden w-full max-w-2xl mx-auto flex flex-col justify-center gap-2.5 sm:gap-3.5">
+          {/* Mobile / Tablet staggered asymmetric deck — fills stage cleanly without dead-center lump or empty voids */}
+          <div className="lg:hidden w-full h-full max-w-2xl mx-auto flex flex-col justify-evenly gap-2.5 sm:gap-4 py-1">
             {TENETS.map((item, idx) => {
               const visible = idx === 0 ? card1Visible : idx === 1 ? card2Visible : card3Visible;
               const wp =
@@ -220,21 +246,26 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                   : idx === 1
                   ? card2WordProgress
                   : card3WordProgress;
-              const rot = idx === 0 ? -1.2 : idx === 1 ? 1.0 : -0.8;
-              const enterX = idx === 0 ? -80 : idx === 2 ? 80 : 0;
-              const enterY = idx === 1 ? 50 : 0;
+              const rot = idx === 0 ? -1.15 : idx === 1 ? 1.05 : -0.9;
+              const enterX = idx === 1 ? 80 : -80;
+              const alignClass =
+                idx === 1
+                  ? "w-[90%] sm:w-[85%] ml-auto"
+                  : idx === 2
+                  ? "w-[91%] sm:w-[86%] mr-auto"
+                  : "w-[90%] sm:w-[85%] mr-auto";
 
               return (
                 <motion.article
                   key={item.id}
-                  initial={{ opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }}
+                  initial={{ opacity: 0, x: enterX, y: 12, rotate: rot * 1.6 }}
                   animate={
                     visible
                       ? { opacity: 1, x: 0, y: 0, rotate: rot }
-                      : { opacity: 0, x: enterX, y: enterY, rotate: rot * 1.8 }
+                      : { opacity: 0, x: enterX, y: 12, rotate: rot * 1.6 }
                   }
                   transition={{ duration: 0.7, ease: EASE_SILK }}
-                  className="relative bg-brand-surface border-2 border-brand-text px-4 py-3 sm:px-6 sm:py-4.5 shadow-[3px_3px_0px_var(--color-ink)]"
+                  className={`relative ${alignClass} bg-brand-surface border-2 border-brand-text px-4 py-3.5 sm:px-6 sm:py-5 shadow-[3px_3px_0px_var(--color-ink)] will-change-transform`}
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3.5">
                     <span className="shrink-0 font-display text-3xl sm:text-5xl font-black leading-[0.8] text-brand-accent-ink tabular-nums">
@@ -244,13 +275,13 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
                       {item.title}
                     </h3>
                   </div>
-                  <p className="mt-2 sm:mt-2.5 font-sans text-[13.5px] sm:text-[16px] leading-[1.36]">
+                  <p className="mt-2 sm:mt-2.5 font-sans text-[13.5px] sm:text-[16px] leading-[1.38]">
                     <ScrollBoldText text={item.description} progress={wp} />
                   </p>
                   <p
                     className={`mt-2 sm:mt-2.5 pt-1.5 border-t border-brand-text/15 font-sans text-[10.5px] sm:text-[12px] font-extrabold uppercase tracking-[0.06em] ${
-                      item.mandateAccent ? "text-brand-accent-ink" : "text-brand-text"
-                    }`}
+                      idx === 1 ? "text-right" : "text-left"
+                    } ${item.mandateAccent ? "text-brand-accent-ink" : "text-brand-text"}`}
                   >
                     {item.mandate}
                   </p>
@@ -261,7 +292,11 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
         </div>
 
         {/* Bottom brand orange bar matching reference */}
-        <div className="w-full bg-brand-accent-ink px-4 sm:px-8 h-6 sm:h-7 flex items-center justify-end gap-5 shrink-0">
+        <div className="w-full bg-brand-accent-ink px-4 sm:px-8 h-6 sm:h-7 flex items-center justify-between sm:justify-end gap-5 shrink-0">
+          <span className="sm:hidden font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-white/85">
+            Three Tenets
+          </span>
+          <div className="flex items-center gap-5">
           {(onReadAbout || onReadManifesto) && (
             <>
               {onReadAbout && (
@@ -290,6 +325,7 @@ export default function Philosophy({ onReadManifesto, onReadAbout }: PhilosophyP
               )}
             </>
           )}
+          </div>
         </div>
       </section>
     </div>
