@@ -19,7 +19,8 @@
     "Identity",
     "Solidarity"
   ],
-  "status": "published",
+  "status": "coming_soon",
+  "isComingSoon": true,
   "launchDate": "SERIES 01 // RELEASING SOON",
   "previewGraphic": "Thumbnail.webp",
   "order": 999,
