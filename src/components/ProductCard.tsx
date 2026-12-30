@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { Product } from "../types";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Compass, Camera } from "lucide-react";
 import { normalizeProductCategory, normalizeProductCollection, resolveProductImages, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
+import { formatArtifactSequenceLabel } from "../lib/artifactService";
+import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import { soundManager } from "../lib/soundEffects";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -210,6 +212,13 @@ export default function ProductCard({
 
       {/* ─── 2. CENTRAL VISUAL ARTIFACT CANVAS (Clean 4:5 Aspect Ratio) ─── */}
       <div data-preview-canvas="true" data-specimen-preview="true" className="relative aspect-[4/5] flex items-center justify-center overflow-hidden rounded-none bg-brand-bg border-2 border-brand-text group/canvas mb-3.5">
+        {isComingSoon ? (
+          <ComingSoonArtifactCover
+            artifactCode={formatArtifactSequenceLabel(product, index ?? 0)}
+            artifactName={product.name}
+            variant="card"
+          />
+        ) : (
         <motion.img 
           key={activeImageIndex}
           src={images[activeImageIndex] || product.thumbnailImage || images[0] || STUDIO_FALLBACK_IMAGE} 
@@ -245,6 +254,7 @@ export default function ProductCard({
           }}
           className="w-full h-full object-contain object-center p-3 select-none pointer-events-none"
         />
+        )}
 
         {/* Collection Badge & Coming Soon Pill */}
         <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 interface ComingSoonArtifactCoverProps {
   artifactCode: string;
+  artifactName?: string;
   variant?: "exhibition" | "card" | "compact" | "detail";
   className?: string;
 }
@@ -28,14 +29,17 @@ const CARD_ORANGE_CIRCLES = [
  * - Pure white background with constant expanding/closing orange dots
  * - Kinetic animated "Artifact 00x" label stacked above
  * - Continuous kinetic wave on orange "COMING SOON!" headline
+ * - Optional neo-brutalist artifact name plate below
  * - Intentionally omits ArtifactWatermark
  */
 export default function ComingSoonArtifactCover({
   artifactCode,
+  artifactName,
   variant = "exhibition",
   className = "",
 }: ComingSoonArtifactCoverProps) {
   const shouldReduceMotion = useReducedMotion();
+  const trimmedName = artifactName?.trim() || "";
 
   if (variant === "compact") {
     return (
@@ -90,6 +94,13 @@ export default function ComingSoonArtifactCover({
       : variant === "card"
       ? "text-2xl sm:text-3xl md:text-4xl"
       : "text-3xl sm:text-4xl md:text-[42px]";
+
+  const nameSizeClass =
+    variant === "detail"
+      ? "text-xs sm:text-sm md:text-base"
+      : variant === "card"
+      ? "text-[11px] sm:text-xs"
+      : "text-xs sm:text-[13px]";
 
   const dotScaleMultiplier = variant === "detail" ? 1.35 : 1;
 
@@ -156,7 +167,7 @@ export default function ComingSoonArtifactCover({
 
         <span
           className={`font-mono ${headlineSizeClass} font-black text-[#ff4500] uppercase tracking-tight leading-[0.95] flex flex-col items-center`}
-          aria-label="Coming Soon!"
+          aria-label={trimmedName ? `${trimmedName} — Coming Soon!` : "Coming Soon!"}
         >
           {/* Line 1: COMING */}
           <span className="flex items-center justify-center whitespace-nowrap">
@@ -226,6 +237,29 @@ export default function ComingSoonArtifactCover({
             ))}
           </span>
         </span>
+
+        {trimmedName && (
+          <motion.span
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            animate={
+              shouldReduceMotion
+                ? { opacity: 1 }
+                : {
+                    opacity: [0.84, 1, 0.84],
+                    y: [0, 2, 0],
+                  }
+            }
+            transition={{
+              duration: 2.8,
+              delay: 0.25,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className={`mt-3.5 sm:mt-4 inline-block font-mono ${nameSizeClass} font-black uppercase tracking-[0.16em] text-brand-text bg-brand-bg/95 border border-brand-text px-3 py-1 shadow-[2px_2px_0px_var(--color-ink)] max-w-full truncate`}
+          >
+            {trimmedName}
+          </motion.span>
+        )}
       </div>
     </div>
   );

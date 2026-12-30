@@ -684,8 +684,11 @@ export default function ArtifactDetail({
   const matrixHasPrint = childSpecimens.some((s) => cleanText(s.printMethod) || cleanText(s.finish));
 
   const currentImageUrl = displayImages[activeImageIndex] || artifact.graphic || "/Logo_NoName.webp";
+  const showComingSoonArtworkPlate =
+    maskAsComingSoon ||
+    (isComingSoon && isViewingArtwork && (!currentImageUrl || currentImageUrl === "/Logo_NoName.webp"));
   const showCentralWatermark =
-    !maskAsComingSoon && (isViewingArtwork || currentImageUrl === artifact.graphic);
+    !showComingSoonArtworkPlate && (isViewingArtwork || currentImageUrl === artifact.graphic);
   const primaryInscription = cleanText(activeVariant?.inscription || artifact.inscription);
 
   const wishlistLookup = useMemo(
@@ -855,7 +858,7 @@ export default function ArtifactDetail({
                   data-specimen-preview="true"
                   data-zoom-canvas={!maskAsComingSoon ? "true" : undefined}
                   onMouseMove={(e) => {
-                    if (!isStageZoomed || maskAsComingSoon) return;
+                    if (!isStageZoomed || showComingSoonArtworkPlate) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
                     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
@@ -865,7 +868,7 @@ export default function ArtifactDetail({
                     if (isStageZoomed) setIsStageZoomed(false);
                   }}
                   onClick={(e) => {
-                    if (maskAsComingSoon) return;
+                    if (showComingSoonArtworkPlate) return;
                     if ((e.target as HTMLElement).closest("button")) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
@@ -875,13 +878,13 @@ export default function ArtifactDetail({
                     setIsStageZoomed((prev) => !prev);
                   }}
                   className={`relative aspect-square sm:aspect-[4/5] ${
-                    maskAsComingSoon ? "bg-brand-surface" : "bg-brand-surface neo-stripe-subtle"
+                    showComingSoonArtworkPlate ? "bg-brand-surface" : "bg-brand-surface neo-stripe-subtle"
                   } border-2 border-brand-text shadow-[6px_6px_0px_var(--color-ink)] sm:shadow-[8px_8px_0px_var(--color-ink)] flex items-center justify-center overflow-hidden ${
-                    maskAsComingSoon ? "" : isStageZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                    showComingSoonArtworkPlate ? "" : isStageZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
                   }`}
                 >
-                  {maskAsComingSoon ? (
-                    <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="detail" />
+                  {showComingSoonArtworkPlate ? (
+                    <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} artifactName={artifact.name} variant="detail" />
                   ) : (
                     <>
                       <AnimatePresence mode="wait">

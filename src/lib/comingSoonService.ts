@@ -5,7 +5,7 @@ export const COMING_SOON_CACHE_KEY = "sym_coming_soon_campaign";
 
 const DEFAULT_CAMPAIGN: ComingSoonCampaignConfig = {
   enabled: true,
-  targetArtifactId: "art_sumud_02",
+  targetArtifactId: "art_1798659727054",
   bannerText: "",
   updatedAt: 1710000000000,
 };

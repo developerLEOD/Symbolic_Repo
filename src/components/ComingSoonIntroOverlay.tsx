@@ -134,17 +134,22 @@ export default function ComingSoonIntroOverlay({
     };
   }, [isVisible, shouldReduceMotion]);
 
-  const leadArtifact = comingSoonArtifacts[0] || artifacts[0] || null;
+  const leadArtifact = comingSoonArtifacts[0] || artifacts[artifacts.length - 1] || artifacts[0] || null;
   const actualIdx = leadArtifact
     ? Math.max(0, artifacts.findIndex((a) => a.id === leadArtifact.id))
     : 0;
   const seqLabel = leadArtifact
     ? formatArtifactSequenceLabel(leadArtifact, actualIdx)
-    : "Artifact 002";
+    : `Artifact ${String(Math.max(1, artifacts.length)).padStart(3, "0")}`;
 
   const customBannerText = (campaign.bannerText || "").trim();
+  const bannerBelongsToOtherTarget =
+    Boolean(leadArtifact) &&
+    Boolean(campaign.targetArtifactId) &&
+    campaign.targetArtifactId !== leadArtifact?.id &&
+    campaign.targetArtifactId !== leadArtifact?.artifactId;
   const releaseHeadline =
-    customBannerText ||
+    (bannerBelongsToOtherTarget ? "" : customBannerText) ||
     leadArtifact?.launchAnnouncement ||
     leadArtifact?.launchDate ||
     leadArtifact?.name ||

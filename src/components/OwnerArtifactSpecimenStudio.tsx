@@ -254,10 +254,13 @@ export default function OwnerArtifactSpecimenStudio({
   );
 
   const nextArtifactCandidate =
-    orderedArtifacts.find((a) => campaign.targetArtifactId && a.id === campaign.targetArtifactId) ||
     orderedArtifacts.find((a) => isArtifactComingSoon(a)) ||
     orderedArtifacts.find((a) => a.status === "draft") ||
-    orderedArtifacts[1] ||
+    orderedArtifacts.find(
+      (a) => campaign.targetArtifactId && a.id === campaign.targetArtifactId && a.status !== "published"
+    ) ||
+    orderedArtifacts.find((a) => a.status !== "published") ||
+    orderedArtifacts[orderedArtifacts.length - 1] ||
     orderedArtifacts[0] ||
     null;
 
@@ -631,7 +634,7 @@ export default function OwnerArtifactSpecimenStudio({
             </div>
             <p className="font-mono text-[11px] text-brand-text/75 uppercase">
               {campaign.enabled !== false
-                ? `COMING SOON DROP MODE IS ON: NEXT IN LINE (${nextArtifactCandidate?.artifactId || "SYM-02"}) IS SET AS COMING SOON AND THE ENTIRE WEB IS DECORATED WITH SCROLLING RIBBONS.`
+                ? `COMING SOON DROP MODE IS ON: NEXT IN LINE (${nextArtifactCandidate?.artifactId || "SYM-03"}) IS SET AS COMING SOON AND THE ENTIRE WEB IS DECORATED WITH SCROLLING RIBBONS.`
                 : "WHEN ON, SETS THE NEXT ARTIFACT AS COMING SOON AND DECORATES THE ENTIRE WEB WITH SCROLLING RIBBONS. WHEN OFF, NOTHING HAPPENS LIKE THAT."}
             </p>
           </div>
@@ -665,7 +668,7 @@ export default function OwnerArtifactSpecimenStudio({
             type="text"
             value={bannerDraft}
             onChange={(e) => setBannerDraft(e.target.value)}
-            placeholder="e.g. ARTIFACT 002 DROPPING SOON // STAY STEADFAST"
+            placeholder="e.g. ARTIFACT 003 DROPPING SOON // STAY STEADFAST"
             className="flex-1 bg-brand-bg border border-brand-text px-3 py-1.5 font-mono text-xs text-brand-text"
           />
           <button

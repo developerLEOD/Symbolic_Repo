@@ -95,7 +95,17 @@ export function useComingSoonCampaignState() {
   const flaggedComingSoon = enabled ? artifacts.filter(isArtifactComingSoon) : [];
   const targetCandidate =
     enabled && campaign.targetArtifactId
-      ? artifacts.find((a) => a.id === campaign.targetArtifactId || a.artifactId === campaign.targetArtifactId)
+      ? artifacts.find(
+          (a) =>
+            (a.id === campaign.targetArtifactId || a.artifactId === campaign.targetArtifactId) &&
+            a.status !== "published"
+        )
+      : undefined;
+  const fallbackLatest =
+    enabled && artifacts.length > 0
+      ? artifacts.find((a) => a.status === "draft") ||
+        artifacts.find((a) => a.status !== "published") ||
+        artifacts[artifacts.length - 1]
       : undefined;
 
   const comingSoonArtifacts: Artifact[] = enabled
@@ -103,10 +113,8 @@ export function useComingSoonCampaignState() {
       ? flaggedComingSoon
       : targetCandidate
       ? [targetCandidate]
-      : artifacts.length > 1
-      ? [artifacts[1]]
-      : artifacts.length > 0
-      ? [artifacts[0]]
+      : fallbackLatest
+      ? [fallbackLatest]
       : []
     : [];
 
@@ -173,8 +181,13 @@ export default function ComingSoonRibbon({
   const marqueeChunk = itemsToDisplay.map((art, idx) => {
     const actualIdx = Math.max(0, artifacts.findIndex((a) => a.id === art.id));
     const seqLabel = formatArtifactSequenceLabel(art, actualIdx >= 0 ? actualIdx : idx);
+    const bannerBelongsToOtherTarget =
+      Boolean(campaign.targetArtifactId) &&
+      campaign.targetArtifactId !== art.id &&
+      campaign.targetArtifactId !== art.artifactId;
+    const effectiveCustomBanner = bannerBelongsToOtherTarget ? "" : customBannerText;
     const stripLabel = (
-      customBannerText ||
+      effectiveCustomBanner ||
       art.launchAnnouncement ||
       art.launchDate ||
       art.name ||

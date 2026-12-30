@@ -651,10 +651,11 @@ export default function ProductGrid({
                       <td className="p-3.5" colSpan={5}>
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 bg-brand-bg p-0.5 border border-brand-text flex items-center justify-center shrink-0">
-                            <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="compact" />
+                            <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} artifactName={art.name} variant="compact" />
                           </div>
                           <span className="font-mono text-xs font-black uppercase text-brand-text tracking-wider">
                             {artifactSequenceLabel.toUpperCase()}
+                            {art.name?.trim() ? ` — ${art.name.trim().toUpperCase()}` : ""}
                           </span>
                           <span className="px-2 py-0.5 bg-brand-accent-ink text-white font-mono text-[10px] font-semibold uppercase tracking-wider">
                             Coming Soon

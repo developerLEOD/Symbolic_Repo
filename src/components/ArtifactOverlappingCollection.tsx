@@ -297,7 +297,7 @@ export default function ArtifactOverlappingCollection({
     };
 
     displayItems.forEach((item) => {
-      if (item.isComingSoon && !isOwner) return;
+      if (item.isComingSoon) return;
       queueUrl(item.graphic);
       item.variants.forEach((v) => queueUrl(v.thumbnail));
       const { grantedEntries } = getGrantedSpecimensForVariant
@@ -442,7 +442,7 @@ export default function ArtifactOverlappingCollection({
     }
 
     const currentItem = displayItems[activeIdx];
-    const currentMaskComingSoon = Boolean(currentItem?.isComingSoon) && !isOwner;
+    const currentMaskComingSoon = Boolean(currentItem?.isComingSoon);
     if (!currentItem || currentMaskComingSoon) {
       setDesktopHoverCycleIndex(0);
       return;
@@ -904,7 +904,7 @@ export default function ArtifactOverlappingCollection({
   // =========================================================================
   if (isMobile) {
     const activeMobileItem = displayItems[activeMobileIdx] || displayItems[0];
-    const mobileMaskComingSoon = Boolean(activeMobileItem?.isComingSoon) && !isOwner;
+    const mobileMaskComingSoon = Boolean(activeMobileItem?.isComingSoon);
     const {
       activeVariant: activeMobileVariant,
       grantedEntries: mobileGrantedEntries,
@@ -916,7 +916,7 @@ export default function ArtifactOverlappingCollection({
       mobileEffectiveSpecs.find((s) => s.id === mobileSelectedSpecId) || null;
 
     const getMobileSlotSize = (it: DisplayArtifact) => {
-      const masked = Boolean(it.isComingSoon) && !isOwner;
+      const masked = Boolean(it.isComingSoon);
       const dims = masked ? DEFAULT_ARTIFACT_DIMENSIONS : getDimensions(it.graphic);
       return getExhibitionFrameSize(dims, viewportWidth);
     };
@@ -977,7 +977,7 @@ export default function ArtifactOverlappingCollection({
             {displayItems.map((item, idx) => {
               const isCurrent = activeMobileIdx === idx;
               const baseOffset = SPECIMEN_OFFSETS[idx % SPECIMEN_OFFSETS.length];
-              const maskAsComingSoon = Boolean(item.isComingSoon) && !isOwner;
+              const maskAsComingSoon = Boolean(item.isComingSoon);
               const {
                 activeVariant: cardVariant,
                 effectiveSpecimens: cardSpecs,
@@ -1027,7 +1027,7 @@ export default function ArtifactOverlappingCollection({
                     mobileCardRefs.current[idx] = el;
                   }}
                   onClick={() => {
-                    if (isCurrent && !maskAsComingSoon) {
+                    if (isCurrent && (!maskAsComingSoon || isOwner)) {
                       soundManager.playClick(0.14);
                       onProductClick(
                         item.rawEntity,
@@ -1077,7 +1077,7 @@ export default function ArtifactOverlappingCollection({
                           : "shadow-[4px_4px_0px_var(--color-ink)]"
                       }`}
                     >
-                      <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="exhibition" />
+                      <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} artifactName={item.name} variant="exhibition" />
                     </div>
                   ) : (
                     <ArtifactVariantThumbnailStack
@@ -1142,7 +1142,7 @@ export default function ArtifactOverlappingCollection({
               </span>
             </div>
 
-            {activeMobileItem.isComingSoon && !isOwner ? (
+            {activeMobileItem.isComingSoon ? (
               <div className="space-y-2.5">
                 <div className="bg-brand-bg border border-brand-text p-2.5 flex items-center justify-between gap-2">
                   <span className="text-[10px] font-semibold text-brand-text uppercase truncate">
@@ -1162,7 +1162,7 @@ export default function ArtifactOverlappingCollection({
                   }}
                   className="w-full py-2.5 px-3 bg-brand-text hover:bg-[#ff4500] text-brand-bg hover:text-white text-[11px] font-bold uppercase tracking-wider border border-brand-text transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <span>PREVIEW DROP</span>
+                  <span>{isOwner ? "INSPECT DROP" : "PREVIEW DROP"}</span>
                   <MoveRight size={13} className="shrink-0" />
                 </button>
               </div>
@@ -1452,7 +1452,7 @@ export default function ArtifactOverlappingCollection({
   const satelliteRowStepPx = viewportWidth >= 1280 ? 174 : viewportWidth >= 1024 ? 162 : 148;
 
   const getItemSlotSize = (it: DisplayArtifact) => {
-    const masked = Boolean(it.isComingSoon) && !isOwner;
+    const masked = Boolean(it.isComingSoon);
     const dims = masked ? DEFAULT_ARTIFACT_DIMENSIONS : getDimensions(it.graphic);
     return getExhibitionFrameSize(dims, viewportWidth);
   };
@@ -1466,7 +1466,7 @@ export default function ArtifactOverlappingCollection({
   let activeExtraClearancePx = 0;
   if (activeIdx !== null && displayItems[activeIdx]) {
     const activeItem = displayItems[activeIdx];
-    const activeMasked = Boolean(activeItem.isComingSoon) && !isOwner;
+    const activeMasked = Boolean(activeItem.isComingSoon);
     if (!activeMasked) {
       const activeSlot = getItemSlotSize(activeItem);
       const { activeVariant, grantedEntries, effectiveSpecimens, baseThumbnail } =
@@ -1557,7 +1557,7 @@ export default function ArtifactOverlappingCollection({
             const baseOffset = SPECIMEN_OFFSETS[idx % SPECIMEN_OFFSETS.length];
             const isComingSoon = Boolean(item.isComingSoon);
             const isDraft = Boolean(item.isDraft);
-            const maskAsComingSoon = isComingSoon && !isOwner;
+            const maskAsComingSoon = isComingSoon;
             const artifactSequenceLabel = formatArtifactSequenceLabel(item.rawEntity, idx);
 
             const selectedSpecId = maskAsComingSoon ? null : selectedSpecimenMap[item.id] || null;
@@ -1675,7 +1675,11 @@ export default function ArtifactOverlappingCollection({
                 }}
                 onClick={() => {
                   if (maskAsComingSoon) {
-                    if (!isCentered) shiftToArtifact(idx, true);
+                    if (!isCentered) {
+                      shiftToArtifact(idx, true);
+                    } else if (isOwner) {
+                      handleDesktopItemClick(item);
+                    }
                     return;
                   }
                   if (isCentered) {
@@ -1878,7 +1882,7 @@ export default function ArtifactOverlappingCollection({
                         : "shadow-[5px_5px_0px_var(--color-ink)]"
                     }`}
                   >
-                    <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="exhibition" />
+                    <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} artifactName={item.name} variant="exhibition" />
                   </div>
                 ) : (
                   <ArtifactVariantThumbnailStack
@@ -1975,7 +1979,7 @@ export default function ArtifactOverlappingCollection({
 
                 {/* CLEAN CENTERED ACTION BAR BELOW EXHIBITION CARD */}
                 <AnimatePresence>
-                  {isCentered && !maskAsComingSoon && (
+                  {isCentered && (!maskAsComingSoon || isOwner) && (
                     <motion.div
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -1992,6 +1996,23 @@ export default function ArtifactOverlappingCollection({
                       }}
                       className="absolute left-1/2 -translate-x-1/2 z-40 space-y-2 transition-[top,width] duration-300 ease-out"
                     >
+                      {maskAsComingSoon ? (
+                        <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              soundManager.playClick(0.14);
+                              onProductClick(item.rawEntity);
+                            }}
+                            className="flex-1 py-2 px-3 bg-brand-text hover:bg-[#ff4500] text-brand-bg hover:text-white text-[10px] font-bold uppercase tracking-wider border border-brand-text shadow-[2px_2px_0px_var(--color-ink)] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                          >
+                            <span className="truncate">INSPECT DROP</span>
+                            <MoveRight size={12} className="shrink-0" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
                       {activeVariant && (
                         <VariantAvailabilityBanner
                           artifact={item}
@@ -2129,6 +2150,8 @@ export default function ArtifactOverlappingCollection({
                           <span>RETURN TO MAIN</span>
                         </button>
                       )}
+                        </>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -2146,7 +2169,7 @@ export default function ArtifactOverlappingCollection({
               tooltipIdx !== null &&
               activeIdx === tooltipIdx &&
               displayItems[tooltipIdx] &&
-              !(Boolean(displayItems[tooltipIdx].isComingSoon) && !isOwner) &&
+              !Boolean(displayItems[tooltipIdx].isComingSoon) &&
               (() => {
                 const tipItem = displayItems[tooltipIdx];
                 const { activeVariant: tipVariant, effectiveSpecimens: tipSpecs, baseThumbnail } =

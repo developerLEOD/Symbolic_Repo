@@ -64,7 +64,7 @@ export default function ArtifactCard({
   const artifactNum = String(index + 1).padStart(2, "0");
   const isComingSoon = isArtifactComingSoon(artifact);
   const isDraft = artifact.status === "draft";
-  const maskAsComingSoon = isComingSoon && !isOwner;
+  const maskAsComingSoon = isComingSoon;
   const artifactSequenceLabel = formatArtifactSequenceLabel(artifact, index);
 
   const variants = useMemo(
@@ -208,10 +208,26 @@ export default function ArtifactCard({
               }
         }
         ref={cardRef}
-        className="rounded-none border-2 border-brand-text bg-brand-surface-elevated shadow-[4px_4px_0px_var(--color-ink)] relative flex items-stretch justify-center min-h-[340px] h-full"
+        onClick={isOwner ? handleCardClick : undefined}
+        role={isOwner ? "button" : undefined}
+        tabIndex={isOwner ? 0 : undefined}
+        aria-label={isOwner ? `Inspect upcoming ${artifact.name}` : undefined}
+        onKeyDown={
+          isOwner
+            ? (e) => {
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  handleCardClick();
+                }
+              }
+            : undefined
+        }
+        className={`rounded-none border-2 border-brand-text bg-brand-surface-elevated shadow-[4px_4px_0px_var(--color-ink)] relative flex items-stretch justify-center min-h-[340px] h-full ${
+          isOwner ? "cursor-pointer hover:border-brand-accent transition-colors" : ""
+        }`}
         data-coming-soon-card="true"
       >
-        <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} variant="card" className="flex-1 min-h-[335px]" />
+        <ComingSoonArtifactCover artifactCode={artifactSequenceLabel} artifactName={artifact.name} variant="card" className="flex-1 min-h-[335px]" />
       </motion.div>
     );
   }
