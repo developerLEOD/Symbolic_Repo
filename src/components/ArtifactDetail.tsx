@@ -49,6 +49,12 @@ import {
   useRealtimeNow,
 } from "../lib/variantAvailability";
 import { getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
+import {
+  useArtifactOfferTrackingMap,
+  getArtifactOfferState,
+  calculateSpecimenOfferPrice,
+  calculateOfferUnitSavings,
+} from "../lib/artifactOfferService";
 
 interface ArtifactDetailProps {
   artifact: Artifact;
@@ -180,17 +186,48 @@ export default function ArtifactDetail({
     [grantedSpecimenEntries]
   );
 
+  const offerTrackingMap = useArtifactOfferTrackingMap();
+
   const hasAnyReleaseWindow = useMemo(
     () =>
-      artifactVariants.some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd)),
-    [artifactVariants]
+      artifactVariants.some((v) => v.availabilityRule === "release_window" || Boolean(v.releaseWindowEnd)) ||
+      Boolean(
+        artifact.offer?.enabled &&
+          (artifact.offer.constraintMode === "duration" || artifact.offer.constraintMode === "both")
+      ),
+    [artifactVariants, artifact.offer]
   );
   const nowMs = useRealtimeNow(!maskAsComingSoon && hasAnyReleaseWindow);
+
+  const offerState = useMemo(
+    () => (maskAsComingSoon ? null : getArtifactOfferState(artifact, offerTrackingMap, nowMs)),
+    [maskAsComingSoon, artifact, offerTrackingMap, nowMs]
+  );
 
   const setCalculation = useMemo(
     () => calculateArtifactSetPrice(artifact, rawChildSpecimens),
     [artifact, rawChildSpecimens]
   );
+
+  const setOfferPricing = useMemo(() => {
+    const baseSetPrice = setCalculation.setPrice;
+    if (!offerState?.isActive || !offerState.offer || offerState.offer.applyToCompleteSet === false) {
+      return { baseSetPrice, finalSetPrice: baseSetPrice, savings: 0, hasOffer: false };
+    }
+    if ((offerState.offer.minQuantity || 1) > setCalculation.specimenCount) {
+      return { baseSetPrice, finalSetPrice: baseSetPrice, savings: 0, hasOffer: false };
+    }
+    let savings = 0;
+    if (offerState.offer.completeSetMode === "best_of") {
+      const setSavingsAlready = Math.max(0, setCalculation.individualTotal - baseSetPrice);
+      const offerOnIndividual = calculateOfferUnitSavings(setCalculation.individualTotal, offerState.offer);
+      savings = Math.max(0, offerOnIndividual - setSavingsAlready);
+    } else {
+      savings = calculateOfferUnitSavings(baseSetPrice, offerState.offer);
+    }
+    const finalSetPrice = Math.max(0, baseSetPrice - savings);
+    return { baseSetPrice, finalSetPrice, savings, hasOffer: savings > 0 };
+  }, [setCalculation, offerState]);
 
   const [activeSpecimenId, setActiveSpecimenId] = useState<string>(() => {
     if (maskAsComingSoon) return "central_artwork";
@@ -1243,71 +1280,156 @@ export default function ArtifactDetail({
                 ) : activeSpecimen ? (
                   <div className="space-y-3.5">
                     {/* 1. Ultra-Clean Valuation & Scarcity Header */}
-                    <div className="border-b border-brand-text/20 pb-2.5 space-y-1.5">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <div className="min-w-0">
-                          {cleanText(activeSpecimen.variantName) && (
-                            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-accent-ink">
-                              {activeSpecimen.variantName}
-                            </span>
-                          )}
-                          <h2 className="text-xl sm:text-3xl font-bold uppercase tracking-tight text-brand-text">
-                            {activeSpecimen.medium}
-                          </h2>
-                        </div>
-                        <span className="text-xl sm:text-3xl font-bold tabular-nums text-brand-text shrink-0">
-                          PKR {activeSpecimen.price.toLocaleString()}
-                        </span>
-                      </div>
+                    {(() => {
+                      const activeSpecimenOffer = calculateSpecimenOfferPrice(
+                        artifact,
+                        activeSpecimen,
+                        offerTrackingMap,
+                        nowMs
+                      );
+                      const isOfferEligibleForSpecimen = offerState?.allowsSpecimen(activeSpecimen.id, false) ?? false;
+                      const minQty = offerState?.offer?.minQuantity || 1;
+                      const maxPerOrder = offerState?.offer?.maxPerOrder || 0;
+                      return (
+                        <div className="border-b border-brand-text/20 pb-2.5 space-y-2">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <div className="min-w-0">
+                              {cleanText(activeSpecimen.variantName) && (
+                                <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-accent-ink">
+                                  {activeSpecimen.variantName}
+                                </span>
+                              )}
+                              <h2 className="text-xl sm:text-3xl font-bold uppercase tracking-tight text-brand-text">
+                                {activeSpecimen.medium}
+                              </h2>
+                            </div>
+                            <div className="text-right shrink-0">
+                              {activeSpecimenOffer.hasActiveDiscount ? (
+                                <>
+                                  <span className="block text-xs sm:text-sm font-mono font-bold line-through text-brand-text/45 tabular-nums">
+                                    PKR {activeSpecimenOffer.basePrice.toLocaleString()}
+                                  </span>
+                                  <span className="text-xl sm:text-3xl font-bold tabular-nums text-brand-accent-ink">
+                                    PKR {activeSpecimenOffer.finalPrice.toLocaleString()}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-xl sm:text-3xl font-bold tabular-nums text-brand-text">
+                                  PKR {activeSpecimen.price.toLocaleString()}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                      {activeVariant && activeVariantAvailability ? (
-                        <>
-                          <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                            <span
-                              className={`font-bold uppercase tracking-wider tabular-nums ${
-                                !activeVariantAvailability.isPurchasable
-                                  ? "text-brand-warning"
-                                  : activeVariantAvailability.isUrgent
-                                  ? "text-brand-accent-ink"
-                                  : "text-brand-text"
-                              }`}
-                            >
-                              {activeVariantAvailability.headlineText}
-                            </span>
-                            <span className="text-brand-text/75 font-semibold truncate tabular-nums">
-                              {activeVariantAvailability.sublineText}
-                            </span>
-                          </div>
-                          <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
-                            <div
-                              className={`h-full transition-all duration-500 ${
-                                !activeVariantAvailability.isPurchasable
-                                  ? "bg-brand-text/30"
-                                  : activeVariantAvailability.isUrgent
-                                  ? "bg-brand-accent-ink"
-                                  : "bg-brand-text"
-                              }`}
-                              style={{ width: `${Math.round(activeVariantAvailability.progressRatio * 100)}%` }}
-                            />
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                          <span
-                            className={`font-bold uppercase tracking-wider ${
-                              isManualSpecimenSoldOut ? "text-[#ff4500]" : "text-brand-text"
-                            }`}
-                          >
-                            {isManualSpecimenSoldOut ? "Sold Out" : "Available"}
-                          </span>
-                          {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() && (
-                            <span className="text-brand-text/75 font-semibold truncate">
-                              {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim()}
-                            </span>
+                          {offerState && offerState.isActive && offerState.offer && (
+                            <div className="border border-brand-accent bg-brand-surface px-3 py-2 space-y-1 shadow-[2px_2px_0px_var(--color-ink)]">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
+                                <span className="font-black uppercase tracking-wider text-brand-accent-ink">
+                                  {offerState.badgeText}
+                                  {offerState.offer.title ? ` · ${offerState.offer.title}` : ""}
+                                </span>
+                                {offerState.countdownLabel && offerState.offer.showCountdown !== false && (
+                                  <span className="inline-flex items-center gap-1 font-bold uppercase text-brand-text tabular-nums">
+                                    <Clock size={11} className="text-brand-accent-ink" />
+                                    {offerState.countdownLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-brand-text/80">
+                                <span>
+                                  {activeSpecimenOffer.hasActiveDiscount
+                                    ? `Save PKR ${activeSpecimenOffer.savingsPerUnit.toLocaleString()} per unit on this specimen.`
+                                    : !isOfferEligibleForSpecimen
+                                    ? offerState.offer.subtitle || "Selective specimens on this artifact qualify for this release offer."
+                                    : minQty > 1
+                                    ? `Requires ${minQty}+ specimens in bag to unlock ${offerState.discountPercentage}% OFF.`
+                                    : offerState.offer.subtitle || offerState.statusSummary}
+                                </span>
+                                <span className="font-mono font-bold tabular-nums text-brand-text">
+                                  {offerState.remainingSpecimens !== null &&
+                                  offerState.maxSpecimens !== null &&
+                                  offerState.offer.showRemainingUnits !== false
+                                    ? `${offerState.remainingSpecimens}/${offerState.maxSpecimens} UNITS LEFT`
+                                    : minQty > 1
+                                    ? `MIN QTY ${minQty}`
+                                    : maxPerOrder > 0
+                                    ? `LIMIT ${maxPerOrder}/ORDER`
+                                    : ""}
+                                </span>
+                              </div>
+                              {offerState.remainingSpecimens !== null &&
+                                offerState.maxSpecimens !== null &&
+                                offerState.maxSpecimens > 0 &&
+                                offerState.offer.showRemainingUnits !== false && (
+                                  <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
+                                    <div
+                                      className="h-full bg-brand-accent-ink transition-all duration-500"
+                                      style={{
+                                        width: `${Math.max(0, Math.min(100, Math.round((offerState.remainingSpecimens / offerState.maxSpecimens) * 100)))}%`,
+                                      }}
+                                    />
+                                  </div>
+                                )}
+                            </div>
+                          )}
+
+                          {offerState && !offerState.isActive && offerState.hasOffer && offerState.offer?.enabled && (
+                            <div className="border border-brand-text/20 bg-brand-bg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono text-brand-text/75">
+                              <span className="font-bold uppercase tracking-wider">{offerState.badgeText}</span>
+                              <span className="font-semibold uppercase tabular-nums">{offerState.statusSummary}</span>
+                            </div>
+                          )}
+
+                          {activeVariant && activeVariantAvailability ? (
+                            <>
+                              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                                <span
+                                  className={`font-bold uppercase tracking-wider tabular-nums ${
+                                    !activeVariantAvailability.isPurchasable
+                                      ? "text-brand-warning"
+                                      : activeVariantAvailability.isUrgent
+                                      ? "text-brand-accent-ink"
+                                      : "text-brand-text"
+                                  }`}
+                                >
+                                  {activeVariantAvailability.headlineText}
+                                </span>
+                                <span className="text-brand-text/75 font-semibold truncate tabular-nums">
+                                  {activeVariantAvailability.sublineText}
+                                </span>
+                              </div>
+                              <div className="h-[3px] w-full bg-brand-text/15 overflow-hidden">
+                                <div
+                                  className={`h-full transition-all duration-500 ${
+                                    !activeVariantAvailability.isPurchasable
+                                      ? "bg-brand-text/30"
+                                      : activeVariantAvailability.isUrgent
+                                      ? "bg-brand-accent-ink"
+                                      : "bg-brand-text"
+                                  }`}
+                                  style={{ width: `${Math.round(activeVariantAvailability.progressRatio * 100)}%` }}
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                              <span
+                                className={`font-bold uppercase tracking-wider ${
+                                  isManualSpecimenSoldOut ? "text-[#ff4500]" : "text-brand-text"
+                                }`}
+                              >
+                                {isManualSpecimenSoldOut ? "Sold Out" : "Available"}
+                              </span>
+                              {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim() && (
+                                <span className="text-brand-text/75 font-semibold truncate">
+                                  {cleanText(activeSpecimen.edition).replace(/\b\d+\s+SPECIMENS\s*(\/\/\s*)?/gi, "").trim()}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
 
                     {/* 2. Colorway Swatches */}
                     {activeSpecimenColors.length > 0 && (
@@ -1484,7 +1606,24 @@ export default function ArtifactDetail({
                             )}
                           </span>
                           <div className="flex items-center gap-2 text-sm font-bold tabular-nums shrink-0">
-                            <span>PKR {activeSpecimen.price.toLocaleString()}</span>
+                            {(() => {
+                              const specOffer = calculateSpecimenOfferPrice(
+                                artifact,
+                                activeSpecimen,
+                                offerTrackingMap,
+                                nowMs
+                              );
+                              return specOffer.hasActiveDiscount ? (
+                                <>
+                                  <span className="line-through opacity-65 text-xs">
+                                    {specOffer.basePrice.toLocaleString()}
+                                  </span>
+                                  <span>PKR {specOffer.finalPrice.toLocaleString()}</span>
+                                </>
+                              ) : (
+                                <span>PKR {activeSpecimen.price.toLocaleString()}</span>
+                              );
+                            })()}
                             <ArrowRight
                               size={17}
                               className="group-hover:translate-x-1 transition-transform"
@@ -1525,13 +1664,20 @@ export default function ArtifactDetail({
                             {addedSet
                               ? "Complete Set Secured"
                               : `Complete Set${
-                                  setCalculation.hasDiscount
+                                  setOfferPricing.hasOffer
+                                    ? ` · ${offerState?.discountPercentage}% Offer Applied`
+                                    : setCalculation.hasDiscount
                                     ? ` · Save ${setCalculation.discountPercent}%`
                                     : ""
                                 }`}
                           </span>
                           <span className="tabular-nums font-bold shrink-0">
-                            PKR {setCalculation.setPrice.toLocaleString()}
+                            {setOfferPricing.hasOffer && (
+                              <span className="line-through opacity-60 mr-1.5 text-[10px]">
+                                {setOfferPricing.baseSetPrice.toLocaleString()}
+                              </span>
+                            )}
+                            PKR {setOfferPricing.finalSetPrice.toLocaleString()}
                           </span>
                         </button>
                       )}
@@ -1855,17 +2001,33 @@ export default function ArtifactDetail({
                               <span className="text-[11px] font-bold uppercase leading-tight truncate block">
                                 {getSpecimenDisplayTitle(spec)}
                               </span>
-                              <span
-                                className={`text-[10px] font-semibold tabular-nums truncate mt-0.5 ${
-                                  isSold
-                                    ? "text-brand-warning"
-                                    : isSelected
-                                    ? "text-brand-accent"
-                                    : "text-brand-text/75"
-                                }`}
-                              >
-                                {isSold ? "Sold Out" : `PKR ${spec.price.toLocaleString()}`}
-                              </span>
+                              {(() => {
+                                const tileOffer = calculateSpecimenOfferPrice(
+                                  artifact,
+                                  spec,
+                                  offerTrackingMap,
+                                  nowMs
+                                );
+                                return (
+                                  <span
+                                    className={`text-[10px] font-semibold tabular-nums truncate mt-0.5 ${
+                                      isSold
+                                        ? "text-brand-warning"
+                                        : isSelected
+                                        ? "text-brand-accent"
+                                        : tileOffer.hasActiveDiscount
+                                        ? "text-[#ff4500]"
+                                        : "text-brand-text/75"
+                                    }`}
+                                  >
+                                    {isSold
+                                      ? "Sold Out"
+                                      : tileOffer.hasActiveDiscount
+                                      ? `PKR ${tileOffer.finalPrice.toLocaleString()} (${tileOffer.discountPercentage}% OFF)`
+                                      : `PKR ${spec.price.toLocaleString()}`}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </button>
                         );
@@ -2203,13 +2365,17 @@ export default function ArtifactDetail({
                   )}
 
                   <div className="text-left sm:text-right tabular-nums">
-                    {setCalculation.hasDiscount && (
+                    {(setCalculation.hasDiscount || setOfferPricing.hasOffer) && (
                       <span className="text-xs text-brand-bg/65 line-through mr-2">
-                        PKR {setCalculation.individualTotal.toLocaleString()}
+                        PKR{" "}
+                        {(setOfferPricing.hasOffer
+                          ? setOfferPricing.baseSetPrice
+                          : setCalculation.individualTotal
+                        ).toLocaleString()}
                       </span>
                     )}
                     <span className="text-2xl sm:text-3xl font-bold text-brand-bg">
-                      PKR {setCalculation.setPrice.toLocaleString()}
+                      PKR {setOfferPricing.finalSetPrice.toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -2421,7 +2587,27 @@ export default function ArtifactDetail({
                           </span>
                         </td>
                         <td className="py-3 pl-4 text-right font-bold tabular-nums whitespace-nowrap">
-                          PKR {spec.price.toLocaleString()}
+                          {(() => {
+                            const rowOffer = calculateSpecimenOfferPrice(
+                              artifact,
+                              spec,
+                              offerTrackingMap,
+                              nowMs
+                            );
+                            if (rowOffer.hasActiveDiscount) {
+                              return (
+                                <span className="inline-flex items-baseline gap-1.5 justify-end">
+                                  <span className="text-[10.5px] line-through text-brand-text/45 font-medium">
+                                    PKR {rowOffer.basePrice.toLocaleString()}
+                                  </span>
+                                  <span className="text-brand-accent-ink font-black">
+                                    PKR {rowOffer.finalPrice.toLocaleString()}
+                                  </span>
+                                </span>
+                              );
+                            }
+                            return <>PKR {spec.price.toLocaleString()}</>;
+                          })()}
                         </td>
                       </tr>
                     );

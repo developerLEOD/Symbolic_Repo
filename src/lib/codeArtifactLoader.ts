@@ -18,6 +18,7 @@
 
 import { Artifact, ArtifactVariant, Specimen, ArtifactWithSpecimens, SpecimenStatus } from "../types";
 import { getMediumConfig } from "./artifactService";
+import { normalizeArtifactOffer } from "./artifactOfferService";
 
 // Vite eager import of all JSON files in Artifacts/
 const jsonModules = import.meta.glob("../Artifacts/**/*.json", { eager: true }) as Record<string, any>;
@@ -371,6 +372,7 @@ function buildArtifactModel(
     setPriceOverride: typeof data.setPriceOverride === "number" ? data.setPriceOverride : null,
     setDiscountPercentage: typeof data.setDiscountPercentage === "number" ? data.setDiscountPercentage : 10,
     completeSetDiscountPercent: typeof data.setDiscountPercentage === "number" ? data.setDiscountPercentage : 10,
+    ...(normalizeArtifactOffer(data.offer) ? { offer: normalizeArtifactOffer(data.offer) } : {}),
     order: typeof data.order === "number" ? data.order : 10,
     createdAt: data.createdAt || 1710000000000,
     updatedAt: data.updatedAt || 1710000000000,

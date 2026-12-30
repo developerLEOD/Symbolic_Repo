@@ -20,6 +20,7 @@ import {
   ArtifactStatus,
   SpecimenStatus
 } from "../types";
+import { normalizeArtifactOffer, serializeArtifactOffer } from "./artifactOfferService";
 import {
   getCodeArtifacts,
   getCodeSpecimens,
@@ -285,6 +286,7 @@ export function buildGitHubArtifactJson(
     ...(typeof art.setPriceOverride === "number" && art.setPriceOverride > 0
       ? { setPriceOverride: art.setPriceOverride }
       : {}),
+    ...(serializeArtifactOffer(art.offer) ? { offer: serializeArtifactOffer(art.offer) } : {}),
     ...(serializedVariants && serializedVariants.length > 0 ? { variants: serializedVariants } : {}),
   };
 }
@@ -1225,6 +1227,7 @@ export function normalizeArtifact(rawArt: any): Artifact {
     setPriceOverride: typeof art.setPriceOverride === "number" ? art.setPriceOverride : null,
     setDiscountPercentage: typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 0,
     completeSetDiscountPercent: typeof art.completeSetDiscountPercent === "number" ? art.completeSetDiscountPercent : (typeof art.setDiscountPercentage === "number" ? art.setDiscountPercentage : 0),
+    ...(normalizeArtifactOffer(art.offer) ? { offer: normalizeArtifactOffer(art.offer) } : {}),
     order: typeof art.order === "number" ? art.order : 999,
     createdAt: art.createdAt || Date.now(),
     updatedAt: art.updatedAt || Date.now()

@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Check, MessageCircle, Ruler } from "lucide-react";
+import { X, Minus, Plus, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck, Check, MessageCircle, Ruler, Percent } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { CartItem, ProductVariant, ReferralSettings } from "../types";
+import { Artifact, CartItem, ProductVariant, ReferralSettings } from "../types";
 import { soundManager } from "../lib/soundEffects";
 import { fetchProductVariantsCached, STUDIO_FALLBACK_IMAGE } from "../lib/productService";
+import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
+import { useArtifactOfferTrackingMap } from "../lib/artifactOfferService";
+import { useRealtimeNow } from "../lib/variantAvailability";
 import { calculateFinancialValuation } from "../lib/financialValuation";
 import { subscribeReferralSettings, validateReferralCode } from "../lib/referralService";
 import { buildWhatsAppCartInquiry, getWhatsAppUrl, STUDIO_WHATSAPP_LOCAL_DISPLAY } from "../lib/whatsappService";
@@ -71,11 +74,39 @@ export default function Cart({
     }
   }, [isOpen]);
 
+  const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
+  const offerTrackingMap = useArtifactOfferTrackingMap();
+  const hasTimedOffers = artifacts.some(
+    (a) =>
+      a.offer?.enabled &&
+      (a.offer.constraintMode === "duration" || a.offer.constraintMode === "both")
+  );
+  const nowMs = useRealtimeNow(isOpen && hasTimedOffers);
+
+  // Refresh artifacts metadata whenever Cart opens or studio updates artifacts
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchArtifacts()
+      .then((list) => setArtifacts(list))
+      .catch(() => {});
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleUpdated = () => {
+      setArtifacts(getCachedArtifacts());
+    };
+    window.addEventListener("sym_artifacts_updated", handleUpdated);
+    return () => window.removeEventListener("sym_artifacts_updated", handleUpdated);
+  }, []);
+
   // Synced single-source-of-truth financial valuation
   const valuation = calculateFinancialValuation({
     items,
     appliedReferral,
-    referralSettings
+    referralSettings,
+    artifacts,
+    artifactOfferTrackingMap: offerTrackingMap,
+    nowMs,
   });
 
   const subtotal = valuation.subtotal;
@@ -96,8 +127,8 @@ export default function Cart({
       }
 
       const savedCode = hasReferralConsent() ? localStorage.getItem("sym_applied_referral_code") : null;
-      if (savedCode && valuation.subtotal > 0) {
-        validateReferralCode(savedCode, valuation.subtotal, undefined, undefined, settings)
+      if (savedCode && valuation.subtotalAfterArtifactOffers > 0) {
+        validateReferralCode(savedCode, valuation.subtotalAfterArtifactOffers, undefined, undefined, settings)
           .then((res) => {
             if (res.valid) {
               setAppliedReferral({
@@ -113,7 +144,7 @@ export default function Cart({
     });
 
     return () => unsubscribe();
-  }, [isOpen, valuation.subtotal]);
+  }, [isOpen, valuation.subtotalAfterArtifactOffers]);
 
   // Fetch local variants for products in cart if available
   useEffect(() => {
@@ -476,9 +507,38 @@ export default function Cart({
                                 {item.variantName && <span>{item.variantName}</span>}
                               </div>
                             )}
-                            <div className="font-mono text-[9px] text-brand-text/75 uppercase font-bold mt-0.5">
-                              VALUATION: Rs. {item.price.toLocaleString()} PKR / UNIT
-                            </div>
+                            {(() => {
+                              const adj = valuation.offerEvaluation.itemAdjustments[item.id];
+                              if (adj && adj.totalDiscount > 0) {
+                                return (
+                                  <div className="mt-1 space-y-0.5">
+                                    <div className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-brand-accent/10 border border-brand-accent text-[8.5px] font-mono font-black uppercase text-brand-accent-ink tracking-wider">
+                                      <Percent size={9} />
+                                      <span>{adj.discountPercentage}% OFF</span>
+                                      {adj.offerTitle && <span className="opacity-70">· {adj.offerTitle}</span>}
+                                    </div>
+                                    <div className="font-mono text-[9px] uppercase font-bold tabular-nums">
+                                      <span className="line-through text-brand-text/45 mr-1.5">
+                                        Rs. {item.price.toLocaleString()}
+                                      </span>
+                                      <span className="text-brand-accent-ink font-black">
+                                        Rs. {adj.discountedUnitPrice.toLocaleString()} PKR / UNIT
+                                      </span>
+                                    </div>
+                                    {adj.note && (
+                                      <p className="font-mono text-[8.5px] text-brand-accent-ink font-bold uppercase">
+                                        {adj.note}
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="font-mono text-[9px] text-brand-text/75 uppercase font-bold mt-0.5">
+                                  VALUATION: Rs. {item.price.toLocaleString()} PKR / UNIT
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           {/* Selected Configuration & Variant Switcher */}
@@ -628,13 +688,30 @@ export default function Cart({
                             </div>
 
                             {/* Extended Line Total */}
-                            <div className="text-right">
+                            <div className="text-right tabular-nums">
                               <span className="text-[7.5px] uppercase font-bold text-brand-text/75 block">
                                 LINE VALUATION
                               </span>
-                              <span className="text-xs sm:text-sm font-mono font-black tracking-tight text-brand-text">
-                                Rs. {(item.price * item.quantity).toLocaleString()}
-                              </span>
+                              {(() => {
+                                const adj = valuation.offerEvaluation.itemAdjustments[item.id];
+                                if (adj && adj.totalDiscount > 0) {
+                                  return (
+                                    <div>
+                                      <span className="block text-[9.5px] font-mono line-through text-brand-text/45">
+                                        Rs. {(item.price * item.quantity).toLocaleString()}
+                                      </span>
+                                      <span className="text-xs sm:text-sm font-mono font-black tracking-tight text-brand-accent-ink">
+                                        Rs. {adj.discountedLineTotal.toLocaleString()}
+                                      </span>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <span className="text-xs sm:text-sm font-mono font-black tracking-tight text-brand-text">
+                                    Rs. {(item.price * item.quantity).toLocaleString()}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -653,18 +730,18 @@ export default function Cart({
               <footer className="p-3.5 sm:p-4 border-t-2 border-brand-text bg-brand-surface/90 backdrop-blur-md shrink-0 space-y-2.5 shadow-[0_-4px_10px_rgba(0,0,0,0.04)]">
                 
                 {/* Complimentary Shipping Progress Threshold */}
-                {!valuation.isComplimentaryShipping && valuation.subtotal > 0 && (
+                {!valuation.isComplimentaryShipping && valuation.subtotalAfterArtifactOffers > 0 && (
                   <div className="p-2 bg-brand-bg border border-brand-accent/30 text-[9px] font-mono space-y-1">
                     <div className="flex justify-between items-center font-bold">
                       <span className="text-brand-text/80">COMPLIMENTARY DISPATCH THRESHOLD</span>
-                      <span className="text-brand-accent-ink font-black">
+                      <span className="text-brand-accent-ink font-black tabular-nums">
                         Rs. {valuation.amountNeededForComplimentaryShipping.toLocaleString()} PKR REMAINING
                       </span>
                     </div>
                     <div className="w-full h-1 bg-brand-surface border border-brand-text/20 overflow-hidden">
                       <div 
                         className="h-full bg-brand-accent-ink transition-all duration-300"
-                        style={{ width: `${Math.min(100, Math.round((valuation.subtotal / 15000) * 100))}%` }}
+                        style={{ width: `${Math.min(100, Math.round((valuation.subtotalAfterArtifactOffers / 15000) * 100))}%` }}
                       />
                     </div>
                   </div>
@@ -674,13 +751,20 @@ export default function Cart({
                 <div className="space-y-1.5 font-mono text-[10.5px] sm:text-[11.5px] uppercase border-b border-brand-text/20 pb-2">
                   <div className="flex justify-between items-center text-brand-text/80">
                     <span>SPECIMENS VALUATION ({totalQuantity} {totalQuantity === 1 ? "SPECIMEN" : "SPECIMENS"})</span>
-                    <span className="font-bold text-brand-text">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
+                    <span className="font-bold text-brand-text tabular-nums">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
                   </div>
 
-                  {valuation.discountAmount > 0 && (
+                  {valuation.artifactOfferDiscountAmount > 0 && (
+                    <div className="flex justify-between items-center text-brand-accent-ink font-bold">
+                      <span>ARTIFACT OFFER SAVINGS</span>
+                      <span className="font-black tabular-nums">-Rs. {valuation.artifactOfferDiscountAmount.toLocaleString()} PKR</span>
+                    </div>
+                  )}
+
+                  {valuation.referralDiscountAmount > 0 && (
                     <div className="flex justify-between items-center text-brand-accent-ink font-bold">
                       <span>REFERRAL PRIVILEGE ({valuation.referralDiscountPercentage}% OFF)</span>
-                      <span className="font-black">-Rs. {valuation.discountAmount.toLocaleString()} PKR</span>
+                      <span className="font-black tabular-nums">-Rs. {valuation.referralDiscountAmount.toLocaleString()} PKR</span>
                     </div>
                   )}
 

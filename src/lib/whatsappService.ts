@@ -39,6 +39,7 @@ export interface OrderSnapshotData {
   privilegePassLabel?: string | null;
   privilegePassDiscount?: number;
   privilegePassFreeShipping?: boolean;
+  artifactOfferDiscount?: number;
   paymentMethod?: string;
   paymentMethodLabel?: string;
   paymentChannel?: string;
@@ -118,6 +119,11 @@ export function buildWhatsAppOrderDirective(snapshot: OrderSnapshotData): string
   const possessorName = `${snapshot.customerInfo.firstName || ""} ${snapshot.customerInfo.lastName || ""}`.trim() || "Valued Custodian";
 
   const discountLines: string[] = [];
+  if ((snapshot.artifactOfferDiscount || 0) > 0) {
+    discountLines.push(
+      `• Artifact Offer Savings: -Rs. ${(snapshot.artifactOfferDiscount || 0).toLocaleString()} PKR`
+    );
+  }
   if (snapshot.privilegePassCode && (snapshot.privilegePassDiscount || 0) > 0) {
     discountLines.push(
       `• Privilege Pass (${snapshot.privilegePassCode}): -Rs. ${(snapshot.privilegePassDiscount || 0).toLocaleString()} PKR`
@@ -126,8 +132,8 @@ export function buildWhatsAppOrderDirective(snapshot: OrderSnapshotData): string
   const refDisc =
     typeof snapshot.referralDiscount === "number"
       ? snapshot.referralDiscount
-      : snapshot.privilegePassCode
-      ? Math.max(0, snapshot.discount - (snapshot.privilegePassDiscount || 0))
+      : snapshot.privilegePassCode || snapshot.artifactOfferDiscount
+      ? Math.max(0, snapshot.discount - (snapshot.privilegePassDiscount || 0) - (snapshot.artifactOfferDiscount || 0))
       : snapshot.discount;
   if (refDisc > 0) {
     discountLines.push(
@@ -225,7 +231,9 @@ export function buildWhatsAppCartInquiry(items: CartItem[], valuation: Financial
     `${itemsText}\n\n` +
     `*VALUATION SUMMARY:*\n` +
     `• Subtotal: Rs. ${valuation.subtotal.toLocaleString()} PKR\n` +
-    (valuation.discountAmount > 0 ? `• Referral Discount: -Rs. ${valuation.discountAmount.toLocaleString()} PKR\n` : "") +
+    (valuation.artifactOfferDiscountAmount > 0 ? `• Artifact Offer Discount: -Rs. ${valuation.artifactOfferDiscountAmount.toLocaleString()} PKR\n` : "") +
+    (valuation.privilegePassDiscountAmount > 0 ? `• Privilege Pass (${valuation.privilegePassCode}): -Rs. ${valuation.privilegePassDiscountAmount.toLocaleString()} PKR\n` : "") +
+    (valuation.referralDiscountAmount > 0 ? `• Referral Discount: -Rs. ${valuation.referralDiscountAmount.toLocaleString()} PKR\n` : "") +
     `• Archival Dispatch: ${shippingText}\n` +
     `*• ESTIMATED TOTAL: Rs. ${valuation.total.toLocaleString()} PKR*\n` +
     `----------------------------------------\n\n` +

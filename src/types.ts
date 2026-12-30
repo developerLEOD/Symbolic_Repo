@@ -170,6 +170,57 @@ export interface ArtifactVariant {
   updatedAt?: number;
 }
 
+export type ArtifactOfferConstraintMode = "duration" | "quantity" | "both";
+
+export type ArtifactOfferCompleteSetMode = "stack_on_set" | "best_of";
+
+export interface ArtifactOfferConfig {
+  enabled: boolean;
+  offerCycleId?: string;
+  title?: string;
+  subtitle?: string;
+  badgeLabel?: string;
+  discountPercentage: number;
+  maxDiscountPerUnit?: number | null;
+  constraintMode: ArtifactOfferConstraintMode;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  maxSpecimens?: number | null;
+  minQuantity?: number;
+  maxPerOrder?: number | null;
+  eligibleSpecimenIds?: string[];
+  applyToCompleteSet?: boolean;
+  completeSetMode?: ArtifactOfferCompleteSetMode;
+  stackableWithPrivilegePass?: boolean;
+  stackableWithReferral?: boolean;
+  showCountdown?: boolean;
+  showRemainingUnits?: boolean;
+}
+
+export interface ArtifactOfferTrackingRecord {
+  artifactId: string;
+  offerCycleId?: string;
+  claimedCount: number;
+  updatedAt: number;
+  lastOrderId?: string;
+}
+
+export interface AppliedArtifactOfferSummary {
+  artifactId: string;
+  artifactName: string;
+  offerCycleId?: string;
+  title?: string;
+  discountPercentage: number;
+  discountedSpecimenUnits: number;
+  discountAmount: number;
+}
+
+export interface ArtifactOfferOrderClaim {
+  artifactId: string;
+  offerCycleId?: string;
+  units: number;
+}
+
 export interface Artifact {
   id: string; // Unique artifact ID
   artifactId: string; // Internal identifier / code (e.g. "SYM-01", "ART-SUMUD")
@@ -206,6 +257,9 @@ export interface Artifact {
   setPriceOverride?: number | null; // Optional custom complete artifact set price
   setDiscountPercentage?: number; // Optional discount percentage for acquiring complete set (e.g. 10%)
   completeSetDiscountPercent?: number; // Alias for setDiscountPercentage
+
+  // Artifact-Specific Promotional Offer Mechanism
+  offer?: ArtifactOfferConfig;
   
   order?: number;
   createdAt?: number;
@@ -326,6 +380,8 @@ export interface CartItem {
   }>;
   name: string;
   price: number;
+  originalPrice?: number;
+  offerTitle?: string;
   quantity: number;
   image: string;
   categoryLabel: string;
@@ -427,6 +483,11 @@ export interface Order {
   privilegePassRedemptionReleased?: boolean;
   specimenStockTracked?: boolean;
   specimenStockReleased?: boolean;
+  artifactOfferDiscount?: number;
+  appliedArtifactOffers?: AppliedArtifactOfferSummary[];
+  artifactOfferClaims?: ArtifactOfferOrderClaim[];
+  artifactOfferTracked?: boolean;
+  artifactOfferReleased?: boolean;
   whatsappVerification?: WhatsAppVerificationInfo;
   qualityCheckReminder?: QualityCheckReminderInfo;
   courierName?: string;

@@ -259,6 +259,14 @@ export function normalizeOrderRecord(raw: any, idFallback: string = ""): Order {
         : undefined,
     privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
     privilegePassRedemptionReleased: Boolean(raw?.privilegePassRedemptionReleased),
+    artifactOfferDiscount:
+      typeof raw?.artifactOfferDiscount === "number" && !isNaN(raw.artifactOfferDiscount)
+        ? raw.artifactOfferDiscount
+        : undefined,
+    appliedArtifactOffers: Array.isArray(raw?.appliedArtifactOffers) ? raw.appliedArtifactOffers : undefined,
+    artifactOfferClaims: Array.isArray(raw?.artifactOfferClaims) ? raw.artifactOfferClaims : undefined,
+    artifactOfferTracked: Boolean(raw?.artifactOfferTracked),
+    artifactOfferReleased: Boolean(raw?.artifactOfferReleased),
     whatsappVerification,
     qualityCheckReminder,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,

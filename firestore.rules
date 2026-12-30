@@ -192,6 +192,10 @@ service cloud.firestore {
                'privilegePassDiscountType',
                'privilegePassDiscountValue',
                'privilegePassFreeShipping',
+               'artifactOfferDiscount',
+               'appliedArtifactOffers',
+               'artifactOfferClaims',
+               'artifactOfferTracked',
                'specimenStockTracked',
                'whatsappVerification',
                'source',
@@ -229,6 +233,10 @@ service cloud.firestore {
              (!('privilegePassDiscountType' in data) || data.privilegePassDiscountType == null || data.privilegePassDiscountType in ['percentage', 'fixed']) &&
              (!('privilegePassDiscountValue' in data) || (data.privilegePassDiscountValue is number && data.privilegePassDiscountValue >= 0)) &&
              (!('privilegePassFreeShipping' in data) || data.privilegePassFreeShipping is bool) &&
+             (!('artifactOfferDiscount' in data) || (data.artifactOfferDiscount is number && data.artifactOfferDiscount >= 0 && data.artifactOfferDiscount <= data.subtotal)) &&
+             (!('appliedArtifactOffers' in data) || (data.appliedArtifactOffers is list && data.appliedArtifactOffers.size() <= 20)) &&
+             (!('artifactOfferClaims' in data) || (data.artifactOfferClaims is list && data.artifactOfferClaims.size() <= 20)) &&
+             (!('artifactOfferTracked' in data) || data.artifactOfferTracked is bool) &&
              (!('specimenStockTracked' in data) || data.specimenStockTracked is bool) &&
              (!('source' in data) || data.source == 'web_checkout') &&
              (!('whatsappVerification' in data) || (
@@ -394,6 +402,51 @@ service cloud.firestore {
                       (isSignedIn() && isValidSpecimenTrackingClaimUpdate(specimenId))
                     );
       allow delete: if isOwner() && isValidSpecimenTrackingId(specimenId);
+    }
+
+    function isValidArtifactOfferTrackingId(artifactId) {
+      return artifactId is string &&
+             artifactId.size() >= 1 &&
+             artifactId.size() <= 128 &&
+             artifactId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidArtifactOfferTrackingPayload(data, artifactId) {
+      return data.keys().hasAll(['artifactId', 'claimedCount', 'updatedAt']) &&
+             data.keys().hasOnly(['artifactId', 'offerCycleId', 'claimedCount', 'updatedAt', 'lastOrderId']) &&
+             data.artifactId is string && data.artifactId == artifactId && isValidArtifactOfferTrackingId(data.artifactId) &&
+             (!('offerCycleId' in data) || (data.offerCycleId is string && data.offerCycleId.size() <= 80)) &&
+             data.claimedCount is number && data.claimedCount >= 0 && data.claimedCount <= 100000 &&
+             data.updatedAt is number &&
+             (!('lastOrderId' in data) || (data.lastOrderId is string && data.lastOrderId.size() <= 128));
+    }
+
+    function isValidArtifactOfferTrackingClaimUpdate(artifactId) {
+      return isValidArtifactOfferTrackingPayload(request.resource.data, artifactId) &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerCycleId', 'claimedCount', 'updatedAt', 'lastOrderId']) &&
+             resource.data.claimedCount is number && (
+               (request.resource.data.claimedCount > resource.data.claimedCount &&
+                request.resource.data.claimedCount <= resource.data.claimedCount + 50) ||
+               ('offerCycleId' in request.resource.data &&
+                (!('offerCycleId' in resource.data) || request.resource.data.offerCycleId != resource.data.offerCycleId) &&
+                request.resource.data.claimedCount >= 1 &&
+                request.resource.data.claimedCount <= 50)
+             );
+    }
+
+    // Artifact Offer Tracking: public read for live offer quota badges; customers increment on checkout
+    match /artifact_offer_tracking/{artifactId} {
+      allow read: if true;
+      allow create: if isValidArtifactOfferTrackingId(artifactId) &&
+                    isValidArtifactOfferTrackingPayload(request.resource.data, artifactId) && (
+                      isOwner() ||
+                      (isSignedIn() && request.resource.data.claimedCount >= 1 && request.resource.data.claimedCount <= 50)
+                    );
+      allow update: if isValidArtifactOfferTrackingId(artifactId) && (
+                      (isOwner() && isValidArtifactOfferTrackingPayload(request.resource.data, artifactId)) ||
+                      (isSignedIn() && isValidArtifactOfferTrackingClaimUpdate(artifactId))
+                    );
+      allow delete: if isOwner() && isValidArtifactOfferTrackingId(artifactId);
     }
 
     // Authenticated Refund & Return Requests with mandatory policy consent flag

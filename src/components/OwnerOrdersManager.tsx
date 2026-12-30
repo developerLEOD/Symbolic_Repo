@@ -90,6 +90,10 @@ import {
   claimSpecimensForOrder,
   releaseSpecimensForOrder,
 } from "../lib/specimenTrackingService";
+import {
+  claimArtifactOffersForOrder,
+  releaseArtifactOffersForOrder,
+} from "../lib/artifactOfferService";
 import { invalidateUserOrdersCache } from "./UserProfileModal";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
@@ -686,6 +690,35 @@ export default function OwnerOrdersManager({
         }
       }
 
+      if (
+        !wasCancelled &&
+        willCancel &&
+        order.artifactOfferTracked &&
+        !order.artifactOfferReleased &&
+        Array.isArray(order.artifactOfferClaims) &&
+        order.artifactOfferClaims.length > 0
+      ) {
+        try {
+          await releaseArtifactOffersForOrder(order.artifactOfferClaims);
+          updates.artifactOfferReleased = true;
+        } catch (offerErr) {
+          console.warn("Artifact offer quota release note:", offerErr);
+        }
+      } else if (
+        wasCancelled &&
+        !willCancel &&
+        order.artifactOfferReleased &&
+        Array.isArray(order.artifactOfferClaims) &&
+        order.artifactOfferClaims.length > 0
+      ) {
+        try {
+          await claimArtifactOffersForOrder(order.artifactOfferClaims, order.id);
+          updates.artifactOfferReleased = false;
+        } catch (offerErr) {
+          console.warn("Artifact offer quota re-claim note:", offerErr);
+        }
+      }
+
       await updateOrderRecord(order.id, updates);
       applyLocalOrderPatch(order.id, updates);
       const syncedTpl = mapOrderStatusToWaTemplate(nextStatus);
@@ -1042,6 +1075,20 @@ export default function OwnerOrdersManager({
           await releaseSpecimensForOrder(orderToDelete.items);
         } catch (stockErr) {
           console.warn("Could not release specimen stock on order delete:", stockErr);
+        }
+      }
+
+      if (
+        orderToDelete.status !== "cancelled" &&
+        orderToDelete.artifactOfferTracked &&
+        !orderToDelete.artifactOfferReleased &&
+        Array.isArray(orderToDelete.artifactOfferClaims) &&
+        orderToDelete.artifactOfferClaims.length > 0
+      ) {
+        try {
+          await releaseArtifactOffersForOrder(orderToDelete.artifactOfferClaims);
+        } catch (offerErr) {
+          console.warn("Could not release artifact offer quota on order delete:", offerErr);
         }
       }
 
@@ -2521,6 +2568,19 @@ export default function OwnerOrdersManager({
                         Rs. {(selectedOrder.subtotal || 0).toLocaleString()} PKR
                       </span>
                     </div>
+                    {(selectedOrder.artifactOfferDiscount || 0) > 0 && (
+                      <div className="flex justify-between text-brand-accent font-bold">
+                        <span>
+                          ARTIFACT OFFER SAVINGS
+                          {selectedOrder.appliedArtifactOffers && selectedOrder.appliedArtifactOffers.length > 0
+                            ? ` (${selectedOrder.appliedArtifactOffers.map((o) => `${o.artifactName} -${o.discountPercentage}%`).join(", ")})`
+                            : ""}
+                        </span>
+                        <span className="tabular-nums">
+                          -Rs. {(selectedOrder.artifactOfferDiscount || 0).toLocaleString()} PKR
+                        </span>
+                      </div>
+                    )}
                     {selectedOrder.privilegePassCode && (selectedOrder.privilegePassDiscount || 0) > 0 && (
                       <div className="flex justify-between text-black font-bold">
                         <span>
@@ -2535,11 +2595,12 @@ export default function OwnerOrdersManager({
                       </div>
                     )}
                     {(() => {
+                      const offerDisc = selectedOrder.artifactOfferDiscount || 0;
                       const passDisc = selectedOrder.privilegePassDiscount || 0;
                       const refDisc =
                         typeof selectedOrder.referralDiscount === "number"
                           ? selectedOrder.referralDiscount
-                          : Math.max(0, (selectedOrder.discount || 0) - passDisc);
+                          : Math.max(0, (selectedOrder.discount || 0) - offerDisc - passDisc);
                       if (refDisc <= 0) return null;
                       return (
                         <div className="flex justify-between text-brand-accent font-bold">

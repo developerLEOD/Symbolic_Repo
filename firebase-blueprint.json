@@ -30,6 +30,10 @@
         "specimenIds": { "type": "array", "items": { "type": "string" } },
         "setPriceOverride": { "type": "number" },
         "setDiscountPercentage": { "type": "number" },
+        "offer": {
+          "type": "object",
+          "description": "Artifact-specific promotional offer rules (percentage, duration window, specimen quota, stacking)"
+        },
         "order": { "type": "number" },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" }
@@ -185,6 +189,11 @@
         "privilegePassDiscountValue": { "type": "number" },
         "privilegePassFreeShipping": { "type": "boolean" },
         "privilegePassRedemptionReleased": { "type": "boolean" },
+        "artifactOfferDiscount": { "type": "number" },
+        "appliedArtifactOffers": { "type": "array" },
+        "artifactOfferClaims": { "type": "array" },
+        "artifactOfferTracked": { "type": "boolean" },
+        "artifactOfferReleased": { "type": "boolean" },
         "specimenStockTracked": { "type": "boolean" },
         "specimenStockReleased": { "type": "boolean" },
         "whatsappVerification": { "type": "object" },
@@ -357,6 +366,19 @@
       },
       "required": ["specimenId", "claimedCount", "updatedAt"]
     },
+    "artifactOfferTracking": {
+      "title": "ArtifactOfferTrackingRecord",
+      "description": "Real-time unit quota counter for each artifact offer wave",
+      "type": "object",
+      "properties": {
+        "artifactId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "offerCycleId": { "type": "string", "maxLength": 80 },
+        "claimedCount": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "lastOrderId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["artifactId", "claimedCount", "updatedAt"]
+    },
     "paymentSettings": {
       "title": "PaymentSettings",
       "description": "Store checkout settlement toggles including Cash on Delivery (COD) pause state and notice",
@@ -430,6 +452,10 @@
     "/specimen_tracking/{specimenId}": {
       "schema": "specimenTracking",
       "description": "Real-time individual claimed count tracking for each artifact specimen variant"
+    },
+    "/artifact_offer_tracking/{artifactId}": {
+      "schema": "artifactOfferTracking",
+      "description": "Real-time claimed unit tracking for artifact-specific promotional offer waves"
     },
     "/referral_codes/{code}": {
       "schema": "referralCodeLookup",

@@ -21,10 +21,11 @@ import {
   Smartphone,
   Banknote,
   Building2,
-  KeyRound
+  KeyRound,
+  Percent
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { CartItem, OrderPaymentChannel, PaymentSettings, ReferralSettings } from "../types";
+import { Artifact, CartItem, OrderPaymentChannel, PaymentSettings, ReferralSettings } from "../types";
 import LiquidCarveButton from "./LiquidCarveButton";
 import { useAuth } from "../lib/AuthContext";
 import {
@@ -62,11 +63,18 @@ import {
   STUDIO_WHATSAPP_LOCAL_DISPLAY
 } from "../lib/whatsappService";
 import { invalidateUserOrdersCache } from "./UserProfileModal";
-import { fetchArtifacts, fetchSpecimens } from "../lib/artifactService";
+import { fetchArtifacts, fetchSpecimens, getCachedArtifacts } from "../lib/artifactService";
 import {
   claimSpecimensForOrder,
   validateCartItemsAvailability,
 } from "../lib/specimenTrackingService";
+import {
+  claimArtifactOffersForOrder,
+  evaluateCartArtifactOffers,
+  fetchArtifactOfferTrackingMap,
+  useArtifactOfferTrackingMap,
+} from "../lib/artifactOfferService";
+import { useRealtimeNow } from "../lib/variantAvailability";
 import { hasReferralConsent } from "../lib/consentService";
 import { copyTextWithFallback } from "../lib/clipboard";
 import { useToast } from "../lib/toastService";
@@ -290,12 +298,40 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     text: string;
   } | null>(null);
 
+  // Artifact Offer States
+  const [artifacts, setArtifacts] = useState<Artifact[]>(() => getCachedArtifacts());
+  const offerTrackingMap = useArtifactOfferTrackingMap();
+  const hasTimedOffers = artifacts.some(
+    (a) =>
+      a.offer?.enabled &&
+      (a.offer.constraintMode === "duration" || a.offer.constraintMode === "both")
+  );
+  const nowMs = useRealtimeNow(isOpen && hasTimedOffers);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchArtifacts()
+      .then((list) => setArtifacts(list))
+      .catch(() => {});
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleUpdated = () => {
+      setArtifacts(getCachedArtifacts());
+    };
+    window.addEventListener("sym_artifacts_updated", handleUpdated);
+    return () => window.removeEventListener("sym_artifacts_updated", handleUpdated);
+  }, []);
+
   // Dynamic, single-source-of-truth financial valuation
   const valuation = calculateFinancialValuation({
     items,
     appliedReferral,
     referralSettings,
     appliedPrivilegePass,
+    artifacts,
+    artifactOfferTrackingMap: offerTrackingMap,
+    nowMs,
   });
 
   const subtotal = valuation.subtotal;
@@ -318,8 +354,8 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       const savedCode = hasReferralConsent() ? localStorage.getItem("sym_applied_referral_code") : null;
       if (savedCode) {
         setReferralCodeInput(savedCode);
-        if (valuation.subtotal > 0) {
-          validateReferralCode(savedCode, valuation.subtotal, user?.email || formData.email, user?.uid, settings).then(res => {
+        if (valuation.subtotalAfterArtifactOffers > 0) {
+          validateReferralCode(savedCode, valuation.subtotalAfterArtifactOffers, user?.email || formData.email, user?.uid, settings).then(res => {
             if (res.valid) {
               setAppliedReferral({
                 code: res.referrerCode,
@@ -337,7 +373,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     });
 
     return () => unsubscribe();
-  }, [isOpen, user?.uid, user?.email]);
+  }, [isOpen, user?.uid, user?.email, valuation.subtotalAfterArtifactOffers]);
 
   // Restore & re-validate any saved Privilege Pass when checkout opens or account changes
   useEffect(() => {
@@ -384,7 +420,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     try {
       const result = await validateReferralCode(
         referralCodeInput,
-        valuation.subtotal,
+        valuation.subtotalAfterArtifactOffers,
         user?.email || formData.email,
         user?.uid,
         referralSettings || undefined
@@ -434,7 +470,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
     setSubmitError(null);
 
     try {
-      const result = await validatePrivilegePass(cleaned, valuation.subtotal);
+      const result = await validatePrivilegePass(cleaned, valuation.subtotalAfterArtifactOffers);
       if (result.valid && result.pass) {
         const nextPass: AppliedPrivilegePassState = {
           code: result.pass.code,
@@ -505,6 +541,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       subtotal: valuation.subtotal,
       shipping: valuation.shippingFee,
       discount: valuation.discountAmount,
+      artifactOfferDiscount: valuation.artifactOfferDiscountAmount,
       total: valuation.total,
       totalSavings: valuation.totalSavings,
       isComplimentaryShipping: valuation.isComplimentaryShipping,
@@ -603,7 +640,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
 
     // Re-verify active Privilege Pass right before saving so paused/exhausted passes are caught
     if (appliedPrivilegePass && valuation.isPrivilegePassEligible && !isFirestoreQuotaExceeded()) {
-      const liveCheck = await validatePrivilegePass(appliedPrivilegePass.code, valuation.subtotal);
+      const liveCheck = await validatePrivilegePass(appliedPrivilegePass.code, valuation.subtotalAfterArtifactOffers);
       if (!liveCheck.valid) {
         setAppliedPrivilegePass(null);
         if (typeof window !== "undefined") {
@@ -616,11 +653,15 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       }
     }
 
-    // Re-verify live individual specimen & artifact variant availability & release window status prior to saving
-    const [allSpecimens, allArtifacts] = await Promise.all([
+    // Re-verify live individual specimen & artifact variant availability, release windows, and artifact offer quotas
+    const [allSpecimens, allArtifacts, freshOfferTrackingMap] = await Promise.all([
       fetchSpecimens().catch(() => []),
       fetchArtifacts().catch(() => []),
+      fetchArtifactOfferTrackingMap().catch(() => offerTrackingMap),
     ]);
+    if (allArtifacts.length > 0) {
+      setArtifacts(allArtifacts);
+    }
     if ((allSpecimens.length > 0 || allArtifacts.length > 0) && !isFirestoreQuotaExceeded()) {
       const stockCheck = await validateCartItemsAvailability(items, allSpecimens, allArtifacts);
       if (!stockCheck.ok) {
@@ -630,6 +671,21 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
         );
         setIsSubmitting(false);
         return;
+      }
+      if (valuation.artifactOfferDiscountAmount > 0 && allArtifacts.length > 0) {
+        const liveOfferCheck = evaluateCartArtifactOffers(
+          items,
+          allArtifacts,
+          freshOfferTrackingMap,
+          Date.now()
+        );
+        if (liveOfferCheck.totalDiscount !== valuation.artifactOfferDiscountAmount) {
+          setSubmitError(
+            "An Artifact Offer has expired or its remaining quota just changed. Please review your updated valuation before confirming."
+          );
+          setIsSubmitting(false);
+          return;
+        }
       }
     }
 
@@ -643,6 +699,7 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       subtotal: valuation.subtotal,
       shipping: valuation.shippingFee,
       discount: valuation.discountAmount,
+      artifactOfferDiscount: valuation.artifactOfferDiscountAmount,
       total: valuation.total,
       totalSavings: valuation.totalSavings,
       isComplimentaryShipping: valuation.isComplimentaryShipping,
@@ -693,6 +750,14 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
       isReferrerReward: Boolean(activeReferral?.isReferrerReward),
       ...(valuation.referralDiscountAmount > 0
         ? { referralDiscount: valuation.referralDiscountAmount }
+        : {}),
+      ...(valuation.artifactOfferDiscountAmount > 0
+        ? {
+            artifactOfferDiscount: valuation.artifactOfferDiscountAmount,
+            appliedArtifactOffers: valuation.appliedArtifactOffers,
+            artifactOfferClaims: valuation.artifactOfferClaims,
+            artifactOfferTracked: true,
+          }
         : {}),
       ...(activePass
         ? {
@@ -770,6 +835,15 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
           await claimSpecimensForOrder(items, allSpecimens);
         } catch (stockErr) {
           console.warn("Specimen tracking claim note:", stockErr);
+        }
+      }
+
+      // Claim artifact-specific offer quota counts (non-blocking)
+      if (!isLocalFallback && valuation.artifactOfferClaims.length > 0) {
+        try {
+          await claimArtifactOffersForOrder(valuation.artifactOfferClaims, createdOrder.id);
+        } catch (offerErr) {
+          console.warn("Artifact offer tracking claim note:", offerErr);
         }
       }
 
@@ -952,6 +1026,11 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                               CUSTODY VALUATION ({displayItemsCount} {displayItemsCount === 1 ? "PIECE" : "PIECES"})
                             </span>
                             <span className="font-black text-base text-brand-accent">Rs. {displayTotal.toLocaleString()} PKR</span>
+                            {(completedOrderSnapshot?.artifactOfferDiscount || 0) > 0 && (
+                              <span className="block text-[9px] font-bold text-brand-accent-ink mt-0.5 tabular-nums">
+                                ARTIFACT OFFER: -Rs. {(completedOrderSnapshot?.artifactOfferDiscount || 0).toLocaleString()}
+                              </span>
+                            )}
                             {completedOrderSnapshot?.privilegePassCode && (
                               <span className="block text-[9px] font-bold text-brand-text mt-0.5">
                                 PASS: {completedOrderSnapshot.privilegePassCode}
@@ -1891,8 +1970,25 @@ export default function CheckoutModal({ isOpen, onClose, items, onClearCart, onV
                     <div className="bg-brand-surface p-4 border border-brand-text/10 space-y-2.5">
                       <div className="flex justify-between text-xs text-brand-text/70">
                         <span className="font-mono uppercase font-bold text-[10px]">Artifact Subtotal</span>
-                        <span className="font-mono font-bold">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
+                        <span className="font-mono font-bold tabular-nums">Rs. {valuation.subtotal.toLocaleString()} PKR</span>
                       </div>
+
+                      {valuation.artifactOfferDiscountAmount > 0 && (
+                        <div className="flex justify-between text-xs text-brand-accent font-bold">
+                          <span className="flex items-center gap-1 font-mono uppercase text-[10px]">
+                            <Percent size={12} />
+                            <span>
+                              Artifact Offer Savings
+                              {valuation.appliedArtifactOffers.length > 0
+                                ? ` (${valuation.appliedArtifactOffers.map((o) => `${o.artifactName} · ${o.discountPercentage}%`).join(", ")})`
+                                : ""}
+                            </span>
+                          </span>
+                          <span className="font-mono font-black tabular-nums">
+                            -Rs. {valuation.artifactOfferDiscountAmount.toLocaleString()} PKR
+                          </span>
+                        </div>
+                      )}
 
                       {valuation.privilegePassDiscountAmount > 0 && appliedPrivilegePass && (
                         <div className="flex justify-between text-xs text-brand-accent font-bold">

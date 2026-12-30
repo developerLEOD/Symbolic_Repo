@@ -162,6 +162,13 @@ function normalizeOrder(raw: any, idFallback: string = ""): Order {
         ? raw.privilegePassDiscount
         : undefined,
     privilegePassFreeShipping: Boolean(raw?.privilegePassFreeShipping),
+    artifactOfferDiscount:
+      typeof raw?.artifactOfferDiscount === "number" && !isNaN(raw.artifactOfferDiscount)
+        ? raw.artifactOfferDiscount
+        : undefined,
+    appliedArtifactOffers: Array.isArray(raw?.appliedArtifactOffers)
+      ? raw.appliedArtifactOffers
+      : undefined,
     courierName: raw?.courierName ? String(raw.courierName) : undefined,
     trackingNumber: raw?.trackingNumber ? String(raw.trackingNumber) : undefined,
     createdAt,
@@ -628,6 +635,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab }: UserPr
                                       ? ` (-Rs. ${(order.privilegePassDiscount || 0).toLocaleString()})`
                                       : order.privilegePassFreeShipping
                                       ? " (FREE SHIP)"
+                                      : ""}
+                                  </span>
+                                )}
+                                {(order.artifactOfferDiscount || 0) > 0 && (
+                                  <span className="ml-1 px-1.5 py-0.2 bg-brand-bg text-brand-accent-ink border border-brand-accent text-[9px] font-black uppercase tabular-nums">
+                                    OFFER: -Rs. {(order.artifactOfferDiscount || 0).toLocaleString()}
+                                    {order.appliedArtifactOffers && order.appliedArtifactOffers.length > 0
+                                      ? ` (${order.appliedArtifactOffers.map((o) => o.artifactName).join(", ")})`
                                       : ""}
                                   </span>
                                 )}

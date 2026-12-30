@@ -480,9 +480,9 @@ export default function About({ onBack }: AboutProps) {
       const glidePhaseNow = transP >= 0.94 ? 2 : transP >= 0.06 ? 1 : 0;
       if (emitAudio && !reducedMotion) {
         if (prevGlidePhase === 0 && glidePhaseNow === 1) {
-          soundManager.playElasticGlide(0.08);
-        } else if (prevGlidePhase === 1 && glidePhaseNow === 2) {
-          soundManager.playLogoLock(0.085);
+          soundManager.playElasticGlide(0.11);
+        } else if (prevGlidePhase < 2 && glidePhaseNow === 2) {
+          soundManager.playLogoLock(0.12);
         }
       }
       prevGlidePhase = glidePhaseNow;
@@ -930,7 +930,8 @@ export default function About({ onBack }: AboutProps) {
                     <motion.p
                       initial={{ x: 110, opacity: 0 }}
                       whileInView={{ x: 0, opacity: 1 }}
-                      onViewportEnter={() => soundManager.playCardSlide("right", 0.058)}
+                      onViewportEnter={() => soundManager.playCardSlide("right", 0.1)}
+                      onMouseEnter={() => soundManager.playHover(0.045)}
                       viewport={{ once: true, amount: "some" }}
                       transition={{ duration: 0.36, delay: 0.14, ease: [0.2, 0.95, 0.3, 1] }}
                       className="font-display font-medium uppercase leading-[1.12] tracking-[-0.015em] text-[clamp(1.1rem,2.7vw,2.55rem)] max-w-[22ch] text-balance"

@@ -10,7 +10,8 @@ import ArtifactWatermark from "./ArtifactWatermark";
 import ComingSoonArtifactCover from "./ComingSoonArtifactCover";
 import ArtifactVariantThumbnailStack, { VariantAvailabilityBanner } from "./ArtifactVariantThumbnailStack";
 import { useSpecimenTrackingMap } from "../lib/specimenTrackingService";
-import { getArtifactVariantAvailabilityState, getGrantedSpecimensForVariant } from "../lib/variantAvailability";
+import { getArtifactVariantAvailabilityState, getGrantedSpecimensForVariant, useRealtimeNow } from "../lib/variantAvailability";
+import { useArtifactOfferTrackingMap, getArtifactOfferState } from "../lib/artifactOfferService";
 import { useAuth } from "../lib/AuthContext";
 import { getGridCardFrameStyle, getMiniStackFrameSize, useImageDimensions } from "../lib/artifactFrameSizing";
 import { usePerformanceMode } from "../lib/performanceMode";
@@ -52,6 +53,14 @@ export default function ArtifactCard({
   const { isOptimizedMode } = usePerformanceMode();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const trackingMap = useSpecimenTrackingMap();
+  const offerTrackingMap = useArtifactOfferTrackingMap();
+  const offerNowMs = useRealtimeNow(
+    Boolean(artifact.offer?.enabled && (artifact.offer.constraintMode === "duration" || artifact.offer.constraintMode === "both"))
+  );
+  const offerState = useMemo(
+    () => getArtifactOfferState(artifact, offerTrackingMap, offerNowMs),
+    [artifact, offerTrackingMap, offerNowMs]
+  );
   const artifactNum = String(index + 1).padStart(2, "0");
   const isComingSoon = isArtifactComingSoon(artifact);
   const isDraft = artifact.status === "draft";
@@ -298,16 +307,18 @@ export default function ArtifactCard({
           <span className="text-brand-text/85 truncate">{artifact.collectionName || "Canonical"}</span>
         </div>
 
-        <span className="text-[10px] font-semibold uppercase text-brand-accent-ink shrink-0">
+        <span className="text-[10px] font-semibold uppercase text-brand-accent-ink shrink-0 tabular-nums">
           {isDraft
             ? "Draft"
             : isComingSoon
               ? "Coming Soon"
-              : activeVariant
-                ? getArtifactVariantAvailabilityState(activeVariant, trackingMap).badgeText
-                : variants.length > 0
-                  ? `${variants.length} ${variants.length === 1 ? "Variant" : "Variants"}`
-                  : "Main Edition"}
+              : offerState.isActive
+                ? offerState.badgeText
+                : activeVariant
+                  ? getArtifactVariantAvailabilityState(activeVariant, trackingMap).badgeText
+                  : variants.length > 0
+                    ? `${variants.length} ${variants.length === 1 ? "Variant" : "Variants"}`
+                    : "Main Edition"}
         </span>
       </div>
 
@@ -560,8 +571,24 @@ export default function ArtifactCard({
           </div>
         )}
 
+        {/* Active Artifact Offer Compact Status Line */}
+        {offerState.isActive && (
+          <div className="bg-brand-accent/10 border border-brand-accent-ink/40 px-2 py-1 flex items-center justify-between gap-2 font-mono text-[9px] tabular-nums">
+            <span className="font-black text-brand-accent-ink uppercase truncate">
+              {offerState.shortLabel} ({offerState.discountPercentage}% OFF)
+            </span>
+            <span className="font-bold text-brand-text/80 uppercase shrink-0">
+              {offerState.remainingSpecimens !== null && offerState.offer?.showRemainingUnits !== false
+                ? `${offerState.remainingSpecimens}/${offerState.maxSpecimens} LEFT`
+                : offerState.countdownLabel && offerState.offer?.showCountdown !== false
+                ? offerState.countdownLabel
+                : "ACTIVE"}
+            </span>
+          </div>
+        )}
+
         {/* Complete Set Acquisition Teaser */}
-        {setCalculation.hasDiscount && setCalculation.setPrice > 0 && !activeVariant && (
+        {setCalculation.hasDiscount && setCalculation.setPrice > 0 && !activeVariant && !offerState.isActive && (
           <div className="hidden sm:flex bg-brand-accent/5 border border-brand-accent/30 p-1.5 items-center justify-between font-mono text-[8px]">
             <div className="flex items-center gap-1 font-black text-brand-text uppercase">
               <Box size={10} className="text-brand-accent-ink" />
