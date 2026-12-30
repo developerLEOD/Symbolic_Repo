@@ -542,6 +542,8 @@ export type HeroTransitionDirection =
   | "flash"
   | "scramble"
   | "scramble-reverse"
+  | "scrambled-resolution"
+  | "weight-rise"
   | "tracking-collapse"
   | "tracking-expand"
   | "typewriter"
@@ -555,6 +557,16 @@ export type HeroTransitionDirection =
   | "slam"
   | "fade";
 export type HeroTransitionSpeed = "instant" | "snappy" | "smooth" | "spring" | "dramatic" | "cinematic";
+export type HeroTransitionCurve =
+  | "auto"
+  | "linear"
+  | "ease-in"
+  | "ease-out"
+  | "ease-in-out"
+  | "expo-out"
+  | "back-out"
+  | "custom-bounce"
+  | "custom";
 export type HeroHoverEffect =
   | "float"
   | "tilt"
@@ -567,6 +579,8 @@ export type HeroHoverEffect =
   | "drift"
   | "heartbeat"
   | "scramble-pulse"
+  | "scrambled-resolution"
+  | "weight-pulse"
   | "tracking-breathe"
   | "none";
 
@@ -583,10 +597,15 @@ export interface TextObject {
   rotation?: number;
   opacity?: number;
   transitionDirection?: HeroTransitionDirection;
+  secondaryTransitionDirection?: HeroTransitionDirection;
   transitionSpeed?: HeroTransitionSpeed;
+  transitionCurve?: HeroTransitionCurve;
+  customBezier?: [number, number, number, number];
+  transitionDuration?: number;
   transitionDelay?: number;
   hoverEffect?: HeroHoverEffect;
   disableIdleAnimation?: boolean;
+  targetFontWeight?: number;
   textAlign?: "left" | "center" | "right";
   lineHeight?: number;
   letterSpacing?: number;
@@ -625,7 +644,11 @@ export interface GraphicObject {
   rotation?: number;
   opacity?: number;
   transitionDirection?: HeroTransitionDirection;
+  secondaryTransitionDirection?: HeroTransitionDirection;
   transitionSpeed?: HeroTransitionSpeed;
+  transitionCurve?: HeroTransitionCurve;
+  customBezier?: [number, number, number, number];
+  transitionDuration?: number;
   transitionDelay?: number;
   hoverEffect?: HeroHoverEffect;
   disableIdleAnimation?: boolean;
@@ -665,7 +688,11 @@ export interface HeroLayerConfig {
   rotation: number;
   opacity: number; // 0 to 1
   transitionDirection: HeroTransitionDirection;
+  secondaryTransitionDirection?: HeroTransitionDirection;
   transitionSpeed: HeroTransitionSpeed;
+  transitionCurve?: HeroTransitionCurve;
+  customBezier?: [number, number, number, number];
+  transitionDuration?: number;
   transitionDelay?: number;
   hoverEffect: HeroHoverEffect;
   shadow: boolean;

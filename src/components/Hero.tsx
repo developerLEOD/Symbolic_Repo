@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Sliders, Sparkles, Move, Compass, ChevronDown } from "lucide-react";
-import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
+import { Artifact, CustomHeroConfig, HeroLayerConfig, HeroTransitionCurve, HeroTransitionDirection, HeroTransitionSpeed, HeroHoverEffect } from "../types";
 import { DEFAULT_HERO_CONFIG, getHeroConfig, getCachedHeroConfig, calculateAdaptiveStageHeight, handleHeroAssetImageError, resolveThemeAdaptiveTextColor } from "../lib/heroService";
 import { fetchArtifacts, getCachedArtifacts } from "../lib/artifactService";
 import { useAuth } from "../lib/AuthContext";
@@ -9,11 +9,11 @@ import { soundManager } from "../lib/soundEffects";
 import { usePerformanceMode } from "../lib/performanceMode";
 import { buildObjectPositionStyle } from "../lib/heroVisualAlign";
 import {
-  getHeroEntranceAnimate,
-  getHeroEntranceExit,
-  getHeroEntranceInitial,
   getHeroEntranceTransition,
   getHeroIdleMotion,
+  mergeHeroEntranceAnimate,
+  mergeHeroEntranceExit,
+  mergeHeroEntranceInitial,
 } from "../lib/heroAnimations";
 import HeroAnimatedText from "./HeroAnimatedText";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
@@ -94,7 +94,11 @@ interface LayerGraphicSlideProps {
     rotation?: number;
     opacity?: number;
     transitionDirection?: HeroTransitionDirection;
+    secondaryTransitionDirection?: HeroTransitionDirection;
     transitionSpeed?: HeroTransitionSpeed;
+    transitionCurve?: HeroTransitionCurve;
+    customBezier?: [number, number, number, number];
+    transitionDuration?: number;
     transitionDelay?: number;
     hoverEffect?: HeroHoverEffect;
     disableIdleAnimation?: boolean;
@@ -167,25 +171,34 @@ function LayerGraphicItem({
   const slideSettings = isSlideshow ? getSlideshowTransitionSettings(slideshowTransition) : null;
   
   const dir = item.transitionDirection || "bottom";
+  const pairedDir = item.secondaryTransitionDirection;
   const initialAnim = isOptimizedMode
     ? false
     : slideSettings
     ? slideSettings.initial
-    : getHeroEntranceInitial(dir);
+    : mergeHeroEntranceInitial(dir, pairedDir);
 
   const animateProps = isOptimizedMode
     ? { opacity: item.opacity ?? 1 }
     : slideSettings
     ? { x: 0, y: 0, scale: 1, opacity: item.opacity ?? 1 }
-    : getHeroEntranceAnimate(dir, item.opacity ?? 1);
+    : mergeHeroEntranceAnimate(dir, item.opacity ?? 1, pairedDir);
 
-  const exitAnim = slideSettings ? slideSettings.exit : getHeroEntranceExit(dir);
+  const exitAnim = slideSettings ? slideSettings.exit : mergeHeroEntranceExit(dir, pairedDir);
 
   const animTransition = isOptimizedMode
     ? { duration: 0.05 }
     : slideSettings
     ? slideSettings.transition
-    : getHeroEntranceTransition(item.transitionSpeed || "spring", item.transitionDelay ?? 0.15, dir);
+    : getHeroEntranceTransition(
+        item.transitionSpeed || "spring",
+        item.transitionDelay ?? 0.15,
+        dir,
+        item.transitionCurve || "auto",
+        item.transitionDuration,
+        item.customBezier,
+        pairedDir
+      );
 
   const disableContinuousLoop = Boolean(isOptimizedMode || isAvatarLayer || item.disableIdleAnimation);
   const isBoundingActive = Boolean(isAvatarLayer && avatarInScreenBounding);
@@ -258,7 +271,11 @@ function LayerGraphicItem({
         const idle = getHeroIdleMotion(
           item.hoverEffect,
           disableContinuousLoop,
-          isMobileAvatarCentered && finalRotation ? finalRotation : undefined
+          isMobileAvatarCentered && finalRotation ? finalRotation : undefined,
+          item.transitionSpeed || "smooth",
+          item.transitionCurve || "auto",
+          item.transitionDuration,
+          item.customBezier
         );
         return (
       <motion.div
@@ -398,7 +415,11 @@ function SingleLayerRenderer({
     rotation?: number;
     opacity?: number;
     transitionDirection?: HeroTransitionDirection;
+    secondaryTransitionDirection?: HeroTransitionDirection;
     transitionSpeed?: HeroTransitionSpeed;
+    transitionCurve?: HeroTransitionCurve;
+    customBezier?: [number, number, number, number];
+    transitionDuration?: number;
     transitionDelay?: number;
     hoverEffect?: HeroHoverEffect;
     disableIdleAnimation?: boolean;
@@ -433,7 +454,11 @@ function SingleLayerRenderer({
       rotation: layer.rotation,
       opacity: layer.opacity,
       transitionDirection: layer.transitionDirection,
+      secondaryTransitionDirection: layer.secondaryTransitionDirection,
       transitionSpeed: layer.transitionSpeed,
+      transitionCurve: layer.transitionCurve,
+      customBezier: layer.customBezier,
+      transitionDuration: layer.transitionDuration,
       transitionDelay: layer.transitionDelay,
       hoverEffect: layer.hoverEffect,
       disableIdleAnimation: layer.disableIdleAnimation,
@@ -470,7 +495,11 @@ function SingleLayerRenderer({
         rotation: g.rotation,
         opacity: g.opacity,
         transitionDirection: g.transitionDirection,
+        secondaryTransitionDirection: g.secondaryTransitionDirection,
         transitionSpeed: g.transitionSpeed,
+        transitionCurve: g.transitionCurve,
+        customBezier: g.customBezier,
+        transitionDuration: g.transitionDuration,
         transitionDelay: g.transitionDelay,
         hoverEffect: g.hoverEffect,
         disableIdleAnimation: g.disableIdleAnimation,
@@ -659,14 +688,18 @@ function SingleLayerRenderer({
               initial={
                 isOptimizedMode
                   ? false
-                  : getHeroEntranceInitial(textObj.transitionDirection || "fade")
+                  : mergeHeroEntranceInitial(
+                      textObj.transitionDirection || "fade",
+                      textObj.secondaryTransitionDirection
+                    )
               }
               animate={
                 isOptimizedMode
                   ? { opacity: textObj.opacity ?? 1 }
-                  : getHeroEntranceAnimate(
+                  : mergeHeroEntranceAnimate(
                       textObj.transitionDirection || "fade",
-                      textObj.opacity ?? 1
+                      textObj.opacity ?? 1,
+                      textObj.secondaryTransitionDirection
                     )
               }
               transition={
@@ -675,14 +708,29 @@ function SingleLayerRenderer({
                   : getHeroEntranceTransition(
                       textObj.transitionSpeed || "smooth",
                       textObj.transitionDelay ?? 0.2,
-                      textObj.transitionDirection || "fade"
+                      textObj.transitionDirection || "fade",
+                      textObj.transitionCurve || "auto",
+                      textObj.transitionDuration,
+                      textObj.customBezier,
+                      textObj.secondaryTransitionDirection
                     )
               }
             >
             {(() => {
+              const isWeightAnimActive =
+                textObj.transitionDirection === "weight-rise" ||
+                textObj.secondaryTransitionDirection === "weight-rise" ||
+                (!isOptimizedMode &&
+                  !textObj.disableIdleAnimation &&
+                  textObj.hoverEffect === "weight-pulse");
               const textIdle = getHeroIdleMotion(
                 textObj.hoverEffect,
-                Boolean(isOptimizedMode || textObj.disableIdleAnimation)
+                Boolean(isOptimizedMode || textObj.disableIdleAnimation),
+                undefined,
+                textObj.transitionSpeed || "smooth",
+                textObj.transitionCurve || "auto",
+                textObj.transitionDuration,
+                textObj.customBezier
               );
               return (
             <motion.div
@@ -700,7 +748,7 @@ function SingleLayerRenderer({
                 textAlign: textObj.textAlign || "center",
                 lineHeight: finalLineHeight,
                 letterSpacing: `${finalLetterSpacing}px`,
-                fontWeight: textObj.fontWeight || 900,
+                fontWeight: isWeightAnimActive ? 300 : textObj.fontWeight || 900,
                 textTransform: textObj.textTransform || "none",
                 fontStyle: textObj.italic ? "italic" : "normal",
               }}
@@ -708,12 +756,18 @@ function SingleLayerRenderer({
               <HeroAnimatedText
                 text={textObj.text}
                 direction={textObj.transitionDirection || "fade"}
+                pairedDirection={textObj.secondaryTransitionDirection}
                 speed={textObj.transitionSpeed || "smooth"}
+                curve={textObj.transitionCurve || "auto"}
+                customBezier={textObj.customBezier}
+                customDuration={textObj.transitionDuration}
                 delay={textObj.transitionDelay ?? 0.2}
                 hoverEffect={textObj.hoverEffect || "none"}
                 disableIdle={Boolean(isOptimizedMode || textObj.disableIdleAnimation)}
                 fontSize={finalFontSize || (isMobile ? 36 : 64)}
                 targetLetterSpacing={finalLetterSpacing}
+                baseFontWeight={textObj.fontWeight || 900}
+                targetFontWeight={textObj.targetFontWeight}
               />
             </motion.div>
               );

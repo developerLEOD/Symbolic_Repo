@@ -1,122 +1,32 @@
 {
   "success": true,
-  "count": 17,
+  "count": 7,
   "graphics": [
     {
-      "id": "gfx_av_1_1",
+      "id": "gfx_av_1_0",
       "serialNumber": "SYM-AV-00",
-      "name": "1",
-      "assetPath": "/assets/hero/avatar/1.webp",
-      "avatarUrl": "/assets/hero/avatar/1.webp",
-      "avatarAlt": "1",
+      "name": "0",
+      "assetPath": "/assets/hero/avatar/0.png",
+      "avatarUrl": "/assets/hero/avatar/0.png",
+      "avatarAlt": "0",
       "layer": "mid"
     },
     {
-      "id": "gfx_av_2_2",
+      "id": "gfx_av_2_00",
       "serialNumber": "SYM-AV-01",
-      "name": "2",
-      "assetPath": "/assets/hero/avatar/2.webp",
-      "avatarUrl": "/assets/hero/avatar/2.webp",
-      "avatarAlt": "2",
+      "name": "00",
+      "assetPath": "/assets/hero/avatar/00.png",
+      "avatarUrl": "/assets/hero/avatar/00.png",
+      "avatarAlt": "00",
       "layer": "mid"
     },
     {
-      "id": "gfx_av_3_8",
+      "id": "gfx_av_3_10",
       "serialNumber": "SYM-AV-02",
-      "name": "8",
-      "assetPath": "/assets/hero/avatar/8.webp",
-      "avatarUrl": "/assets/hero/avatar/8.webp",
-      "avatarAlt": "8",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_4_9",
-      "serialNumber": "SYM-AV-03",
-      "name": "9",
-      "assetPath": "/assets/hero/avatar/9.webp",
-      "avatarUrl": "/assets/hero/avatar/9.webp",
-      "avatarAlt": "9",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_5_10",
-      "serialNumber": "SYM-AV-04",
       "name": "10",
-      "assetPath": "/assets/hero/avatar/10.webp",
-      "avatarUrl": "/assets/hero/avatar/10.webp",
+      "assetPath": "/assets/hero/avatar/10.png",
+      "avatarUrl": "/assets/hero/avatar/10.png",
       "avatarAlt": "10",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_6_avatar0",
-      "serialNumber": "SYM-AV-05",
-      "name": "Avatar0",
-      "assetPath": "/assets/hero/avatar/Avatar0.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar0.webp",
-      "avatarAlt": "Avatar0",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_7_avatar1",
-      "serialNumber": "SYM-AV-06",
-      "name": "Avatar1",
-      "assetPath": "/assets/hero/avatar/Avatar1.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar1.webp",
-      "avatarAlt": "Avatar1",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_8_avatar2",
-      "serialNumber": "SYM-AV-07",
-      "name": "Avatar2",
-      "assetPath": "/assets/hero/avatar/Avatar2.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar2.webp",
-      "avatarAlt": "Avatar2",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_9_avatar3",
-      "serialNumber": "SYM-AV-08",
-      "name": "Avatar3",
-      "assetPath": "/assets/hero/avatar/Avatar3.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar3.webp",
-      "avatarAlt": "Avatar3",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_10_avatar4",
-      "serialNumber": "SYM-AV-09",
-      "name": "Avatar4",
-      "assetPath": "/assets/hero/avatar/Avatar4.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar4.webp",
-      "avatarAlt": "Avatar4",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_11_avatar5",
-      "serialNumber": "SYM-AV-10",
-      "name": "Avatar5",
-      "assetPath": "/assets/hero/avatar/Avatar5.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar5.webp",
-      "avatarAlt": "Avatar5",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_12_avatar6",
-      "serialNumber": "SYM-AV-11",
-      "name": "Avatar6",
-      "assetPath": "/assets/hero/avatar/Avatar6.webp",
-      "avatarUrl": "/assets/hero/avatar/Avatar6.webp",
-      "avatarAlt": "Avatar6",
-      "layer": "mid"
-    },
-    {
-      "id": "gfx_av_13_maskedmanwithkeffiyehandwatch",
-      "serialNumber": "SYM-AV-12",
-      "name": "Masked Man with Keffiyeh and Watch",
-      "assetPath": "/assets/hero/avatar/Masked Man with Keffiyeh and Watch.webp",
-      "avatarUrl": "/assets/hero/avatar/Masked Man with Keffiyeh and Watch.webp",
-      "avatarAlt": "Masked Man with Keffiyeh and Watch",
       "layer": "mid"
     },
     {

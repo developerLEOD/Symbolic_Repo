@@ -6,7 +6,12 @@
  * used identically by both the Hero Studio preview and the live storefront Hero.
  */
 
-import type { HeroHoverEffect, HeroTransitionDirection, HeroTransitionSpeed } from "../types";
+import type {
+  HeroHoverEffect,
+  HeroTransitionCurve,
+  HeroTransitionDirection,
+  HeroTransitionSpeed,
+} from "../types";
 
 export interface EntrancePresetMeta {
   id: HeroTransitionDirection;
@@ -16,8 +21,10 @@ export interface EntrancePresetMeta {
 
 export const ENTRANCE_PRESETS: EntrancePresetMeta[] = [
   // Kinetic Typography & Character FX
+  { id: "weight-rise", label: "Weight Up", group: "Kinetic" },
   { id: "scramble", label: "Scramble", group: "Kinetic" },
   { id: "scramble-reverse", label: "Decode R", group: "Kinetic" },
+  { id: "scrambled-resolution", label: "Scramble Res", group: "Kinetic" },
   { id: "tracking-collapse", label: "Track In", group: "Kinetic" },
   { id: "tracking-expand", label: "Track Out", group: "Kinetic" },
   { id: "typewriter", label: "Type", group: "Kinetic" },
@@ -71,13 +78,189 @@ export const IDLE_PRESETS: { id: HeroHoverEffect; label: string }[] = [
   { id: "drift", label: "Drift" },
   { id: "heartbeat", label: "Heartbeat" },
   { id: "scramble-pulse", label: "Decode Loop" },
+  { id: "scrambled-resolution", label: "Scramble Res" },
+  { id: "weight-pulse", label: "Weight Loop" },
   { id: "tracking-breathe", label: "Track Drift" },
   { id: "spin", label: "Spin" },
 ];
 
+export interface CurvePresetMeta {
+  id: HeroTransitionCurve;
+  label: string;
+  bezier: [number, number, number, number];
+}
+
+export const CURVE_PRESETS: CurvePresetMeta[] = [
+  { id: "auto", label: "Auto", bezier: [0.16, 1, 0.3, 1] },
+  { id: "linear", label: "Linear", bezier: [0, 0, 1, 1] },
+  { id: "ease-in", label: "Ease In", bezier: [0.55, 0.055, 0.675, 0.19] },
+  { id: "ease-out", label: "Ease Out", bezier: [0.16, 1, 0.3, 1] },
+  { id: "ease-in-out", label: "In / Out", bezier: [0.65, 0, 0.35, 1] },
+  { id: "expo-out", label: "Expo Out", bezier: [0.19, 1, 0.22, 1] },
+  { id: "back-out", label: "Overshoot", bezier: [0.34, 1.56, 0.64, 1] },
+  { id: "custom-bounce", label: "Bounce", bezier: [0.66, -0.45, 0.72, 1.45] },
+  { id: "custom", label: "Custom", bezier: [0.25, 1, 0.5, 1] },
+];
+
+export interface AnimationPairingMeta {
+  id: string;
+  label: string;
+  subtitle: string;
+  primary: HeroTransitionDirection;
+  secondary?: HeroTransitionDirection;
+  curve: HeroTransitionCurve;
+  idle?: HeroHoverEffect;
+  textOnly?: boolean;
+}
+
+export const ANIMATION_PAIRINGS: AnimationPairingMeta[] = [
+  {
+    id: "editorial-weight",
+    label: "Editorial Rise",
+    subtitle: "Weight Up + Up",
+    primary: "weight-rise",
+    secondary: "bottom",
+    curve: "expo-out",
+    idle: "float",
+    textOnly: true,
+  },
+  {
+    id: "cyber-decode",
+    label: "Cyber Decode",
+    subtitle: "Scramble + Blur",
+    primary: "scrambled-resolution",
+    secondary: "blur-in",
+    curve: "custom-bounce",
+    idle: "none",
+    textOnly: true,
+  },
+  {
+    id: "track-weight",
+    label: "Track & Mass",
+    subtitle: "Track In + Weight",
+    primary: "tracking-collapse",
+    secondary: "weight-rise",
+    curve: "ease-in-out",
+    idle: "tracking-breathe",
+    textOnly: true,
+  },
+  {
+    id: "glyph-weight",
+    label: "Glyph Surge",
+    subtitle: "Glyph Up + Weight",
+    primary: "char-rise",
+    secondary: "weight-rise",
+    curve: "back-out",
+    idle: "weight-pulse",
+    textOnly: true,
+  },
+  {
+    id: "slam-whip",
+    label: "Brutalist Slam",
+    subtitle: "Slam + Whip",
+    primary: "slam",
+    secondary: "skew-slide",
+    curve: "back-out",
+    idle: "float",
+  },
+  {
+    id: "focus-lift",
+    label: "Focus Lift",
+    subtitle: "Blur In + Up",
+    primary: "blur-in",
+    secondary: "bottom",
+    curve: "expo-out",
+    idle: "pulse",
+  },
+  {
+    id: "tilt-wipe",
+    label: "Drop & Wipe",
+    subtitle: "Tilt L + Wipe Up",
+    primary: "tilt-left",
+    secondary: "wipe-up",
+    curve: "ease-out",
+    idle: "sway",
+  },
+  {
+    id: "glitch-zoom",
+    label: "Glitch Snap",
+    subtitle: "Glitch + Zoom",
+    primary: "glitch",
+    secondary: "scale",
+    curve: "expo-out",
+    idle: "jitter",
+  },
+];
+
+export function sanitizeCustomBezier(
+  raw?: [number, number, number, number]
+): [number, number, number, number] {
+  if (!Array.isArray(raw) || raw.length !== 4) return [0.25, 1, 0.5, 1];
+  const clamp = (v: number, min: number, max: number, fb: number) =>
+    Number.isFinite(v) ? Math.round(Math.max(min, Math.min(max, v)) * 100) / 100 : fb;
+  return [
+    clamp(raw[0], 0, 1, 0.25),
+    clamp(raw[1], -0.8, 1.8, 1),
+    clamp(raw[2], 0, 1, 0.5),
+    clamp(raw[3], -0.8, 1.8, 1),
+  ];
+}
+
+export function getHeroBezier(
+  curve: HeroTransitionCurve = "auto",
+  customBezier?: [number, number, number, number]
+): [number, number, number, number] {
+  if (curve === "custom") {
+    return sanitizeCustomBezier(customBezier);
+  }
+  const found = CURVE_PRESETS.find((c) => c.id === curve);
+  return found ? found.bezier : [0.16, 1, 0.3, 1];
+}
+
+function sampleCubicBezier(u: number, p1: number, p2: number): number {
+  const inv = 1 - u;
+  return 3 * inv * inv * u * p1 + 3 * inv * u * u * p2 + u * u * u;
+}
+
+/**
+ * Solves cubic-bezier(x1, y1, x2, y2) for x = t in [0, 1] and returns y(t).
+ * Allows overshoot curves (back-out, custom-bounce, or custom overshoot) cleanly.
+ */
+export function evalCubicBezier(
+  curve: HeroTransitionCurve | undefined,
+  t: number,
+  customBezier?: [number, number, number, number]
+): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  if (clamped <= 0) return 0;
+  if (clamped >= 1) return 1;
+  if (curve === "linear") return clamped;
+
+  const [x1, y1, x2, y2] = getHeroBezier(curve || "ease-out", customBezier);
+  if (x1 === y1 && x2 === y2) return clamped;
+
+  let lo = 0;
+  let hi = 1;
+  let u = clamped;
+  for (let i = 0; i < 14; i++) {
+    u = (lo + hi) * 0.5;
+    const x = sampleCubicBezier(u, x1, x2);
+    if (Math.abs(x - clamped) < 1e-4) break;
+    if (x < clamped) lo = u;
+    else hi = u;
+  }
+  return sampleCubicBezier(u, y1, y2);
+}
+
 export const DELAY_QUICK_OPTIONS = [0, 0.2, 0.5, 0.9, 1.4, 2.0];
 
-export function getHeroSpeedDurationSeconds(speed: HeroTransitionSpeed = "smooth"): number {
+export function getHeroSpeedDurationSeconds(
+  speed: HeroTransitionSpeed = "smooth",
+  customDuration?: number
+): number {
+  if (typeof customDuration === "number" && Number.isFinite(customDuration) && customDuration > 0) {
+    return Math.max(0.15, Math.min(5.0, customDuration));
+  }
   switch (speed) {
     case "instant":
       return 0.32;
@@ -104,10 +287,12 @@ const KEYFRAMED_DIRECTIONS = new Set<HeroTransitionDirection>([
   "slice-reveal",
 ]);
 
-/** Entrance presets driven directly on the characters/spacing inside HeroAnimatedText */
+/** Entrance presets driven directly on the characters/spacing/weight inside HeroAnimatedText */
 export const TEXT_KINETIC_DIRECTIONS = new Set<HeroTransitionDirection>([
+  "weight-rise",
   "scramble",
   "scramble-reverse",
+  "scrambled-resolution",
   "tracking-collapse",
   "tracking-expand",
   "typewriter",
@@ -147,10 +332,14 @@ export function getHeroEntranceInitial(dir: HeroTransitionDirection = "fade"): R
       return { x: -18, opacity: 0, skewX: -10 };
     case "flash":
       return { scale: 1.09, opacity: 0 };
+    case "weight-rise":
+      return { opacity: 0.72, scale: 0.992 };
     case "scramble":
     case "scramble-reverse":
     case "typewriter":
       return { opacity: 0.01 };
+    case "scrambled-resolution":
+      return { opacity: 0, y: 28, scale: 0.96, filter: "blur(6px)" };
     case "tracking-collapse":
       return { opacity: 0, filter: "blur(6px)", scale: 1.03 };
     case "tracking-expand":
@@ -207,10 +396,14 @@ export function getHeroEntranceAnimate(
         scale: [1.09, 0.98, 1.03, 1],
         opacity: [0, o, o * 0.25, o],
       };
+    case "weight-rise":
+      return { opacity: o, scale: 1 };
     case "scramble":
     case "scramble-reverse":
     case "typewriter":
       return { opacity: o };
+    case "scrambled-resolution":
+      return { opacity: o, y: 0, scale: 1, filter: "blur(0px)" };
     case "tracking-collapse":
     case "tracking-expand":
       return { opacity: o, filter: "blur(0px)", scale: 1 };
@@ -278,6 +471,8 @@ export function getHeroEntranceExit(dir: HeroTransitionDirection = "fade"): Reco
       return { opacity: 0, rotateX: 85, transformPerspective: 900 };
     case "slice-reveal":
       return { opacity: 0, clipPath: "inset(45% 0% 45% 0%)", x: 14 };
+    case "scrambled-resolution":
+      return { opacity: 0, y: -24, scale: 1.03, filter: "blur(4px)" };
     case "tracking-collapse":
     case "tracking-expand":
       return { opacity: 0, filter: "blur(6px)" };
@@ -290,6 +485,7 @@ export function getHeroEntranceExit(dir: HeroTransitionDirection = "fade"): Reco
     case "scale":
     case "slam":
       return { scale: 0.82, opacity: 0 };
+    case "weight-rise":
     case "scramble":
     case "scramble-reverse":
     case "typewriter":
@@ -305,17 +501,93 @@ export function getHeroEntranceExit(dir: HeroTransitionDirection = "fade"): Reco
 }
 
 /**
- * Computes the Framer Motion transition object respecting BOTH speed preset and entry delay.
- * Note: keyframed sequences (flicker / glitch / flash) use tween easing so Framer Motion
- * plays every strobe keyframe cleanly rather than rejecting spring keyframes.
+ * Merges initial states for paired animations (primary + optional secondary).
+ */
+export function mergeHeroEntranceInitial(
+  primary: HeroTransitionDirection = "fade",
+  secondary?: HeroTransitionDirection
+): Record<string, any> {
+  const a = getHeroEntranceInitial(primary);
+  if (!secondary || secondary === primary) return a;
+  const b = getHeroEntranceInitial(secondary);
+  const merged: Record<string, any> = { ...b, ...a };
+
+  if (typeof a.opacity === "number" && typeof b.opacity === "number") {
+    merged.opacity = Math.min(a.opacity, b.opacity);
+  }
+  if (typeof a.scale === "number" && typeof b.scale === "number") {
+    // Prefer dramatic scale (e.g., 0.35 or 1.75) over subtle slide scale (0.96/0.992)
+    merged.scale = Math.abs(1 - b.scale) > Math.abs(1 - a.scale) ? b.scale : a.scale;
+  }
+  if (a.x === undefined && b.x !== undefined) merged.x = b.x;
+  if (a.y === undefined && b.y !== undefined) merged.y = b.y;
+  if (a.rotate === undefined && b.rotate !== undefined) merged.rotate = b.rotate;
+  if (a.skewX === undefined && b.skewX !== undefined) merged.skewX = b.skewX;
+  if (a.filter === undefined && b.filter !== undefined) merged.filter = b.filter;
+  if (a.clipPath === undefined && b.clipPath !== undefined) merged.clipPath = b.clipPath;
+  if (a.rotateX === undefined && b.rotateX !== undefined) merged.rotateX = b.rotateX;
+  if (a.transformPerspective === undefined && b.transformPerspective !== undefined) {
+    merged.transformPerspective = b.transformPerspective;
+  }
+
+  return merged;
+}
+
+/**
+ * Merges settled animate targets for paired animations while avoiding scalar/keyframe array conflicts.
+ */
+export function mergeHeroEntranceAnimate(
+  primary: HeroTransitionDirection = "fade",
+  targetOpacity: number = 1,
+  secondary?: HeroTransitionDirection
+): Record<string, any> {
+  const a = getHeroEntranceAnimate(primary, targetOpacity);
+  if (!secondary || secondary === primary) return a;
+  const b = getHeroEntranceAnimate(secondary, targetOpacity);
+  const merged: Record<string, any> = { ...b, ...a };
+
+  // Preserve keyframed arrays when one animation uses multi-step keyframes
+  for (const key of Object.keys(b)) {
+    if (Array.isArray(b[key]) && !Array.isArray(a[key])) {
+      merged[key] = b[key];
+    }
+  }
+  return merged;
+}
+
+/**
+ * Merges exit states for paired animations.
+ */
+export function mergeHeroEntranceExit(
+  primary: HeroTransitionDirection = "fade",
+  secondary?: HeroTransitionDirection
+): Record<string, any> {
+  const a = getHeroEntranceExit(primary);
+  if (!secondary || secondary === primary) return a;
+  const b = getHeroEntranceExit(secondary);
+  return { ...b, ...a };
+}
+
+/**
+ * Computes the Framer Motion transition object respecting speed, duration, curve preset, custom bezier, paired anim, and delay.
  */
 export function getHeroEntranceTransition(
   speed: HeroTransitionSpeed = "smooth",
   delay: number = 0,
-  dir: HeroTransitionDirection = "fade"
+  dir: HeroTransitionDirection = "fade",
+  curve: HeroTransitionCurve = "auto",
+  customDuration?: number,
+  customBezier?: [number, number, number, number],
+  secondaryDir?: HeroTransitionDirection
 ): Record<string, any> {
   const safeDelay = Math.max(0, Math.min(5, Number.isFinite(delay) ? delay : 0));
-  const isKeyframed = KEYFRAMED_DIRECTIONS.has(dir);
+  const hasSecondary = Boolean(secondaryDir && secondaryDir !== dir);
+  const effectiveKeyframedDir = KEYFRAMED_DIRECTIONS.has(dir)
+    ? dir
+    : hasSecondary && secondaryDir && KEYFRAMED_DIRECTIONS.has(secondaryDir)
+      ? secondaryDir
+      : null;
+  const isKeyframed = Boolean(effectiveKeyframedDir);
 
   const durationBySpeed: Record<HeroTransitionSpeed, number> = {
     instant: 0.24,
@@ -326,9 +598,24 @@ export function getHeroEntranceTransition(
     cinematic: 2.1,
   };
 
-  if (isKeyframed) {
-    const baseDur = durationBySpeed[speed] ?? 0.75;
-    if (dir === "flicker") {
+  const hasCustomDuration =
+    typeof customDuration === "number" && Number.isFinite(customDuration) && customDuration > 0;
+  const resolvedDur = hasCustomDuration
+    ? Math.max(0.15, Math.min(5.0, customDuration))
+    : durationBySpeed[speed] ?? 0.88;
+  const hasExplicitCurve = Boolean(curve && curve !== "auto");
+  const explicitBezier = hasExplicitCurve ? getHeroBezier(curve, customBezier) : undefined;
+  const isOvershootCurve =
+    curve === "back-out" ||
+    curve === "custom-bounce" ||
+    Boolean(
+      explicitBezier &&
+        (explicitBezier[1] < 0 || explicitBezier[1] > 1 || explicitBezier[3] < 0 || explicitBezier[3] > 1)
+    );
+
+  if (isKeyframed && effectiveKeyframedDir) {
+    const baseDur = hasCustomDuration ? resolvedDur : durationBySpeed[speed] ?? 0.75;
+    if (effectiveKeyframedDir === "flicker") {
       return {
         duration: Math.max(0.42, baseDur),
         delay: safeDelay,
@@ -336,15 +623,15 @@ export function getHeroEntranceTransition(
         ease: "linear",
       };
     }
-    if (dir === "flicker-slide") {
+    if (effectiveKeyframedDir === "flicker-slide") {
       return {
         duration: Math.max(0.55, baseDur),
         delay: safeDelay,
         times: [0, 0.2, 0.36, 0.58, 0.76, 1],
-        ease: [0.16, 1, 0.3, 1] as const,
+        ease: explicitBezier ?? ([0.16, 1, 0.3, 1] as const),
       };
     }
-    if (dir === "glitch") {
+    if (effectiveKeyframedDir === "glitch") {
       return {
         duration: Math.max(0.45, Math.min(1.4, baseDur)),
         delay: safeDelay,
@@ -352,47 +639,87 @@ export function getHeroEntranceTransition(
         ease: "linear",
       };
     }
-    if (dir === "slice-reveal") {
+    if (effectiveKeyframedDir === "slice-reveal") {
       return {
         duration: Math.max(0.45, baseDur),
         delay: safeDelay,
         times: [0, 0.28, 0.62, 1],
-        ease: [0.16, 1, 0.3, 1] as const,
+        ease: explicitBezier ?? ([0.16, 1, 0.3, 1] as const),
       };
     }
     return {
       duration: Math.max(0.35, baseDur * 0.85),
       delay: safeDelay,
       times: [0, 0.25, 0.55, 1],
-      ease: [0.16, 1, 0.3, 1] as const,
+      ease: explicitBezier ?? ([0.16, 1, 0.3, 1] as const),
     };
   }
 
-  if (TEXT_KINETIC_DIRECTIONS.has(dir)) {
+  // Only treat container timing as purely kinetic-stub when NO spatial/reveal animation is paired
+  const bothKineticOnly =
+    TEXT_KINETIC_DIRECTIONS.has(dir) &&
+    (!hasSecondary || !secondaryDir || TEXT_KINETIC_DIRECTIONS.has(secondaryDir));
+
+  if (bothKineticOnly) {
     // Keep outer container fast & crisp while HeroAnimatedText handles the full kinetic sequence
-    if (dir === "tracking-collapse" || dir === "tracking-expand") {
+    if (dir === "scrambled-resolution" || secondaryDir === "scrambled-resolution") {
+      const dur = hasCustomDuration ? resolvedDur : Math.max(0.65, resolvedDur);
       return {
-        duration: Math.max(0.35, durationBySpeed[speed] ?? 0.88),
-        ease: [0.16, 1, 0.3, 1] as const,
+        duration: dur,
+        ease: explicitBezier ?? ([0.66, -0.45, 0.72, 1.45] as const),
         delay: safeDelay,
+        opacity: { duration: Math.max(0.24, dur * 0.42), ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay },
+        filter: { duration: Math.max(0.35, dur * 0.68), ease: "easeOut", delay: safeDelay },
+      };
+    }
+    if (
+      dir === "weight-rise" ||
+      dir === "tracking-collapse" ||
+      dir === "tracking-expand" ||
+      secondaryDir === "weight-rise" ||
+      secondaryDir === "tracking-collapse" ||
+      secondaryDir === "tracking-expand"
+    ) {
+      const dur = hasCustomDuration ? resolvedDur : Math.max(0.35, resolvedDur);
+      return {
+        duration: dur,
+        ease: explicitBezier ?? ([0.16, 1, 0.3, 1] as const),
+        delay: safeDelay,
+        ...(isOvershootCurve
+          ? { opacity: { duration: Math.max(0.2, dur * 0.45), ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay } }
+          : {}),
       };
     }
     return { duration: 0.12, ease: "linear", delay: safeDelay };
   }
 
+  if (hasExplicitCurve) {
+    return {
+      duration: resolvedDur,
+      ease: explicitBezier,
+      delay: safeDelay,
+      ...(isOvershootCurve
+        ? { opacity: { duration: Math.max(0.2, resolvedDur * 0.45), ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay } }
+        : {}),
+    };
+  }
+
   switch (speed) {
     case "instant":
-      return { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
+      return { duration: hasCustomDuration ? resolvedDur : 0.22, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
     case "snappy":
-      return { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
+      return { duration: hasCustomDuration ? resolvedDur : 0.45, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
     case "smooth":
-      return { duration: 0.85, ease: [0.25, 0.1, 0.25, 1] as const, delay: safeDelay };
+      return { duration: hasCustomDuration ? resolvedDur : 0.85, ease: [0.25, 0.1, 0.25, 1] as const, delay: safeDelay };
     case "dramatic":
-      return { duration: 1.35, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
+      return { duration: hasCustomDuration ? resolvedDur : 1.35, ease: [0.16, 1, 0.3, 1] as const, delay: safeDelay };
     case "cinematic":
-      return { duration: 2.1, ease: [0.22, 1, 0.36, 1] as const, delay: safeDelay };
+      return { duration: hasCustomDuration ? resolvedDur : 2.1, ease: [0.22, 1, 0.36, 1] as const, delay: safeDelay };
     case "spring":
     default:
+      if (hasCustomDuration) {
+        return { duration: resolvedDur, ease: [0.34, 1.4, 0.64, 1] as const, delay: safeDelay };
+      }
       return { type: "spring" as const, stiffness: 300, damping: 22, delay: safeDelay };
   }
 }
@@ -403,12 +730,18 @@ export function getHeroEntranceTransition(
 export function getHeroIdleMotion(
   effect: HeroHoverEffect | undefined,
   disabled: boolean,
-  baseExtraRotate?: number
+  baseExtraRotate?: number,
+  speed: HeroTransitionSpeed = "smooth",
+  curve: HeroTransitionCurve = "auto",
+  customDuration?: number,
+  customBezier?: [number, number, number, number]
 ): { animate: Record<string, any>; transition: Record<string, any> } {
   const rotExtra = baseExtraRotate ? { rotate: baseExtraRotate } : {};
   if (disabled || !effect || effect === "none" || effect === "tilt") {
     return { animate: rotExtra, transition: { duration: 0.2 } };
   }
+  const baseDurSec = getHeroSpeedDurationSeconds(speed, customDuration);
+  const loopEase = curve && curve !== "auto" ? getHeroBezier(curve, customBezier) : "easeInOut";
 
   switch (effect) {
     case "float":
@@ -493,6 +826,43 @@ export function getHeroIdleMotion(
           duration: 3.6,
           times: [0, 0.72, 0.75, 0.8, 1],
           ease: "linear",
+        },
+      };
+    case "scrambled-resolution":
+      return {
+        animate: {
+          y: [28, 0, 0, -24],
+          scale: [0.96, 1, 1, 1.03],
+          opacity: [0, 1, 1, 0],
+          filter: ["blur(6px)", "blur(0px)", "blur(0px)", "blur(4px)"],
+          ...rotExtra,
+        },
+        transition: {
+          repeat: Infinity,
+          duration: 2.9,
+          times: [0, 0.32, 0.72, 1],
+          ease: [0.66, -0.45, 0.72, 1.45] as const,
+          opacity: {
+            repeat: Infinity,
+            duration: 2.9,
+            times: [0, 0.14, 0.72, 1],
+            ease: "easeOut",
+          },
+          filter: {
+            repeat: Infinity,
+            duration: 2.9,
+            times: [0, 0.28, 0.72, 1],
+            ease: "easeOut",
+          },
+        },
+      };
+    case "weight-pulse":
+      return {
+        animate: { scale: [1, 1.012, 1], ...rotExtra },
+        transition: {
+          repeat: Infinity,
+          duration: Math.max(1.8, baseDurSec * 2.2),
+          ease: loopEase,
         },
       };
     case "tracking-breathe":

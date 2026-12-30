@@ -47,10 +47,10 @@ import {
   measureImageVisibleBounds,
 } from "../lib/heroVisualAlign";
 import {
-  getHeroEntranceAnimate,
-  getHeroEntranceInitial,
   getHeroEntranceTransition,
   getHeroIdleMotion,
+  mergeHeroEntranceAnimate,
+  mergeHeroEntranceInitial,
 } from "../lib/heroAnimations";
 import { soundManager } from "../lib/soundEffects";
 import HeroObjectTooltip from "./HeroObjectTooltip";
@@ -1054,8 +1054,13 @@ export default function OwnerHeroManager({
       rotation: clipboard.rotation,
       opacity: clipboard.opacity,
       transitionDirection: clipboard.transitionDirection,
+      secondaryTransitionDirection: clipboard.secondaryTransitionDirection,
       transitionSpeed: clipboard.transitionSpeed,
+      transitionCurve: clipboard.transitionCurve,
+      customBezier: clipboard.customBezier,
+      transitionDuration: clipboard.transitionDuration,
       transitionDelay: clipboard.transitionDelay,
+      targetFontWeight: clipboard.targetFontWeight,
       hoverEffect: clipboard.hoverEffect,
       disableIdleAnimation: clipboard.disableIdleAnimation,
       shadow: clipboard.shadow,
@@ -1247,12 +1252,23 @@ export default function OwnerHeroManager({
               onClick={(e) => e.stopPropagation()}
             >
               <motion.div
-                initial={getHeroEntranceInitial(item.transitionDirection || "fade")}
-                animate={getHeroEntranceAnimate(item.transitionDirection || "fade", item.opacity ?? 1)}
+                initial={mergeHeroEntranceInitial(
+                  item.transitionDirection || "fade",
+                  item.secondaryTransitionDirection
+                )}
+                animate={mergeHeroEntranceAnimate(
+                  item.transitionDirection || "fade",
+                  item.opacity ?? 1,
+                  item.secondaryTransitionDirection
+                )}
                 transition={getHeroEntranceTransition(
                   item.transitionSpeed || "smooth",
                   item.transitionDelay ?? 0,
-                  item.transitionDirection || "fade"
+                  item.transitionDirection || "fade",
+                  item.transitionCurve || "auto",
+                  item.transitionDuration,
+                  item.customBezier,
+                  item.secondaryTransitionDirection
                 )}
                 className="flex flex-col items-center"
                 style={
@@ -1269,7 +1285,11 @@ export default function OwnerHeroManager({
                 const idle = getHeroIdleMotion(
                   item.hoverEffect,
                   Boolean(layer.id === "mid" || item.disableIdleAnimation),
-                  isMobileAvatarCentered && effectiveRotation ? effectiveRotation : undefined
+                  isMobileAvatarCentered && effectiveRotation ? effectiveRotation : undefined,
+                  item.transitionSpeed || "smooth",
+                  item.transitionCurve || "auto",
+                  item.transitionDuration,
+                  item.customBezier
                 );
                 return (
               <motion.div
@@ -1437,21 +1457,38 @@ export default function OwnerHeroManager({
                 onClick={(e) => e.stopPropagation()}
               >
                 <motion.div
-                  initial={getHeroEntranceInitial(textObj.transitionDirection || "fade")}
-                  animate={getHeroEntranceAnimate(
+                  initial={mergeHeroEntranceInitial(
                     textObj.transitionDirection || "fade",
-                    textObj.opacity ?? 1
+                    textObj.secondaryTransitionDirection
+                  )}
+                  animate={mergeHeroEntranceAnimate(
+                    textObj.transitionDirection || "fade",
+                    textObj.opacity ?? 1,
+                    textObj.secondaryTransitionDirection
                   )}
                   transition={getHeroEntranceTransition(
                     textObj.transitionSpeed || "smooth",
                     textObj.transitionDelay ?? 0,
-                    textObj.transitionDirection || "fade"
+                    textObj.transitionDirection || "fade",
+                    textObj.transitionCurve || "auto",
+                    textObj.transitionDuration,
+                    textObj.customBezier,
+                    textObj.secondaryTransitionDirection
                   )}
                 >
                 {(() => {
+                  const isWeightAnimActive =
+                    textObj.transitionDirection === "weight-rise" ||
+                    textObj.secondaryTransitionDirection === "weight-rise" ||
+                    (!textObj.disableIdleAnimation && textObj.hoverEffect === "weight-pulse");
                   const textIdle = getHeroIdleMotion(
                     textObj.hoverEffect,
-                    Boolean(textObj.disableIdleAnimation)
+                    Boolean(textObj.disableIdleAnimation),
+                    undefined,
+                    textObj.transitionSpeed || "smooth",
+                    textObj.transitionCurve || "auto",
+                    textObj.transitionDuration,
+                    textObj.customBezier
                   );
                   return (
                 <motion.div
@@ -1467,7 +1504,7 @@ export default function OwnerHeroManager({
                     textAlign: textObj.textAlign || "center",
                     lineHeight: effectiveLineHeight,
                     letterSpacing: `${effectiveLetterSpacing}px`,
-                    fontWeight: textObj.fontWeight || 900,
+                    fontWeight: isWeightAnimActive ? 300 : textObj.fontWeight || 900,
                     textTransform: textObj.textTransform || "none",
                     fontStyle: textObj.italic ? "italic" : "normal",
                   }}
@@ -1482,12 +1519,18 @@ export default function OwnerHeroManager({
                   <HeroAnimatedText
                     text={textObj.text}
                     direction={textObj.transitionDirection || "fade"}
+                    pairedDirection={textObj.secondaryTransitionDirection}
                     speed={textObj.transitionSpeed || "smooth"}
+                    curve={textObj.transitionCurve || "auto"}
+                    customBezier={textObj.customBezier}
+                    customDuration={textObj.transitionDuration}
                     delay={textObj.transitionDelay ?? 0}
                     hoverEffect={textObj.hoverEffect || "none"}
                     disableIdle={Boolean(textObj.disableIdleAnimation)}
                     fontSize={effectiveFontSize}
                     targetLetterSpacing={effectiveLetterSpacing}
+                    baseFontWeight={textObj.fontWeight || 900}
+                    targetFontWeight={textObj.targetFontWeight}
                   />
                 </motion.div>
                   );

@@ -30,6 +30,7 @@ import {
   HeroHoverEffect,
   HeroLayerConfig,
   HeroLayerId,
+  HeroTransitionCurve,
   HeroTransitionDirection,
   HeroTransitionSpeed,
   TextObject,
@@ -39,10 +40,15 @@ import {
   handleHeroAssetImageError,
 } from "../lib/heroService";
 import {
+  ANIMATION_PAIRINGS,
+  CURVE_PRESETS,
   DELAY_QUICK_OPTIONS,
   ENTRANCE_PRESETS,
   IDLE_PRESETS,
   SPEED_PRESETS,
+  getHeroBezier,
+  getHeroSpeedDurationSeconds,
+  sanitizeCustomBezier,
 } from "../lib/heroAnimations";
 import { soundManager } from "../lib/soundEffects";
 
@@ -55,6 +61,171 @@ const ENTRANCE_GROUPS: Array<"Kinetic" | "Slide" | "Tilt" | "Flicker" | "Reveal"
   "Flicker",
   "Reveal",
 ];
+
+function CustomBezierPad({
+  value,
+  onChange,
+  onCommit,
+}: {
+  value: [number, number, number, number];
+  onChange: (next: [number, number, number, number]) => void;
+  onCommit?: () => void;
+}) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const draggingRef = useRef<1 | 2 | null>(null);
+  const [x1, y1, x2, y2] = sanitizeCustomBezier(value);
+
+  const toClientBezier = useCallback(
+    (clientX: number, clientY: number): [number, number] | null => {
+      const svg = svgRef.current;
+      if (!svg) return null;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const vbX = -10 + ((clientX - rect.left) / rect.width) * 120;
+      const vbY = -50 + ((clientY - rect.top) / rect.height) * 200;
+      const nx = Math.round(Math.max(0, Math.min(1, vbX / 100)) * 100) / 100;
+      const ny = Math.round(Math.max(-0.5, Math.min(1.5, (100 - vbY) / 100)) * 100) / 100;
+      return [nx, ny];
+    },
+    []
+  );
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const handle = draggingRef.current;
+    if (!handle) return;
+    const pt = toClientBezier(e.clientX, e.clientY);
+    if (!pt) return;
+    if (handle === 1) {
+      onChange([pt[0], pt[1], x2, y2]);
+    } else {
+      onChange([x1, y1, pt[0], pt[1]]);
+    }
+  };
+
+  const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingRef.current) return;
+    draggingRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore if already released
+    }
+    onCommit?.();
+  };
+
+  const cx1 = x1 * 100;
+  const cy1 = (1 - y1) * 100;
+  const cx2 = x2 * 100;
+  const cy2 = (1 - y2) * 100;
+
+  return (
+    <div className="p-2 border border-brand-text/25 bg-brand-bg/70 space-y-2">
+      <svg
+        ref={svgRef}
+        viewBox="-10 -50 120 200"
+        className="w-full h-[116px] bg-brand-bg border border-brand-text/20 touch-none select-none cursor-crosshair"
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <rect
+          x="0"
+          y="0"
+          width="100"
+          height="100"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.14"
+          strokeWidth="0.9"
+          strokeDasharray="3 3"
+        />
+        <line
+          x1="0"
+          y1="100"
+          x2="100"
+          y2="0"
+          stroke="currentColor"
+          strokeOpacity="0.14"
+          strokeWidth="0.8"
+          strokeDasharray="2 2"
+        />
+        <line x1="0" y1="100" x2={cx1} y2={cy1} stroke="#ff4500" strokeOpacity="0.7" strokeWidth="1.2" />
+        <line x1="100" y1="0" x2={cx2} y2={cy2} stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.2" />
+        <path
+          d={`M 0 100 C ${cx1} ${cy1}, ${cx2} ${cy2}, 100 0`}
+          fill="none"
+          stroke="#ff4500"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <circle cx="0" cy="100" r="2.6" fill="currentColor" fillOpacity="0.5" />
+        <circle cx="100" cy="0" r="2.6" fill="currentColor" fillOpacity="0.5" />
+        <circle
+          cx={cx1}
+          cy={cy1}
+          r="6"
+          fill="#ff4500"
+          stroke="#ffffff"
+          strokeWidth="1.5"
+          className="cursor-grab active:cursor-grabbing"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            draggingRef.current = 1;
+            svgRef.current?.setPointerCapture(e.pointerId);
+          }}
+        />
+        <circle
+          cx={cx2}
+          cy={cy2}
+          r="6"
+          fill="var(--color-ink)"
+          stroke="#ffffff"
+          strokeWidth="1.5"
+          className="cursor-grab active:cursor-grabbing"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            draggingRef.current = 2;
+            svgRef.current?.setPointerCapture(e.pointerId);
+          }}
+        />
+      </svg>
+
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5 font-mono text-[8.5px]">
+        {(
+          [
+            { label: "P1 X1", idx: 0, min: 0, max: 1 },
+            { label: "P1 Y1", idx: 1, min: -0.8, max: 1.8 },
+            { label: "P2 X2", idx: 2, min: 0, max: 1 },
+            { label: "P2 Y2", idx: 3, min: -0.8, max: 1.8 },
+          ] as const
+        ).map((ctrl) => (
+          <div key={ctrl.label} className="space-y-0.5">
+            <div className="flex items-center justify-between">
+              <span className="text-brand-text/65 font-bold">{ctrl.label}</span>
+              <span className="tabular-nums text-brand-accent-ink font-bold">
+                {value[ctrl.idx].toFixed(2)}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={ctrl.min}
+              max={ctrl.max}
+              step={0.01}
+              value={value[ctrl.idx]}
+              onChange={(e) => {
+                const copy: [number, number, number, number] = [x1, y1, x2, y2];
+                copy[ctrl.idx] = Number(e.target.value);
+                onChange(copy);
+              }}
+              aria-label={ctrl.label}
+              className="w-full accent-brand-accent cursor-pointer"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export interface HeroObjectTooltipProps {
   isOpen: boolean;
@@ -1068,8 +1239,10 @@ export default function HeroObjectTooltip({
                   onChange={(e) => onUpdateObject({ fontWeight: Number(e.target.value) })}
                   className="w-full bg-brand-bg border border-brand-text/35 px-1.5 py-1 font-mono text-[10px] outline-none"
                 >
+                  <option value={300}>Light (300)</option>
                   <option value={400}>Regular</option>
                   <option value={500}>Medium</option>
+                  <option value={600}>SemiBold</option>
                   <option value={700}>Bold</option>
                   <option value={800}>Extra Bold</option>
                   <option value={900}>Black</option>
@@ -1210,6 +1383,196 @@ export default function HeroObjectTooltip({
               </div>
             </div>
 
+            {/* Animation Pairing (Quick Combos + Custom 2nd Animation) */}
+            {(() => {
+              const primaryDir = getVal("transitionDirection", "fade") as HeroTransitionDirection;
+              const secondaryDir = getVal(
+                "secondaryTransitionDirection",
+                undefined
+              ) as HeroTransitionDirection | undefined;
+              const pairingOptions = ANIMATION_PAIRINGS.filter((p) =>
+                selectedTextObject ? true : !p.textOnly
+              );
+
+              return (
+                <div className="pt-2 border-t border-brand-text/15 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65">
+                      Animation Pairing
+                    </span>
+                    {secondaryDir && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.05);
+                            onUpdateObject({
+                              transitionDirection: secondaryDir,
+                              secondaryTransitionDirection: primaryDir,
+                            });
+                            window.setTimeout(() => onReplay(), 20);
+                          }}
+                          className="px-1.5 py-0.5 border border-brand-text/30 font-mono text-[8px] font-bold uppercase text-brand-text/75 hover:text-brand-text cursor-pointer"
+                          title="Swap primary and paired animation"
+                        >
+                          Swap
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.04);
+                            onUpdateObject({ secondaryTransitionDirection: undefined });
+                            window.setTimeout(() => onReplay(), 20);
+                          }}
+                          className="px-1.5 py-0.5 border border-brand-text/30 font-mono text-[8px] font-bold uppercase text-brand-accent-ink hover:border-brand-accent cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* +2nd Entrance selector */}
+                  <div className="space-y-1">
+                    <span className="block font-mono text-[8.5px] uppercase tracking-widest text-brand-text/50">
+                      Pair With (+2nd Anim)
+                    </span>
+                    <select
+                      value={secondaryDir || ""}
+                      onChange={(e) => {
+                        const val = e.target.value as HeroTransitionDirection | "";
+                        soundManager.playClick(0.05);
+                        onUpdateObject({
+                          secondaryTransitionDirection: val || undefined,
+                        });
+                        window.setTimeout(() => onReplay(), 20);
+                      }}
+                      aria-label="Pair with second entrance animation"
+                      className="w-full bg-brand-bg border border-brand-text/35 px-2 py-1.5 font-mono text-[9.5px] font-bold uppercase outline-none cursor-pointer"
+                    >
+                      <option value="">None (Single Animation)</option>
+                      {ENTRANCE_GROUPS.map((group) => (
+                        <optgroup key={group} label={group}>
+                          {ENTRANCE_PRESETS.filter(
+                            (p) => p.group === group && p.id !== primaryDir
+                          ).map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              + {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Quick Curated Combos */}
+                  <div className="space-y-1">
+                    <span className="block font-mono text-[8.5px] uppercase tracking-widest text-brand-text/50">
+                      Curated Pairings
+                    </span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {pairingOptions.map((combo) => {
+                        const isActive =
+                          primaryDir === combo.primary &&
+                          secondaryDir === combo.secondary;
+                        return (
+                          <button
+                            key={combo.id}
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick(0.05);
+                              onUpdateObject({
+                                transitionDirection: combo.primary,
+                                secondaryTransitionDirection: combo.secondary,
+                                transitionCurve: combo.curve,
+                                ...(combo.idle
+                                  ? { hoverEffect: combo.idle, disableIdleAnimation: false }
+                                  : {}),
+                              });
+                              window.setTimeout(() => onReplay(), 20);
+                            }}
+                            className={`text-left px-1.5 py-1 border font-mono cursor-pointer transition-colors ${
+                              isActive
+                                ? "bg-brand-text text-brand-bg border-brand-text"
+                                : "bg-brand-bg border-brand-text/25 text-brand-text/80 hover:border-brand-text"
+                            }`}
+                          >
+                            <span className="block text-[8.5px] font-bold uppercase truncate">
+                              {combo.label}
+                            </span>
+                            <span
+                              className={`block text-[7.5px] uppercase truncate ${
+                                isActive ? "text-brand-bg/75" : "text-brand-text/50"
+                              }`}
+                            >
+                              {combo.subtitle}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Target Font Weight for Thin -> X Weight Increase Animations */}
+            {selectedTextObject &&
+              (getVal("transitionDirection", "fade") === "weight-rise" ||
+                getVal("secondaryTransitionDirection", undefined) === "weight-rise" ||
+                getVal("hoverEffect", "none") === "weight-pulse") && (() => {
+                const resolvedTarget = Number(
+                  getVal("targetFontWeight", selectedTextObject.fontWeight || 900)
+                );
+                return (
+                  <div className="pt-2 border-t border-brand-text/15 space-y-2">
+                    <div className="flex items-center justify-between font-mono text-[9.5px]">
+                      <span className="font-bold uppercase tracking-wider text-brand-text/65">
+                        Target Weight (300 → X)
+                      </span>
+                      <span className="tabular-nums font-bold text-brand-accent-ink">
+                        {resolvedTarget}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={300}
+                      max={950}
+                      step={25}
+                      value={resolvedTarget}
+                      onChange={(e) =>
+                        onUpdateObject({ targetFontWeight: Number(e.target.value) })
+                      }
+                      aria-label="Target font weight"
+                      className="w-full accent-brand-accent cursor-pointer"
+                    />
+                    <div className="grid grid-cols-6 gap-1">
+                      {[400, 500, 600, 700, 800, 900].map((w) => {
+                        const active = Math.abs(resolvedTarget - w) < 15;
+                        return (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => {
+                              soundManager.playClick(0.04);
+                              onUpdateObject({ targetFontWeight: w });
+                              window.setTimeout(() => onReplay(), 20);
+                            }}
+                            className={`py-1 border font-mono text-[8.5px] font-bold tabular-nums cursor-pointer transition-colors ${
+                              active
+                                ? "bg-brand-accent text-white border-brand-accent"
+                                : "bg-brand-bg border-brand-text/25 text-brand-text/65 hover:text-brand-text"
+                            }`}
+                          >
+                            {w}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
             {/* Entry Delay */}
             <div className="pt-2 border-t border-brand-text/15 space-y-2">
               <div className="flex items-center justify-between font-mono text-[9.5px]">
@@ -1257,32 +1620,196 @@ export default function HeroObjectTooltip({
               </div>
             </div>
 
-            {/* Speed */}
-            <div className="pt-2 border-t border-brand-text/15 space-y-1.5">
-              <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65 block">
-                Speed
-              </span>
-              <div className="grid grid-cols-3 gap-1">
-                {SPEED_PRESETS.map((spd) => (
-                  <button
-                    key={spd.id}
-                    type="button"
-                    onClick={() => {
-                      soundManager.playClick(0.05);
-                      onUpdateObject({ transitionSpeed: spd.id });
-                      window.setTimeout(() => onReplay(), 20);
-                    }}
-                    className={`py-1.5 px-1 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors ${
-                      getVal("transitionSpeed", "spring") === spd.id
-                        ? "bg-brand-text text-brand-bg border-brand-text"
-                        : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text"
-                    }`}
-                  >
-                    {spd.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Speed & Duration */}
+            {(() => {
+              const curSpeed = getVal("transitionSpeed", "spring") as HeroTransitionSpeed;
+              const customDur = getVal("transitionDuration", undefined) as number | undefined;
+              const resolvedDur = getHeroSpeedDurationSeconds(curSpeed, customDur);
+              const hasCustomDur =
+                typeof customDur === "number" && Number.isFinite(customDur) && customDur > 0;
+
+              return (
+                <div className="pt-2 border-t border-brand-text/15 space-y-2">
+                  <div className="flex items-center justify-between font-mono text-[9.5px]">
+                    <span className="font-bold uppercase tracking-wider text-brand-text/65">
+                      Speed / Duration
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="tabular-nums font-bold text-brand-accent-ink">
+                        {resolvedDur.toFixed(2)}s
+                      </span>
+                      {hasCustomDur && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.04);
+                            onUpdateObject({ transitionDuration: undefined });
+                            window.setTimeout(() => onReplay(), 20);
+                          }}
+                          className="px-1 py-0.5 border border-brand-text/30 text-[8px] font-bold uppercase text-brand-text/65 hover:text-brand-text cursor-pointer"
+                          title="Reset custom duration to speed preset"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {SPEED_PRESETS.map((spd) => (
+                      <button
+                        key={spd.id}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.05);
+                          onUpdateObject({
+                            transitionSpeed: spd.id,
+                            transitionDuration: undefined,
+                          });
+                          window.setTimeout(() => onReplay(), 20);
+                        }}
+                        className={`py-1.5 px-1 border font-mono text-[9px] font-bold uppercase cursor-pointer transition-colors ${
+                          curSpeed === spd.id && !hasCustomDur
+                            ? "bg-brand-text text-brand-bg border-brand-text"
+                            : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text"
+                        }`}
+                      >
+                        {spd.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="range"
+                    min={0.15}
+                    max={4.0}
+                    step={0.05}
+                    value={resolvedDur}
+                    onChange={(e) =>
+                      onUpdateObject({ transitionDuration: Number(e.target.value) })
+                    }
+                    aria-label="Animation duration in seconds"
+                    className="w-full accent-brand-accent cursor-pointer"
+                  />
+                </div>
+              );
+            })()}
+
+            {/* Easing Curve (Ease In / Out + Custom Bezier) */}
+            {(() => {
+              const curCurve = (getVal("transitionCurve", "auto") || "auto") as HeroTransitionCurve;
+              const rawCustom = getVal("customBezier", undefined) as
+                | [number, number, number, number]
+                | undefined;
+              const activeBezier = getHeroBezier(curCurve, rawCustom);
+              const [x1, y1, x2, y2] = activeBezier;
+              const px1 = (3 + x1 * 30).toFixed(1);
+              const py1 = (19 - y1 * 16).toFixed(1);
+              const px2 = (3 + x2 * 30).toFixed(1);
+              const py2 = (19 - y2 * 16).toFixed(1);
+              const activeMeta = CURVE_PRESETS.find((c) => c.id === curCurve);
+
+              return (
+                <div className="pt-2 border-t border-brand-text/15 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-text/65 block">
+                        Easing Curve
+                      </span>
+                      <span className="font-mono text-[8px] uppercase text-brand-accent-ink block tabular-nums truncate">
+                        {activeMeta?.label || "Auto"} ({x1}, {y1}, {x2}, {y2})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {curCurve !== "custom" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playClick(0.05);
+                            onUpdateObject({
+                              transitionCurve: "custom",
+                              customBezier: [...activeBezier],
+                            });
+                          }}
+                          className="px-1.5 py-0.5 border border-brand-text/30 font-mono text-[8px] font-bold uppercase text-brand-text/70 hover:text-brand-text cursor-pointer"
+                          title="Copy current curve into Custom Bezier editor"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      <svg
+                        width={36}
+                        height={22}
+                        viewBox="0 0 36 22"
+                        className="border border-brand-text/30 bg-brand-bg shrink-0"
+                        aria-hidden="true"
+                      >
+                        <line
+                          x1="3"
+                          y1="19"
+                          x2="33"
+                          y2="3"
+                          stroke="currentColor"
+                          strokeOpacity="0.2"
+                          strokeWidth="1"
+                          strokeDasharray="2 2"
+                        />
+                        <path
+                          d={`M 3 19 C ${px1} ${py1}, ${px2} ${py2}, 33 3`}
+                          fill="none"
+                          stroke="#ff4500"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {CURVE_PRESETS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick(0.05);
+                          if (c.id === "custom" && !rawCustom) {
+                            onUpdateObject({
+                              transitionCurve: "custom",
+                              customBezier: [...activeBezier],
+                            });
+                          } else {
+                            onUpdateObject({ transitionCurve: c.id });
+                          }
+                          window.setTimeout(() => onReplay(), 20);
+                        }}
+                        className={`py-1.5 px-1 border font-mono text-[8.5px] font-bold uppercase cursor-pointer transition-colors truncate ${
+                          curCurve === c.id
+                            ? "bg-brand-text text-brand-bg border-brand-text"
+                            : "bg-brand-bg border-brand-text/30 text-brand-text/75 hover:text-brand-text"
+                        }`}
+                        title={
+                          c.id === "custom"
+                            ? "Custom draggable cubic-bezier curve"
+                            : `${c.label} cubic-bezier(${c.bezier.join(", ")})`
+                        }
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {curCurve === "custom" && (
+                    <CustomBezierPad
+                      value={sanitizeCustomBezier(rawCustom)}
+                      onChange={(nextBezier) =>
+                        onUpdateObject({
+                          transitionCurve: "custom",
+                          customBezier: nextBezier,
+                        })
+                      }
+                      onCommit={() => window.setTimeout(() => onReplay(), 20)}
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Idle / Ambient Motion */}
             {!(activeLayerId === "mid" && isGraphicSelected) && (

@@ -1,7 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import type { HeroHoverEffect, HeroTransitionDirection, HeroTransitionSpeed } from "../types";
-import { getHeroSpeedDurationSeconds } from "../lib/heroAnimations";
+import type {
+  HeroHoverEffect,
+  HeroTransitionCurve,
+  HeroTransitionDirection,
+  HeroTransitionSpeed,
+} from "../types";
+import {
+  evalCubicBezier,
+  getHeroBezier,
+  getHeroSpeedDurationSeconds,
+} from "../lib/heroAnimations";
 import { soundManager } from "../lib/soundEffects";
 
 const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*/+-_=[]";
@@ -26,33 +35,60 @@ function buildShuffledIndices(length: number): number[] {
 export interface HeroAnimatedTextProps {
   text: string;
   direction?: HeroTransitionDirection;
+  pairedDirection?: HeroTransitionDirection;
   speed?: HeroTransitionSpeed;
+  curve?: HeroTransitionCurve;
+  customBezier?: [number, number, number, number];
+  customDuration?: number;
   delay?: number;
   hoverEffect?: HeroHoverEffect;
   disableIdle?: boolean;
   fontSize: number;
   targetLetterSpacing: number;
+  baseFontWeight?: number | string;
+  targetFontWeight?: number;
 }
 
 export default function HeroAnimatedText({
   text,
   direction = "fade",
+  pairedDirection,
   speed = "smooth",
+  curve = "auto",
+  customBezier,
+  customDuration,
   delay = 0,
   hoverEffect = "none",
   disableIdle = false,
   fontSize,
   targetLetterSpacing,
+  baseFontWeight = 900,
+  targetFontWeight,
 }: HeroAnimatedTextProps) {
   const safeDelayMs = Math.max(0, Math.min(5000, (Number.isFinite(delay) ? delay : 0) * 1000));
-  const durationSec = getHeroSpeedDurationSeconds(speed);
+  const durationSec = getHeroSpeedDurationSeconds(speed, customDuration);
   const durationMs = durationSec * 1000;
 
-  const isScramble = direction === "scramble" || direction === "scramble-reverse";
-  const isTypewriter = direction === "typewriter";
-  const isTrackingCollapse = direction === "tracking-collapse";
-  const isTrackingExpand = direction === "tracking-expand";
-  const isCharRise = direction === "char-rise";
+  const hasDir = (target: HeroTransitionDirection) =>
+    direction === target || pairedDirection === target;
+
+  const isScrambledResolution = hasDir("scrambled-resolution");
+  const isScrambleReverse = hasDir("scramble-reverse");
+  const isScramble = hasDir("scramble") || isScrambleReverse || isScrambledResolution;
+  const isTypewriter = hasDir("typewriter");
+  const isTrackingCollapse = hasDir("tracking-collapse");
+  const isTrackingExpand = hasDir("tracking-expand");
+  const isCharRise = hasDir("char-rise");
+  const isWeightRise = hasDir("weight-rise");
+  const isWeightLoop = !disableIdle && hoverEffect === "weight-pulse";
+
+  const resolvedTargetWeight = useMemo(() => {
+    const raw =
+      typeof targetFontWeight === "number" && Number.isFinite(targetFontWeight)
+        ? targetFontWeight
+        : Number(baseFontWeight || 900);
+    return Math.max(300, Math.min(950, Number.isFinite(raw) ? raw : 900));
+  }, [targetFontWeight, baseFontWeight]);
 
   const [displayText, setDisplayText] = useState<string>(() => {
     if (isTypewriter) return "";
@@ -68,16 +104,30 @@ export default function HeroAnimatedText({
     return null;
   });
 
+  const [animatedWeight, setAnimatedWeight] = useState<number | null>(() =>
+    isWeightRise || isWeightLoop ? 300 : null
+  );
+
   const shuffledOrder = useMemo(() => buildShuffledIndices(text.length), [text.length]);
   const entranceDoneRef = useRef<boolean>(false);
 
-  // Scramble / Typewriter / Tracking Collapse & Expand entrance engine
+  // Scramble / Typewriter / Tracking / Weight-Rise entrance engine
   useEffect(() => {
     entranceDoneRef.current = false;
 
-    if (!isScramble && !isTypewriter && !isTrackingCollapse && !isTrackingExpand) {
+    const isIdleScrambledLoop = !disableIdle && hoverEffect === "scrambled-resolution";
+
+    const hasActiveTextEntrance =
+      (isScramble && !isIdleScrambledLoop) ||
+      isTypewriter ||
+      isTrackingCollapse ||
+      isTrackingExpand ||
+      (isWeightRise && !isWeightLoop);
+
+    if (!hasActiveTextEntrance) {
       setDisplayText(text);
       setAnimatedSpacing(null);
+      if (!isWeightLoop) setAnimatedWeight(null);
       setShowCursor(false);
       entranceDoneRef.current = true;
       return;
@@ -99,11 +149,22 @@ export default function HeroAnimatedText({
     } else if (isScramble) {
       setDisplayText(text.replace(/[^\s\n]/g, () => randomGlyph()));
       setShowCursor(false);
+    } else if (isWeightRise) {
+      setDisplayText(text);
+      setShowCursor(false);
+      setAnimatedWeight(300);
     } else {
       setDisplayText(text);
       setShowCursor(false);
       setAnimatedSpacing(startSpacing);
     }
+
+    const effectiveCurve: HeroTransitionCurve =
+      curve && curve !== "auto"
+        ? curve
+        : isWeightRise
+          ? "ease-in-out"
+          : "expo-out";
 
     const startSequence = () => {
       if (cancelled) return;
@@ -118,19 +179,29 @@ export default function HeroAnimatedText({
       const step = (now: number) => {
         if (cancelled) return;
         const elapsed = now - t0;
-        const rawProgress = Math.min(1, elapsed / Math.max(180, durationMs));
+        const effectiveDurationMs = isScrambledResolution
+          ? Math.max(650, durationMs)
+          : Math.max(180, durationMs);
+        const rawProgress = Math.min(1, elapsed / effectiveDurationMs);
+        const curvedProgress = evalCubicBezier(effectiveCurve, rawProgress, customBezier);
 
         if (isScramble) {
           // Throttle glyph swaps to ~26fps for crisp brutalist readout feel
           if (now - lastScrambleTick > 36 || rawProgress >= 1) {
             lastScrambleTick = now;
-            const settledCount = Math.floor(EASE_OUT_EXPO(rawProgress) * text.length);
+            // For scrambled-resolution, scramble ALL chars for the first 18%, then lock evenly left-to-right
+            const decodeRatio = isScrambledResolution
+              ? Math.max(0, Math.min(1, (rawProgress - 0.18) / 0.78))
+              : curve && curve !== "auto"
+                ? Math.max(0, Math.min(1, curvedProgress))
+                : EASE_OUT_EXPO(rawProgress);
+            const settledCount = Math.floor(decodeRatio * text.length);
             if (settledCount > lastSettledCount) {
               lastSettledCount = settledCount;
               soundManager.playScrambleTick(settledCount, text.length);
             }
 
-            if (direction === "scramble-reverse") {
+            if (isScrambleReverse) {
               const revealed = new Set(shuffledOrder.slice(0, settledCount));
               let next = "";
               for (let i = 0; i < text.length; i++) {
@@ -156,7 +227,8 @@ export default function HeroAnimatedText({
             }
           }
         } else if (isTypewriter) {
-          const shown = Math.floor(rawProgress * text.length);
+          const prog = curve && curve !== "auto" ? Math.max(0, Math.min(1, curvedProgress)) : rawProgress;
+          const shown = Math.floor(prog * text.length);
           if (shown > lastShownCount) {
             const newlyTyped = text[shown - 1];
             lastShownCount = shown;
@@ -165,10 +237,16 @@ export default function HeroAnimatedText({
             }
           }
           setDisplayText(text.slice(0, shown));
-        } else if (isTrackingCollapse || isTrackingExpand) {
-          const eased = EASE_OUT_EXPO(rawProgress);
+        }
+
+        if (isTrackingCollapse || isTrackingExpand) {
+          const eased = curve && curve !== "auto" ? curvedProgress : EASE_OUT_EXPO(rawProgress);
           const current = startSpacing + (targetLetterSpacing - startSpacing) * eased;
           setAnimatedSpacing(current);
+        }
+        if (isWeightRise) {
+          const nextW = 300 + (resolvedTargetWeight - 300) * curvedProgress;
+          setAnimatedWeight(nextW);
         }
 
         if (rawProgress < 1) {
@@ -179,6 +257,9 @@ export default function HeroAnimatedText({
           setDisplayText(text);
           if (isTrackingCollapse || isTrackingExpand) {
             setAnimatedSpacing(null);
+          }
+          if (isWeightRise) {
+            setAnimatedWeight(resolvedTargetWeight);
           }
           if (isTypewriter) {
             cursorHideTimer = window.setTimeout(() => {
@@ -202,15 +283,25 @@ export default function HeroAnimatedText({
   }, [
     text,
     direction,
+    pairedDirection,
     durationMs,
     safeDelayMs,
     fontSize,
     targetLetterSpacing,
     isScramble,
+    isScrambleReverse,
+    isScrambledResolution,
     isTypewriter,
     isTrackingCollapse,
     isTrackingExpand,
+    isWeightRise,
+    isWeightLoop,
+    resolvedTargetWeight,
     shuffledOrder,
+    hoverEffect,
+    disableIdle,
+    curve,
+    customBezier,
   ]);
 
   // Ambient idle scramble pulse — briefly flickers 1–3 random characters back to decoded state
@@ -268,6 +359,80 @@ export default function HeroAnimatedText({
     };
   }, [text, hoverEffect, disableIdle]);
 
+  // Ambient idle Scrambled Character Resolution (2.90s loop synchronized in phase with Framer Motion)
+  useEffect(() => {
+    if (disableIdle || hoverEffect !== "scrambled-resolution") return;
+    let active = true;
+    let rafId = 0;
+    let lastSwap = 0;
+    let settledThisCycle = false;
+    const cycleMs = 2900;
+    const t0 = performance.now();
+
+    const step = (now: number) => {
+      if (!active) return;
+      const phase = ((now - t0) % cycleMs) / cycleMs;
+
+      if (phase < 0.36) {
+        settledThisCycle = false;
+        if (now - lastSwap > 38) {
+          lastSwap = now;
+          // Keep all chars scrambled across 0 -> 10%, then resolve cleanly letter-by-letter across 10% -> 36%
+          const resolveP = Math.max(0, Math.min(1, (phase - 0.1) / 0.26));
+          const resolvedCount = Math.floor(resolveP * text.length);
+          let next = "";
+          for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (ch === " " || ch === "\n" || i < resolvedCount) {
+              next += ch;
+            } else {
+              next += randomGlyph();
+            }
+          }
+          setDisplayText(next);
+        }
+      } else if (!settledThisCycle) {
+        settledThisCycle = true;
+        setDisplayText(text);
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => {
+      active = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      setDisplayText(text);
+    };
+  }, [text, hoverEffect, disableIdle]);
+
+  // Ambient idle font-weight pulse (Thin 300 <-> Target Weight respecting curve & speed)
+  useEffect(() => {
+    if (!isWeightLoop) return;
+    let active = true;
+    let rafId = 0;
+    const cycleMs = Math.max(1800, durationMs * 2.2);
+    const loopCurve: HeroTransitionCurve =
+      curve && curve !== "auto" ? curve : "ease-in-out";
+    const t0 = performance.now();
+
+    const tick = (now: number) => {
+      if (!active) return;
+      const phase = ((now - t0) % cycleMs) / cycleMs;
+      const u = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+      const eased = evalCubicBezier(loopCurve, u, customBezier);
+      setAnimatedWeight(300 + (resolvedTargetWeight - 300) * eased);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, [isWeightLoop, durationMs, curve, customBezier, resolvedTargetWeight]);
+
   // Ambient idle tracking breathe
   useEffect(() => {
     if (disableIdle || hoverEffect !== "tracking-breathe") {
@@ -321,15 +486,39 @@ export default function HeroAnimatedText({
     };
   }, [isCharRise, text, durationSec, safeDelayMs]);
 
-  // Per-character masked slide-up ("char-rise")
+  const weightStrokePx =
+    animatedWeight !== null
+      ? Math.max(0, (animatedWeight - 300) / 100) * Math.max(0.35, fontSize * 0.0085)
+      : null;
+
+  const spanStyle: React.CSSProperties | undefined =
+    animatedSpacing !== null || weightStrokePx !== null
+      ? {
+          ...(animatedSpacing !== null ? { letterSpacing: `${animatedSpacing}px` } : {}),
+          ...(weightStrokePx !== null
+            ? {
+                fontWeight: 300,
+                paintOrder: "stroke fill",
+                WebkitTextStrokeColor: "currentColor",
+                WebkitTextStrokeWidth: `${weightStrokePx.toFixed(3)}px`,
+              }
+            : {}),
+        }
+      : undefined;
+
+  // Per-character masked slide-up ("char-rise"), compatible with paired weight/tracking
   if (isCharRise) {
     const lines = text.split("\n");
     const totalChars = Math.max(1, text.replace(/\n/g, "").length);
     const staggerStep = Math.min(0.06, Math.max(0.018, (durationSec * 0.55) / totalChars));
+    const charEase =
+      curve && curve !== "auto"
+        ? getHeroBezier(curve, customBezier)
+        : ([0.16, 1, 0.3, 1] as const);
     let globalIdx = 0;
 
     return (
-      <span className="inline-block">
+      <span className="inline-block" style={spanStyle}>
         {lines.map((line, lineIdx) => (
           <React.Fragment key={lineIdx}>
             {Array.from(line).map((char, charIdx) => {
@@ -347,7 +536,7 @@ export default function HeroAnimatedText({
                     transition={{
                       duration: Math.max(0.32, durationSec * 0.6),
                       delay: safeDelayMs / 1000 + idx * staggerStep,
-                      ease: [0.16, 1, 0.3, 1],
+                      ease: charEase,
                     }}
                   >
                     {char === " " ? "\u00A0" : char}
@@ -363,14 +552,7 @@ export default function HeroAnimatedText({
   }
 
   return (
-    <span
-      className="inline"
-      style={
-        animatedSpacing !== null
-          ? { letterSpacing: `${animatedSpacing}px` }
-          : undefined
-      }
-    >
+    <span className="inline" style={spanStyle}>
       {displayText}
       {isTypewriter && showCursor && (
         <span
