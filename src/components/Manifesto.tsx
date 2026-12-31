@@ -70,8 +70,9 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
   // Smooth scroll-driven word bolding & letterpress tick audio for the two asymmetric spread cards
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let reduced = mq.matches || isOptimizedMode;
+    // Match App's <MotionConfig reducedMotion="never"> and About.tsx so OS reduced-motion
+    // or mobile low-power settings never silently kill Manifesto text animations.
+    const reduced = isOptimizedMode;
 
     const currentP = { c1h: 0, c1p1: 0, c1p2: 0, c2q: 0 };
     const targetP = { c1h: 0, c1p1: 0, c1p2: 0, c2q: 0 };
@@ -165,20 +166,21 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         return;
       }
 
-      const vh = window.innerHeight || 800;
+      const vh = window.visualViewport?.height || window.innerHeight || 800;
+      const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
       const isDesktop = window.innerWidth >= 1024;
       const track = cardsTrackRef.current;
       const frame = cardsFrameRef.current;
       const c1 = card1Ref.current;
       const c2 = card2Ref.current;
+      const headerOffset =
+        parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--sym-header-offset"
+          )
+        ) || 64;
 
       if (isDesktop && track && frame) {
-        const headerOffset =
-          parseFloat(
-            getComputedStyle(document.documentElement).getPropertyValue(
-              "--sym-header-offset"
-            )
-          ) || 64;
         const tRect = track.getBoundingClientRect();
         const frameH = frame.offsetHeight || Math.max(1, vh - headerOffset);
         const maxScroll = Math.max(1, tRect.height - frameH);
@@ -193,12 +195,17 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
         return;
       }
 
-      // Mobile / tablet stacked layout: finish each card while fully inside viewport
+      // Mobile / tablet stacked layout (untransformed wrapper refs):
+      // Start at 0% on load, complete Card 1 sequentially before Card 2 starts,
+      // and finish both cards while comfortably inside the phone viewport.
+      let card1EndScroll = 0;
       if (c1) {
         const r1 = c1.getBoundingClientRect();
-        const start1 = vh * 0.86;
-        const end1 = Math.max(vh * 0.32, vh * 0.56 - r1.height * 0.35);
-        const p1 = clamp01((start1 - r1.top) / Math.max(1, start1 - end1));
+        const docTop1 = r1.top + scrollY;
+        const start1 = Math.max(0, docTop1 - vh * 0.52);
+        const end1 = Math.max(start1 + 240, docTop1 - headerOffset + 32);
+        card1EndScroll = end1;
+        const p1 = clamp01((scrollY - start1) / Math.max(1, end1 - start1));
         targetP.c1h = clamp01(p1 / 0.18);
         targetP.c1p1 = clamp01((p1 - 0.18) / 0.38);
         targetP.c1p2 = clamp01((p1 - 0.56) / 0.44);
@@ -206,10 +213,11 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
       if (c2) {
         const r2 = c2.getBoundingClientRect();
-        const start2 = vh * 0.86;
-        const end2 = Math.max(vh * 0.34, vh * 0.6 - r2.height * 0.35);
-        const p2 = clamp01((start2 - r2.top) / Math.max(1, start2 - end2));
-        targetP.c2q = clamp01(p2 / 0.92);
+        const docTop2 = r2.top + scrollY;
+        const start2 = Math.max(card1EndScroll, docTop2 - vh * 0.72);
+        const end2 = Math.max(start2 + 200, docTop2 + r2.height * 0.18 - headerOffset);
+        const p2 = clamp01((scrollY - start2) / Math.max(1, end2 - start2));
+        targetP.c2q = clamp01(p2 / 0.94);
       }
     };
 
@@ -265,11 +273,6 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
       }
     };
 
-    const onMqChange = (e: MediaQueryListEvent) => {
-      reduced = e.matches || isOptimizedMode;
-      scheduleFrame();
-    };
-
     // Initial silent paint
     computeTargets();
     currentP.c1h = targetP.c1h;
@@ -280,15 +283,20 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
     refreshThemeRef.current = () => applyWaves(false);
 
-    mq.addEventListener("change", onMqChange);
+    const vv = window.visualViewport;
     window.addEventListener("scroll", scheduleFrame, { passive: true });
+    document.addEventListener("scroll", scheduleFrame, { passive: true, capture: true });
+    vv?.addEventListener("scroll", scheduleFrame);
     window.addEventListener("resize", scheduleFrame, { passive: true });
+    window.addEventListener("touchmove", scheduleFrame, { passive: true });
 
     return () => {
       refreshThemeRef.current = null;
-      mq.removeEventListener("change", onMqChange);
       window.removeEventListener("scroll", scheduleFrame);
+      document.removeEventListener("scroll", scheduleFrame, { capture: true } as EventListenerOptions);
+      vv?.removeEventListener("scroll", scheduleFrame);
       window.removeEventListener("resize", scheduleFrame);
+      window.removeEventListener("touchmove", scheduleFrame);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, [animationsReady, c1HeadWords.length, c1P1Words.length, c1P2Words.length, c2QuoteWords.length, isOptimizedMode]);
@@ -307,7 +315,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
     }
   };
 
-  const c1InnerShown = isOptimizedMode || (animationsReady && card1Entered);
+  const c1InnerShown = isOptimizedMode || animationsReady || card1Entered;
   const c2InnerShown = isOptimizedMode || (animationsReady && card2Entered);
 
   return (
@@ -376,22 +384,21 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
               key={animationsReady ? "manifesto-cards-ready" : "manifesto-cards-hold"}
               className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch"
             >
-          {/* Left Light Card */}
+          {/* Left Light Card (outer wrapper stays untransformed for accurate scroll measurements) */}
+          <div ref={card1Ref} className="lg:col-span-7 flex">
           <motion.div
-            ref={card1Ref}
-            initial={isOptimizedMode ? false : { opacity: 0, x: -160, y: 32, rotate: -9, scale: 0.96 }}
-            whileInView={animationsReady ? { opacity: 1, x: 0, y: 0, rotate: -1.5, scale: 1 } : undefined}
-            onViewportEnter={() => {
+            initial={isOptimizedMode ? false : { opacity: 0, x: -48, y: 24, rotate: -4, scale: 0.97 }}
+            animate={animationsReady ? { opacity: 1, x: 0, y: 0, rotate: -1.5, scale: 1 } : undefined}
+            onAnimationStart={() => {
               setCard1Entered(true);
               if (animationsReady) {
                 window.setTimeout(() => soundManager.playCardSlide("left", 0.11), 60);
               }
             }}
-            viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
             onMouseEnter={() => soundManager.playHover(0.05)}
-            transition={animationsReady ? { duration: 0.68, delay: 0.06, ease: EASE_EDITORIAL } : { duration: 0 }}
-            className="lg:col-span-7 bg-brand-surface border-2 border-brand-text p-7 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
+            transition={animationsReady ? { duration: 0.65, delay: 0.06, ease: EASE_EDITORIAL } : { duration: 0 }}
+            className="w-full bg-brand-surface border-2 border-brand-text p-6 sm:p-9 shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow flex flex-col justify-between space-y-6 cursor-default will-change-transform"
           >
             <div className="space-y-6">
               <motion.h2
@@ -459,23 +466,24 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
               </div>
             </div>
           </motion.div>
+          </div>
 
           {/* Right Inverted Quote Card — enters cleanly after Card 1 lands */}
+          <div ref={card2Ref} className="lg:col-span-5 flex">
           <motion.div
-            ref={card2Ref}
-            initial={isOptimizedMode ? false : { opacity: 0, x: 160, y: 32, rotate: 9, scale: 0.96 }}
+            initial={isOptimizedMode ? false : { opacity: 0, x: 48, y: 24, rotate: 4, scale: 0.97 }}
             whileInView={animationsReady ? { opacity: 1, x: 0, y: 0, rotate: 1.5, scale: 1 } : undefined}
             onViewportEnter={() => {
               setCard2Entered(true);
               if (animationsReady) {
-                window.setTimeout(() => soundManager.playCardSlide("right", 0.11), 520);
+                window.setTimeout(() => soundManager.playCardSlide("right", 0.11), 480);
               }
             }}
             viewport={{ once: true, amount: "some" }}
             whileHover={{ rotate: 0, y: -4 }}
             onMouseEnter={() => soundManager.playHover(0.05)}
-            transition={animationsReady ? { duration: 0.68, delay: 0.52, ease: EASE_EDITORIAL } : { duration: 0 }}
-            className="lg:col-span-5 bg-brand-text text-brand-bg p-7 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
+            transition={animationsReady ? { duration: 0.65, delay: 0.48, ease: EASE_EDITORIAL } : { duration: 0 }}
+            className="w-full bg-brand-text text-brand-bg p-6 sm:p-9 border-2 border-brand-text flex flex-col justify-between shadow-[6px_6px_0px_var(--color-ink)] hover:shadow-[8px_8px_0px_var(--color-ink)] transition-shadow cursor-default will-change-transform"
           >
             <div className="space-y-4">
               <motion.p
@@ -522,6 +530,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
               </motion.div>
             </div>
           </motion.div>
+          </div>
             </section>
           </div>
         </div>
@@ -530,7 +539,7 @@ export default function Manifesto({ onBack, onAbout }: ManifestoProps) {
 
       {/* Pure White Full-Bleed Editorial Six Observations with Continuous #ff4500 Scroll Strip */}
       <div className="mt-14 sm:mt-20">
-        <SixObservationsStrip />
+        <SixObservationsStrip isOptimizedMode={isOptimizedMode} />
       </div>
 
       <div className="editorial-container mt-14 sm:mt-20">

@@ -512,7 +512,13 @@ function drawPartialStrip(
   ctx.restore();
 }
 
-export default function SixObservationsStrip() {
+interface SixObservationsStripProps {
+  isOptimizedMode?: boolean;
+}
+
+export default function SixObservationsStrip({
+  isOptimizedMode = false,
+}: SixObservationsStripProps) {
   const { isDark } = useThemeMode();
   const isDarkRef = useRef(isDark);
   isDarkRef.current = isDark;
@@ -546,25 +552,15 @@ export default function SixObservationsStrip() {
   }, [isDark]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    prefersReducedRef.current = mq.matches;
-    if (mq.matches) {
+    // Match App's <MotionConfig reducedMotion="never"> and About.tsx so OS reduced-motion
+    // never silently kills observation text animations on phones; honor explicit isOptimizedMode.
+    prefersReducedRef.current = isOptimizedMode;
+    if (isOptimizedMode) {
       const all = new Array(OBSERVATIONS.length).fill(true);
       revealedRef.current = all;
       setRevealed(all);
     }
-
-    const onMqChange = (e: MediaQueryListEvent) => {
-      prefersReducedRef.current = e.matches;
-      if (e.matches) {
-        const all = new Array(OBSERVATIONS.length).fill(true);
-        revealedRef.current = all;
-        setRevealed(all);
-      }
-    };
-    mq.addEventListener("change", onMqChange);
-    return () => mq.removeEventListener("change", onMqChange);
-  }, []);
+  }, [isOptimizedMode]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -644,7 +640,8 @@ export default function SixObservationsStrip() {
 
     const computeTarget = () => {
       const built = builtRef.current;
-      const vh = window.innerHeight || 800;
+      const vh = window.visualViewport?.height || window.innerHeight || 800;
+      const isMobile = window.innerWidth < 768;
 
       if (built) {
         const rect = section.getBoundingClientRect();
@@ -663,8 +660,8 @@ export default function SixObservationsStrip() {
         const bEl = bodyRefs.current[i];
         if (!bEl) continue;
         const br = bEl.getBoundingClientRect();
-        const startY = vh * 0.88;
-        const endY = vh * 0.36;
+        const startY = vh * (isMobile ? 0.9 : 0.88);
+        const endY = vh * (isMobile ? 0.42 : 0.36);
         obsTargetPRef.current[i] = clamp((startY - br.top) / Math.max(1, startY - endY), 0, 1);
       }
 
@@ -791,38 +788,73 @@ export default function SixObservationsStrip() {
           : buildMobilePath(sectionW, sectionH, obsMetrics);
 
       computeTarget();
-      currentScrollRef.current = targetScrollRef.current;
-      for (let i = 0; i < OBSERVATIONS.length; i++) {
-        obsCurrentPRef.current[i] = obsTargetPRef.current[i];
+      if (!didInitialPaint) {
+        didInitialPaint = true;
+        currentScrollRef.current = targetScrollRef.current;
+        for (let i = 0; i < OBSERVATIONS.length; i++) {
+          obsCurrentPRef.current[i] = obsTargetPRef.current[i];
+        }
+        renderFrame(currentScrollRef.current);
+        syncReveals(currentScrollRef.current);
+        applyObservationWordWaves(false);
+      } else {
+        renderFrame(currentScrollRef.current);
+        if (rafRef.current === null) {
+          lastTsRef.current = 0;
+          rafRef.current = window.requestAnimationFrame(tick);
+        }
       }
-      renderFrame(currentScrollRef.current);
-      syncReveals(currentScrollRef.current);
-      applyObservationWordWaves(false);
     };
+
+    let didInitialPaint = false;
+    let lastBuiltW = 0;
 
     refreshThemeRef.current = () => applyObservationWordWaves(false);
 
     rebuild();
+    lastBuiltW = section.getBoundingClientRect().width;
+
+    const handleResize = () => {
+      const nextW = section.getBoundingClientRect().width;
+      // Ignore mobile URL-bar height-only jitter so word-bolding ticks never get interrupted
+      if (Math.abs(nextW - lastBuiltW) < 4) {
+        scheduleFrame();
+        return;
+      }
+      lastBuiltW = nextW;
+      rebuild();
+    };
 
     const ro = new ResizeObserver(() => {
-      rebuild();
+      const nextW = section.getBoundingClientRect().width;
+      if (Math.abs(nextW - lastBuiltW) >= 4) {
+        lastBuiltW = nextW;
+        rebuild();
+      }
     });
     ro.observe(section);
 
+    const vv = window.visualViewport;
     window.addEventListener("scroll", scheduleFrame, { passive: true });
-    window.addEventListener("resize", rebuild, { passive: true });
+    document.addEventListener("scroll", scheduleFrame, { passive: true, capture: true });
+    vv?.addEventListener("scroll", scheduleFrame);
+    window.addEventListener("touchmove", scheduleFrame, { passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
       refreshThemeRef.current = null;
       ro.disconnect();
       window.removeEventListener("scroll", scheduleFrame);
-      window.removeEventListener("resize", rebuild);
+      document.removeEventListener("scroll", scheduleFrame, { capture: true } as EventListenerOptions);
+      vv?.removeEventListener("scroll", scheduleFrame);
+      window.removeEventListener("touchmove", scheduleFrame);
+      window.removeEventListener("resize", handleResize);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
     };
-  }, []);
+  }, [isOptimizedMode]);
 
   return (
     <section
