@@ -1,18 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, X } from "lucide-react";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
 import { formatArtifactSequenceLabel } from "../lib/artifactService";
 import { soundManager } from "../lib/soundEffects";
+import { setComingSoonBlocking } from "../lib/loaderState";
 
 interface ComingSoonIntroOverlayProps {
   isAppReady: boolean;
   isStudioRoute: boolean;
   onExploreDrop?: () => void;
-  onIntroComplete?: () => void;
 }
 
-const VISIT_DELAY_MS = 500;
+const VISIT_DELAY_MS = 80;
 const OVERLAY_HOLD_MS = 3800;
 
 let introPlayedThisVisit = false;
@@ -38,7 +38,6 @@ export default function ComingSoonIntroOverlay({
   isAppReady,
   isStudioRoute,
   onExploreDrop,
-  onIntroComplete,
 }: ComingSoonIntroOverlayProps) {
   const shouldReduceMotion = useReducedMotion();
   const { isActive, isSynced, campaign, artifacts, comingSoonArtifacts } = useComingSoonCampaignState();
@@ -48,14 +47,17 @@ export default function ComingSoonIntroOverlay({
     return document.readyState === "complete";
   });
   const [isVisible, setIsVisible] = useState(false);
-  const completedRef = useRef(false);
-  const playedInThisInstanceRef = useRef(false);
 
-  const finishIntro = useCallback(() => {
-    if (completedRef.current) return;
-    completedRef.current = true;
-    onIntroComplete?.();
-  }, [onIntroComplete]);
+  const releaseHeroAnimations = useCallback(() => {
+    setComingSoonBlocking(false);
+  }, []);
+
+  // Safety net: never leave Hero blocked if overlay unmounts unexpectedly
+  useEffect(() => {
+    return () => {
+      setComingSoonBlocking(false);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || isDocumentLoaded) return;
@@ -64,7 +66,7 @@ export default function ComingSoonIntroOverlay({
     return () => window.removeEventListener("load", handleLoad);
   }, [isDocumentLoaded]);
 
-  // Trigger 0.5s after webpage finishes loading when Coming Soon is enabled
+  // Trigger right after webpage finishes loading when Coming Soon is enabled (once per tab visit)
   useEffect(() => {
     if (
       introPlayedThisVisit ||
@@ -79,31 +81,12 @@ export default function ComingSoonIntroOverlay({
 
     const showTimer = window.setTimeout(() => {
       introPlayedThisVisit = true;
-      playedInThisInstanceRef.current = true;
+      setComingSoonBlocking(true);
       setIsVisible(true);
     }, VISIT_DELAY_MS);
 
     return () => window.clearTimeout(showTimer);
   }, [isAppReady, isSynced, isDocumentLoaded, isActive, isStudioRoute]);
-
-  // If the Coming Soon screen will not play (studio route, disabled, or already shown), unblock Hero immediately
-  useEffect(() => {
-    if (isVisible || playedInThisInstanceRef.current) return;
-    if (isStudioRoute || introPlayedThisVisit) {
-      finishIntro();
-      return;
-    }
-    if (isAppReady && isSynced && !isActive) {
-      finishIntro();
-      return;
-    }
-    if (isAppReady && !isSynced) {
-      const fallbackId = window.setTimeout(() => {
-        if (!introPlayedThisVisit && !playedInThisInstanceRef.current) finishIntro();
-      }, 3500);
-      return () => window.clearTimeout(fallbackId);
-    }
-  }, [isAppReady, isSynced, isActive, isStudioRoute, isVisible, finishIntro]);
 
   // Hold showcase & synchronize sound effects for reveal, kinetic typography, resolve, and choreographed exit
   useEffect(() => {
@@ -200,7 +183,7 @@ export default function ComingSoonIntroOverlay({
   };
 
   return (
-    <AnimatePresence onExitComplete={finishIntro}>
+    <AnimatePresence onExitComplete={releaseHeroAnimations}>
       {isVisible && (
         <motion.div
           role="dialog"

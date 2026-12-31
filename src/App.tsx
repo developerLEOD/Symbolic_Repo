@@ -802,15 +802,6 @@ function StorefrontApp({
   };
 
   const { isActive: isComingSoonActive } = useComingSoonCampaignState();
-  const [loadingScreenDone, setLoadingScreenDone] = useState(false);
-  const [comingSoonIntroDone, setComingSoonIntroDone] = useState(false);
-
-  useEffect(() => {
-    if (loadingScreenDone && comingSoonIntroDone) {
-      markLoaderComplete(true);
-    }
-  }, [loadingScreenDone, comingSoonIntroDone]);
-
   const isStudioRoute =
     location.pathname.startsWith("/studio") ||
     location.pathname.startsWith("/owner") ||
@@ -822,7 +813,6 @@ function StorefrontApp({
         <ComingSoonIntroOverlay
           isAppReady={!isLoading}
           isStudioRoute={isStudioRoute}
-          onIntroComplete={() => setComingSoonIntroDone(true)}
           onExploreDrop={() => {
             if (location.pathname !== "/") {
               navigate("/");
@@ -835,7 +825,7 @@ function StorefrontApp({
           }}
         />
       </Suspense>
-      <LoadingScreen isReady={!isLoading} onComplete={() => setLoadingScreenDone(true)} />
+      <LoadingScreen isReady={!isLoading} onComplete={() => markLoaderComplete(true)} />
       <div className="relative min-h-screen bg-brand-bg font-mono text-brand-text selection:bg-brand-text selection:text-white overflow-x-clip neo-grid-backdrop">
       <a href="#main-content" className="skip-to-content">
         Skip to main content
