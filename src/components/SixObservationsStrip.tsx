@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { soundManager } from "../lib/soundEffects";
+import { useThemeMode } from "../lib/themeMode";
+import { applyWordBoldWave, countBoldedWords, splitWords } from "../lib/wordBoldWave";
 
 export interface ObservationItem {
   code: string;
@@ -39,6 +41,8 @@ const OBSERVATIONS: ObservationItem[] = [
     body: "Reject mindless accumulation. Choose deliberate pieces that represent what you refuse to compromise on, and wear them with intentionality.",
   },
 ];
+
+const OBSERVATION_BODY_WORDS = OBSERVATIONS.map((item) => splitWords(item.body));
 
 interface PathSample {
   x: number;
@@ -509,13 +513,26 @@ function drawPartialStrip(
 }
 
 export default function SixObservationsStrip() {
+  const { isDark } = useThemeMode();
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
+
   const sectionRef = useRef<HTMLElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const obsRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const bodyRefs = useRef<Array<HTMLParagraphElement | null>>([]);
+  const bodyWordRefs = useRef<Array<Array<HTMLSpanElement | null>>>(
+    OBSERVATIONS.map(() => [])
+  );
+  const refreshThemeRef = useRef<(() => void) | null>(null);
   const builtRef = useRef<BuiltStripPath | null>(null);
   const targetScrollRef = useRef(0);
   const currentScrollRef = useRef(0);
+  const obsTargetPRef = useRef<number[]>(new Array(OBSERVATIONS.length).fill(0));
+  const obsCurrentPRef = useRef<number[]>(new Array(OBSERVATIONS.length).fill(0));
+  const prevObsBoldRef = useRef<number[]>(new Array(OBSERVATIONS.length).fill(0));
+  const obsSettledRef = useRef<boolean[]>(new Array(OBSERVATIONS.length).fill(false));
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number>(0);
   const prefersReducedRef = useRef(false);
@@ -523,6 +540,10 @@ export default function SixObservationsStrip() {
     new Array(OBSERVATIONS.length).fill(false)
   );
   const revealedRef = useRef<boolean[]>(new Array(OBSERVATIONS.length).fill(false));
+
+  useEffect(() => {
+    refreshThemeRef.current?.();
+  }, [isDark]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -584,15 +605,68 @@ export default function SixObservationsStrip() {
       }
     };
 
+    const applyObservationWordWaves = (emitAudio: boolean) => {
+      const darkNow =
+        isDarkRef.current || document.documentElement.classList.contains("dark");
+      const reduced = prefersReducedRef.current;
+
+      for (let i = 0; i < OBSERVATIONS.length; i++) {
+        const nodes = bodyWordRefs.current[i];
+        const total = OBSERVATION_BODY_WORDS[i].length;
+        const p = reduced ? 1 : obsCurrentPRef.current[i];
+
+        applyWordBoldWave(nodes, p, {
+          reduced,
+          isDarkMode: darkNow,
+          maxStroke: 0.62,
+          restOpacity: 0.36,
+          spread: 0.92,
+          span: 0.08,
+        });
+
+        const boldNow = countBoldedWords(total, p, reduced, 0.92, 0.08);
+        if (emitAudio && !reduced && boldNow > prevObsBoldRef.current[i]) {
+          soundManager.playWordBoldTick(boldNow - 1, total, {
+            pitchOffset: 0.92 + i * 0.028,
+            isAccent: boldNow === total,
+          });
+          if (boldNow === total && !obsSettledRef.current[i]) {
+            obsSettledRef.current[i] = true;
+            soundManager.playTextSettle(0.055);
+          }
+        }
+        if (boldNow < Math.floor(total * 0.5)) {
+          obsSettledRef.current[i] = false;
+        }
+        prevObsBoldRef.current[i] = boldNow;
+      }
+    };
+
     const computeTarget = () => {
       const built = builtRef.current;
-      if (!built) return;
-      const rect = section.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      // Track directly against the vertical focal line inside the viewport (~72vh)
-      // so the strip tip stays right beside each observation and finishes cleanly past 06
-      const focalY = vh * 0.74 - rect.top;
-      targetScrollRef.current = clamp(focalY - built.minY, 0, built.totalScroll);
+
+      if (built) {
+        const rect = section.getBoundingClientRect();
+        // Track directly against the vertical focal line inside the viewport (~72vh)
+        // so the strip tip stays right beside each observation and finishes cleanly past 06
+        const focalY = vh * 0.74 - rect.top;
+        targetScrollRef.current = clamp(focalY - built.minY, 0, built.totalScroll);
+      }
+
+      // Compute independent scroll-driven word bolding targets for all six observation bodies
+      for (let i = 0; i < OBSERVATIONS.length; i++) {
+        if (prefersReducedRef.current) {
+          obsTargetPRef.current[i] = 1;
+          continue;
+        }
+        const bEl = bodyRefs.current[i];
+        if (!bEl) continue;
+        const br = bEl.getBoundingClientRect();
+        const startY = vh * 0.88;
+        const endY = vh * 0.36;
+        obsTargetPRef.current[i] = clamp((startY - br.top) / Math.max(1, startY - endY), 0, 1);
+      }
 
       // Immediately ensure any observation currently inside the viewport is readable
       if (!prefersReducedRef.current) {
@@ -625,8 +699,12 @@ export default function SixObservationsStrip() {
 
       if (prefersReducedRef.current) {
         currentScrollRef.current = target;
+        for (let i = 0; i < OBSERVATIONS.length; i++) {
+          obsCurrentPRef.current[i] = 1;
+        }
         renderFrame(target);
         syncReveals(target);
+        applyObservationWordWaves(false);
         return;
       }
 
@@ -634,10 +712,25 @@ export default function SixObservationsStrip() {
       const next = current + (target - current) * alpha;
       currentScrollRef.current = Math.abs(target - next) < 0.15 ? target : next;
 
+      const textAlpha = 1 - Math.exp(-dt * 14);
+      let maxTextDiff = 0;
+      for (let i = 0; i < OBSERVATIONS.length; i++) {
+        const t = obsTargetPRef.current[i];
+        const c = obsCurrentPRef.current[i];
+        const diff = t - c;
+        if (Math.abs(diff) < 0.002) {
+          obsCurrentPRef.current[i] = t;
+        } else {
+          obsCurrentPRef.current[i] = c + diff * textAlpha;
+          maxTextDiff = Math.max(maxTextDiff, Math.abs(t - obsCurrentPRef.current[i]));
+        }
+      }
+
       renderFrame(currentScrollRef.current);
       syncReveals(currentScrollRef.current);
+      applyObservationWordWaves(true);
 
-      if (Math.abs(target - currentScrollRef.current) >= 0.15) {
+      if (Math.abs(target - currentScrollRef.current) >= 0.15 || maxTextDiff >= 0.002) {
         rafRef.current = window.requestAnimationFrame(tick);
       } else {
         lastTsRef.current = 0;
@@ -699,9 +792,15 @@ export default function SixObservationsStrip() {
 
       computeTarget();
       currentScrollRef.current = targetScrollRef.current;
+      for (let i = 0; i < OBSERVATIONS.length; i++) {
+        obsCurrentPRef.current[i] = obsTargetPRef.current[i];
+      }
       renderFrame(currentScrollRef.current);
       syncReveals(currentScrollRef.current);
+      applyObservationWordWaves(false);
     };
+
+    refreshThemeRef.current = () => applyObservationWordWaves(false);
 
     rebuild();
 
@@ -714,6 +813,7 @@ export default function SixObservationsStrip() {
     window.addEventListener("resize", rebuild, { passive: true });
 
     return () => {
+      refreshThemeRef.current = null;
       ro.disconnect();
       window.removeEventListener("scroll", scheduleFrame);
       window.removeEventListener("resize", rebuild);
@@ -768,29 +868,55 @@ export default function SixObservationsStrip() {
                   ref={(el) => {
                     obsRefs.current[idx] = el;
                   }}
-                  onMouseEnter={() => soundManager.playHover(0.025)}
-                  className={`group w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  onMouseEnter={() => soundManager.playHover(0.028)}
+                  className={`group w-full max-w-[460px] lg:max-w-[510px] space-y-4 sm:space-y-5 ${
                     isRight ? "md:mr-[3%] lg:mr-[5%]" : "md:ml-[3%] lg:ml-[5%]"
-                  } ${
-                    isShown
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-4"
                   }`}
                 >
                   <span
-                    className="block font-display font-black tabular-nums text-brand-accent-ink leading-[0.9] tracking-[-0.04em] text-[clamp(3.6rem,10vw,8.5rem)]"
+                    className={`block font-display font-black tabular-nums text-brand-accent-ink leading-[0.9] tracking-[-0.04em] text-[clamp(3.6rem,10vw,8.5rem)] transition-[opacity,transform] duration-[480ms] ease-[cubic-bezier(0.16,1,0.3,1)] origin-left ${
+                      isShown
+                        ? "opacity-100 translate-y-0 scale-100"
+                        : "opacity-0 translate-y-6 scale-95"
+                    }`}
                   >
                     {item.code}
                   </span>
 
                   <h4
-                    className="font-display font-extrabold uppercase text-brand-text tracking-[-0.025em] leading-[1.08] text-[clamp(1.45rem,3vw,2.6rem)] text-balance"
+                    className={`font-display font-extrabold uppercase text-brand-text tracking-[-0.025em] leading-[1.08] text-[clamp(1.45rem,3vw,2.6rem)] text-balance transition-[opacity,transform] duration-[520ms] delay-[75ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isShown
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-5"
+                    }`}
                   >
                     {item.title}
                   </h4>
 
-                  <p className="obs-body-smooth font-sans font-normal text-[16px] sm:text-[17px] leading-[1.65] max-w-md">
-                    {item.body}
+                  <p
+                    ref={(el) => {
+                      bodyRefs.current[idx] = el;
+                    }}
+                    aria-label={item.body}
+                    className={`font-sans font-normal text-[16px] sm:text-[17px] leading-[1.65] max-w-md transition-[opacity,transform] duration-[560ms] delay-[150ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isShown
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-4"
+                    }`}
+                  >
+                    {OBSERVATION_BODY_WORDS[idx].map((word, wIdx) => (
+                      <span key={`${item.code}-w-${wIdx}`}>
+                        <span
+                          ref={(el) => {
+                            bodyWordRefs.current[idx][wIdx] = el;
+                          }}
+                          className="about-scroll-callout inline-block"
+                        >
+                          {word}
+                        </span>
+                        {wIdx < OBSERVATION_BODY_WORDS[idx].length - 1 ? " " : null}
+                      </span>
+                    ))}
                   </p>
                 </div>
               </div>
