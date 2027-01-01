@@ -34,5 +34,6 @@
     "stackableWithReferral": true,
     "showCountdown": true,
     "showRemainingUnits": true
-  }
+  },
+  "previewGraphic": "Thumbnail.webp"
 }
