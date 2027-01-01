@@ -2,9 +2,9 @@
   "id": "art_1798659727054",
   "artifactId": "SYM-03",
   "name": "SANA'UD",
-  "shortDescription": "",
-  "description": "",
-  "concept": "",
+  "shortDescription": "The word Sana'ud is Arabic for \"We will return.' This symbolizes a Symbolic Muslim's strong conviction to return to the illegally occupied land, trust and faith in Allah Subhanahu wata'ala and an unwavering solidarity with the displaced Palestinians, Uyghur Muslims, Burma, Sudan and all around the world.",
+  "description": "The word Sana'ud is an Arabic which translates to \"We will return.\" It's inspired from the Palestinian writer Harun Hashim Rashid's poem \"العودة\" The poem is built around a repeated declaration:  عائدون عائدون,إننا لعائدون \"returning, returning, we are returning.\" This symbol embodies our unwavering conviction that we will one day return to the blessed land.",
+  "concept": "Conviction to return to the blessed land one day, Solidarity with the displaced Palestinians",
   "inscription": "سنعود",
   "pillar1Represents": "",
   "pillar2WhyChosen": "",
@@ -20,5 +20,19 @@
   "launchDate": "SANA'UD",
   "launchAnnouncement": "SANA'UD",
   "order": 999,
-  "setDiscountPercentage": 0
+  "setDiscountPercentage": 0,
+  "offer": {
+    "enabled": true,
+    "offerCycleId": "wave-mycluiqp",
+    "title": "LIMITED LAUNCH PRIVILEGE",
+    "badgeLabel": "LIMITED OFFER",
+    "discountPercentage": 15,
+    "constraintMode": "quantity",
+    "maxSpecimens": 10,
+    "applyToCompleteSet": true,
+    "stackableWithPrivilegePass": true,
+    "stackableWithReferral": true,
+    "showCountdown": true,
+    "showRemainingUnits": true
+  }
 }
