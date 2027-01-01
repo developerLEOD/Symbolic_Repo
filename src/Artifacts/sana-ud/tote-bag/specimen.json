@@ -1,0 +1,42 @@
+{
+  "id": "spec_1798785537972",
+  "medium": "Tote Bag",
+  "mediumCategory": "carry",
+  "type": "18oz Heavy Cotton Canvas",
+  "sku": "SYM-03-TOT-61",
+  "price": 1260,
+  "inventory": 25,
+  "availability": true,
+  "status": "available",
+  "color": "Cotton Canvas",
+  "colorHex": "#f2eadf",
+  "availableColors": [
+    {
+      "id": "cotton-canvas",
+      "name": "Cotton Canvas",
+      "hex": "#f2eadf"
+    }
+  ],
+  "availableSizes": [
+    "380ml / 13oz",
+    "Standard Utility // 42cm x 38cm"
+  ],
+  "material": "18oz Heavy Industrial Duck Canvas",
+  "weight": "510 GSM Reinforced Weave",
+  "fabricGsm": "",
+  "fit": "Wide-Webbing Shoulder Field Carry",
+  "printMethod": "DTF Heat Print",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Spot clean only // Do not wring",
+  "finish": "Reinforced Bar-Tack Stitch // Internal Pocket",
+  "dimensions": "42cm x 38cm x 12cm Gusset",
+  "capacity": "",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp"
+  ]
+}
