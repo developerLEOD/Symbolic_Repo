@@ -40,9 +40,9 @@ export const CookieConsentBanner: React.FC = () => {
   if (!isVisible) return null;
 
   return (
-    <aside
+    <div
       role="dialog"
-      aria-modal={manualOpen ? "true" : undefined}
+      aria-modal={manualOpen ? "true" : "false"}
       aria-labelledby="cookie-consent-heading"
       aria-describedby="cookie-consent-desc"
       className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[85] bg-brand-bg text-brand-text border-2 border-brand-text neo-shadow-lg p-5 font-mono"
@@ -164,7 +164,7 @@ export const CookieConsentBanner: React.FC = () => {
           Accept All
         </button>
       </div>
-    </aside>
+    </div>
   );
 };
 
