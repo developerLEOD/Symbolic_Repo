@@ -1,0 +1,49 @@
+{
+  "id": "spec_1798785251944",
+  "medium": "Sweatshirt",
+  "mediumCategory": "wear",
+  "type": "Classic",
+  "sku": "SYM-03-SWE-43",
+  "price": 2560,
+  "inventory": 25,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "One Size",
+    "M",
+    "L",
+    "XL"
+  ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
+  "material": "300 GSM 100% Combed Organic Cotton",
+  "weight": "300 GSM Heavyweight",
+  "fabricGsm": "",
+  "fit": "Classic Fit",
+  "printMethod": "DTF Heat Print",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Machine wash cold inside out // Air dry",
+  "finish": "",
+  "dimensions": "",
+  "capacity": "",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp",
+    "angle-3.webp"
+  ]
+}
