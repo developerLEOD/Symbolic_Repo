@@ -15,10 +15,10 @@
   "tags": [
     "Series 01"
   ],
-  "status": "coming_soon",
-  "isComingSoon": true,
+  "status": "published",
   "launchDate": "SANA'UD",
   "launchAnnouncement": "SANA'UD",
+  "previewGraphic": "Thumbnail.webp",
   "order": 999,
   "setDiscountPercentage": 0,
   "offer": {
@@ -34,6 +34,5 @@
     "stackableWithReferral": true,
     "showCountdown": true,
     "showRemainingUnits": true
-  },
-  "previewGraphic": "Thumbnail.webp"
+  }
 }
