@@ -1,0 +1,43 @@
+{
+  "id": "spec_1798785463980",
+  "medium": "P-Cap",
+  "mediumCategory": "headwear",
+  "type": "Structured 6-Panel",
+  "sku": "SYM-03-PCA-86",
+  "price": 1060,
+  "inventory": 25,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "One Size // Adjustable Brass Clasp"
+  ],
+  "availableFabrics": [
+    "Cotton"
+  ],
+  "material": "100% Heavy Brushed Cotton Twill",
+  "weight": "280 GSM Structured Crown",
+  "fabricGsm": "",
+  "fit": "Adjustable Brass Tension Clasp",
+  "printMethod": "DTF Heat Print",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Spot clean with cold damp cloth",
+  "finish": "Washed Twill // Matte Brass Clasp",
+  "dimensions": "",
+  "capacity": "",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp"
+  ]
+}
