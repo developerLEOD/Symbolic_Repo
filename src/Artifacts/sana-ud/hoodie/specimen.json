@@ -1,0 +1,48 @@
+{
+  "id": "spec_1798784815986",
+  "medium": "Hoodie",
+  "mediumCategory": "wear",
+  "type": "Heavyweight 300 GSM",
+  "sku": "SYM-03-HOO-35",
+  "price": 2960,
+  "inventory": 25,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "M",
+    "L",
+    "XL"
+  ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
+  "material": "300 GSM Double-Faced French Terry",
+  "weight": "300 GSM Heavyweight Fleece",
+  "fabricGsm": "",
+  "fit": "Structured Classic Pullover",
+  "printMethod": "DTF Heat Print",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Cold gentle wash // Hang dry",
+  "finish": "",
+  "dimensions": "",
+  "capacity": "",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp",
+    "angle-3.webp"
+  ]
+}
