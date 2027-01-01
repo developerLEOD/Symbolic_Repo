@@ -1,0 +1,48 @@
+{
+  "id": "spec_1798785363456",
+  "medium": "T-Shirt",
+  "mediumCategory": "wear",
+  "type": "Regular Boxy Cut",
+  "sku": "SYM-03-T-S-22",
+  "price": 2060,
+  "inventory": 25,
+  "availability": true,
+  "status": "available",
+  "color": "Charcoal Black",
+  "colorHex": "#1C1C1C",
+  "availableColors": [
+    {
+      "id": "charcoal-black",
+      "name": "Charcoal Black",
+      "hex": "#1C1C1C"
+    }
+  ],
+  "availableSizes": [
+    "M",
+    "L",
+    "XL"
+  ],
+  "availableFabrics": [
+    "Cotton",
+    "Polyester"
+  ],
+  "material": "200 GSM 100% Combed Organic Cotton",
+  "weight": "200 GSM Heavyweight",
+  "fabricGsm": "",
+  "fit": "Boxy Drop Shoulder",
+  "printMethod": "DTF Heat Print",
+  "edition": "050 SPECIMENS // SERIES 01",
+  "editionDetails": "",
+  "careInstructions": "Machine wash cold inside out // Air dry",
+  "finish": "",
+  "dimensions": "",
+  "capacity": "",
+  "availabilityRule": "limited_quantity",
+  "limitedQuantity": 25,
+  "previewImage": "preview.webp",
+  "images": [
+    "preview.webp",
+    "angle-2.webp",
+    "angle-3.webp"
+  ]
+}
