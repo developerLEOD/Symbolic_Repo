@@ -540,4 +540,47 @@ body.custom-cursor-active *,
   will-change: transform, opacity, color;
 }
 
+/* Admin Studio header button jitter alert for new/pending orders */
+@keyframes symStudioJitter {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  3% {
+    transform: translate3d(-2.5px, 0, 0) rotate(-2.5deg);
+  }
+  6% {
+    transform: translate3d(2.5px, -0.5px, 0) rotate(2.5deg);
+  }
+  9% {
+    transform: translate3d(-2px, 0.5px, 0) rotate(-2deg);
+  }
+  12% {
+    transform: translate3d(2px, 0, 0) rotate(2deg);
+  }
+  15% {
+    transform: translate3d(-1.5px, 0, 0) rotate(-1.2deg);
+  }
+  18% {
+    transform: translate3d(1px, 0, 0) rotate(1deg);
+  }
+  21%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+.sym-studio-jitter {
+  animation: symStudioJitter 2.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  will-change: transform;
+}
+
+.sym-studio-jitter:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sym-studio-jitter {
+    animation: none;
+  }
+}
 

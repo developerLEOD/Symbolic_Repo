@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, ShoppingBag, Bookmark, Sun, Moon, Volume2, VolumeX } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { Menu, X, ShoppingBag, Bookmark, Sun, Moon, Volume2, VolumeX, Layers } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { soundManager } from "../lib/soundEffects";
 import { useComingSoonCampaignState } from "./ComingSoonRibbon";
@@ -41,6 +41,7 @@ export default function Header({
 }: HeaderProps) {
   const { user, userProfile, isOwner } = useAuth();
   const { isOptimizedMode } = usePerformanceMode();
+  const prefersReducedMotion = useReducedMotion();
   const animationsReady = useLoaderAnimationReady();
   const { isDark, toggleTheme } = useThemeMode();
   const { count: wishlistCount } = useWishlist();
@@ -357,12 +358,6 @@ export default function Header({
               className="relative h-8 w-8 sm:h-9 sm:w-9 -ml-1 md:ml-0 inline-flex items-center justify-center text-brand-text hover:text-brand-accent-ink transition-colors cursor-pointer shrink-0"
             >
               {isMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-              {!isMenuOpen && isOwner && pendingOrdersCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-accent-ink"
-                />
-              )}
             </motion.button>
 
             {/* Desktop Floating Tooltip Panel (md+ anchored directly under Menu button) */}
@@ -566,6 +561,51 @@ export default function Header({
                   </span>
                 )}
               </button>
+            )}
+
+            {isOwner && onOwnerClick && (
+              <div
+                className={`shrink-0 ${
+                  pendingOrdersCount > 0 && !isOptimizedMode && !prefersReducedMotion
+                    ? "sym-studio-jitter"
+                    : ""
+                }`}
+              >
+                <motion.button
+                  type="button"
+                  whileHover={isOptimizedMode ? undefined : { y: -1 }}
+                  whileTap={isOptimizedMode ? undefined : { scale: 0.96 }}
+                  transition={{ duration: 0.14, ease: EASE_EDITORIAL }}
+                  onClick={() => {
+                    soundManager.playClick(0.12);
+                    onOwnerClick();
+                  }}
+                  title={
+                    pendingOrdersCount > 0
+                      ? `Open Studio — ${pendingOrdersCount} new ${pendingOrdersCount === 1 ? "order" : "orders"}`
+                      : "Open Studio"
+                  }
+                  aria-label={
+                    pendingOrdersCount > 0
+                      ? `Open Studio, ${pendingOrdersCount} new ${pendingOrdersCount === 1 ? "order" : "orders"}`
+                      : "Open Studio"
+                  }
+                  className={`relative h-8 w-8 sm:h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 border text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    pendingOrdersCount > 0
+                      ? "border-brand-accent-ink bg-brand-surface text-brand-text hover:bg-brand-accent-ink hover:text-white"
+                      : "border-brand-text/25 bg-brand-surface hover:border-brand-text hover:text-brand-accent-ink text-brand-text"
+                  }`}
+                >
+                  <Layers size={13} aria-hidden="true" className="shrink-0" />
+                  <span className="hidden sm:inline">Studio</span>
+                  {pendingOrdersCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-brand-accent-ink ring-2 ring-brand-bg pointer-events-none"
+                    />
+                  )}
+                </motion.button>
+              </div>
             )}
 
             <motion.button
